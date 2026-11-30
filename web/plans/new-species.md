@@ -1,0 +1,179 @@
+# Plan: red maple and Douglas fir
+
+Status: proposed, 2026-11-30. Branch `claude/funny-euler-r32of1` in knowledge_press
+and kg_utils.
+
+## Why
+
+The forest grows nine species for 21 genres, so several genres share a tree.
+The two biggest overlaps:
+
+- **American literature (27 books)** grows chestnut, the same tree as English
+  literature (38) and biography (12): three groves that look alike.
+- **Natural history (7)** grows silver fir, the same tree as science fiction (16).
+
+A Gemini prototype (AI Studio, five species: Douglas fir, white oak, silver
+birch, red maple, Scots pine) prompted this review. Its per-species builder
+functions don't fit our engine, where a species is data (a `Habit`) and the
+book's chunks drive the growth. So nothing is ported from it; only the species
+choice is reused:
+
+| Gemini species | Decision |
+|---|---|
+| Red maple, *Acer rubrum* | **Add** for american-literature. A new crown, a new leaf, red autumn foliage. |
+| Douglas fir, *Pseudotsuga menziesii* | **Add** for natural-history (named for the naturalist David Douglas). |
+| Silver birch | Already grown. |
+| White oak | Skip: the same habit as our English oak. |
+| Scots pine | Later (phase 3): its look depends on bark that turns orange higher up the trunk, which our one-texture bark can't show. |
+
+## Source of truth
+
+`kg_utils.viz3d.species.SPECIES` (Python, Z-up) is the source of truth;
+`web/src/game/species.ts` mirrors it by hand. The two tables already differ
+in one place:
+
+| species | field | web | python |
+|---|---|---|---|
+| fir | clearBole / clear_bole | 0.16 | 0.10 |
+| fir | lift | 0.2 | -0.3 |
+
+The web values are the later fix (the comment in `species.ts` explains why the
+low tier sagged onto the grass). **Copy them back to Python** in phase 1.
+
+Field names map as follows: `clearBole` = `clear_bole` and `pipeExp` =
+`pipe_exponent`; every other field has the same name in both tables.
+Python's `plumb_trunk` has no web field: the web trunk is always plumb.
+
+## Phase 1: kg_utils (Python)
+
+1. `src/kg_utils/viz3d/species.py`:
+   - Sync the fir (`clear_bole=0.16`, `lift=0.2`) with a comment.
+   - Add `"maple"` and `"douglas"` habits (starting values below).
+   - Update the "nine" wording in the module docstring, in the `SPECIES`
+     comment and in `viz3d/__init__.py`.
+2. `tests/test_viz3d_species.py`: change `len(table) == 9` to 11, and add
+   growth tests for the new species mirroring the existing per-species tests
+   (crown within its envelope, trunk reaches the crown).
+3. Add `scripts/species_table.py`, which writes `species_table()` as JSON for
+   the web parity test (phase 2, step 6).
+4. README species list, CHANGELOG `[Unreleased]`.
+5. Run `pytest tests/test_viz3d_species.py`, then the full suite. Releasing
+   uses the kg_utils `release` skill and is a separate decision: the web never
+   imports the Python package, so the release doesn't block phase 2.
+
+### Starting habits (to be tuned in the preview, phase 2, step 4)
+
+| field | maple (*Acer rubrum*) | douglas (*Pseudotsuga menziesii*) |
+|---|---|---|
+| envelope | ovoid | cone |
+| width | 1.0 | 0.85 |
+| clearBole | 0.25 | 0.30: old Douglas firs shed their lower limbs |
+| leader | 0.35 | 0.95 |
+| whorl | 1 | 1 |
+| spread | 1.0 | 0.7 |
+| lift | 1.1 | 0.1 |
+| tropism | 0.22: limbs ascending | 0.28 |
+| influence | 12 | 12: not below, see the 0.25.1 fir note |
+| step | 1.0 | 0.85 |
+| jitter | 0.13 | 0.09 |
+| pipeExp | 2.2 | 2.5 |
+| droop | 0.04 | 0.25: drooping side shoots, unlike the stiff silver fir |
+
+The Douglas fir has to read differently from the silver fir at a distance.
+The levers are taller bare trunk, narrower cone and droop, so tune those
+first. If it still looks like a clone of the fir, drop it rather than ship a
+near-duplicate.
+
+## Phase 2: knowledge_press web
+
+1. **`species.ts`**
+   - Extend `SpeciesName` with `"maple" | "douglas"`.
+   - Add `MAPLE_HALF`: a palmate leaf with three main lobes and two small
+     basal ones, sharp sinuses and a few teeth. Keep it under ~45 triangles,
+     like the pine and fir sprays (the leaf count is the cost that matters).
+     `smooth: false`.
+   - Douglas leaf: a variant of the `FIR_HALF` generator with shorter,
+     blunter needles, built by the same generator with other numbers.
+   - `foliageShift`: maple `[0, 0.02, 0.02]`; douglas `[0.03, -0.06, -0.08]`.
+     It is unused while `evergreen` is set (see `Trees.tsx`), but keep it
+     sensible.
+   - `GENRE_SPECIES`: `american-literature: "maple"`, `natural-history: "douglas"`.
+   - Update the "Habits mirror" comment.
+2. **Autumn colour (new feature)**
+   - Add an optional `seasonFoliage?: Partial<Record<SeasonName, string[]>>`
+     to `Species`. Maple autumn colours: `#C8281E #E0452B #A3191B #F06A2A
+     #D9A23A`.
+   - In `Trees.tsx` (the `foliage` const near line 364), prefer
+     `species.seasonFoliage?.[palette.name]` over `palette.foliage`, and skip
+     `foliageShift` when it is used: the colours are already the species' own,
+     like the evergreen colours.
+   - This is the first species to override a season's colours. The autumn
+     blurb in `seasons.ts` ("Colour by genre still holds") stays true.
+3. **Bark**: two ambientCG CC0 sets, 1K JPG colour and normal maps,
+   downscaled to 384 like pine, birch, willow and poplar.
+   - Maple: smooth grey bark breaking into long plates (search "Bark", grey,
+     not furrowed).
+   - Douglas: thick, deeply furrowed red-brown (distinct from `fir_*`'s Bark014).
+   - Add rows to `public/textures/bark/CREDITS.md`, and set `barkAspect` from
+     the image size.
+4. **Tune** in `species-preview.html` (`?chunks=250,1000,2500`, side and top
+   views). Add both to `REP_GENRE` in `src/preview/speciesPreview.ts`. Check
+   at every size:
+   - the crown fills its envelope;
+   - no limb spirals or grows back down;
+   - the trunk is thinner than the bole.
+
+   Copy the tuned numbers back to Python (phase 1).
+5. **Signposts, HUD, About**: these read `SPECIES` and `speciesFor`, so they
+   update themselves. Check that the About dialog groups genres under the new
+   trees and that the grove signpost shows *Acer rubrum* and
+   *Pseudotsuga menziesii*.
+6. **Parity test (new)**: commit `web/tests/fixtures/species_table.json`,
+   generated by kg_utils `scripts/species_table.py`. A test fails if any
+   `SPECIES[i].habit` differs from it, which catches drift like the fir's.
+   Regenerate the fixture whenever Python changes.
+7. **Cost check**: `Trees.tsx` builds one bark material and one leaf geometry
+   per species, so two more species means more draw calls in a full view.
+   - Compare frame time against `main` on the drone/tour script, on an iPad
+     and in desktop Safari.
+   - The new leaf triangle counts must stay within the existing range.
+8. **Docs**:
+   - `docs/forest/the-forest.md` and `docs/forest/gallery.md`, which list
+     species per genre;
+   - `CHANGELOG.md` `[Unreleased]`;
+   - `web/FEATURES.md` if it lists species.
+
+## Phase 3 (later): Scots pine and bark tint by height
+
+- Add a per-species tint that changes with height on the bark material (a
+  `barkGradient: [lowHex, highHex, fromFrac, toFrac]` passed into the bark
+  shader as world-y over tree height).
+- Then add *Pinus sylvestris*, with dark scaly lower bark and cinnamon-orange
+  upper bark. A candidate home is german-literature, now blackthorn with
+  horror; decide when we get there.
+- The same tint could give birch its dark base.
+
+## Verification
+
+- kg_utils: `pytest` green.
+- web:
+  - `npm test`, including the new parity test;
+  - `npm run build` (tsc + vite);
+  - Playwright screenshots of the species preview, plus in-game shots of the
+    American-literature and natural-history groves in summer, autumn and
+    winter.
+- Manual: walk both groves on an iPad build (`build` skill) for the frame time.
+
+## Order of work
+
+1. kg_utils: fir sync, the JSON script, tests for the current nine (no
+   behaviour change). Commit.
+2. web: parity test against that fixture. Commit: it must pass on the nine.
+3. web: maple, with leaf, bark, autumn colours, mapping and preview tuning.
+   Commit.
+4. Python: maple habit and fixture regeneration. Commit in both repos.
+5. Repeat steps 3 and 4 for the Douglas fir, or drop it if it can't be made
+   distinct.
+6. Docs, CHANGELOGs, cost check.
+
+No PRs until asked.
