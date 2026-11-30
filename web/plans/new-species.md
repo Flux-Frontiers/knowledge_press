@@ -26,6 +26,35 @@ choice is reused:
 | White oak | Skip: the same habit as our English oak. |
 | Scots pine | Later (phase 3): its look depends on bark that turns orange higher up the trunk, which our one-texture bark can't show. |
 
+## App Store safety
+
+The app is live on the App Store; nothing here may change it by accident.
+
+- The iOS and macOS apps bundle a copy of `web/dist` that is fixed when the
+  archive is made (`make ios-archive` / `mac-archive` stage it into
+  `app/*/Forest`). The live app changes only when a new build is submitted.
+- The Swift side never names a species (no matches for `species` in `app/`),
+  and the forest bridge carries books, not trees.
+- GitHub Pages deploys only from `main` (`.github/workflows/web.yml`). Work
+  on this branch reaches no user until it is merged and released.
+- No species index is saved: bookmarks, resume and deep links store book
+  slugs and genres. Still, **new species are appended** to `SPECIES`, never
+  inserted, so the existing nine keep their indices and bark materials.
+- **Botanist achievement (must fix before a maple build ships).**
+  `achievements.ts` sets the gold tier at `t.species`, every species in the
+  forest, and computes the tiers live. With 11 species, a player who already
+  earned gold ("all 9 kinds of tree") drops to silver. A player who pressed
+  American-literature books also loses those presses from chestnut, because
+  they now count as maple. Options, to decide before phase 2 merges:
+  - latch an earned tier, so a tier once reached is never lost;
+  - or count species by the pressed books' genres as they were mapped when
+    pressed.
+
+  Add a test either way: progress saved under nine species must keep its tier.
+- Before any App Store build: run the full web suite, `npm run build`,
+  `make ios-build` on a device, and walk both new groves. The `release` and
+  `build` skills cover the rest.
+
 ## Source of truth
 
 `kg_utils.viz3d.species.SPECIES` (Python, Z-up) is the source of truth;
@@ -166,9 +195,15 @@ near-duplicate.
 
 ## Order of work
 
-1. kg_utils: fir sync, the JSON script, tests for the current nine (no
-   behaviour change). Commit.
-2. web: parity test against that fixture. Commit: it must pass on the nine.
+1. ~~kg_utils: fir sync, the JSON script, tests for the current nine.~~
+   Done (kg_utils `claude/funny-euler-r32of1`). The 0.25.0 fir regression
+   guard now restores the whole 0.25.0 fir (influence 7 with the old low
+   tier): with the synced tier, influence 7 alone no longer wanders.
+2. ~~web: parity test against that fixture.~~ Done: `tests/species.test.mjs`,
+   fixture `tests/fixtures/species_table.json`. It passes on the nine and
+   fails when the fir is set back to the old Python values.
+2b. Decide the Botanist fix (see App Store safety) and land it with its test
+   before the maple merges.
 3. web: maple, with leaf, bark, autumn colours, mapping and preview tuning.
    Commit.
 4. Python: maple habit and fixture regeneration. Commit in both repos.
