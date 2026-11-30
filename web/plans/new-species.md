@@ -1,4 +1,4 @@
-# Plan: Japanese maple and Douglas fir
+# Plan: sugar maple and Douglas fir
 
 Status: proposed, 2026-11-30. Branch `claude/funny-euler-r32of1` in knowledge_press
 and kg_utils.
@@ -202,31 +202,38 @@ near-duplicate.
    fixture `tests/fixtures/species_table.json`. It passes on the nine and
    fails when the fir is set back to the old Python values.
 2b. ~~Botanist~~: a note to players instead of a fix (see App Store safety).
-3. ~~Maple~~: done as a **Japanese maple** (*Acer palmatum*), not a red
-   maple, by request: it should look like one, not like a chestnut.
-   - **Habit:** dome, `leader` 0.1, `clearBole` 0.12, `droop` 0.2, `tropism`
-     0.06, `pipeExp` 2.4.
-   - **Leaf:** seven lance-shaped lobes (about 47 triangles).
-   - **Bark:** Bark 005.
-   - **Colours:** spring and autumn via `seasonFoliage`.
-   - **Python:** the same habit is in kg_utils, and the fixture is regenerated.
+3. ~~Maple~~: done as a **sugar maple** (*Acer saccharum*), New England's
+   tree.
+   - **History:** a red maple was planned; a Japanese maple was tried for its
+     look, then dropped, because a Japanese tree doesn't fit American
+     literature. The other groves follow a cultural logic: the London plane
+     for French literature, birch for Russian, the willow for Shakespeare.
+     Keep the Japanese maple in mind if a Japanese-literature genre is ever
+     added.
+   - **Habit:** ovoid, `leader` 0.35, `clearBole` 0.25, `tropism` 0.14,
+     `width` 1.25.
+   - **Leaf:** five lobes, about 43 triangles.
+   - **Bark:** Bark 011.
+   - **Colour:** autumn via `seasonFoliage`.
 
    Lessons from tuning:
-   - **`leader` 0** leaned *The Raven*'s trunk 38 deg before its first
-     fork; 0.1 keeps the low fork and leans at most 3 deg.
-   - **`width`** is capped by the layout, not by botany. Trees in a grove are
-     spaced by crown reach, and exhibits by clearance from trunks. At 1.5
-     (average reach 9.9 m against the chestnut's 8.15 m) the grove grew from
-     49.6 m to 59 m in radius and pushed the Darrieus and the mast 30-40 m.
-     At 1.1 the grove is 49.8 m and no exhibit moves.
-   - Keep any new species' average reach at or below the one it replaces,
-     unless moving exhibits is intended.
-   - **`tropism`** above about 0.2 drops the share of upward-facing leaves
-     below the 70% the leaf test asks for (the wood grows above its chunks).
+   - **`width` is pinned by the layout.** The ring layout follows grove
+     sizes, and exhibits are placed by clearance from trunks, so the grove
+     has to stay the size the chestnut's was (49.6 m).
+     - Too wide (Japanese maple at 1.5, sugar maple at 1.3): the grove
+       reached 52-59 m and the Darrieus and mast moved 30-40 m.
+     - Too narrow (sugar maple at 1.1 and 1.15): 46-49 m, and every exhibit
+       moved, some 200 m.
+     - Even 1.22 moved two. 1.2 and 1.25 give 50.0 m and move nothing.
+     - So check exhibit positions, not just reach, for any species change.
+   - **`tropism`** above about 0.2 drops upward-facing leaves below the 70%
+     the leaf test asks for.
+   - **`leader`** near 0 on a low trunk leaned trunks up to 38 deg before
+     the first fork.
 4. **Still to do before merge:** re-render the gallery portraits
    `moby_dick` and `adventures_of_huckleberry_finn` on a Mac
    (`make docs-gallery`, or `node scripts/gallery.mjs moby_dick
-   adventures_of_huckleberry_finn`). The text already says Japanese maple.
+   adventures_of_huckleberry_finn`). The text already says sugar maple.
    Headless Chromium in the cloud container ran out of memory rendering them.
 5. Repeat steps 3 and 4 for the Douglas fir, or drop it if it can't be made
    distinct.

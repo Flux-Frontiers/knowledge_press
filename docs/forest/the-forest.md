@@ -36,10 +36,9 @@ central leader or forks low.
 | Silver birch, *Betula pendula* | Russian literature, Letters, Diaries |
 | Weeping willow, *Salix babylonica* | Shakespeare, Drama |
 | Lombardy poplar, *Populus nigra* 'Italica' | Travel, Technical reference |
-| Japanese maple, *Acer palmatum* | American literature |
+| Sugar maple, *Acer saccharum* | American literature |
 
-The Japanese maple also keeps its own colours: red-bronze new leaves in
-spring and crimson in autumn.
+The sugar maple keeps its own autumn colours: scarlet, orange and gold.
 
 The species is named on each grove's signpost and under each genre in the
 book list.

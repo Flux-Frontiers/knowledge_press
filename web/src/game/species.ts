@@ -141,25 +141,15 @@ const PINE_HALF: [number, number][] = (() => {
   return out;
 })();
 
-// Japanese maple: a hand of lance-shaped lobes, broad mid-lobe and drawn to a
-// point, radiating from just above the stalk: the central one, two pairs either
-// side and a small basal pair, cut about two thirds of the way in. Six points a
-// lobe; about as wide as long.
-const MAPLE_HALF: [number, number][] = (() => {
-  const cy = 0.14, deg = Math.PI / 180;
-  const at = (a: number, r: number): [number, number] => [Math.sin(a * deg) * r, cy + Math.cos(a * deg) * r];
-  // [angle from the leaf's tip, length] of each lobe on the right half.
-  const lobes: [number, number][] = [[0, 0.86], [52, 0.84], [102, 0.78], [148, 0.5]];
-  // A lobe's edge: widest (17 deg) half-way out, narrowing (8 deg) toward its point.
-  const edge = (a: number, r: number, side: number): [number, number][] => [at(a + side * 17, r * 0.5), at(a + side * 8, r * 0.78)];
-  const out: [number, number][] = [...edge(0, lobes[0]![1], 1).reverse()];
-  for (let k = 1; k < lobes.length; k++) {
-    const [a, r] = lobes[k]!;
-    out.push(at((lobes[k - 1]![0] + a) / 2, 0.3), ...edge(a, r, -1), at(a, r), ...edge(a, r, 1).reverse());
-  }
-  out.push([0.05, cy - 0.24], [0.03, -0.5]);
-  return out;
-})();
+// Sugar maple: five lobes, the classic maple leaf. A squarish central lobe and
+// two broad side lobes reaching out and up, each with a few large pointed
+// teeth, then a small basal pair; rounded U-shaped sinuses between them.
+const MAPLE_HALF: [number, number][] = [
+  [0.08, 0.86], [0.2, 0.9], [0.17, 0.7], [0.16, 0.52], [0.2, 0.43], [0.27, 0.47],
+  [0.36, 0.62], [0.42, 0.78], [0.48, 0.64], [0.78, 0.56], [0.64, 0.4], [0.72, 0.26],
+  [0.52, 0.2], [0.42, 0.1], [0.45, 0], [0.6, -0.1], [0.4, -0.18], [0.14, -0.22],
+  [0.05, -0.2], [0.03, -0.5],
+];
 
 // Habits mirror kg_utils.viz3d.SPECIES (kgmodule-utils). 0.25.1 lengthened the
 // blackthorn's reach (influence 6 -> 10, jitter 0.3 -> 0.18) and the fir's
@@ -226,15 +216,15 @@ export const SPECIES: Species[] = [
   },
   // New species go at the end: the existing ones keep their indices.
   {
-    // Japanese maple: a short trunk forking low into a broad, layered dome of
-    // near-level limbs that dip at their ends; red-bronze in spring, crimson in autumn.
-    name: "maple", common: "Japanese maple", latin: "Acer palmatum",
-    barkAspect: 1, leaf: { shape: "outline", half: MAPLE_HALF, smooth: false }, foliageShift: [-0.01, 0.04, 0],
-    seasonFoliage: {
-      spring: ["#B5452E", "#C9603A", "#9E3B2A", "#D9874A", "#A8E063"],
-      autumn: ["#C8102E", "#E03C31", "#A50F2D", "#F2652B", "#E89A2C"],
-    },
-    habit: { envelope: "dome", whorl: 1, droop: 0.2, leader: 0.1, width: 1.1, clearBole: 0.12, spread: 1.1, lift: 0.9, tropism: 0.06, influence: 12, step: 0.9, jitter: 0.16, pipeExp: 2.4 },
+    // Sugar maple: a straight trunk under a dense, upright oval crown; scarlet,
+    // orange and gold in autumn. tropism stays low (above ~0.2 the wood grows over
+    // its chunks and the leaves hang face down). width keeps the grove the size the
+    // chestnut's was (50.0 m against 49.6 m): the ring layout follows grove sizes, and
+    // 1.1, 1.15 and 1.22 all moved exhibits (some by 200 m); 1.2 and 1.25 move none.
+    name: "maple", common: "Sugar maple", latin: "Acer saccharum",
+    barkAspect: 1, leaf: { shape: "outline", half: MAPLE_HALF, smooth: false }, foliageShift: [0, 0.03, 0],
+    seasonFoliage: { autumn: ["#D62D20", "#F26B1D", "#F5A623", "#E8C547", "#B8321F"] },
+    habit: { envelope: "ovoid", whorl: 1, droop: 0.03, leader: 0.35, width: 1.25, clearBole: 0.25, spread: 1, lift: 1.2, tropism: 0.14, influence: 12, step: 1, jitter: 0.12, pipeExp: 2.2 },
   },
 ];
 

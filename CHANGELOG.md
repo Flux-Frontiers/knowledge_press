@@ -13,17 +13,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
-- **A tenth species: the Japanese maple** (*Acer palmatum*), for the American
-  literature grove, which grew horse chestnut with English literature and
-  Biography.
-  - **Habit:** a short trunk forking low into a broad dome of limbs that dip
-    at their ends.
-  - **Leaf:** a hand of seven lance-shaped lobes.
-  - **Bark:** smooth grey-green (ambientCG Bark 005, CC0).
-  - **Colour:** the first species with its own season colours, red-bronze
-    new leaves in spring and crimson in autumn (`Species.seasonFoliage`).
-  - **Layout:** its crowns spread no wider than the chestnut's did, so the
-    grove keeps its size and no exhibit moves.
+- **A tenth species: the sugar maple** (*Acer saccharum*), New England's
+  tree, for the American literature grove, which grew horse chestnut with
+  English literature and Biography.
+  - **Habit:** a broad oval crown on a straight trunk.
+  - **Leaf:** the classic five-lobed maple leaf.
+  - **Bark:** grey, flaking plates (ambientCG Bark 011, CC0).
+  - **Colour:** the first species with its own season colours
+    (`Species.seasonFoliage`): scarlet, orange and gold in autumn.
+  - **Layout:** the grove keeps the chestnut grove's size, so no exhibit
+    moves.
   - **Botanist:** the forest now has ten kinds of tree. A Botanist gold
     earned with nine shows as silver until a book from the new grove is
     pressed. Books already pressed from American literature now count as
