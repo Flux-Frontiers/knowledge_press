@@ -226,8 +226,10 @@ near-duplicate.
        moved, some 200 m.
      - Even 1.22 moved two. 1.2 and 1.25 give 50.0 m and move nothing.
      - So check exhibit positions, not just reach, for any species change.
-   - **`tropism`** above about 0.2 drops upward-facing leaves below the 70%
-     the leaf test asks for.
+   - **`tropism`** above about 0.2 tips more blades below the horizontal.
+     The old leaf test failed on that (it wanted 70% of tips pointing up);
+     every face still turned to the sky. See the note on the face-tilt test
+     below.
    - **`leader`** near 0 on a low trunk leaned trunks up to 38 deg before
      the first fork.
 4. **Still to do before merge:** re-render the gallery portraits
@@ -246,11 +248,23 @@ near-duplicate.
    Tuning:
    - **`width`:** 0.85 shrank the grove from 22.61 to 20.7 m and moved eight
      exhibits; 1.0 keeps it at 22.61 m, and no exhibit moves.
-   - **`tropism`:** 0.28 gave 66% upward leaves; 0.2 gives 69%. That is not
-     enforced, since the 70% test covers only the catalog's first eight books,
-     and it beats the silver fir's own 58%.
+   - **`tropism`:** 0.28 gave 66% of blade tips pointing up; 0.2 gives 69%.
+     By face tilt, which is what the leaf test now checks: 77% of faces lie
+     within 45 deg of the sky, average tilt 28 deg (silver fir 83%, 24 deg).
    - **Gallery:** `on_the_origin_of_species_charles_darwin` needs
      re-rendering too.
+5b. ~~Leaf test~~: `tests/trees.test.mjs` checked that 70% of blade *tips*
+   pointed above the horizontal, on the catalog's first eight books (all
+   American literature, so only ever one species). That stood in for "leaves
+   face the sky", and loosely: the silver fir lies flattest of all, yet only
+   54% of its tips point up.
+   - **Now:** every leaf of every book must have its face, as drawn (the
+     emitLeaves quaternion), turned to the sky, and at least 60% must lie
+     within 45 deg of it.
+   - **Data:** the lowest of the 265 books is 61%, Aristotle's *Poetics*, an
+     oak.
+   - **Check:** flipping the faces in a scratch build fails it at the first
+     leaf.
 6. Docs, CHANGELOGs, cost check.
 
 No PRs until asked.

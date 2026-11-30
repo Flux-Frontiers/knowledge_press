@@ -233,7 +233,8 @@ export const SPECIES: Species[] = [
   {
     // Sugar maple: a straight trunk under a dense, upright oval crown; scarlet,
     // orange and gold in autumn. tropism stays low (above ~0.2 the wood grows over
-    // its chunks and the leaves hang face down). width keeps the grove the size the
+    // its chunks and more blades hang tip-down; every face still turns to the sky,
+    // emitLeaves). width keeps the grove the size the
     // chestnut's was (50.0 m against 49.6 m): the ring layout follows grove sizes, and
     // 1.1, 1.15 and 1.22 all moved exhibits (some by 200 m); 1.2 and 1.25 move none.
     name: "maple", common: "Sugar maple", latin: "Acer saccharum",

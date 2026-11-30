@@ -36,6 +36,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - **Layout:** the grove keeps its size, so no exhibit moves.
   - **Botanist:** the forest now has eleven kinds of tree. Natural-history
     books already pressed now count as Douglas fir, not silver fir.
+- **Leaf test checks the faces.** `tests/trees.test.mjs` asked that 70% of
+  leaf tips point above the horizontal on eight books, all of one species.
+  It now checks the faces as drawn on every book: none may face the ground,
+  and at least 60% must lie within 45 degrees of the sky (the lowest book
+  today has 61%). A blade can hang tip-down and still face the sky.
 - **Species parity test.** `tests/species.test.mjs` checks every species'
   habit against kg_utils' `viz3d.SPECIES` (fixture
   `tests/fixtures/species_table.json`, written by kg_utils'
