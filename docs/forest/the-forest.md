@@ -28,14 +28,18 @@ central leader or forks low.
 | Species | Genres |
 | --- | --- |
 | English oak, *Quercus robur* | Philosophy |
-| Horse chestnut, *Aesculus hippocastanum* | English literature, American literature, Biography |
-| Silver fir, *Abies alba* | Science fiction, Natural history |
+| Horse chestnut, *Aesculus hippocastanum* | English literature, Biography |
+| Silver fir, *Abies alba* | Science fiction |
 | London plane, *Platanus × acerifolia* | French literature, World literature, Spanish literature |
 | Blackthorn, *Prunus spinosa* | Horror, German literature |
 | Stone pine, *Pinus pinea* | Ancient and classical, Sacred texts |
 | Silver birch, *Betula pendula* | Russian literature, Letters, Diaries |
 | Weeping willow, *Salix babylonica* | Shakespeare, Drama |
 | Lombardy poplar, *Populus nigra* 'Italica' | Travel, Technical reference |
+| Sugar maple, *Acer saccharum* | American literature |
+| Douglas fir, *Pseudotsuga menziesii* | Natural history |
+
+The sugar maple keeps its own autumn colours: scarlet, orange and gold.
 
 The species is named on each grove's signpost and under each genre in the
 book list.

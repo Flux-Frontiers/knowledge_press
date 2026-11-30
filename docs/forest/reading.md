@@ -177,6 +177,12 @@ genre grows one kind. Moot-goer counts each saved moot once and every live
 moot you hold; the forest ships with two saved moots, so gold needs live
 moots from a worker or moots of your own.
 
+The "every" levels (every grove, every book, every exhibit's plaque, every
+kind of tree) count what is in the forest now. When an update adds books,
+groves or a new kind of tree, a gold you held can show as silver until you
+reach the new ones too. A book whose genre changes to a new kind of tree
+counts as that new kind.
+
 ### The Wayfarer's Wheel
 
 A bronze table on the hub plaza, beside the redwood, maps the forest: the

@@ -41,20 +41,20 @@ climb a trunk. *Les Misérables* (7,636 chunks) is nearly the same size.
 
 ## Moby Dick
 
-![Moby Dick as a tree: a horse chestnut with a round, open crown](../assets/trees/moby_dick.jpg)
+![Moby Dick as a tree: a sugar maple with a broad oval crown on a straight trunk](../assets/trees/moby_dick.jpg)
 
-Herman Melville · American literature · horse chestnut · 2,922 chunks
+Herman Melville · American literature · sugar maple · 2,922 chunks
 
-The largest tree in the American literature grove. The horse chestnut grows a
-full, rounded crown on a medium trunk.
+The largest tree in the American literature grove. The sugar maple, New
+England's tree, grows a broad oval crown on a straight grey trunk.
 
 [Open in the forest](https://flux-frontiers.github.io/knowledge_press/?tree=moby_dick)
 
 ## Adventures of Huckleberry Finn
 
-![Adventures of Huckleberry Finn as a tree: a smaller horse chestnut beside Moby Dick's](../assets/trees/adventures_of_huckleberry_finn.jpg)
+![Adventures of Huckleberry Finn as a tree: a smaller sugar maple beside Moby Dick's](../assets/trees/adventures_of_huckleberry_finn.jpg)
 
-Mark Twain · American literature · horse chestnut · 1,362 chunks
+Mark Twain · American literature · sugar maple · 1,362 chunks
 
 The steamboat on the American literature grove's mark is for Twain. At about
 half of *Moby Dick*'s chunks, the same species grows a visibly smaller crown.
@@ -75,12 +75,13 @@ quests.
 
 ## On the Origin of Species
 
-![On the Origin of Species as a tree: a silver fir with level tiers of branches](../assets/trees/on_the_origin_of_species_charles_darwin.jpg)
+![On the Origin of Species as a tree: a Douglas fir, a tall bare trunk under an open cone](../assets/trees/on_the_origin_of_species_charles_darwin.jpg)
 
-Charles Darwin · Natural history · silver fir · 2,329 chunks
+Charles Darwin · Natural history · Douglas fir · 2,329 chunks
 
-A book about the tree of life, grown as a tree. The silver fir keeps one
-central leader and sets its branches in level tiers around it. Darwin's
+A book about the tree of life, grown as a tree. Natural history grows as
+Douglas fir, named for the naturalist David Douglas: one central leader, a
+tall bare trunk, and an open cone of limbs that dip at their ends. Darwin's
 *Descent of Man* and *Voyage of the Beagle* stand in the same grove.
 
 [Open in the forest](https://flux-frontiers.github.io/knowledge_press/?tree=on_the_origin_of_species_charles_darwin)
@@ -91,8 +92,9 @@ central leader and sets its branches in level tiers around it. Darwin's
 
 Mary Wollstonecraft Shelley · Science fiction · silver fir · 1,022 chunks
 
-Science fiction grows as silver fir, like natural history, so *Frankenstein*
-and *Origin of Species* are the same species at different sizes. Mary
+Science fiction grows as silver fir, a near cousin of natural history's
+Douglas fir: *Frankenstein* is branched almost to the ground, where *Origin of
+Species* stands on a tall bare trunk. Mary
 Shelley's mother wrote *A Vindication of the Rights of Woman*, further down
 this page.
 

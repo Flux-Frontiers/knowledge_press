@@ -57,3 +57,19 @@ test("leaf outlines are closed, mirror-symmetric and have real area", () => {
   // The single-needle fir leaf was ~0.2 of a chestnut leaf; a spray should hold its own.
   assert.ok(areas.fir > 0.5 * areas.chestnut, `fir ${areas.fir} vs chestnut ${areas.chestnut}`);
 });
+
+test("species habits mirror kg_utils.viz3d.SPECIES (tests/fixtures/species_table.json)", () => {
+  // The fixture is kg_utils' scripts/species_table.py output; regenerate it when the Python changes.
+  const { SPECIES } = require(`${process.env.FOREST_TEST_BUILD}/species.js`);
+  const py = JSON.parse(require("node:fs").readFileSync("tests/fixtures/species_table.json", "utf8"));
+  const pyName = { clearBole: "clear_bole", pipeExp: "pipe_exponent" };
+  assert.deepEqual(SPECIES.map((s) => s.name).sort(), Object.keys(py).sort(), "species differ from kg_utils");
+  for (const s of SPECIES) {
+    const p = py[s.name];
+    // The web trunk always rises plumb; a Python species without it would grow differently here.
+    assert.equal(p.plumb_trunk, true, `${s.name}: plumb_trunk`);
+    const webFields = Object.keys(s.habit).map((k) => pyName[k] ?? k).sort();
+    assert.deepEqual(webFields, Object.keys(p).filter((k) => k !== "plumb_trunk").sort(), `${s.name}: habit fields`);
+    for (const [k, v] of Object.entries(s.habit)) assert.equal(v, p[pyName[k] ?? k], `${s.name}.${k}: web ${v}, kg_utils ${p[pyName[k] ?? k]}`);
+  }
+});

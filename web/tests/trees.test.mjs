@@ -101,22 +101,42 @@ test("growth mirrors the Python viz3d: <=3000 attractors, every one reached by w
   }
 });
 
-test("every leaf hangs on the wood near its chunk, blade lifted toward the sky", () => {
+test("every leaf hangs on the wood near its chunk", () => {
   const { growTree } = require(`${process.env.FOREST_TEST_BUILD}/growTree.js`);
   const { BOOKS } = require(`${process.env.FOREST_TEST_BUILD}/catalog.js`);
   for (const b of BOOKS.slice(0, 8)) {
     const g = growTree({ slug: b.slug, genre: b.genre, nChunks: b.chunks });
     const { nodes, n } = g.skeleton;
-    let up = 0;
     for (let l = 0; l < g.nLeaves; l++) {
       let best = Infinity;
       for (let i = 0; i < n; i++) best = Math.min(best, Math.hypot(g.leafPoints[l * 3] - nodes[i * 3], g.leafPoints[l * 3 + 1] - nodes[i * 3 + 1], g.leafPoints[l * 3 + 2] - nodes[i * 3 + 2]));
       assert.ok(best <= 0.1 + 1e-4, `${b.slug}: leaf ${l} is ${best.toFixed(2)} m from a node`);
       const dl = Math.hypot(g.leafDirs[l * 3], g.leafDirs[l * 3 + 1], g.leafDirs[l * 3 + 2]);
       assert.ok(Math.abs(dl - 1) < 1e-4);
-      if (g.leafDirs[l * 3 + 1] > 0) up++;
     }
-    assert.ok(up / g.nLeaves > 0.7, `${b.slug}: only ${up}/${g.nLeaves} leaves point upward`);
+  }
+});
+
+test("every leaf, in every book, turns its face to the sky, most of them within 45 deg of it", () => {
+  // The face as drawn: the instance quaternion from emitLeaves applied to the leaf's
+  // face normal (local +z). A blade may hang tip-down (a maple's on its long stalk,
+  // needles all round a Douglas fir twig) and still face the sky; what reads as a
+  // canopy is the face, so that is what is checked, on every book and species.
+  const { growTree, emitLeaves } = require(`${process.env.FOREST_TEST_BUILD}/growTree.js`);
+  const { BOOKS } = require(`${process.env.FOREST_TEST_BUILD}/catalog.js`);
+  for (const b of BOOKS) {
+    const g = growTree({ slug: b.slug, genre: b.genre, nChunks: b.chunks, periods: b.periods });
+    const quat = [];
+    emitLeaves(g, 0, 0, [], [], [], quat, 1);
+    let flat = 0;
+    for (let l = 0; l < g.nLeaves; l++) {
+      const [x, y, z, w] = quat.slice(l * 4, l * 4 + 4);
+      const up = 2 * (y * z - w * x); // world-y of the rotated face normal
+      assert.ok(up > 0, `${b.slug}: leaf ${l} faces the ground`);
+      if (up >= Math.SQRT1_2) flat++;
+    }
+    // 2026-11: the lowest of all 265 books is 61% (Aristotle's Poetics, an oak).
+    assert.ok(flat / g.nLeaves >= 0.6, `${b.slug}: only ${flat}/${g.nLeaves} leaves face within 45 deg of the sky`);
   }
 });
 

@@ -11,6 +11,41 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **A tenth species: the sugar maple** (*Acer saccharum*), New England's
+  tree, for the American literature grove, which grew horse chestnut with
+  English literature and Biography.
+  - **Habit:** a broad oval crown on a straight trunk.
+  - **Leaf:** the classic five-lobed maple leaf.
+  - **Bark:** grey, flaking plates (ambientCG Bark 011, CC0).
+  - **Colour:** the first species with its own season colours
+    (`Species.seasonFoliage`): scarlet, orange and gold in autumn.
+  - **Layout:** the grove keeps the chestnut grove's size, so no exhibit
+    moves.
+  - **Botanist:** a Botanist gold earned with nine kinds of tree shows as
+    silver until books from the new groves are pressed. Books already
+    pressed from American literature now count as maple, not chestnut.
+- **An eleventh species: the Douglas fir** (*Pseudotsuga menziesii*), for
+  the natural history grove, which grew silver fir with science fiction. It
+  is named for David Douglas, the Scottish naturalist.
+  - **Habit:** a tall, dark, clean trunk under a narrow, open cone on one
+    leader, its limbs dipping at the ends.
+  - **Leaf:** short, blunt needles set all round the twig.
+  - **Bark:** thick and deeply furrowed (Poly Haven `pine_bark`, CC0).
+  - **Layout:** the grove keeps its size, so no exhibit moves.
+  - **Botanist:** the forest now has eleven kinds of tree. Natural-history
+    books already pressed now count as Douglas fir, not silver fir.
+- **Leaf test checks the faces.** `tests/trees.test.mjs` asked that 70% of
+  leaf tips point above the horizontal on eight books, all of one species.
+  It now checks the faces as drawn on every book: none may face the ground,
+  and at least 60% must lie within 45 degrees of the sky (the lowest book
+  today has 61%). A blade can hang tip-down and still face the sky.
+- **Species parity test.** `tests/species.test.mjs` checks every species'
+  habit against kg_utils' `viz3d.SPECIES` (fixture
+  `tests/fixtures/species_table.json`, written by kg_utils'
+  `scripts/species_table.py`).
+
 ## [1.60.0] - 2026-11-25
 
 1.60 marks forest sounds and bookmarks; there are no 1.52-1.59 releases.

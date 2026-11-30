@@ -361,9 +361,13 @@ export function Trees({
       // Conifers keep their needles through the year: evergreen colours, every leaf drawn.
       // The needle palette is already the conifer's own, so the species shift (tuned for
       // the season's broadleaf colours, and darkening) is not applied to it.
+      // A species' own season colours (the maple's red autumn) are likewise used as they are.
+      const own = species.seasonFoliage?.[palette.name];
       const foliage = species.evergreen
         ? palette.evergreen.map((hex) => new Color(hex))
-        : palette.foliage.map((hex) => new Color(hex).offsetHSL(dh, ds, dl));
+        : own
+          ? own.map((hex) => new Color(hex))
+          : palette.foliage.map((hex) => new Color(hex).offsetHSL(dh, ds, dl));
       const density = species.evergreen ? 1 : palette.density;
       const order = orders[ci]!;
       let last = -1;
