@@ -75,12 +75,13 @@ quests.
 
 ## On the Origin of Species
 
-![On the Origin of Species as a tree: a silver fir with level tiers of branches](../assets/trees/on_the_origin_of_species_charles_darwin.jpg)
+![On the Origin of Species as a tree: a Douglas fir, a tall bare trunk under an open cone](../assets/trees/on_the_origin_of_species_charles_darwin.jpg)
 
-Charles Darwin · Natural history · silver fir · 2,329 chunks
+Charles Darwin · Natural history · Douglas fir · 2,329 chunks
 
-A book about the tree of life, grown as a tree. The silver fir keeps one
-central leader and sets its branches in level tiers around it. Darwin's
+A book about the tree of life, grown as a tree. Natural history grows as
+Douglas fir, named for the naturalist David Douglas: one central leader, a
+tall bare trunk, and an open cone of limbs that dip at their ends. Darwin's
 *Descent of Man* and *Voyage of the Beagle* stand in the same grove.
 
 [Open in the forest](https://flux-frontiers.github.io/knowledge_press/?tree=on_the_origin_of_species_charles_darwin)
@@ -91,8 +92,9 @@ central leader and sets its branches in level tiers around it. Darwin's
 
 Mary Wollstonecraft Shelley · Science fiction · silver fir · 1,022 chunks
 
-Science fiction grows as silver fir, like natural history, so *Frankenstein*
-and *Origin of Species* are the same species at different sizes. Mary
+Science fiction grows as silver fir, a near cousin of natural history's
+Douglas fir: *Frankenstein* is branched almost to the ground, where *Origin of
+Species* stands on a tall bare trunk. Mary
 Shelley's mother wrote *A Vindication of the Rights of Woman*, further down
 this page.
 

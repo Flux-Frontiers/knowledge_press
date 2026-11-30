@@ -5,7 +5,7 @@ import type { SeasonName } from "./seasons";
  * a small shift of the season's foliage colour, and its habit: the envelope
  * the book's chunks are laid out in and how the wood grows toward them.
  */
-export type SpeciesName = "oak" | "chestnut" | "fir" | "plane" | "blackthorn" | "pine" | "birch" | "willow" | "poplar" | "maple";
+export type SpeciesName = "oak" | "chestnut" | "fir" | "plane" | "blackthorn" | "pine" | "birch" | "willow" | "poplar" | "maple" | "douglas";
 
 /**
  * A leaf outline. `ovate` is the original chestnut-style leaf at a half-width.
@@ -151,6 +151,21 @@ const MAPLE_HALF: [number, number][] = [
   [0.05, -0.2], [0.03, -0.5],
 ];
 
+// A Douglas fir spray: soft, blunt needles set all round the twig, so in
+// outline they stand out nearly square to it and stay short and even, unlike
+// the silver fir's longer, forward-swept, flat-ranked ones.
+const DOUGLAS_HALF: [number, number][] = (() => {
+  const out: [number, number][] = [];
+  const n = 7;
+  for (let k = 0; k < n; k++) {
+    const y = 0.82 - (1.6 * k) / (n - 1);
+    const reach = 0.17 + 0.07 * Math.sin((Math.PI * (k + 1)) / (n + 1));
+    out.push([0.05, y + 0.05], [reach, y + 0.1], [0.05, y - 0.05]);
+  }
+  out.push([0.04, -1]);
+  return out;
+})();
+
 // Habits mirror kg_utils.viz3d.SPECIES (kgmodule-utils). 0.25.1 lengthened the
 // blackthorn's reach (influence 6 -> 10, jitter 0.3 -> 0.18) and the fir's
 // (7 -> 12): too short a reach let limbs random-walk -- the blackthorn's into
@@ -226,6 +241,16 @@ export const SPECIES: Species[] = [
     seasonFoliage: { autumn: ["#D62D20", "#F26B1D", "#F5A623", "#E8C547", "#B8321F"] },
     habit: { envelope: "ovoid", whorl: 1, droop: 0.03, leader: 0.35, width: 1.25, clearBole: 0.25, spread: 1, lift: 1.2, tropism: 0.14, influence: 12, step: 1, jitter: 0.12, pipeExp: 2.2 },
   },
+  {
+    // Douglas fir: a tall clean trunk (old trees shed their lower limbs) under a
+    // narrow, open cone on one leader; side branches dip and turn up at the tips.
+    // Named for David Douglas, the Scottish naturalist who sent it to Europe.
+    // width keeps the natural-history grove at its silver-fir size (22.61 m), so no
+    // exhibit moves: 0.85 shrank it to 20.7 m and moved eight exhibits.
+    name: "douglas", common: "Douglas fir", latin: "Pseudotsuga menziesii",
+    barkAspect: 1, leaf: { shape: "outline", half: DOUGLAS_HALF, smooth: false }, foliageShift: [0.03, -0.06, -0.08], evergreen: true,
+    habit: { envelope: "cone", whorl: 1, droop: 0.15, leader: 0.95, width: 1, clearBole: 0.3, spread: 0.7, lift: 0.1, tropism: 0.2, influence: 12, step: 0.85, jitter: 0.09, pipeExp: 2.5 },
+  },
 ];
 
 // Leaf instances are scaled 1.12 wide by 1.78 tall (emitLeaves); true-proportion
@@ -296,7 +321,7 @@ const GENRE_SPECIES: Record<string, SpeciesName> = {
   "american-literature": "maple",
   biography: "chestnut",
   "science-fiction": "fir",
-  "natural-history": "fir",
+  "natural-history": "douglas",
   "french-literature": "plane",
   "world-literature": "plane",
   spanish: "plane",

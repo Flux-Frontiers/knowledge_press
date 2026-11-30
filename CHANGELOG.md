@@ -23,10 +23,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     (`Species.seasonFoliage`): scarlet, orange and gold in autumn.
   - **Layout:** the grove keeps the chestnut grove's size, so no exhibit
     moves.
-  - **Botanist:** the forest now has ten kinds of tree. A Botanist gold
-    earned with nine shows as silver until a book from the new grove is
-    pressed. Books already pressed from American literature now count as
-    maple, not chestnut.
+  - **Botanist:** a Botanist gold earned with nine kinds of tree shows as
+    silver until books from the new groves are pressed. Books already
+    pressed from American literature now count as maple, not chestnut.
+- **An eleventh species: the Douglas fir** (*Pseudotsuga menziesii*), for
+  the natural history grove, which grew silver fir with science fiction. It
+  is named for David Douglas, the Scottish naturalist.
+  - **Habit:** a tall, dark, clean trunk under a narrow, open cone on one
+    leader, its limbs dipping at the ends.
+  - **Leaf:** short, blunt needles set all round the twig.
+  - **Bark:** thick and deeply furrowed (Poly Haven `pine_bark`, CC0).
+  - **Layout:** the grove keeps its size, so no exhibit moves.
+  - **Botanist:** the forest now has eleven kinds of tree. Natural-history
+    books already pressed now count as Douglas fir, not silver fir.
 - **Species parity test.** `tests/species.test.mjs` checks every species'
   habit against kg_utils' `viz3d.SPECIES` (fixture
   `tests/fixtures/species_table.json`, written by kg_utils'

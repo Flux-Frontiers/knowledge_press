@@ -29,7 +29,7 @@ central leader or forks low.
 | --- | --- |
 | English oak, *Quercus robur* | Philosophy |
 | Horse chestnut, *Aesculus hippocastanum* | English literature, Biography |
-| Silver fir, *Abies alba* | Science fiction, Natural history |
+| Silver fir, *Abies alba* | Science fiction |
 | London plane, *Platanus × acerifolia* | French literature, World literature, Spanish literature |
 | Blackthorn, *Prunus spinosa* | Horror, German literature |
 | Stone pine, *Pinus pinea* | Ancient and classical, Sacred texts |
@@ -37,6 +37,7 @@ central leader or forks low.
 | Weeping willow, *Salix babylonica* | Shakespeare, Drama |
 | Lombardy poplar, *Populus nigra* 'Italica' | Travel, Technical reference |
 | Sugar maple, *Acer saccharum* | American literature |
+| Douglas fir, *Pseudotsuga menziesii* | Natural history |
 
 The sugar maple keeps its own autumn colours: scarlet, orange and gold.
 
