@@ -1,9 +1,11 @@
+import type { SeasonName } from "./seasons";
+
 /**
  * Genre -> tree species. A species picks the bark texture, the leaf outline,
  * a small shift of the season's foliage colour, and its habit: the envelope
  * the book's chunks are laid out in and how the wood grows toward them.
  */
-export type SpeciesName = "oak" | "chestnut" | "fir" | "plane" | "blackthorn" | "pine" | "birch" | "willow" | "poplar";
+export type SpeciesName = "oak" | "chestnut" | "fir" | "plane" | "blackthorn" | "pine" | "birch" | "willow" | "poplar" | "maple";
 
 /**
  * A leaf outline. `ovate` is the original chestnut-style leaf at a half-width.
@@ -88,6 +90,11 @@ export type Species = {
   foliageShift: [h: number, s: number, l: number];
   /** Conifers keep their needles: the season's evergreen colours and every leaf, all year. */
   evergreen?: boolean;
+  /**
+   * The species' own foliage colours for a season, used instead of the
+   * season's (and without foliageShift): the maple's red autumn.
+   */
+  seasonFoliage?: Partial<Record<SeasonName, string[]>>;
   habit: Habit;
 };
 
@@ -131,6 +138,26 @@ const PINE_HALF: [number, number][] = (() => {
     out.push([0.04, y + 0.03], [reach, y + 0.3], [0.04, y - 0.05]);
   }
   out.push([0.035, -1]);
+  return out;
+})();
+
+// Japanese maple: a hand of lance-shaped lobes, broad mid-lobe and drawn to a
+// point, radiating from just above the stalk: the central one, two pairs either
+// side and a small basal pair, cut about two thirds of the way in. Six points a
+// lobe; about as wide as long.
+const MAPLE_HALF: [number, number][] = (() => {
+  const cy = 0.14, deg = Math.PI / 180;
+  const at = (a: number, r: number): [number, number] => [Math.sin(a * deg) * r, cy + Math.cos(a * deg) * r];
+  // [angle from the leaf's tip, length] of each lobe on the right half.
+  const lobes: [number, number][] = [[0, 0.86], [52, 0.84], [102, 0.78], [148, 0.5]];
+  // A lobe's edge: widest (17 deg) half-way out, narrowing (8 deg) toward its point.
+  const edge = (a: number, r: number, side: number): [number, number][] => [at(a + side * 17, r * 0.5), at(a + side * 8, r * 0.78)];
+  const out: [number, number][] = [...edge(0, lobes[0]![1], 1).reverse()];
+  for (let k = 1; k < lobes.length; k++) {
+    const [a, r] = lobes[k]!;
+    out.push(at((lobes[k - 1]![0] + a) / 2, 0.3), ...edge(a, r, -1), at(a, r), ...edge(a, r, 1).reverse());
+  }
+  out.push([0.05, cy - 0.24], [0.03, -0.5]);
   return out;
 })();
 
@@ -196,6 +223,18 @@ export const SPECIES: Species[] = [
     name: "poplar", common: "Lombardy poplar", latin: "Populus nigra ‘Italica’",
     barkAspect: 1, leaf: { shape: "ovate", width: 0.62 }, foliageShift: [-0.01, 0.05, 0.02],
     habit: { envelope: "spindle", whorl: 1, droop: 0, leader: 0.85, width: 0.42, clearBole: 0.08, spread: 0.7, lift: 1.2, tropism: 0.7, influence: 8, step: 0.9, jitter: 0.08, pipeExp: 2.4 },
+  },
+  // New species go at the end: the existing ones keep their indices.
+  {
+    // Japanese maple: a short trunk forking low into a broad, layered dome of
+    // near-level limbs that dip at their ends; red-bronze in spring, crimson in autumn.
+    name: "maple", common: "Japanese maple", latin: "Acer palmatum",
+    barkAspect: 1, leaf: { shape: "outline", half: MAPLE_HALF, smooth: false }, foliageShift: [-0.01, 0.04, 0],
+    seasonFoliage: {
+      spring: ["#B5452E", "#C9603A", "#9E3B2A", "#D9874A", "#A8E063"],
+      autumn: ["#C8102E", "#E03C31", "#A50F2D", "#F2652B", "#E89A2C"],
+    },
+    habit: { envelope: "dome", whorl: 1, droop: 0.2, leader: 0.1, width: 1.1, clearBole: 0.12, spread: 1.1, lift: 0.9, tropism: 0.06, influence: 12, step: 0.9, jitter: 0.16, pipeExp: 2.4 },
   },
 ];
 
@@ -264,7 +303,7 @@ function withStalk(pts: [number, number][]): [number, number][] {
 const GENRE_SPECIES: Record<string, SpeciesName> = {
   philosophy: "oak",
   "english-literature": "chestnut",
-  "american-literature": "chestnut",
+  "american-literature": "maple",
   biography: "chestnut",
   "science-fiction": "fir",
   "natural-history": "fir",

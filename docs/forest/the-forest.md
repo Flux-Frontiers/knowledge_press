@@ -28,7 +28,7 @@ central leader or forks low.
 | Species | Genres |
 | --- | --- |
 | English oak, *Quercus robur* | Philosophy |
-| Horse chestnut, *Aesculus hippocastanum* | English literature, American literature, Biography |
+| Horse chestnut, *Aesculus hippocastanum* | English literature, Biography |
 | Silver fir, *Abies alba* | Science fiction, Natural history |
 | London plane, *Platanus × acerifolia* | French literature, World literature, Spanish literature |
 | Blackthorn, *Prunus spinosa* | Horror, German literature |
@@ -36,6 +36,10 @@ central leader or forks low.
 | Silver birch, *Betula pendula* | Russian literature, Letters, Diaries |
 | Weeping willow, *Salix babylonica* | Shakespeare, Drama |
 | Lombardy poplar, *Populus nigra* 'Italica' | Travel, Technical reference |
+| Japanese maple, *Acer palmatum* | American literature |
+
+The Japanese maple also keeps its own colours: red-bronze new leaves in
+spring and crimson in autumn.
 
 The species is named on each grove's signpost and under each genre in the
 book list.

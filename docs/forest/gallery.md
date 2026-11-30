@@ -41,20 +41,20 @@ climb a trunk. *Les Misérables* (7,636 chunks) is nearly the same size.
 
 ## Moby Dick
 
-![Moby Dick as a tree: a horse chestnut with a round, open crown](../assets/trees/moby_dick.jpg)
+![Moby Dick as a tree: a Japanese maple forking low into a broad, open dome](../assets/trees/moby_dick.jpg)
 
-Herman Melville · American literature · horse chestnut · 2,922 chunks
+Herman Melville · American literature · Japanese maple · 2,922 chunks
 
-The largest tree in the American literature grove. The horse chestnut grows a
-full, rounded crown on a medium trunk.
+The largest tree in the American literature grove. The Japanese maple forks
+low on a short trunk into a broad dome of limbs that dip at their ends.
 
 [Open in the forest](https://flux-frontiers.github.io/knowledge_press/?tree=moby_dick)
 
 ## Adventures of Huckleberry Finn
 
-![Adventures of Huckleberry Finn as a tree: a smaller horse chestnut beside Moby Dick's](../assets/trees/adventures_of_huckleberry_finn.jpg)
+![Adventures of Huckleberry Finn as a tree: a smaller Japanese maple beside Moby Dick's](../assets/trees/adventures_of_huckleberry_finn.jpg)
 
-Mark Twain · American literature · horse chestnut · 1,362 chunks
+Mark Twain · American literature · Japanese maple · 1,362 chunks
 
 The steamboat on the American literature grove's mark is for Twain. At about
 half of *Moby Dick*'s chunks, the same species grows a visibly smaller crown.

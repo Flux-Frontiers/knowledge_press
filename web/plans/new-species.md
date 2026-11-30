@@ -1,4 +1,4 @@
-# Plan: red maple and Douglas fir
+# Plan: Japanese maple and Douglas fir
 
 Status: proposed, 2026-11-30. Branch `claude/funny-euler-r32of1` in knowledge_press
 and kg_utils.
@@ -202,9 +202,32 @@ near-duplicate.
    fixture `tests/fixtures/species_table.json`. It passes on the nine and
    fails when the fir is set back to the old Python values.
 2b. ~~Botanist~~: a note to players instead of a fix (see App Store safety).
-3. web: maple, with leaf, bark, autumn colours, mapping and preview tuning.
-   Commit.
-4. Python: maple habit and fixture regeneration. Commit in both repos.
+3. ~~Maple~~: done as a **Japanese maple** (*Acer palmatum*), not a red
+   maple, by request: it should look like one, not like a chestnut.
+   - **Habit:** dome, `leader` 0.1, `clearBole` 0.12, `droop` 0.2, `tropism`
+     0.06, `pipeExp` 2.4.
+   - **Leaf:** seven lance-shaped lobes (about 47 triangles).
+   - **Bark:** Bark 005.
+   - **Colours:** spring and autumn via `seasonFoliage`.
+   - **Python:** the same habit is in kg_utils, and the fixture is regenerated.
+
+   Lessons from tuning:
+   - **`leader` 0** leaned *The Raven*'s trunk 38 deg before its first
+     fork; 0.1 keeps the low fork and leans at most 3 deg.
+   - **`width`** is capped by the layout, not by botany. Trees in a grove are
+     spaced by crown reach, and exhibits by clearance from trunks. At 1.5
+     (average reach 9.9 m against the chestnut's 8.15 m) the grove grew from
+     49.6 m to 59 m in radius and pushed the Darrieus and the mast 30-40 m.
+     At 1.1 the grove is 49.8 m and no exhibit moves.
+   - Keep any new species' average reach at or below the one it replaces,
+     unless moving exhibits is intended.
+   - **`tropism`** above about 0.2 drops the share of upward-facing leaves
+     below the 70% the leaf test asks for (the wood grows above its chunks).
+4. **Still to do before merge:** re-render the gallery portraits
+   `moby_dick` and `adventures_of_huckleberry_finn` on a Mac
+   (`make docs-gallery`, or `node scripts/gallery.mjs moby_dick
+   adventures_of_huckleberry_finn`). The text already says Japanese maple.
+   Headless Chromium in the cloud container ran out of memory rendering them.
 5. Repeat steps 3 and 4 for the Douglas fir, or drop it if it can't be made
    distinct.
 6. Docs, CHANGELOGs, cost check.

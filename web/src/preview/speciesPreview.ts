@@ -13,7 +13,7 @@ import { emitBark, emitLeaves, growTree, type BarkBuffers } from "../game/growTr
 import { leafOutline, SPECIES } from "../game/species";
 
 const REP_GENRE: Record<string, string> = {
-  oak: "philosophy", chestnut: "english-literature", fir: "science-fiction", plane: "letters", blackthorn: "horror",
+  oak: "philosophy", chestnut: "english-literature", fir: "science-fiction", plane: "letters", blackthorn: "horror", maple: "american-literature",
 };
 const FOLIAGE = ["#4f7a2e", "#5b8a34", "#46702a", "#6a9a3c", "#557f30", "#3f6526", "#62903a", "#4b762c"];
 

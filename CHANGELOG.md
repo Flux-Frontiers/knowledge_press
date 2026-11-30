@@ -11,6 +11,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **A tenth species: the Japanese maple** (*Acer palmatum*), for the American
+  literature grove, which grew horse chestnut with English literature and
+  Biography.
+  - **Habit:** a short trunk forking low into a broad dome of limbs that dip
+    at their ends.
+  - **Leaf:** a hand of seven lance-shaped lobes.
+  - **Bark:** smooth grey-green (ambientCG Bark 005, CC0).
+  - **Colour:** the first species with its own season colours, red-bronze
+    new leaves in spring and crimson in autumn (`Species.seasonFoliage`).
+  - **Layout:** its crowns spread no wider than the chestnut's did, so the
+    grove keeps its size and no exhibit moves.
+  - **Botanist:** the forest now has ten kinds of tree. A Botanist gold
+    earned with nine shows as silver until a book from the new grove is
+    pressed. Books already pressed from American literature now count as
+    maple, not chestnut.
+- **Species parity test.** `tests/species.test.mjs` checks every species'
+  habit against kg_utils' `viz3d.SPECIES` (fixture
+  `tests/fixtures/species_table.json`, written by kg_utils'
+  `scripts/species_table.py`).
+
 ## [1.60.0] - 2026-11-25
 
 1.60 marks forest sounds and bookmarks; there are no 1.52-1.59 releases.

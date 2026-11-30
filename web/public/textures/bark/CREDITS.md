@@ -14,8 +14,9 @@ normal maps from each 1K JPG set, recompressed; no other changes.
 | `birch_*` | Bark 010 (https://ambientcg.com/view?id=Bark010) |
 | `willow_*` | Bark 002 (https://ambientcg.com/view?id=Bark002) |
 | `poplar_*` | Bark 007 (https://ambientcg.com/view?id=Bark007) |
+| `maple_*` | Bark 005 (https://ambientcg.com/view?id=Bark005) |
 
-The pine, birch, willow and poplar sets are also downscaled to 384 x 384.
+The pine, birch, willow, poplar and maple sets are also downscaled to 384 x 384.
 
 `redwood_*` (the corpus redwood) is Poly Haven's **metasequoia_bark**
 (https://polyhaven.com/a/metasequoia_bark), CC0 1.0: dawn-redwood bark, a
