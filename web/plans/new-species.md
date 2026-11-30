@@ -45,12 +45,11 @@ The app is live on the App Store; nothing here may change it by accident.
   forest, and computes the tiers live. With 11 species, a player who already
   earned gold ("all 9 kinds of tree") drops to silver. A player who pressed
   American-literature books also loses those presses from chestnut, because
-  they now count as maple. Options, to decide before phase 2 merges:
-  - latch an earned tier, so a tier once reached is never lost;
-  - or count species by the pressed books' genres as they were mapped when
-    pressed.
-
-  Add a test either way: progress saved under nine species must keep its tier.
+  they now count as maple. **Decision (2026-11-30): no code change.** Adding
+  books or groves already lowers Reader and Explorer gold the same way.
+  A note in `docs/forest/reading.md` tells players the "every" levels count
+  what is in the forest now. The maple's CHANGELOG entry repeats it for
+  Botanist.
 - Before any App Store build: run the full web suite, `npm run build`,
   `make ios-build` on a device, and walk both new groves. The `release` and
   `build` skills cover the rest.
@@ -202,8 +201,7 @@ near-duplicate.
 2. ~~web: parity test against that fixture.~~ Done: `tests/species.test.mjs`,
    fixture `tests/fixtures/species_table.json`. It passes on the nine and
    fails when the fir is set back to the old Python values.
-2b. Decide the Botanist fix (see App Store safety) and land it with its test
-   before the maple merges.
+2b. ~~Botanist~~: a note to players instead of a fix (see App Store safety).
 3. web: maple, with leaf, bark, autumn colours, mapping and preview tuning.
    Commit.
 4. Python: maple habit and fixture regeneration. Commit in both repos.
