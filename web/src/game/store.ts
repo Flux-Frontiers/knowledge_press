@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { clearYourMoots } from "./yourMoots";
 import { clearLandingSeen } from "./events";
 import type { TimeOfDay } from "./daylight";
-import { effectiveTime, moonPhaseName, nextSunEvent, skyState, timeZonePlace, type Place, type SkyState, type TimeMode } from "./sky";
+import { effectiveTime, moonPhaseName, nextSunEvent, skyPlace, skyState, timeZonePlace, type Place, type SkyState, type TimeMode } from "./sky";
 import { seasonFor, type SeasonName } from "./seasons";
 import type { LiveRequest } from "./liveMoots";
 import { readPreferences, type Preferences } from "./preferences";
@@ -47,7 +47,7 @@ type SaveBlob = {
   preferences: Preferences;
 };
 
-const TIME_CYCLE: Record<TimeMode, TimeMode> = { live: "dawn", dawn: "day", day: "dusk", dusk: "twilight", twilight: "night", night: "live" };
+const TIME_CYCLE: Record<TimeMode, TimeMode> = { live: "dawn", dawn: "day", day: "noon", noon: "dusk", dusk: "twilight", twilight: "night", night: "live" };
 
 function loadSave(): SaveBlob {
   const defaults: SaveBlob = {
@@ -368,7 +368,7 @@ let seasonPicked = false;
 function readSky(mode: TimeMode, place: Place | null, from: GameStore["timeFrom"] = null, now = new Date()) {
   const where = place ?? timeZonePlace(now);
   const at = mode === "live" ? now : from ? new Date(from.at + now.valueOf() - from.since) : effectiveTime(mode, now, where);
-  const sky = skyState(at, where);
+  const sky = skyState(at, skyPlace(mode, at, where));
   return {
     sky,
     timeOfDay: (sky.daylight < 0.3 ? "night" : "day") as TimeOfDay,

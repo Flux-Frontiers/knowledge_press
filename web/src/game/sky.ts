@@ -7,8 +7,11 @@
 
 export type Vec3 = [number, number, number];
 export type Place = { lat: number; lon: number };
-/** Live follows the device clock; the rest pin the sky to today's sunrise, noon, sunset or tonight. */
-export type TimeMode = "live" | "dawn" | "day" | "dusk" | "twilight" | "night";
+/**
+ * Live follows the device clock; the rest pin the sky to today's sunrise, noon, sunset or tonight.
+ * Day is the place's own noon sun; Noon stands the sun overhead (skyPlace).
+ */
+export type TimeMode = "live" | "dawn" | "day" | "noon" | "dusk" | "twilight" | "night";
 /** Radians. Azimuth is SunCalc's: from south, positive toward the west. */
 export type BodyPosition = { altitude: number; azimuth: number };
 
@@ -177,14 +180,14 @@ const LOW_SUN = 4 * RAD;
 
 /**
  * The moment the sky shows. Dawn and dusk are when today's sun rises or
- * sets through LOW_SUN; where it never climbs that high, noon. Day is today's solar noon. Night is the darkest
+ * sets through LOW_SUN; where it never climbs that high, noon. Day and Noon are today's solar noon. Night is the darkest
  * part of tonight when the moon is highest, so a moon, if there is one up
  * tonight, is in the sky; with none, the darkest hour.
  */
 export function effectiveTime(mode: TimeMode, now: Date, place: Place): Date {
   if (mode === "live") return now;
   if (mode === "twilight") return twilightTime(now, place) ?? effectiveTime("night", now, place);
-  if (mode === "day" || mode === "dawn" || mode === "dusk") {
+  if (mode === "day" || mode === "noon" || mode === "dawn" || mode === "dusk") {
     const start = localMidnight(now, place);
     let best = start, bestAlt = -Infinity;
     let rise = -1, set = -1;
@@ -217,6 +220,21 @@ export function effectiveTime(mode: TimeMode, now: Date, place: Place): Date {
     }
   }
   return new Date(moonlit >= 0 ? moonlit : darkest);
+}
+
+/**
+ * Where the sky is seen from. Noon looks up from the latitude the sun is over
+ * that day, on the place's own meridian, so at solar noon the sun stands
+ * overhead whatever the season; a December noon at 40 N is only 28 degrees up.
+ * Every other mode sees the place's own sky.
+ *
+ * :param mode: The clock's mode.
+ * :param at: The moment the sky shows.
+ * :param place: The place.
+ */
+export function skyPlace(mode: TimeMode, at: Date, place: Place): Place {
+  if (mode !== "noon") return place;
+  return { lat: sunCoords(toDays(at)).dec / RAD, lon: place.lon };
 }
 
 /**
