@@ -41,7 +41,7 @@ struct AnswerEnginePicker: View {
         }
 
         Text(model.engine.detail)
-            .font(.caption)
+            .kpFont(.caption)
             .foregroundStyle(.secondary)
 
         switch model.engine {
@@ -50,11 +50,11 @@ struct AnswerEnginePicker: View {
                 Label(
                     "Unavailable — \(reason). Pick another engine to get answers.",
                     systemImage: "exclamationmark.triangle")
-                    .font(.caption)
+                    .kpFont(.caption)
                     .foregroundStyle(.orange)
             } else {
                 Text("Context window \(Self.onDeviceWindow.formatted()) tokens — up to 5 passages reach the model.")
-                    .font(.caption2)
+                    .kpFont(.caption2)
                     .foregroundStyle(.secondary)
             }
         case .privateCloud:
@@ -62,18 +62,18 @@ struct AnswerEnginePicker: View {
                 Label(
                     "Unavailable — \(reason). Pick another engine to get answers.",
                     systemImage: "exclamationmark.triangle")
-                    .font(.caption)
+                    .kpFont(.caption)
                     .foregroundStyle(.orange)
             } else {
                 Text("Context window 32,768 tokens — up to 12 passages reach the model.")
-                    .font(.caption2)
+                    .kpFont(.caption2)
                     .foregroundStyle(.secondary)
                 if let quota = model.privateCloudQuotaCaption {
                     Label(quota, systemImage: "gauge.with.needle")
-                        .font(.caption)
+                        .kpFont(.caption)
                         .foregroundStyle(.orange)
                     Button("Show usage options") { model.presentPrivateCloudLimitIncrease() }
-                        .font(.caption)
+                        .kpFont(.caption)
                 }
             }
         case .worker:
@@ -87,7 +87,7 @@ struct AnswerEnginePicker: View {
             }
             if model.models.isEmpty {
                 Text("⚠️ No models reported — using provider default.")
-                    .font(.caption)
+                    .kpFont(.caption)
                     .foregroundStyle(.secondary)
             } else {
                 Picker("Model", selection: $model.model) {

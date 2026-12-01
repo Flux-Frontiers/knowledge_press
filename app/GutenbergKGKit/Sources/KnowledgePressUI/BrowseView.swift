@@ -55,7 +55,7 @@ struct BrowseView: View {
         .overlay(alignment: .bottom) {
             if let loadError {
                 Label(loadError, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
+                    .kpFont(.caption)
                     .padding(8)
                     .background(.orange.opacity(0.15), in: Capsule())
                     .padding()
@@ -132,7 +132,7 @@ struct BrowseView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(shelved.book.title ?? shelved.book.book)
                     Text(detail)
-                        .font(.caption)
+                        .kpFont(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -193,7 +193,7 @@ private struct BookListView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(book.title ?? book.book)
                         if let author = book.author {
-                            Text(author).font(.caption).foregroundStyle(.secondary)
+                            Text(author).kpFont(.caption).foregroundStyle(.secondary)
                         }
                     }
                     Spacer()
@@ -247,7 +247,7 @@ private struct ChapterListView: View {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Continue reading")
-                            Text(last.chapterTitle).font(.caption).foregroundStyle(.secondary)
+                            Text(last.chapterTitle).kpFont(.caption).foregroundStyle(.secondary)
                         }
                     } icon: {
                         Image(systemName: "book")
@@ -268,7 +268,7 @@ private struct ChapterListView: View {
                                 Text(mark.chapterTitle)
                                 if !mark.excerpt.isEmpty {
                                     Text(mark.excerpt)
-                                        .font(.caption)
+                                        .kpFont(.caption)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(2)
                                 }
@@ -378,7 +378,7 @@ private struct ChapterReaderView: View {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if let content {
                         Text(content.title ?? "")
-                            .font(.title2.bold())
+                            .kpFont(.title2, weight: .bold)
                             .id(-1)
                         ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                             BlockText(block: block)
@@ -521,7 +521,7 @@ private struct ChapterReaderView: View {
             Button("Next ▶︎") { turn(to: content.nextId) }
                 .disabled(content.nextId == nil)
         }
-        .font(.callout)
+        .kpFont(.callout)
         .padding(.top, 8)
     }
 
@@ -565,27 +565,27 @@ private struct BlockText: View {
                     Text(Self.styled(line))
                 }
             }
-            .font(.system(.body, design: .serif))
+            .kpFont(.body, design: .serif)
             .lineSpacing(3)
         case .heading:
             Text(Self.styled(block.runs))
-                .font(.system(.callout, design: .serif).weight(.semibold))
+                .kpFont(.callout, design: .serif, weight: .semibold)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
                 .padding(.top, 8)
         case .note:
             Text(Self.styled(block.runs))
-                .font(.footnote)
+                .kpFont(.footnote)
                 .foregroundStyle(.secondary)
         case .caption:
             Text(Self.styled(block.runs))
-                .font(.system(.callout, design: .serif).italic())
+                .kpFont(.callout, design: .serif, italic: true)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
         case .prose:
             Text(Self.styled(block.runs))
-                .font(.system(.body, design: .serif))
+                .kpFont(.body, design: .serif)
                 .lineSpacing(4)
         }
     }

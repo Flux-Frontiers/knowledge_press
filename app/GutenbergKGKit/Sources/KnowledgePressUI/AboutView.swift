@@ -28,17 +28,17 @@ public struct AboutView: View {
 
             VStack(spacing: 4) {
                 Text("The Knowledge Press")
-                    .font(.title2.bold())
+                    .kpFont(.title2, weight: .bold)
                 Text("The Forest")
-                    .font(.title3.italic())
+                    .kpFont(.title3, italic: true)
                     .foregroundStyle(.tint)
                 Text(AppVersion.display)
-                    .font(.subheadline)
+                    .kpFont(.subheadline)
                     .foregroundStyle(.secondary)
             }
 
             Text("A local, source-grounded way to ask better questions of great books.")
-                .font(.callout)
+                .kpFont(.callout)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 320)
@@ -47,7 +47,7 @@ public struct AboutView: View {
 
             VStack(spacing: 6) {
                 Text(model.aboutCaption)
-                    .font(.caption)
+                    .kpFont(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 // The app's own guide first: it is what a reader wants. The
@@ -57,12 +57,12 @@ public struct AboutView: View {
                     "The Knowledge Press guide",
                     destination: URL(string: "https://flux-frontiers.github.io/knowledge_press/docs/")!
                 )
-                .font(.caption)
+                .kpFont(.caption)
                 Link(
                     "Corpus built with GutenbergKG",
                     destination: URL(string: "https://flux-frontiers.github.io/gutenberg_kg/")!
                 )
-                .font(.caption2)
+                .kpFont(.caption2)
             }
 
             Spacer(minLength: 0)
@@ -72,7 +72,7 @@ public struct AboutView: View {
             // is Elastic-2.0, and the texts are public domain. Three things,
             // and the line said one of them.
             Text("© 2026 Eric G. Suchanek, PhD — Flux-Frontiers\nAll rights reserved · texts are public domain")
-                .font(.caption2)
+                .kpFont(.caption2)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }

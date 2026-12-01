@@ -51,6 +51,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `scripts/forest_table.py`). `GENRE_SPECIES` is now exported, and gains
   `poetry: "willow"` to match gutenberg_kg; no genre in the corpus uses it
   yet.
+- **Text size on the Mac.** Settings has a Text size choice (Default,
+  Large, Larger, Largest) that scales the text in chat, Browse and
+  Settings. macOS ignores SwiftUI's Dynamic Type, so every text style now
+  goes through one helper (`TextScale.swift`) that sizes it from AppKit's
+  point size; on iPhone and iPad the same helper keeps Dynamic Type.
+- **The forest reader starts at the system text size.** On a touch device
+  with no saved size, the reader picks small to larger from iOS's Text Size
+  setting. A size chosen with A- or A+ is kept as before.
 
 ### Fixed
 

@@ -52,6 +52,31 @@ export const READING_SIZES: Record<ReadingSize, string> = {
   larger: "text-2xl sm:text-3xl",
 };
 
+/**
+ * The reader's starting size on a touch device: the system's Text Size, which
+ * WebKit on iOS reports as the `-apple-system-body` font (17px by default).
+ * Elsewhere, including the Mac, where that font is a fixed 13px, "medium".
+ *
+ * @param bodyPx The system body size in pixels, measured when not given.
+ */
+export function systemReadingSize(bodyPx?: number): ReadingSize {
+  const px = bodyPx ?? measureSystemBody();
+  if (px === null) return "medium";
+  return px <= 15 ? "small" : px <= 17 ? "medium" : px <= 21 ? "large" : "larger";
+}
+
+function measureSystemBody(): number | null {
+  if (typeof document === "undefined" || typeof matchMedia !== "function"
+    || !matchMedia("(pointer: coarse)").matches) return null;
+  const probe = document.createElement("span");
+  probe.style.font = "-apple-system-body";
+  if (!probe.style.font) return null; // not WebKit: the font was rejected
+  document.body.append(probe);
+  const px = parseFloat(getComputedStyle(probe).fontSize);
+  probe.remove();
+  return Number.isFinite(px) ? px : null;
+}
+
 export type FogLevel = "clear" | "light" | "normal" | "heavy";
 
 /** Multiplier on the season's fog density (World.tsx). */
@@ -114,7 +139,7 @@ export function readPreferences(value?: Partial<Preferences>): Preferences {
     mootVoices: Array.isArray(value?.mootVoices) && value.mootVoices.length === 2
       && value.mootVoices.every((n) => typeof n === "string")
       ? [value.mootVoices[0], value.mootVoices[1]] : ["", ""],
-    readingSize: value?.readingSize && value.readingSize in READING_SIZES ? value.readingSize : "medium",
+    readingSize: value?.readingSize && value.readingSize in READING_SIZES ? value.readingSize : systemReadingSize(),
     readVoice: typeof value?.readVoice === "string" ? value.readVoice : "",
     readRate: typeof value?.readRate === "number" && Number.isFinite(value.readRate)
       ? Math.max(0.8, Math.min(1.3, value.readRate)) : 0.95,

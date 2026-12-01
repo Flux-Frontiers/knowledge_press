@@ -69,12 +69,12 @@ struct ChatView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("📚 The Knowledge Press")
-                .font(.largeTitle.bold())
+                .kpFont(.largeTitle, weight: .bold)
             Text("The Forest")
-                .font(.title2.italic())
+                .kpFont(.title2, italic: true)
                 .foregroundStyle(.tint)
             Text("Semantic search across the Project Gutenberg corpus — \(model.statsCaption)")
-                .font(.caption)
+                .kpFont(.caption)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,7 +89,7 @@ struct ChatView: View {
             EngineBadge()
             VStack(alignment: .leading, spacing: 8) {
                 Text("Or start with one of these. Tap a question to ask it; the tag is the part of the corpus it searches.")
-                    .font(.callout)
+                    .kpFont(.callout)
                     .foregroundStyle(.secondary)
                     .padding(.top, 6)
                 ForEach(AppModel.suggestedQueries, id: \.query) { suggestion in
@@ -98,7 +98,7 @@ struct ChatView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Text(suggestion.corpus)
-                                .font(.caption2.monospaced())
+                                .kpFont(.caption2, design: .monospaced)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 3)
                                 .background(.tint.opacity(0.15), in: Capsule())
@@ -162,7 +162,7 @@ struct EngineBadge: View {
             Image(systemName: symbol(availability))
             Text(message(availability))
         }
-        .font(.caption)
+        .kpFont(.caption)
         .foregroundStyle(availability.isAvailable ? Color.secondary : Color.orange)
     }
 
@@ -194,7 +194,7 @@ struct TurnView: View {
                 HStack(spacing: 6) {
                     if turn.corpus != "all" {
                         Text(turn.corpus)
-                            .font(.caption2.monospaced())
+                            .kpFont(.caption2, design: .monospaced)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(.tint.opacity(0.15), in: Capsule())
@@ -217,7 +217,7 @@ struct TurnView: View {
                 Button("Ask again", systemImage: "arrow.clockwise") {
                     model.askAgain(turn.id)
                 }
-                .font(.caption)
+                .kpFont(.caption)
                 .buttonStyle(.borderless)
                 .disabled(model.isQuerying)
             }

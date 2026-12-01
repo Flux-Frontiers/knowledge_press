@@ -132,7 +132,7 @@ struct ExportConversationButton: View {
                     if preparingPDF {
                         HStack(spacing: 6) {
                             ProgressView()
-                            Text("Preparing PDF...").font(.caption)
+                            Text("Preparing PDF...").kpFont(.caption)
                         }
                         .accessibilityElement(children: .combine)
                     } else {
