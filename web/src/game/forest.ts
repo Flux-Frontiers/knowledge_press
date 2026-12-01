@@ -214,6 +214,26 @@ export function getForest(leafMultiplier = 1): Forest {
   return cached;
 }
 
+/**
+ * Every ArrayBuffer behind the forest's typed arrays, each once: the transfer
+ * list the worker posts with the forest, so the arrays move to the page and
+ * are not copied (forestWorker.ts). Handing them over empties them where they
+ * were made.
+ *
+ * :param forest: The forest.
+ * :returns: Its buffers, without repeats.
+ */
+export function forestBuffers(forest: Forest): ArrayBuffer[] {
+  const buffers = new Set<ArrayBuffer>();
+  const sets: object[] = [...forest.chunks.map((c) => c.bark), forest.leaves, forest.corpusTree.bark, forest.corpusTree.foliage];
+  for (const set of sets) {
+    for (const v of Object.values(set)) {
+      if (ArrayBuffer.isView(v) && v.buffer instanceof ArrayBuffer) buffers.add(v.buffer);
+    }
+  }
+  return [...buffers];
+}
+
 /** Stand just outside a grove, facing its heart. */
 export function groveApproach(g: Grove): Waypoint {
   const dist = Math.hypot(g.x, g.z) || 1;
@@ -376,7 +396,13 @@ function roundTurns(path: [number, number][], r: number): [number, number][] {
   return out.filter((p, k) => k === 0 || Math.hypot(p[0] - out[k - 1]![0], p[1] - out[k - 1]![1]) > 1e-6);
 }
 
-function buildForest(leafMultiplier: number): Forest {
+/**
+ * Grows the forest afresh. getForest keeps the last one grown; the worker
+ * calls this, since it hands the arrays over and is left with empty ones.
+ *
+ * :param leafMultiplier: Scales how many leaves each tree carries.
+ */
+export function buildForest(leafMultiplier: number): Forest {
   const byGenre = new Map<string, Book[]>();
   for (const b of BOOKS) {
     const list = byGenre.get(b.genre) ?? [];
