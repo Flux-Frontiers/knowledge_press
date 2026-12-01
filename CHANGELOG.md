@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.61.0] - 2026-12-01
+
 ### Added
 
 - **Noon: the sun straight overhead.** A seventh step on the forest's
@@ -80,6 +82,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   app, the bottom-left banner (quest hint or book card) now sits on the
   same line as the query field, 2.25rem up, instead of 0.75rem lower.
   Touch layouts are unchanged.
+- **Grove name under the minimap readable by day.** The selected grove's
+  name was muted blue-grey text straight on the sky; it now sits on a
+  backing in the full text color, and the "Tap a grove" hint gets the same
+  backing.
 
 ## [1.60.0] - 2026-11-25
 
