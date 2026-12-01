@@ -60,6 +60,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   with no saved size, the reader picks small to larger from iOS's Text Size
   setting. A size chosen with A- or A+ is kept as before.
 
+### Changed
+
+- **The forest's worker keeps no second copy.** The worker that grows the
+  forest now hands its arrays to the page. Before, the page got a copy and
+  the worker kept its own for the whole session. The arrays are 56 MB at
+  High leaves on a touch device, 64 MB at Ultra there, and 81 MB at Ultra
+  in the Mac app. Nothing looks different.
+
 ### Fixed
 
 - **Quest banner level with the query field.** On a desktop and the Mac
