@@ -1,4 +1,4 @@
-import { Bell, BellOff, BookOpen, Leaf, Camera, Check, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, Sunrise, Sunset, Square, X, Video } from "lucide-react";
+import { Bell, BellOff, BookOpen, Leaf, Camera, Check, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, SunMedium, Sunrise, Sunset, Square, X, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { goToShot, OWNED_SHOT } from "./cinema";
 import { COARSE_POINTER } from "./Environment";
@@ -25,7 +25,7 @@ import type { TimeMode } from "./sky";
 import { TimelineBar, useTimelinePlayback } from "./TimelineBar";
 import { bookShown, timelineStops, yearLabel } from "./timeline";
 
-const TIME_NAME = { dawn: "Dawn", day: "Day", dusk: "Dusk", twilight: "Twilight", night: "Night" } as const;
+const TIME_NAME = { dawn: "Dawn", day: "Day", noon: "Noon", dusk: "Dusk", twilight: "Twilight", night: "Night" } as const;
 
 export function HUD({ forest }: { forest: Forest }) {
   const season = useGame((s) => s.season);
@@ -554,7 +554,7 @@ export function HUD({ forest }: { forest: Forest }) {
 }
 
 function TimeIcon({ mode }: { mode: TimeMode }) {
-  const Icon = { live: Clock, dawn: Sunrise, day: Sun, dusk: Sunset, twilight: MoonStar, night: Moon }[mode];
+  const Icon = { live: Clock, dawn: Sunrise, day: Sun, noon: SunMedium, dusk: Sunset, twilight: MoonStar, night: Moon }[mode];
   return <Icon className="size-4" strokeWidth={1.75} />;
 }
 

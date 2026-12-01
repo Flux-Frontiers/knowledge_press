@@ -2,13 +2,14 @@
 
 ## The clock
 
-The sky follows a clock with five modes. Tap the clock in the top bar (on a
+The sky follows a clock with seven modes. Tap the clock in the top bar (on a
 phone, **Time of day** in the three-dot menu) to step through them.
 
 | Mode | The sky |
 | --- | --- |
 | Live | Your own time. The sun is where it is now for your place, the moon shows its current phase, and the clock names the next sunrise or sunset. |
-| Dawn, Day, Dusk, Twilight, Night | Starts at that hour today, then runs on at real speed: pick Dusk and the forest goes dark over the next hour. The clock shows the forest's time. |
+| Dawn, Day, Dusk, Twilight, Night | Starts at that hour today, then runs on at real speed: pick Dusk and the forest goes dark over the next hour. The clock shows the forest's time. Day is your place's own noon sun, which in winter stands low: about 28 degrees up in December at 40 N. |
+| Noon | The sun straight overhead, whatever the season: the sky as seen from the latitude the sun is over today. It comes after Day, starts at the same moment and runs on the same way. |
 
 At night the stars come out, the lantern lights the road, and lamps light the
 exhibits from their feet. The redwood is floodlit to its top, trunk and

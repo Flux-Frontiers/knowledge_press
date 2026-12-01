@@ -13,6 +13,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Noon: the sun straight overhead.** A seventh step on the forest's
+  clock, after Day. Day shows your place's own noon sun, which in winter
+  stands low (about 28 degrees up in December at 40 N). Noon looks up from
+  the latitude the sun is over that day, so the sun is overhead and shadows
+  fall under the crowns whatever the season. It starts at the same moment
+  as Day and runs on at real speed. `?time=noon` works for shots.
 - **A tenth species: the sugar maple** (*Acer saccharum*), New England's
   tree, for the American literature grove, which grew horse chestnut with
   English literature and Biography.
