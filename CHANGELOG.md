@@ -52,6 +52,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `poetry: "willow"` to match gutenberg_kg; no genre in the corpus uses it
   yet.
 
+### Fixed
+
+- **Quest banner level with the query field.** On a desktop and the Mac
+  app, the bottom-left banner (quest hint or book card) now sits on the
+  same line as the query field, 2.25rem up, instead of 0.75rem lower.
+  Touch layouts are unchanged.
+
 ## [1.60.0] - 2026-11-25
 
 1.60 marks forest sounds and bookmarks; there are no 1.52-1.59 releases.

@@ -368,7 +368,7 @@ export function HUD({ forest }: { forest: Forest }) {
       </>)}
 
       {clean ? null : (<>
-        <div className="book-dock pointer-events-auto absolute bottom-24 left-3 right-3 mx-auto max-w-lg sm:bottom-6 sm:left-4 sm:right-auto sm:max-w-[min(32rem,calc(50%-12rem))]">
+        <div className="book-dock pointer-events-auto absolute bottom-24 left-3 right-3 mx-auto max-w-lg sm:bottom-9 sm:left-4 sm:right-auto sm:max-w-[min(32rem,calc(50%-12rem))]">
           {/* A book read aloud after its reader closed: what it is, pause, stop, and back to the page. */}
           {bookReading && bookReading.slug !== readingSlug ? (
             <div className="mb-2 flex items-center gap-1 rounded-lg border border-border bg-surface/94 pl-3" aria-label="Reading aloud">
