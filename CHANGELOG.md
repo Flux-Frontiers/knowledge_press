@@ -45,6 +45,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   habit against kg_utils' `viz3d.SPECIES` (fixture
   `tests/fixtures/species_table.json`, written by kg_utils'
   `scripts/species_table.py`).
+- **Genre and leaf parity test.** A second test checks the genre map and
+  every leaf outline against gutenberg_kg (fixture
+  `tests/fixtures/forest_table.json`, written by gutenberg_kg's
+  `scripts/forest_table.py`). `GENRE_SPECIES` is now exported, and gains
+  `poetry: "willow"` to match gutenberg_kg; no genre in the corpus uses it
+  yet.
 
 ## [1.60.0] - 2026-11-25
 
