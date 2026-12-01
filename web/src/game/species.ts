@@ -316,7 +316,8 @@ function withStalk(pts: [number, number][]): [number, number][] {
   ];
 }
 
-const GENRE_SPECIES: Record<string, SpeciesName> = {
+/** Mirrors gutenberg_kg's treegeom.GENRE_SPECIES; tests/species.test.mjs checks the two. */
+export const GENRE_SPECIES: Record<string, SpeciesName> = {
   philosophy: "oak",
   "english-literature": "chestnut",
   "american-literature": "maple",
@@ -336,6 +337,7 @@ const GENRE_SPECIES: Record<string, SpeciesName> = {
   diaries: "birch",
   shakespeare: "willow",
   drama: "willow",
+  poetry: "willow",
   travel: "poplar",
   "audel-electric": "poplar",
 };
