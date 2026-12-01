@@ -1,4 +1,4 @@
-import { Bell, BellOff, BookOpen, Leaf, Camera, Check, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, Sunrise, Sunset, Square, X, Video } from "lucide-react";
+import { Bell, BellOff, BookOpen, Leaf, Camera, Check, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, SunMedium, Sunrise, Sunset, Square, X, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { goToShot, OWNED_SHOT } from "./cinema";
 import { COARSE_POINTER } from "./Environment";
@@ -25,7 +25,7 @@ import type { TimeMode } from "./sky";
 import { TimelineBar, useTimelinePlayback } from "./TimelineBar";
 import { bookShown, timelineStops, yearLabel } from "./timeline";
 
-const TIME_NAME = { dawn: "Dawn", day: "Day", dusk: "Dusk", twilight: "Twilight", night: "Night" } as const;
+const TIME_NAME = { dawn: "Dawn", day: "Day", noon: "Noon", dusk: "Dusk", twilight: "Twilight", night: "Night" } as const;
 
 export function HUD({ forest }: { forest: Forest }) {
   const season = useGame((s) => s.season);
@@ -292,7 +292,8 @@ export function HUD({ forest }: { forest: Forest }) {
           {clean || overhead ? null : <div className="pointer-events-auto w-28 sm:w-40">
             <Minimap forest={forest} x={x} z={z} yaw={yaw} pins={query.trim() ? results : []} picked={searchPick} />
             {selected ? (
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+              // On the minimap's own dark plate: bare, the blue-grey text vanished against the day sky.
+              <p className="mt-1 flex items-center gap-1.5 rounded-md border border-border bg-bg/80 px-1.5 py-0.5 text-xs text-fg">
                 <span
                   className="inline-block size-2 rounded-full"
                   style={{ background: selected.color }}
@@ -305,7 +306,7 @@ export function HUD({ forest }: { forest: Forest }) {
                 />
               </p>
             ) : (
-              <p className="mt-1 text-xs text-faint">Tap a grove for its books</p>
+              <p className="mt-1 rounded-md border border-border bg-bg/80 px-1.5 py-0.5 text-xs text-muted">Tap a grove for its books</p>
             )}
           </div>}
         </div>
@@ -367,7 +368,7 @@ export function HUD({ forest }: { forest: Forest }) {
       </>)}
 
       {clean ? null : (<>
-        <div className="book-dock pointer-events-auto absolute bottom-24 left-3 right-3 mx-auto max-w-lg sm:bottom-6 sm:left-4 sm:right-auto sm:max-w-[min(32rem,calc(50%-12rem))]">
+        <div className="book-dock pointer-events-auto absolute bottom-24 left-3 right-3 mx-auto max-w-lg sm:bottom-9 sm:left-4 sm:right-auto sm:max-w-[min(32rem,calc(50%-12rem))]">
           {/* A book read aloud after its reader closed: what it is, pause, stop, and back to the page. */}
           {bookReading && bookReading.slug !== readingSlug ? (
             <div className="mb-2 flex items-center gap-1 rounded-lg border border-border bg-surface/94 pl-3" aria-label="Reading aloud">
@@ -553,7 +554,7 @@ export function HUD({ forest }: { forest: Forest }) {
 }
 
 function TimeIcon({ mode }: { mode: TimeMode }) {
-  const Icon = { live: Clock, dawn: Sunrise, day: Sun, dusk: Sunset, twilight: MoonStar, night: Moon }[mode];
+  const Icon = { live: Clock, dawn: Sunrise, day: Sun, noon: SunMedium, dusk: Sunset, twilight: MoonStar, night: Moon }[mode];
   return <Icon className="size-4" strokeWidth={1.75} />;
 }
 

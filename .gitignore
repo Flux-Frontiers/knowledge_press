@@ -61,3 +61,5 @@ site/
 
 # Blender runs the forest3d scripts with Python and caches their imports.
 __pycache__/
+.swiftkg/vectors.sqlite
+.swiftkg/graph.sqlite

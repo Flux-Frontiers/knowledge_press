@@ -76,3 +76,67 @@ test("dusk sounds like dusk: insects starting, birds settling", () => {
   assert.ok(atDusk.frogs >= 0.5, `frogs ${atDusk.frogs}`);
   assert.ok(atDusk.birds < 0.4 * afternoon.birds, `birds ${atDusk.birds} vs ${afternoon.birds}`);
 });
+
+test("noon stands the sun overhead, wherever and whenever; the other presets keep the place's own sky", () => {
+  const { effectiveTime, skyPlace, skyState, sunPosition } = require(`${process.env.FOREST_TEST_BUILD}/sky.js`);
+  const zone = process.env.TZ;
+  try {
+    for (const tz of ["UTC", "America/New_York", "Pacific/Auckland"]) {
+      process.env.TZ = tz;
+      // New York, Sydney, and Longyearbyen, where the December sun never rises.
+      for (const place of [NYC, { lat: -33.87, lon: 151.21 }, { lat: 78.22, lon: 15.63 }]) {
+        // An equinox and both solstices.
+        for (const month of [2, 5, 11]) {
+          const now = new Date(2026, month, 21, 12);
+          const at = effectiveTime("noon", now, place);
+          const where = `${tz}, lat ${place.lat}, month ${month + 1}`;
+          assert.equal(at.valueOf(), effectiveTime("day", now, place).valueOf(), `${where}: noon is day's moment`);
+          const alt = sunPosition(at, skyPlace("noon", at, place)).altitude / DEG;
+          assert.ok(alt > 88.5, `${where}: sun ${alt} degrees up`);
+          const sky = skyState(at, skyPlace("noon", at, place));
+          assert.ok(sky.light.dir[1] > 0.999 && sky.light.shadow === 1 && sky.daylight === 1, `${where}: full overhead light`);
+          // The clock runs on, so an hour later the sun has moved about 15 degrees off.
+          const later = new Date(at.valueOf() + 3600000);
+          const lower = sunPosition(later, skyPlace("noon", later, place)).altitude / DEG;
+          assert.ok(lower > 72 && lower < 78, `${where}: an hour on, ${lower} degrees up`);
+          for (const mode of ["live", "dawn", "day", "dusk", "twilight", "night"]) assert.deepEqual(skyPlace(mode, at, place), place);
+        }
+      }
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  }
+});
+
+test("the clock steps day, noon, dusk; noon runs on from overhead, and holds when pinned", () => {
+  globalThis.window = { localStorage: { getItem: () => null, setItem: () => {} } };
+  const { useGame } = require(`${process.env.FOREST_TEST_BUILD}/store.js`);
+  const g = () => useGame.getState();
+  g().setPlace(NYC);
+  g().setTimeMode("day");
+  const day = g().sky;
+  g().toggleTimeOfDay();
+  assert.equal(g().timeMode, "noon");
+  assert.equal(g().sky.time, day.time, "the same moment as day");
+  assert.ok(g().sky.light.dir[1] > 0.999, `overhead: ${g().sky.light.dir[1]}`);
+  const from = g().timeFrom;
+  assert.ok(from, "noon runs");
+  useGame.setState({ timeFrom: { at: from.at, since: from.since - 3600000 } });
+  g().tickSky();
+  const up = g().sky.light.dir[1];
+  assert.ok(up > 0.95 && up < 0.98, `an hour on the sun has moved off: ${up}`);
+  g().toggleTimeOfDay();
+  assert.equal(g().timeMode, "dusk");
+  g().setTimeMode("noon", true);
+  assert.equal(g().timeFrom, null);
+  g().tickSky();
+  assert.ok(g().sky.light.dir[1] > 0.999, "a pinned noon holds overhead");
+});
+
+test("the sundial takes an overhead sun", () => {
+  const sundial = require(`${process.env.FOREST_TEST_BUILD}/sundialGeometry.js`);
+  for (const sun of [[0, 1, 0], [1e-9, 1, -1e-9], [0.01, 0.9999, 0.01]]) {
+    const s = sundial.ringShadow(sun);
+    if (s) for (const v of Object.values(s)) assert.ok(Number.isFinite(v), `ringShadow(${sun}) gave ${JSON.stringify(s)}`);
+  }
+});

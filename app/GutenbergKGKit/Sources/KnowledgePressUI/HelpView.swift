@@ -38,7 +38,7 @@ public struct HelpView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(topic.title)
                             Text(topic.summary)
-                                .font(.caption)
+                                .kpFont(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     } icon: {
@@ -81,13 +81,13 @@ struct HelpTopicView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(topic.summary)
-                    .font(.callout)
+                    .kpFont(.callout)
                     .foregroundStyle(.secondary)
 
                 ForEach(topic.sections) { section in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(section.heading)
-                            .font(.headline)
+                            .kpFont(.headline)
                         ForEach(Array(section.paragraphs.enumerated()), id: \.offset) { _, text in
                             // Markdown so **bold** works; a paragraph that
                             // fails to parse is shown verbatim rather than

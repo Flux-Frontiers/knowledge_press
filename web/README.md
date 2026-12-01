@@ -96,11 +96,12 @@ light matching groves (`stoic`, `freedom`, `fire`, `sea`) — the lantern trail
 points at the nearest hit. Switch season to **Winter** to drop the canopy and
 read the wood.
 
-**Time of day** has five modes; tap the clock in the HUD to step through them.
+**Time of day** has seven modes; tap the clock in the HUD to step through them.
 The default, **Live**, sets the sky from your own clock: the sun where it is
 now for your time zone, the next sunrise or sunset, and the moon's current
-phase. **Dawn**, **Day**, **Dusk** and **Night** start the sky at that hour and
-run on from there at real speed.
+phase. **Dawn**, **Day**, **Noon**, **Dusk**, **Twilight** and **Night** start
+the sky at that hour and run on from there at real speed. Day is your place's
+own noon sun; Noon stands the sun straight overhead whatever the season.
 At night the stars and the lantern carry the scene. The choice is remembered
 between visits, like the season.
 

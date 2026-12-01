@@ -57,3 +57,39 @@ test("leaf outlines are closed, mirror-symmetric and have real area", () => {
   // The single-needle fir leaf was ~0.2 of a chestnut leaf; a spray should hold its own.
   assert.ok(areas.fir > 0.5 * areas.chestnut, `fir ${areas.fir} vs chestnut ${areas.chestnut}`);
 });
+
+test("species habits mirror kg_utils.viz3d.SPECIES (tests/fixtures/species_table.json)", () => {
+  // The fixture is kg_utils' scripts/species_table.py output; regenerate it when the Python changes.
+  const { SPECIES } = require(`${process.env.FOREST_TEST_BUILD}/species.js`);
+  const py = JSON.parse(require("node:fs").readFileSync("tests/fixtures/species_table.json", "utf8"));
+  const pyName = { clearBole: "clear_bole", pipeExp: "pipe_exponent" };
+  assert.deepEqual(SPECIES.map((s) => s.name).sort(), Object.keys(py).sort(), "species differ from kg_utils");
+  for (const s of SPECIES) {
+    const p = py[s.name];
+    // The web trunk always rises plumb; a Python species without it would grow differently here.
+    assert.equal(p.plumb_trunk, true, `${s.name}: plumb_trunk`);
+    const webFields = Object.keys(s.habit).map((k) => pyName[k] ?? k).sort();
+    assert.deepEqual(webFields, Object.keys(p).filter((k) => k !== "plumb_trunk").sort(), `${s.name}: habit fields`);
+    for (const [k, v] of Object.entries(s.habit)) assert.equal(v, p[pyName[k] ?? k], `${s.name}.${k}: web ${v}, kg_utils ${p[pyName[k] ?? k]}`);
+  }
+});
+
+test("genre map and leaf outlines mirror gutenberg_kg (tests/fixtures/forest_table.json)", () => {
+  // The fixture is gutenberg_kg's scripts/forest_table.py output; regenerate it when the Python changes.
+  const { SPECIES, GENRE_SPECIES, speciesFor } = require(`${process.env.FOREST_TEST_BUILD}/species.js`);
+  const py = JSON.parse(require("node:fs").readFileSync("tests/fixtures/forest_table.json", "utf8"));
+  assert.deepEqual(GENRE_SPECIES, py.genre_species, "genre map differs from gutenberg_kg");
+  assert.equal(SPECIES[speciesFor("no-such-genre")].name, py.default_species, "default species");
+  assert.deepEqual(SPECIES.map((s) => s.name).sort(), Object.keys(py.leaves).sort(), "leaf species differ");
+  for (const s of SPECIES) {
+    const p = py.leaves[s.name];
+    assert.equal(s.leaf.shape, p.shape, `${s.name}: leaf shape`);
+    if (p.shape === "ovate") { assert.equal(s.leaf.width, p.width, `${s.name}: leaf width`); continue; }
+    assert.equal(s.leaf.smooth, p.smooth, `${s.name}: smooth`);
+    assert.equal(s.leaf.half.length, p.half.length, `${s.name}: outline points`);
+    // Math.sin and NumPy's sin may differ in the last bit; anything larger is a real difference.
+    s.leaf.half.forEach(([x, y], i) => {
+      assert.ok(Math.abs(x - p.half[i][0]) < 1e-12 && Math.abs(y - p.half[i][1]) < 1e-12, `${s.name}: point ${i} web [${x}, ${y}], gutenberg_kg [${p.half[i]}]`);
+    });
+  }
+});

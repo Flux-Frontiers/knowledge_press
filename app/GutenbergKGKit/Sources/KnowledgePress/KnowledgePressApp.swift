@@ -48,6 +48,7 @@ struct KnowledgePressApp: App {
             SplashOverlay {
                 MacRootView()
                     .environment(model)
+                    .kpBaseFont()
             }
             .frame(minWidth: 900, minHeight: 600)
             .task {

@@ -94,7 +94,7 @@ silent mode, Moots, settings, About and Exit.
   **Browse** (groves, every book and the press) and the three-dot menu. On a
   phone the bar keeps home and Browse, and the rest move to the menu.
 - **Time of day:** in the three-dot menu. Each tap steps through live, dawn,
-  day, dusk and night. See [Sky, seasons and weather](sky.md).
+  day, noon, dusk, twilight and night. See [Sky, seasons and weather](sky.md).
 - **Season:** in the three-dot menu. Each tap steps through spring, summer,
   autumn and winter. Each visit starts in the season of the date.
 - **The minimap:** under the buttons, the roads, the groves as colored dots,

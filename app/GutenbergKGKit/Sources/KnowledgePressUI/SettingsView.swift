@@ -33,6 +33,9 @@ public struct SettingsView: View {
     #if !os(macOS)
         @State private var showingAbout = false
     #endif
+    #if os(macOS)
+        @AppStorage(TextScale.key) private var textScale = 1.0
+    #endif
 
     public var body: some View {
         @Bindable var model = model
@@ -40,17 +43,17 @@ public struct SettingsView: View {
             Section {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("📚 The Knowledge Press")
-                        .font(.title2.bold())
+                        .kpFont(.title2, weight: .bold)
                     Text("The Forest")
-                        .font(.title3.italic())
+                        .kpFont(.title3, italic: true)
                         .foregroundStyle(.tint)
                 }
                 Text(model.statsCaption)
-                    .font(.caption)
+                    .kpFont(.caption)
                     .foregroundStyle(.secondary)
                 if let error = model.connectionError {
                     Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.caption)
+                        .kpFont(.caption)
                         .foregroundStyle(.orange)
                     Button("Retry") {
                         Task { await model.refreshSidebar() }
@@ -95,6 +98,10 @@ public struct SettingsView: View {
             illustrationSection
 
             readingSection
+
+            #if os(macOS)
+                textSizeSection
+            #endif
 
             corpusSection
 
@@ -189,7 +196,7 @@ public struct SettingsView: View {
             }
             Toggle("Permissive guardrails (on-device)", isOn: $model.synthesisTuning.permissiveGuardrails)
             Text("Changes apply to the next answer.")
-                .font(.caption2)
+                .kpFont(.caption2)
                 .foregroundStyle(.secondary)
             Button("↩️ Reset synthesis to defaults") { model.resetSynthesisTuning() }
                 .disabled(model.synthesisTuning == .default)
@@ -211,7 +218,7 @@ public struct SettingsView: View {
         ) {
             TextField(AppModel.workerURLPlaceholder, text: $model.workerURLString)
                 .textFieldStyle(.roundedBorder)
-                .font(.caption)
+                .kpFont(.caption)
                 #if !os(macOS)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -230,11 +237,11 @@ public struct SettingsView: View {
                     ProgressView().controlSize(.small)
                 case .reachable(let summary):
                     Label(summary, systemImage: "checkmark.circle.fill")
-                        .font(.caption2)
+                        .kpFont(.caption2)
                         .foregroundStyle(.green)
                 case .unreachable(let why):
                     Label(why, systemImage: "xmark.circle.fill")
-                        .font(.caption2)
+                        .kpFont(.caption2)
                         .foregroundStyle(.orange)
                         .lineLimit(2)
                 }
@@ -245,12 +252,12 @@ public struct SettingsView: View {
                     ? "With no corpus installed, passages come from the worker."
                     : "Passages come from this device. The worker is only used by the Worker answer engine."
             )
-            .font(.caption2)
+            .kpFont(.caption2)
             .foregroundStyle(.secondary)
 
             #if !os(macOS)
                 Text("`localhost` is this phone, not your Mac — use its name or IP.")
-                    .font(.caption2)
+                    .kpFont(.caption2)
                     .foregroundStyle(.secondary)
             #endif
         }
@@ -285,11 +292,27 @@ public struct SettingsView: View {
                     + "server for oMLX or Ollama. Only backends the worker can use right now "
                     + "are listed."
             )
-            .font(.caption2)
+            .kpFont(.caption2)
             .foregroundStyle(.secondary)
         }
         .task { await model.refreshImageBackends() }
     }
+
+    #if os(macOS)
+        /// The Mac app's text size (TextScale.swift); iPhone and iPad follow the system's.
+        private var textSizeSection: some View {
+            CollapsibleSection("🔤 Text size", key: "textSize") {
+                Picker("Text size", selection: $textScale) {
+                    ForEach(TextScale.choices, id: \.value) { choice in
+                        Text(choice.label).tag(choice.value)
+                    }
+                }
+                Text("Sizes the text in chat, Browse and Settings. The forest reader keeps its own A- and A+ buttons.")
+                    .kpFont(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    #endif
 
     /// The Browse reader's voice and speed.
     private var readingSection: some View {
@@ -308,7 +331,7 @@ public struct SettingsView: View {
                     + "Twain in an American man's. Enhanced and Premium voices sound best; "
                     + "download them in the system's Spoken Content settings."
             )
-            .font(.caption2)
+            .kpFont(.caption2)
             .foregroundStyle(.secondary)
         }
     }
@@ -325,7 +348,7 @@ extension SettingsView {
                     ProgressView().controlSize(.small)
                     Text("Opening the installed corpus…")
                 }
-                .font(.caption)
+                .kpFont(.caption)
             } else if let packs = model.packs {
                 LabeledContent("Passages", value: "on this device")
                 LabeledContent("Vectors", value: packs.manifest.vectorDtype)
@@ -338,11 +361,11 @@ extension SettingsView {
                     Label(
                         "Search and answers both run here. Airplane mode changes nothing.",
                         systemImage: "airplane")
-                        .font(.caption)
+                        .kpFont(.caption)
                         .foregroundStyle(Color.green)
                 } else {
                     Text("Passages are local; the answer engine is not.")
-                        .font(.caption)
+                        .kpFont(.caption)
                         .foregroundStyle(.secondary)
                 }
             } else {
@@ -351,7 +374,7 @@ extension SettingsView {
                         ?? "No corpus installed — passages come from the worker. Build one with `gutenkg export-swift`.",
                     systemImage: model.packsError == nil ? "info.circle" : "exclamationmark.triangle"
                 )
-                .font(.caption)
+                .kpFont(.caption)
                 .foregroundStyle(model.packsError == nil ? Color.secondary : Color.orange)
             }
         }
@@ -398,7 +421,7 @@ struct CollapsibleSection<Content: View>: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
+                            .kpFont(.caption2, weight: .semibold)
                             .rotationEffect(.degrees(expanded ? 90 : 0))
                         Text(title)
                         Spacer()
@@ -444,7 +467,7 @@ struct LabeledSlider: View {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-            .font(.caption)
+            .kpFont(.caption)
             Slider(value: $value, in: range)
         }
     }

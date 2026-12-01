@@ -1,9 +1,11 @@
+import type { SeasonName } from "./seasons";
+
 /**
  * Genre -> tree species. A species picks the bark texture, the leaf outline,
  * a small shift of the season's foliage colour, and its habit: the envelope
  * the book's chunks are laid out in and how the wood grows toward them.
  */
-export type SpeciesName = "oak" | "chestnut" | "fir" | "plane" | "blackthorn" | "pine" | "birch" | "willow" | "poplar";
+export type SpeciesName = "oak" | "chestnut" | "fir" | "plane" | "blackthorn" | "pine" | "birch" | "willow" | "poplar" | "maple" | "douglas";
 
 /**
  * A leaf outline. `ovate` is the original chestnut-style leaf at a half-width.
@@ -88,6 +90,11 @@ export type Species = {
   foliageShift: [h: number, s: number, l: number];
   /** Conifers keep their needles: the season's evergreen colours and every leaf, all year. */
   evergreen?: boolean;
+  /**
+   * The species' own foliage colours for a season, used instead of the
+   * season's (and without foliageShift): the maple's red autumn.
+   */
+  seasonFoliage?: Partial<Record<SeasonName, string[]>>;
   habit: Habit;
 };
 
@@ -131,6 +138,31 @@ const PINE_HALF: [number, number][] = (() => {
     out.push([0.04, y + 0.03], [reach, y + 0.3], [0.04, y - 0.05]);
   }
   out.push([0.035, -1]);
+  return out;
+})();
+
+// Sugar maple: five lobes, the classic maple leaf. A squarish central lobe and
+// two broad side lobes reaching out and up, each with a few large pointed
+// teeth, then a small basal pair; rounded U-shaped sinuses between them.
+const MAPLE_HALF: [number, number][] = [
+  [0.08, 0.86], [0.2, 0.9], [0.17, 0.7], [0.16, 0.52], [0.2, 0.43], [0.27, 0.47],
+  [0.36, 0.62], [0.42, 0.78], [0.48, 0.64], [0.78, 0.56], [0.64, 0.4], [0.72, 0.26],
+  [0.52, 0.2], [0.42, 0.1], [0.45, 0], [0.6, -0.1], [0.4, -0.18], [0.14, -0.22],
+  [0.05, -0.2], [0.03, -0.5],
+];
+
+// A Douglas fir spray: soft, blunt needles set all round the twig, so in
+// outline they stand out nearly square to it and stay short and even, unlike
+// the silver fir's longer, forward-swept, flat-ranked ones.
+const DOUGLAS_HALF: [number, number][] = (() => {
+  const out: [number, number][] = [];
+  const n = 7;
+  for (let k = 0; k < n; k++) {
+    const y = 0.82 - (1.6 * k) / (n - 1);
+    const reach = 0.17 + 0.07 * Math.sin((Math.PI * (k + 1)) / (n + 1));
+    out.push([0.05, y + 0.05], [reach, y + 0.1], [0.05, y - 0.05]);
+  }
+  out.push([0.04, -1]);
   return out;
 })();
 
@@ -197,6 +229,29 @@ export const SPECIES: Species[] = [
     barkAspect: 1, leaf: { shape: "ovate", width: 0.62 }, foliageShift: [-0.01, 0.05, 0.02],
     habit: { envelope: "spindle", whorl: 1, droop: 0, leader: 0.85, width: 0.42, clearBole: 0.08, spread: 0.7, lift: 1.2, tropism: 0.7, influence: 8, step: 0.9, jitter: 0.08, pipeExp: 2.4 },
   },
+  // New species go at the end: the existing ones keep their indices.
+  {
+    // Sugar maple: a straight trunk under a dense, upright oval crown; scarlet,
+    // orange and gold in autumn. tropism stays low (above ~0.2 the wood grows over
+    // its chunks and more blades hang tip-down; every face still turns to the sky,
+    // emitLeaves). width keeps the grove the size the
+    // chestnut's was (50.0 m against 49.6 m): the ring layout follows grove sizes, and
+    // 1.1, 1.15 and 1.22 all moved exhibits (some by 200 m); 1.2 and 1.25 move none.
+    name: "maple", common: "Sugar maple", latin: "Acer saccharum",
+    barkAspect: 1, leaf: { shape: "outline", half: MAPLE_HALF, smooth: false }, foliageShift: [0, 0.03, 0],
+    seasonFoliage: { autumn: ["#D62D20", "#F26B1D", "#F5A623", "#E8C547", "#B8321F"] },
+    habit: { envelope: "ovoid", whorl: 1, droop: 0.03, leader: 0.35, width: 1.25, clearBole: 0.25, spread: 1, lift: 1.2, tropism: 0.14, influence: 12, step: 1, jitter: 0.12, pipeExp: 2.2 },
+  },
+  {
+    // Douglas fir: a tall clean trunk (old trees shed their lower limbs) under a
+    // narrow, open cone on one leader; side branches dip and turn up at the tips.
+    // Named for David Douglas, the Scottish naturalist who sent it to Europe.
+    // width keeps the natural-history grove at its silver-fir size (22.61 m), so no
+    // exhibit moves: 0.85 shrank it to 20.7 m and moved eight exhibits.
+    name: "douglas", common: "Douglas fir", latin: "Pseudotsuga menziesii",
+    barkAspect: 1, leaf: { shape: "outline", half: DOUGLAS_HALF, smooth: false }, foliageShift: [0.03, -0.06, -0.08], evergreen: true,
+    habit: { envelope: "cone", whorl: 1, droop: 0.15, leader: 0.95, width: 1, clearBole: 0.3, spread: 0.7, lift: 0.1, tropism: 0.2, influence: 12, step: 0.85, jitter: 0.09, pipeExp: 2.5 },
+  },
 ];
 
 // Leaf instances are scaled 1.12 wide by 1.78 tall (emitLeaves); true-proportion
@@ -261,13 +316,14 @@ function withStalk(pts: [number, number][]): [number, number][] {
   ];
 }
 
-const GENRE_SPECIES: Record<string, SpeciesName> = {
+/** Mirrors gutenberg_kg's treegeom.GENRE_SPECIES; tests/species.test.mjs checks the two. */
+export const GENRE_SPECIES: Record<string, SpeciesName> = {
   philosophy: "oak",
   "english-literature": "chestnut",
-  "american-literature": "chestnut",
+  "american-literature": "maple",
   biography: "chestnut",
   "science-fiction": "fir",
-  "natural-history": "fir",
+  "natural-history": "douglas",
   "french-literature": "plane",
   "world-literature": "plane",
   spanish: "plane",
@@ -281,6 +337,7 @@ const GENRE_SPECIES: Record<string, SpeciesName> = {
   diaries: "birch",
   shakespeare: "willow",
   drama: "willow",
+  poetry: "willow",
   travel: "poplar",
   "audel-electric": "poplar",
 };

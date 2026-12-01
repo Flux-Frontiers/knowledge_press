@@ -1,6 +1,6 @@
 {
   "format": "1.0",
-  "last_update": "2026-11-26T02:31:57.143746+00:00",
+  "last_update": "2026-12-01T06:01:01.486125+00:00",
   "snapshots": [
     {
       "key": "2026-09-26T05:26:58.392840+00:00",
@@ -915,6 +915,51 @@
         "vs_baseline": {
           "nodes": 524,
           "edges": 1734
+        }
+      }
+    },
+    {
+      "key": "1.61.0",
+      "branch": "chore/release-1.61.0",
+      "timestamp": "2026-12-01T06:01:01.482214+00:00",
+      "version": "1.61.0",
+      "subject": "repo:knowledge_press",
+      "tool": "tscode-kg",
+      "tool_version": "0.8.2",
+      "file": "1.61.0.json",
+      "metrics": {
+        "db_path": ".tscodekg/graph.sqlite",
+        "meaningful_nodes": 843,
+        "module_count": 115,
+        "class_count": 2,
+        "function_count": 587,
+        "method_count": 0,
+        "docstring_coverage": 0.675,
+        "snapshot_count": 20,
+        "vector_backend": "sqlite-vec",
+        "total_nodes": 843,
+        "node_counts": {
+          "class": 2,
+          "function": 587,
+          "interface": 1,
+          "module": 115,
+          "type_alias": 138
+        },
+        "total_edges": 2558,
+        "edge_counts": {
+          "CALLS": 1387,
+          "CONTAINS": 728,
+          "IMPORTS": 441,
+          "INHERITS": 2
+        },
+        "critical_issues": 2,
+        "complexity_median": 7.0
+      },
+      "deltas": {
+        "vs_previous": null,
+        "vs_baseline": {
+          "nodes": 528,
+          "edges": 1747
         }
       }
     }

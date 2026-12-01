@@ -78,7 +78,7 @@ struct AssistantTurnView: View {
                     .padding(.top, 6)
                 } label: {
                     Text("📄 Source passages (\(hits.count))")
-                        .font(.callout.weight(.medium))
+                        .kpFont(.callout, weight: .medium)
                 }
             }
         }
@@ -108,21 +108,21 @@ struct AssistantTurnView: View {
             // finished one.
             if let failure = turn.synthesisFailure {
                 Label(failure.displayMessage, systemImage: "info.circle")
-                    .font(.caption)
+                    .kpFont(.caption)
                     .foregroundStyle(.orange)
             }
             if let metrics = turn.metrics {
                 HStack(spacing: 6) {
                     if turn.engine == .onDevice {
                         Text("on-device")
-                            .font(.caption2.monospaced())
+                            .kpFont(.caption2, design: .monospaced)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
                             .background(.tint.opacity(0.15), in: Capsule())
                     }
                     Text("🤖 \(metrics.model)")
                 }
-                .font(.caption)
+                .kpFont(.caption)
                 .foregroundStyle(.secondary)
             }
         } else if let failure = turn.synthesisFailure {
@@ -131,7 +131,7 @@ struct AssistantTurnView: View {
                     .foregroundStyle(failure == .noPassages ? Color.secondary : Color.orange)
                 if failure.isRecoverableRemotely {
                     Text("Switch the answer engine to the worker in Settings to retry this one.")
-                        .font(.caption)
+                        .kpFont(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -163,7 +163,7 @@ struct AssistantTurnView: View {
             }
         }
         return Text(parts.joined(separator: " · "))
-            .font(.caption)
+            .kpFont(.caption)
             .foregroundStyle(.secondary)
     }
 
@@ -180,7 +180,7 @@ struct AssistantTurnView: View {
                 ProgressView().controlSize(.small)
                 Text("Generating an illustration…").foregroundStyle(.secondary)
             }
-            .font(.caption)
+            .kpFont(.caption)
         } else if let rendered = illustration {
             VStack(alignment: .leading, spacing: 4) {
                 rendered
@@ -191,7 +191,7 @@ struct AssistantTurnView: View {
                 HStack(spacing: 8) {
                     if let model = turn.generatedImage?.imageModel {
                         Text("🎨 \(model)")
-                            .font(.caption2)
+                            .kpFont(.caption2)
                             .foregroundStyle(.secondary)
                     }
                     #if os(macOS)
@@ -201,7 +201,7 @@ struct AssistantTurnView: View {
                                 ExportedPNG(data: $0, filename: pngFilename)
                             }
                         }
-                        .font(.caption)
+                        .kpFont(.caption)
                         .fileExporter(
                             isPresented: Binding(
                                 get: { imageExport != nil }, set: { if !$0 { imageExport = nil } }),
@@ -215,7 +215,7 @@ struct AssistantTurnView: View {
                         ) {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }
-                        .font(.caption)
+                        .kpFont(.caption)
                     #else
                         // The share sheet carries Save Image (Photos) and Save
                         // to Files.
@@ -225,24 +225,24 @@ struct AssistantTurnView: View {
                         ) {
                             Label("Save Image", systemImage: "square.and.arrow.up")
                         }
-                        .font(.caption)
+                        .kpFont(.caption)
                     #endif
                     // Replaces this turn's picture, file on disk included.
                     if model.renderAvailability == .available {
                         Button("Re-render", systemImage: "arrow.clockwise") {
                             model.renderImage(for: turn.id)
                         }
-                        .font(.caption)
+                        .kpFont(.caption)
                     }
                 }
                 if let ms = turn.imageRenderMs {
                     Text("🎨 render \(ms.formatted()) ms")
-                        .font(.caption)
+                        .kpFont(.caption)
                         .foregroundStyle(.secondary)
                 }
                 if let error = turn.imageError {
                     Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.caption2)
+                        .kpFont(.caption2)
                         .foregroundStyle(.orange)
                 }
             }
@@ -251,12 +251,12 @@ struct AssistantTurnView: View {
                 Button("🎨 Render", systemImage: "photo") {
                     model.renderImage(for: turn.id)
                 }
-                .font(.caption)
+                .kpFont(.caption)
                 .disabled(model.renderAvailability != .available)
                 renderStatus
                 if let error = turn.imageError {
                     Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.caption2)
+                        .kpFont(.caption2)
                         .foregroundStyle(.orange)
                 }
             }
@@ -271,10 +271,10 @@ struct AssistantTurnView: View {
             ProgressView().controlSize(.small)
         case .unavailable(let why):
             Label(why, systemImage: "exclamationmark.triangle")
-                .font(.caption2)
+                .kpFont(.caption2)
                 .foregroundStyle(.secondary)
             Button("Retry") { Task { await model.refreshImageBackends() } }
-                .font(.caption2)
+                .kpFont(.caption2)
         case .available, .unconfigured:
             EmptyView()
         }
@@ -386,7 +386,7 @@ struct HitCardView: View {
                 }
                 if let timestamp = hit.timestamp {
                     Text(timestamp.prefix(10))
-                        .font(.caption2.monospaced())
+                        .kpFont(.caption2, design: .monospaced)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -394,7 +394,7 @@ struct HitCardView: View {
             }
             HStack(alignment: .firstTextBaseline) {
                 Text(headline)
-                    .font(.callout.weight(.semibold))
+                    .kpFont(.callout, weight: .semibold)
                 Spacer(minLength: 8)
                 if let genre = treeGenre, let book = hit.book ?? hit.title {
                     ForestTreeButton(genre: genre, book: book)
@@ -402,7 +402,7 @@ struct HitCardView: View {
             }
             if let preview {
                 Text(expanded ? preview.full : preview.short)
-                    .font(.callout)
+                    .kpFont(.callout)
                     .textSelection(.enabled)
                     .foregroundStyle(.primary.opacity(0.9))
                 if preview.truncated {
@@ -411,7 +411,7 @@ struct HitCardView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
-                    .font(.caption)
+                    .kpFont(.caption)
                 }
             }
         }
@@ -455,7 +455,7 @@ struct HitCardView: View {
 
     private func badge(_ text: String, color: Color) -> some View {
         Text(text)
-            .font(.caption2.weight(.medium))
+            .kpFont(.caption2, weight: .medium)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(color.opacity(0.15), in: Capsule())
@@ -469,7 +469,7 @@ struct HitCardView: View {
                 .frame(width: 60)
                 .tint(hit.score >= 0.7 ? .green : hit.score >= 0.5 ? .orange : .red)
             Text(String(format: "%.3f", hit.score))
-                .font(.caption2.monospaced())
+                .kpFont(.caption2, design: .monospaced)
                 .foregroundStyle(.secondary)
         }
     }
