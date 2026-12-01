@@ -456,12 +456,18 @@ ios-unstage-forest:
 # the only symptom is a reviewer's rejection a week later. Stages the forest
 # too, built from this checkout, so the Forest tab never ships its
 # placeholder. Needs Node 22 and web/node_modules (make web-install).
+#
+# Ends by checking the archive holds none of the debug-only private WebKit
+# calls (scripts/check_private_api.py); the upload targets check again, since
+# `make -o ios-archive ios-upload` sends an archive made earlier. mac-archive
+# and mac-upload do the same.
 ios-archive: ios-stage-corpus ios-stage-forest ios-generate
 	@$(ios_resolve_team); \
 	cd app/ios && xcodebuild CURRENT_PROJECT_VERSION=$(APP_BUILD) -project KnowledgePress.xcodeproj -scheme KnowledgePress \
 	  -destination 'generic/platform=iOS' -archivePath build/KnowledgePress.xcarchive \
 	  -allowProvisioningUpdates \
-	  DEVELOPMENT_TEAM="$$TEAM" archive
+	  DEVELOPMENT_TEAM="$$TEAM" archive \
+	  && python3 ../../scripts/check_private_api.py build/KnowledgePress.xcarchive
 
 # Export the archive as a signed .ipa and upload it to App Store Connect.
 #
@@ -469,7 +475,8 @@ ios-archive: ios-stage-corpus ios-stage-forest ios-generate
 # `xcodebuild -exportArchive` prompts otherwise. See app/RUNBOOK.md section 8.
 ios-upload: ios-archive
 	@$(ios_resolve_team); \
-	cd app/ios && xcodebuild -exportArchive \
+	cd app/ios && python3 ../../scripts/check_private_api.py build/KnowledgePress.xcarchive \
+	  && xcodebuild -exportArchive \
 	  -archivePath build/KnowledgePress.xcarchive \
 	  -exportOptionsPlist ExportOptions.plist \
 	  -exportPath build/export \
@@ -628,7 +635,8 @@ mac-archive: mac-stage-corpus mac-stage-forest mac-generate
 	  -scheme KnowledgePress -destination 'generic/platform=macOS' \
 	  -archivePath build/KnowledgePress.xcarchive \
 	  -allowProvisioningUpdates \
-	  CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$$TEAM" archive
+	  CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$$TEAM" archive \
+	  && python3 ../../scripts/check_private_api.py build/KnowledgePress.xcarchive
 
 # Export the archive as a signed installer .pkg and upload it; the Mac twin of
 # ios-upload, with the same ExportOptions.plist and the same App Store Connect
@@ -636,7 +644,8 @@ mac-archive: mac-stage-corpus mac-stage-forest mac-generate
 # the record has macOS added as a platform. See app/RUNBOOK.md section 8.
 mac-upload: mac-archive
 	@$(ios_resolve_team); \
-	cd app/macos && xcodebuild -exportArchive \
+	cd app/macos && python3 ../../scripts/check_private_api.py build/KnowledgePress.xcarchive \
+	  && xcodebuild -exportArchive \
 	  -archivePath build/KnowledgePress.xcarchive \
 	  -exportOptionsPlist ../ios/ExportOptions.plist \
 	  -exportPath build/export \

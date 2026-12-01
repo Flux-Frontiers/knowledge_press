@@ -820,6 +820,11 @@ API (`ForestHost.liftFrameRateCap`), so it is compiled into debug builds
 only. An App Store build contains none of it and stays at 60. It is off on
 iPhone and iPad.
 
+That is checked, not assumed. `make ios-archive` and `make mac-archive` end by
+running `scripts/check_private_api.py` on the archive, and `make ios-upload`
+and `make mac-upload` run it again before anything is sent. An archive that
+holds any of the private names fails there and is not uploaded.
+
 ### The corpus ships inside the app
 
 `make mac-dev` and `make mac-archive` run `make mac-stage-corpus` first,
