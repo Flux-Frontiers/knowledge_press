@@ -292,7 +292,8 @@ export function HUD({ forest }: { forest: Forest }) {
           {clean || overhead ? null : <div className="pointer-events-auto w-28 sm:w-40">
             <Minimap forest={forest} x={x} z={z} yaw={yaw} pins={query.trim() ? results : []} picked={searchPick} />
             {selected ? (
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+              // On the minimap's own dark plate: bare, the blue-grey text vanished against the day sky.
+              <p className="mt-1 flex items-center gap-1.5 rounded-md border border-border bg-bg/80 px-1.5 py-0.5 text-xs text-fg">
                 <span
                   className="inline-block size-2 rounded-full"
                   style={{ background: selected.color }}
@@ -305,7 +306,7 @@ export function HUD({ forest }: { forest: Forest }) {
                 />
               </p>
             ) : (
-              <p className="mt-1 text-xs text-faint">Tap a grove for its books</p>
+              <p className="mt-1 rounded-md border border-border bg-bg/80 px-1.5 py-0.5 text-xs text-muted">Tap a grove for its books</p>
             )}
           </div>}
         </div>
