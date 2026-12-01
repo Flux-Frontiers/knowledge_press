@@ -355,7 +355,7 @@ struct ForestTreeButton: View {
                 model.showForest(tree: slug)
             } label: {
                 Label("Tree", systemImage: "tree")
-                    .font(.caption)
+                    .kpFont(.caption)
             }
             .buttonStyle(.borderless)
             .help("Open this book's tree in the forest")

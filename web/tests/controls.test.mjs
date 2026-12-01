@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { sim, resetSim, teleportSim, stepVehicle, forwardOf } = require(`${process.env.FOREST_TEST_BUILD}/sim.js`);
 const input = require(`${process.env.FOREST_TEST_BUILD}/input.js`);
-const { readPreferences } = require(`${process.env.FOREST_TEST_BUILD}/preferences.js`);
+const { readPreferences, systemReadingSize } = require(`${process.env.FOREST_TEST_BUILD}/preferences.js`);
 const empty = { spawn: { x: 0, z: 0, yaw: 0 }, worldRadius: 1000, trees: [], obstacles: [], grid: new Map(), cell: 16 };
 function drive(seconds, throttle, steer = 0, options = {}, hz = 60) {
   for (let i = 0; i < seconds * hz; i++) stepVehicle(empty, throttle, steer, false, 1 / hz, options);
@@ -202,4 +202,12 @@ test("blur and visibility clear controls; binding can be cleaned up and mounted 
   } finally {
     Object.assign(globalThis, previous);
   }
+});
+
+test("the reader starts at the system's text size on touch, medium elsewhere", () => {
+  // iOS Dynamic Type body sizes: 14-15 small, 16-17 (the default) medium, 19-21 large, 23 and up larger.
+  assert.deepEqual([14, 15, 16, 17, 19, 21, 23, 28, 53].map((px) => systemReadingSize(px)),
+    ["small", "small", "medium", "medium", "large", "large", "larger", "larger", "larger"]);
+  assert.equal(readPreferences().readingSize, "medium", "no document (and no touch): medium");
+  assert.equal(readPreferences({ readingSize: "small" }).readingSize, "small", "a chosen size is kept");
 });

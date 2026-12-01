@@ -68,11 +68,11 @@ struct ConversationListView: View {
 
         if model.conversations.isEmpty {
             Text("Conversations you have will be listed here.")
-                .font(.caption)
+                .kpFont(.caption)
                 .foregroundStyle(.secondary)
         } else if sections.isEmpty {
             Text("No conversation matches \"\(search)\".")
-                .font(.caption)
+                .kpFont(.caption)
                 .foregroundStyle(.secondary)
         }
 
@@ -145,13 +145,13 @@ struct ConversationListView: View {
             HStack(spacing: 6) {
                 if summary.lastCorpus != "all" {
                     Text(summary.lastCorpus)
-                        .font(.caption2.monospaced())
+                        .kpFont(.caption2, design: .monospaced)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(.tint.opacity(0.15), in: Capsule())
                 }
                 Text("\(summary.turnCount) \(summary.turnCount == 1 ? "question" : "questions")")
-                    .font(.caption2)
+                    .kpFont(.caption2)
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

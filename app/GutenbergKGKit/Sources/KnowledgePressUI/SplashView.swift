@@ -112,19 +112,19 @@ private struct SplashView: View {
                     }
                     VStack(spacing: 4) {
                         Text("The Knowledge Press")
-                            .font(.title2.bold())
+                            .kpFont(.title2, weight: .bold)
                         Text("The Forest")
-                            .font(.title3.italic())
+                            .kpFont(.title3, italic: true)
                             .foregroundStyle(.tint)
                     }
                 }
                 .opacity(logoOpacity)
                 VStack(spacing: 8) {
                     Text(opening.line)
-                        .font(.system(.title3, design: .serif).italic())
+                        .kpFont(.title3, design: .serif, italic: true)
                         .multilineTextAlignment(.center)
                     Text("\(opening.author), \(Text(opening.title).italic())")
-                        .font(.footnote)
+                        .kpFont(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: 440)

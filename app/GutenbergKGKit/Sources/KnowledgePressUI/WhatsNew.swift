@@ -144,14 +144,14 @@ struct WhatsNewView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if let released = notes.released {
                         Text("Released \(released)")
-                            .font(.callout)
+                            .kpFont(.callout)
                             .foregroundStyle(.secondary)
                     }
                     ForEach(Array(notes.blocks.enumerated()), id: \.offset) { _, block in
                         switch block {
                         case .heading(let text):
                             Text(text)
-                                .font(.headline)
+                                .kpFont(.headline)
                                 .padding(.top, 12)
                         case .paragraph(let text):
                             inline(text)
