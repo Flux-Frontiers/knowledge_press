@@ -19,21 +19,16 @@ name: App
 # usefully own, and it is also what separates a code failure from a signing
 # failure when something does break.
 
+# Runs on every PR and push to main, so its build can be a required check.
+# The changes job decides whether anything the build covers changed; when
+# nothing did, the build is skipped, and a skipped required check counts as
+# passed. That keeps the old path filter's saving without leaving a required
+# check unreported.
 on:
   push:
     branches: [main]
-    paths:
-      - "app/**"
-      - "!app/**.md"
-      - "Makefile"
-      - ".github/workflows/app.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "app/**"
-      - "!app/**.md"
-      - "Makefile"
-      - ".github/workflows/app.yml"
   workflow_dispatch:
 
 concurrency:
@@ -41,8 +36,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: App changes
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.diff.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      # The paths the old filter watched: app/ except its Markdown, the Makefile and this workflow. A manual run, or a push whose base commit is unknown,
+      # always builds.
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base="$PR_BASE"; head="$PR_HEAD"
+          else base="$PUSH_BASE"; head="$PUSH_HEAD"; fi
+          if [ "$EVENT" = workflow_dispatch ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "build=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(git diff --name-only "$base...$head" \
+            | grep -E '^(app/|Makefile$|\.github/workflows/app\.yml$)' \
+            | grep -vE '^app/.*\.md$' || true)
+          echo "$changed"
+          if [ -n "$changed" ]; then echo "build=true"; else echo "build=false"; fi >> "$GITHUB_OUTPUT"
+
   app:
     name: App Build
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: macos-latest
 
     steps:
