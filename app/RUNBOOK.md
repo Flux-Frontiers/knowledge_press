@@ -805,6 +805,26 @@ also answers `--ask` from a terminal; see
 `app/macos/project.yml` is the source of truth; `KnowledgePress.xcodeproj`,
 `Info.plist` and `build/` are all generated and gitignored.
 
+### The forest above 60 fps (debug builds only)
+
+WebKit holds a page's rendering near 60 fps, so the forest draws at 60 even on
+a 120 Hz display. A Mac debug build can turn that off for one run:
+
+```sh
+open app/macos/build/Build/Products/Debug/KnowledgePress.app --args -ForestFullFrameRate YES
+```
+
+Without the argument the build runs at 60 as before. WebKit has no public
+setting for this (bugs.webkit.org 294338); the switch goes through private
+API (`ForestHost.liftFrameRateCap`), so it is compiled into debug builds
+only. An App Store build contains none of it and stays at 60. It is off on
+iPhone and iPad.
+
+That is checked, not assumed. `make ios-archive` and `make mac-archive` end by
+running `scripts/check_private_api.py` on the archive, and `make ios-upload`
+and `make mac-upload` run it again before anything is sent. An archive that
+holds any of the private names fails there and is not uploaded.
+
 ### The corpus ships inside the app
 
 `make mac-dev` and `make mac-archive` run `make mac-stage-corpus` first,

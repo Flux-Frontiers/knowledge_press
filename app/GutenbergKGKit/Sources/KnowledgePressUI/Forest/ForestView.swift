@@ -198,6 +198,9 @@ final class ForestHost: NSObject {
         #if os(iOS)
             configuration.allowsInlineMediaPlayback = true
         #endif
+        #if DEBUG && os(macOS)
+            Self.liftFrameRateCap(configuration.preferences)
+        #endif
 
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
@@ -225,6 +228,49 @@ final class ForestHost: NSObject {
         #endif
         return view
     }
+
+    #if DEBUG && os(macOS)
+        /// The defaults key that lets a Mac debug build's forest draw at the
+        /// display's own rate: `open KnowledgePress.app --args -ForestFullFrameRate YES`.
+        static let fullFrameRateKey = "ForestFullFrameRate"
+
+        /// WebKit's flag that holds a page's rendering updates near 60 fps,
+        /// or nil when this OS's WebKit has none.
+        static func frameRateCapFeature() -> NSObject? {
+            let list = NSSelectorFromString("_features")
+            guard WKPreferences.responds(to: list),
+                let features = WKPreferences.perform(list)?.takeUnretainedValue() as? [NSObject]
+            else { return nil }
+            let key = NSSelectorFromString("key")
+            return features.first {
+                $0.responds(to: key)
+                    && $0.value(forKey: "key") as? String == "PreferPageRenderingUpdatesNear60FPSEnabled"
+            }
+        }
+
+        /// Turns WebKit's 60 fps cap off for a web view made with these
+        /// preferences, when the switch is on. A ProMotion Mac then draws the
+        /// forest at up to 120 fps.
+        ///
+        /// WebKit has no public setting for this (bugs.webkit.org 294338), so
+        /// it goes through private API. That is why it is compiled into debug
+        /// builds only: none of it reaches an App Store build.
+        ///
+        /// :param preferences: The configuration's preferences, before the web view is made.
+        /// :param enabled: Whether the switch is on; by default, the `ForestFullFrameRate` default.
+        static func liftFrameRateCap(
+            _ preferences: WKPreferences,
+            when enabled: Bool = UserDefaults.standard.bool(forKey: fullFrameRateKey)
+        ) {
+            let setEnabled = NSSelectorFromString("_setEnabled:forFeature:")
+            guard enabled, preferences.responds(to: setEnabled), let cap = frameRateCapFeature()
+            else { return }
+            typealias Setter = @convention(c) (AnyObject, Selector, Bool, AnyObject) -> Void
+            unsafeBitCast(preferences.method(for: setEnabled), to: Setter.self)(
+                preferences, setEnabled, false, cap)
+            log("60 fps cap lifted (\(fullFrameRateKey))")
+        }
+    #endif
 }
 
 /// The model's corpus browser at the moment of each call.

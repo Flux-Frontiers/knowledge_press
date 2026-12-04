@@ -135,6 +135,11 @@ make mac-archive GUTENBERG_KG_DIR=/Users/egs/repos/gutenberg_kg
   -c 'Print ApplicationProperties:CFBundleVersion' app/ios/build/KnowledgePress.xcarchive/Info.plist
 ```
 
+Both archive targets end with `scripts/check_private_api.py`, and both upload
+targets start with it: it fails if the archive holds the debug-only private
+WebKit calls (the Mac's above-60-fps switch, RUNBOOK section 7). A failure
+means the archive was built in the wrong configuration; do not upload it.
+
 `make -o ios-archive ios-upload` (and the `mac-` pair) exports and uploads
 an existing archive. When the release worktree is no longer needed, move its
 archives into `~/Library/Developer/Xcode/Archives/<date>/` first (they are
