@@ -12,27 +12,16 @@ name: Web
 # books.tar.gz on the draft `book-text` release, and every build unpacks it into
 # web/public/books, so a pull request proves the download works too.
 
+# Runs on every PR and push to main, so its build can be a required check.
+# The changes job decides whether anything the build covers changed; when
+# nothing did, the build is skipped, and a skipped required check counts as
+# passed. That keeps the old path filter's saving without leaving a required
+# check unreported.
 on:
   push:
     branches: [main]
-    paths:
-      - "web/**"
-      - "!web/**.md"
-      # The reflow fixtures web/tests/chapterBlocks.test.mjs shares with the app.
-      - "app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/chapter_*.json"
-      - "docs/**"
-      - "mkdocs.yml"
-      - ".github/workflows/web.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "web/**"
-      - "!web/**.md"
-      # The reflow fixtures web/tests/chapterBlocks.test.mjs shares with the app.
-      - "app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/chapter_*.json"
-      - "docs/**"
-      - "mkdocs.yml"
-      - ".github/workflows/web.yml"
   workflow_dispatch:
 
 concurrency:
@@ -40,8 +29,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Web changes
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.diff.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      # The paths the old filter watched: web/ except its Markdown, the reflow fixtures shared with the app, docs/, mkdocs.yml and this workflow. A manual run, or a push whose base commit is unknown,
+      # always builds.
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base="$PR_BASE"; head="$PR_HEAD"
+          else base="$PUSH_BASE"; head="$PUSH_HEAD"; fi
+          if [ "$EVENT" = workflow_dispatch ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "build=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(git diff --name-only "$base...$head" \
+            | grep -E '^(web/|app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/chapter_[^/]*\.json$|docs/|mkdocs\.yml$|\.github/workflows/web\.yml$)' \
+            | grep -vE '^web/.*\.md$' || true)
+          echo "$changed"
+          if [ -n "$changed" ]; then echo "build=true"; else echo "build=false"; fi >> "$GITHUB_OUTPUT"
+
   web:
     name: Web Build
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     # Write, because a draft release is invisible to a read-only token.
     permissions:
