@@ -42,30 +42,37 @@ export type SprayHabit = {
    * whose needles are drawn larger than life until they become twig cards.
    */
   blade?: number;
+  /**
+   * Leaf area index of an open-grown crown: one-sided leaf area over the crown's ground
+   * footprint. With `blade` it sets how many leaves a spray needs (export.mjs --leaf-area).
+   * Oak 4.4 (Karlik), plane 2.7 (Peper 2001), birch 3.7, sugar maple 5.5 (4 to 7); horse
+   * chestnut, blackthorn, willow and poplar are assumed.
+   */
+  lai?: number;
 };
 
 /** Each species' spray, after its real shoots. */
 export const SPRAY_HABITS: Record<SpeciesName, SprayHabit> = {
   // Oak: leaves crowded toward the shoot tips, standing well off the twig.
-  oak: { arrangement: "alternate", shootAngle: 0.95, divergence: 0.9, droop: 0.05, flat: 0.55, cover: 1.7, blade: 0.11 },
+  oak: { arrangement: "alternate", shootAngle: 0.95, divergence: 0.9, droop: 0.05, flat: 0.55, cover: 1.7, blade: 0.11, lai: 4.4 },
   // Horse chestnut: stout shoots, opposite pairs.
-  chestnut: { arrangement: "opposite", shootAngle: 0.85, divergence: 0.95, droop: 0.1, flat: 0.5, cover: 1.8, blade: 0.2 },
+  chestnut: { arrangement: "opposite", shootAngle: 0.85, divergence: 0.95, droop: 0.1, flat: 0.5, cover: 1.8, blade: 0.2, lai: 4 },
   // Silver fir: flat sprays, needles ranked either side.
   fir: { arrangement: "ranked", shootAngle: 1.0, divergence: 0.7, droop: 0.12, flat: 0.92, cover: 1.5 },
   // London plane: big leaves on long, open shoots.
-  plane: { arrangement: "alternate", shootAngle: 0.9, divergence: 0.85, droop: 0.12, flat: 0.6, cover: 1.5, blade: 0.15 },
+  plane: { arrangement: "alternate", shootAngle: 0.9, divergence: 0.85, droop: 0.12, flat: 0.6, cover: 1.5, blade: 0.15, lai: 2.7 },
   // Blackthorn: short spur shoots square to the twig, small leaves.
-  blackthorn: { arrangement: "alternate", shootAngle: 1.3, divergence: 0.8, droop: 0, flat: 0.3, cover: 1.3, blade: 0.033 },
+  blackthorn: { arrangement: "alternate", shootAngle: 1.3, divergence: 0.8, droop: 0, flat: 0.3, cover: 1.3, blade: 0.033, lai: 3 },
   // Stone pine: tufts standing all round the shoot.
   pine: { arrangement: "ranked", shootAngle: 0.7, divergence: 0.6, droop: 0, flat: 0.25, cover: 1.4 },
   // Silver birch: fine shoots that hang.
-  birch: { arrangement: "alternate", shootAngle: 0.75, divergence: 0.8, droop: 0.45, flat: 0.5, cover: 1.3, blade: 0.05 },
+  birch: { arrangement: "alternate", shootAngle: 0.75, divergence: 0.8, droop: 0.45, flat: 0.5, cover: 1.3, blade: 0.05, lai: 3.7 },
   // Weeping willow: long whips close to the twig, hanging straight down.
-  willow: { arrangement: "alternate", shootAngle: 0.4, divergence: 0.55, droop: 0.9, flat: 0.4, cover: 1.4, blade: 0.11 },
+  willow: { arrangement: "alternate", shootAngle: 0.4, divergence: 0.55, droop: 0.9, flat: 0.4, cover: 1.4, blade: 0.11, lai: 3 },
   // Lombardy poplar: shoots held up close to the twig.
-  poplar: { arrangement: "alternate", shootAngle: 0.5, divergence: 0.9, droop: -0.1, flat: 0.4, cover: 1.5, blade: 0.075 },
+  poplar: { arrangement: "alternate", shootAngle: 0.5, divergence: 0.9, droop: -0.1, flat: 0.4, cover: 1.5, blade: 0.075, lai: 3 },
   // Sugar maple: opposite pairs, held flat to the light.
-  maple: { arrangement: "opposite", shootAngle: 0.9, divergence: 0.95, droop: 0.08, flat: 0.7, cover: 1.7, blade: 0.11 },
+  maple: { arrangement: "opposite", shootAngle: 0.9, divergence: 0.95, droop: 0.08, flat: 0.7, cover: 1.7, blade: 0.11, lai: 5.5 },
   // Douglas fir: needles all round the twig, shoots sagging a little.
   douglas: { arrangement: "ranked", shootAngle: 0.9, divergence: 0.75, droop: 0.2, flat: 0.45, cover: 1.5 },
 };
@@ -171,6 +178,17 @@ export function realLeafSize(species: SpeciesName, sprayScale: number): number |
   const blade = SPRAY_HABITS[species].blade;
   // The outline spans 2 units from stalk to tip; the blade is the part above STALK_TOP.
   return blade === undefined ? undefined : blade / ((1 - STALK_TOP) * sprayScale);
+}
+
+/**
+ * The mean one-sided area of a prototype's leaves, in square spray units.
+ *
+ * :param proto: The spray prototype.
+ */
+export function meanLeafArea(proto: SprayPrototype): number {
+  let a = 0;
+  for (let i = 0; i < proto.count; i++) a += proto.scale[i * 3]! * proto.scale[i * 3 + 1]!;
+  return (leafArea(proto.species) * a) / Math.max(1, proto.count);
 }
 
 /** A polyline with its running length, sampled by distance along it. */

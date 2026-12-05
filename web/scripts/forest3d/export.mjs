@@ -8,7 +8,7 @@
 //   node scripts/forest3d/export.mjs OUT_DIR [--season summer] [--region X Z R]
 //        [--time noon|sunrise|sunset|night|ISO] [--date YYYY-MM-DD] [--sun-alt DEG]
 //        [--place LAT LON] [--flyin FPS T0 T1] [--sprays N] [--spray-variants V] [--spray-reach R]
-//        [--real-leaves]
+//        [--real-leaves] [--leaf-area]
 //
 // --sprays N writes the twig sprays (twigSpray.ts): V prototypes a species (default 8) of N
 // leaves each, in the passage leaf's frame, and which one each passage leaf wears. The leaf
@@ -19,6 +19,9 @@
 // --real-leaves draws spray leaves at the species' real blade length (twigSpray.ts
 // realLeafSize) for a spray of the species' median scale, instead of the size at which N
 // leaves fill the spray. The conifers keep the filling size.
+//
+// --leaf-area (implies --real-leaves) also sets each species' leaves a spray from its crown
+// leaf area index: species.leaves in the manifest, the first that many of the N leaves.
 //
 // --flyin writes the game's fly-in camera (droneScript.ts) from T0 to T1 seconds, a pose
 // per frame at FPS, for build_blend.py to key.
@@ -58,7 +61,7 @@ const { getForest } = game("forest");
 const { SPECIES, leafOutline } = game("species");
 const { SEASONS } = game("seasons");
 const { leafHash } = game("leafLod");
-const { growSpray, realLeafSize, sprayLeafSize, sprayLift, sprayVariant, SPRAY_CLEARANCE } = game("twigSpray");
+const { growSpray, meanLeafArea, realLeafSize, sprayLeafSize, sprayLift, sprayVariant, SPRAY_CLEARANCE, SPRAY_HABITS } = game("twigSpray");
 const { ribbon, fillets, disc, RING_W, SPOKE_W, SPUR_W } = game("roads");
 const { DAY_OVERRIDE } = game("daylight");
 const { floorLitter, rockGeometry, tuftGeometry } = game("forestFloor");
@@ -83,7 +86,8 @@ const flyArg = opt("--flyin", 3);
 const sprayN = Math.max(0, Math.round(+(opt("--sprays", 1)?.[0] ?? 0)));
 const sprayV = Math.min(255, Math.max(1, Math.round(+(opt("--spray-variants", 1)?.[0] ?? 8))));
 const sprayReach = +(opt("--spray-reach", 1)?.[0] ?? 1);
-const realLeaves = args.includes("--real-leaves");
+const leafArea = args.includes("--leaf-area");
+const realLeaves = leafArea || args.includes("--real-leaves");
 const region = reg ? { x: +reg[0], z: +reg[1], r: +reg[2] } : null;
 const within = (x, z, pad = 0) => !region || Math.hypot(x - region.x, z - region.z) <= region.r + pad;
 
@@ -179,20 +183,60 @@ function dumpFlat(name, m) {
 const chunks = [];
 // --real-leaves: each species' spray leaf size, for a spray at the median scale of its passage
 // leaves in the whole forest (so a region export sizes leaves as the full one does).
-const leafSizes = new Map();
-function leafSizeOf(name) {
-  if (!realLeaves) return undefined;
-  if (!leafSizes.has(name)) {
-    const ys = [];
-    for (const c of forest.chunks) {
-      if (SPECIES[c.species].name !== name) continue;
-      for (let i = c.leafStart; i < c.leafStart + c.leafCount; i++) ys.push(forest.leaves.scale[i * 3 + 1]);
+// --leaf-area: also how many of a spray's N leaves the species draws, so its crowns carry
+// their real leaf area: crown LAI times the crown's footprint (the hull of its passage leaves
+// seen from above), summed over the species' trees. N is then the most any species may draw;
+// a species with no LAI (the conifers) draws LEAF_AREA_BASE leaves at its filling size.
+const LEAF_AREA_BASE = 128;
+const plans = new Map();
+function hullArea(pts) {
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => {
+    const h = [];
+    for (const p of list) {
+      while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+      h.push(p);
     }
-    ys.sort((a, b) => a - b);
-    leafSizes.set(name, realLeafSize(name, ys[ys.length >> 1] * sprayReach));
-  }
-  return leafSizes.get(name);
+    return h.slice(0, -1);
+  };
+  const h = [...half(pts), ...half([...pts].reverse())];
+  let a = 0;
+  for (let i = 0; i < h.length; i++) a += h[i][0] * h[(i + 1) % h.length][1] - h[(i + 1) % h.length][0] * h[i][1];
+  return Math.abs(a) / 2;
 }
+function plan(name) {
+  if (!realLeaves) return { size: undefined, leaves: sprayN };
+  if (plans.has(name)) return plans.get(name);
+  const { pos, scale, treeIndex } = forest.leaves;
+  const ys = [], crowns = new Map();
+  for (const c of forest.chunks) {
+    if (SPECIES[c.species].name !== name) continue;
+    for (let i = c.leafStart; i < c.leafStart + c.leafCount; i++) {
+      ys.push(scale[i * 3 + 1]);
+      if (!crowns.has(treeIndex[i])) crowns.set(treeIndex[i], []);
+      crowns.get(treeIndex[i]).push([pos[i * 3], pos[i * 3 + 2]]);
+    }
+  }
+  const sorted = [...ys].sort((a, b) => a - b);
+  let size = realLeafSize(name, sorted[sorted.length >> 1] * sprayReach), leaves = sprayN;
+  const lai = SPRAY_HABITS[name].lai;
+  if (leafArea && size === undefined) { size = sprayLeafSize(name, LEAF_AREA_BASE); leaves = Math.min(sprayN, LEAF_AREA_BASE); }
+  if (leafArea && lai !== undefined && size !== undefined) {
+    // Leaf area one spray leaf adds, summed over every passage leaf: m2 per leaf drawn in each spray.
+    const per = meanLeafArea(growSpray(name, 0, sprayN, size));
+    const each = ys.reduce((sum, y) => sum + per * (y * sprayReach) ** 2, 0);
+    let footprint = 0;
+    for (const pts of crowns.values()) footprint += hullArea(pts);
+    leaves = Math.min(sprayN, Math.max(4, Math.round((lai * footprint) / each)));
+    console.log(`${name}: crown LAI ${lai} over ${footprint.toFixed(0)} m2 of ${crowns.size} crowns -> ${leaves} leaves a spray`
+      + (leaves === sprayN ? " (capped at --sprays)" : ""));
+  }
+  const p = { size, leaves };
+  plans.set(name, p);
+  return p;
+}
+const leafSizeOf = (name) => plan(name).size;
 
 forest.chunks.forEach((c, ci) => {
   // Whole trees whose trunk stands in the region (Trees.tsx subjectBark cuts the same way).
@@ -266,9 +310,9 @@ if (sprayN) {
       twigs.push(p.twigCount);
       radius = Math.max(radius, p.radius);
     }
-    species[name] = { leafSize: leafSizeOf(name) ?? sprayLeafSize(name, sprayN), radius, twigs };
+    species[name] = { leafSize: leafSizeOf(name) ?? sprayLeafSize(name, sprayN), leaves: plan(name).leaves, radius, twigs };
   }
-  sprays = { perLeaf: sprayN, variants: sprayV, reach: sprayReach, realLeaves, clearance: SPRAY_CLEARANCE, species, leaves: chunks.reduce((n, c) => n + c.leaves, 0) * sprayN };
+  sprays = { perLeaf: sprayN, variants: sprayV, reach: sprayReach, realLeaves, clearance: SPRAY_CLEARANCE, species, leaves: chunks.reduce((n, c) => n + c.leaves * plan(c.species).leaves, 0) };
 }
 
 // --- the corpus redwood at the hub (CorpusRedwood.tsx) ------------------------

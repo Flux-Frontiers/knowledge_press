@@ -65,8 +65,9 @@ final class RayScene {
             let nv = shape.xy.count / 2
             for v in 0..<export.variants {
                 var pos: [Float] = [], index: [UInt32] = []
-                pos.reserveCapacity(N * nv * 3)
-                for r in 0..<N {
+                let n = export.drawn[si]
+                pos.reserveCapacity(n * nv * 3)
+                for r in 0..<n {
                     let p = export.protos[(si * export.variants + v) * N + r]
                     let q = simd_quatf(ix: p.quat.x, iy: p.quat.y, iz: p.quat.z, r: p.quat.w)
                     let base = UInt32(pos.count / 3)

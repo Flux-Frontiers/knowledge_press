@@ -161,6 +161,8 @@ final class ForestRenderer {
     private let tiers: Int
     /// Per (species, tier) bucket: where its list starts in `visible`.
     private let listBase: MTLBuffer
+    /// Leaves each species draws at tier 0, for the cull kernel.
+    private let drawnBuffer: MTLBuffer
     private var listBases: [UInt32] = []
     /// Indirect arguments as each frame starts: index counts filled in, instance counts 0.
     private let argsTemplate: MTLBuffer
@@ -254,6 +256,7 @@ final class ForestRenderer {
         }
         listBases = bases
         listBase = buffer(bases)
+        drawnBuffer = buffer(export.drawn.map { UInt32($0) })
         argsTemplate = buffer(template)
         for _ in 0..<ForestRenderer.ring {
             args.append(device.makeBuffer(length: template.count * 4, options: .storageModeShared)!)
@@ -388,6 +391,9 @@ final class ForestRenderer {
         prevCam = nil
     }
 
+    /// Leaves species `si` draws a spray at tier t: its own count halved t times.
+    private func leavesAt(_ si: Int, _ t: Int) -> Int { max(1, export.drawn[si] >> t) }
+
     /// The k dial's tier: tier t draws perLeaf >> t leaves.
     private var firstTier: Int {
         var t = 0
@@ -433,6 +439,7 @@ final class ForestRenderer {
             ce.setBuffer(args[s], offset: 0, index: 2)
             ce.setBuffer(visible[s], offset: 0, index: 3)
             ce.setBuffer(listBase, offset: 0, index: 4)
+            ce.setBuffer(drawnBuffer, offset: 0, index: 5)
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
                                threadsPerThreadgroup: MTLSize(width: cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
@@ -517,9 +524,9 @@ final class ForestRenderer {
             enc.setVertexBuffer(shape.vb, offset: 0, index: 0)
             for t in firstTier..<tiers {
                 let b = si * tiers + t
-                let kt = export.perLeaf >> t
+                let kt = leavesAt(si, t)
                 var d = SprayDraw(listBase: listBases[b], k: UInt32(kt), protoN: UInt32(export.perLeaf),
-                                  leafGrow: keepCover ? sqrtf(Float(export.perLeaf) / Float(kt)) : 1)
+                                  leafGrow: keepCover ? sqrtf(Float(export.drawn[si]) / Float(kt)) : 1)
                 enc.setVertexBytes(&d, length: MemoryLayout<SprayDraw>.stride, index: 4)
                 enc.drawIndexedPrimitives(type: .triangle, indexType: .uint32, indexBuffer: shape.ib,
                                           indexBufferOffset: 0, indirectBuffer: args[s], indirectBufferOffset: b * 20)
@@ -537,7 +544,7 @@ final class ForestRenderer {
             for t in 0..<tiers {
                 let leaves = Int(a[(si * tiers + t) * 5 + 1])
                 st.leaves += leaves
-                st.sprays += leaves / (export.perLeaf >> t)
+                st.sprays += leaves / leavesAt(si, t)
                 st.triangles += leaves * tris
             }
         }

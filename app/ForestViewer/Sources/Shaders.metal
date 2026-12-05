@@ -258,7 +258,8 @@ fragment FragOut leafFragment(LeafOut in [[stage_in]],
 // --- GPU culling ------------------------------------------------------------
 //
 // One thread per spray: frustum test on its bounding sphere, then a tier by distance.
-// Tier t draws the first protoN >> t leaves; leaves per spray fall with projected area,
+// Tier t draws the first drawn >> t leaves (at least 1), drawn being the species' own count
+// of the protoN in the buffer; leaves per spray fall with projected area,
 // halving each time the distance grows by sqrt 2 past lodDistance. Each (species, tier)
 // bucket is one indirect draw whose instanceCount the kernel grows by k per spray; the
 // spray's place in the bucket's visible list is that count over k.
@@ -279,7 +280,8 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
                        constant CullParams &c [[buffer(1)]],
                        device atomic_uint *args [[buffer(2)]],
                        device uint *visible [[buffer(3)]],
-                       const device uint *listBase [[buffer(4)]]) {
+                       const device uint *listBase [[buffer(4)]],
+                       const device uint *drawn [[buffer(5)]]) {
     if (i >= c.sprayCount) return;
     Spray s = sprays[i];
     float3 p = s.posScale.xyz;
@@ -293,7 +295,7 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
         if (ratio > 1.0) t += uint(floor(log2(ratio)));
     }
     t = min(t, c.tiers - 1);
-    uint k = c.protoN >> t;
+    uint k = max(1u, drawn[s.species] >> t);
     uint bucket = s.species * c.tiers + t;
     // MTLDrawIndexedPrimitivesIndirectArguments: instanceCount is the second of five words.
     uint slot = atomic_fetch_add_explicit(&args[bucket * 5 + 1], k, memory_order_relaxed) / k;

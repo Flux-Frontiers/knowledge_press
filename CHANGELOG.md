@@ -27,7 +27,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   published ranges: oak 11 cm, horse chestnut leaflet 20, plane 15,
   blackthorn 3.3, birch 5, willow 11, poplar 7.5, sugar maple 11. The
   leaf count then sets how full a spray is. The conifers keep their size
-  until they are drawn as twig cards.
+  until they are drawn as twig cards. `--leaf-area` also sets each
+  species' leaves a spray so its crowns carry their real leaf area: crown
+  leaf area index times each tree's footprint. `--sprays N` is then the
+  most any species draws, and the Forest Viewer draws each species' own
+  count, in its views and its shadows.
 - **Forest Viewer: a Metal viewer for the export with twig sprays.**
   `app/ForestViewer` is a standalone Mac developer tool, not part of the
   app. It draws bark, roads and every spray as two-level instances, with
