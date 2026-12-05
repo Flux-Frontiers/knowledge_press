@@ -1,0 +1,98 @@
+# Forest Viewer
+
+A Metal viewer for the web forest's geometry with twig sprays: step 3 of
+the native cinematic forest. It reads a forest3d export from a folder named
+on the command line. It is a developer tool and does not ship in the app.
+
+## Build and run
+
+Run from `web/`, then from `app/ForestViewer`:
+
+```bash
+# 1. Export the forest with sprays (about 5 s, 75 MB).
+node scripts/forest3d/export.mjs /tmp/forest-sprays --sprays 128 --spray-reach 1.5
+
+# 2. Build the viewer.
+cd ../app/ForestViewer
+xcodegen generate
+xcodebuild -project ForestViewer.xcodeproj -scheme ForestViewer -configuration Release \
+    -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+V=build/Build/Products/Release/ForestViewer.app/Contents/MacOS/ForestViewer
+
+# 3. Fly. Without --eye it starts at the game's home spot.
+$V /tmp/forest-sprays --k 128
+```
+
+| Option | Meaning |
+|---|---|
+| `--k N` | Leaves drawn per spray near the camera (default and maximum: the export's N) |
+| `--lod M` | Meters out to which sprays keep `k` leaves (default 30). Past it, leaves halve each time the distance grows by sqrt 2, down to 4. `0` turns tiers off |
+| `--thin` | Keep the leaf size when `k` is small, so thinner sprays show gaps. By default leaves grow by sqrt(N / k) to keep the canopy's cover |
+| `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
+| `--fog D` | Exponential fog density per meter (default 0) |
+| `--snapshot OUT.png [--size W H] [--frames N]` | Render offscreen, with no window, write a PNG, and print the GPU time per frame |
+| `--check REF.json` | Compare the spray composition with a dump of `twigSpray.ts` `flattenSprays` |
+
+In the window:
+
+| Key | Action |
+|---|---|
+| W A S D | Move |
+| E or Space / Q or C | Up / down |
+| Shift | Move 4x faster |
+| Drag / scroll | Look / change speed |
+| `[` `]` | Halve or double `k` |
+| `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
+| T / F / V | Keep cover on or off; cycle fog; sprays on or off |
+| H / P | Back to the start; print the camera as `--eye --target` arguments |
+
+The title bar shows frames per second, GPU time, `k`, and the leaves and
+triangles drawn.
+
+## How it draws
+
+The input contract is the "Twig sprays" section of
+[web/scripts/forest3d/README.md](../../web/scripts/forest3d/README.md).
+
+- **Two levels, never flattened.** One buffer holds every passage leaf:
+  position plus lift, quaternion, uniform scale (leaf scale y times reach),
+  color and prototype. A second holds the prototypes: species x variant x
+  rank. The vertex shader composes them as `flattenSprays` does.
+- **GPU culling.** Each frame a compute pass tests every spray's bounding
+  sphere against the frustum and picks a tier by distance. Tier t draws the
+  first N >> t leaves. Leaves are in rank order, so any prefix is an even
+  spray. Each species and tier is one indirect indexed draw.
+- **Leaves are real outline geometry.** The game's leaf outlines are
+  triangulated, not alpha-tested cards, so the GPU's hidden-surface removal
+  works.
+- **Lighting is a placeholder.** Sun, sky and ground ambient, a little
+  translucency, ACES tone mapping. Shadows, ambient occlusion and bounce
+  light are step 4.
+
+Not drawn yet: the redwood's needle sprays, spray twigs, grass, rocks,
+exhibits and signposts.
+
+## Checks and measurements
+
+`--check` compares the viewer's CPU copy of the shader's composition
+(`ForestExport.worldLeaf`) with `flattenSprays`. Make the reference with
+`web/scripts/forest3d/spray_ref.mjs`. On the willow grove (grove 5, 20
+leaves across slots and ranks) they agree to 1.2e-7 m in position. The
+check covers the math, not the shader itself; the snapshots cover that.
+
+GPU time per frame on an **Apple M5 Max**, 1920x1080, export at N = 128 and
+reach 1.5, **no fog**, `k` = 128. This is not the base M3 budget, which is
+still to be measured.
+
+| View | Tiers off (`--lod 0`) | `--lod 30` |
+|---|---|---|
+| Willow grove from 40 m | 8.8M leaves, 11.9 ms | 1.1M leaves, 2.4 ms |
+| Home spot, ground level | 13.1M leaves, 31.7 ms | 0.9M leaves, 2.9 ms |
+| Inside the oak grove, eye level | 7.0M leaves, 21.2 ms | 2.1M leaves, 7.2 ms |
+| Whole forest from above | 52.2M leaves, 102 ms | 1.6M leaves, 4.2 ms |
+
+Before GPU culling (one draw per grove, groves culled on the CPU), the home
+view drew 20.3M leaves in 50.8 ms.
+
+The oak grove at `--lod 30` and `--lod 0` look the same at a glance.
+Tier changes pop, because nothing blends between tiers yet.

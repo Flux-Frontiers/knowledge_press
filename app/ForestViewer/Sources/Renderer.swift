@@ -1,0 +1,363 @@
+// Draws a forest3d export with Metal: sky, ground, roads, bark, and the twig sprays as
+// two-level instances (prototype leaf inside passage leaf), never flattened on the CPU.
+//
+// Each frame a compute pass (Shaders.metal cullSprays) tests every spray against the
+// frustum and picks a tier by distance; tier t draws the first perLeaf >> t leaves.
+// Leaves are in rank order, so any prefix is an even spray. Each (species, tier) is one
+// indirect indexed draw: instance i is visible spray i / k, rank i % k.
+
+import Metal
+import MetalKit
+import simd
+
+struct FrameUniforms {
+    var viewProj: simd_float4x4
+    var invViewProj: simd_float4x4
+    var camPos: SIMD4<Float>
+    var sunDir: SIMD4<Float>
+    var sunColor: SIMD4<Float>
+    var skyColor: SIMD4<Float>
+    var groundColor: SIMD4<Float>
+    var params: SIMD4<Float>
+}
+
+struct SprayDraw {
+    var listBase: UInt32
+    var k: UInt32
+    var protoN: UInt32
+    var leafGrow: Float
+}
+
+struct MeshDraw {
+    var color: SIMD4<Float>
+    var mode: UInt32
+    var uvScale: Float
+    var pad0: UInt32 = 0, pad1: UInt32 = 0
+}
+
+/// A mesh on the GPU. Missing attributes bind a one-element dummy buffer.
+struct GPUMesh {
+    let pos: MTLBuffer
+    let normal: MTLBuffer?
+    let uv: MTLBuffer?
+    let alpha: MTLBuffer?
+    let index: MTLBuffer
+    let indexCount: Int
+    var texture: MTLTexture?
+    var draw: MeshDraw
+}
+
+struct CullParams {
+    var planes: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
+    var camPos: SIMD4<Float>
+    var sprayCount: UInt32
+    var tiers: UInt32
+    var firstTier: UInt32
+    var protoN: UInt32
+    var lodDistance: Float
+    var pad0: UInt32 = 0, pad1: UInt32 = 0, pad2: UInt32 = 0
+}
+
+/// What a frame drew.
+struct FrameStats {
+    var groves = 0
+    var sprays = 0
+    var leaves = 0
+    var triangles = 0
+}
+
+final class ForestRenderer {
+    let device: MTLDevice
+    let export: ForestExport
+    let colorFormat: MTLPixelFormat
+    let depthFormat = MTLPixelFormat.depth32Float
+
+    /// Leaves drawn per spray, 1 to perLeaf.
+    var k: Int
+    /// Grow leaves by sqrt(perLeaf / k) when k < perLeaf, so a thinner spray keeps its cover.
+    var keepCover = true
+    var fogDensity: Float = 0
+    var exposure: Float = 1
+    var drawSprays = true
+    /// Meters out to which sprays keep the k dial's density; past it leaves halve with each
+    /// sqrt 2 of distance. 0 turns distance tiers off.
+    var lodDistance: Float = 30
+    /// The fewest leaves a far spray keeps.
+    let minK = 4
+    /// Frames in flight, each with its own indirect arguments and visible list.
+    static let ring = 3
+
+    private let sprayPipeline: MTLRenderPipelineState
+    private let meshPipeline: MTLRenderPipelineState
+    private let blendPipeline: MTLRenderPipelineState
+    private let skyPipeline: MTLRenderPipelineState
+    private let depthWrite: MTLDepthStencilState
+    private let depthNone: MTLDepthStencilState
+    private let sampler: MTLSamplerState
+    private let dummy: MTLBuffer
+
+    private let sprays: MTLBuffer
+    private let protos: MTLBuffer
+    private var shapes: [String: (vb: MTLBuffer, ib: MTLBuffer, count: Int)] = [:]
+    private var bark: [Int: GPUMesh] = [:]
+    private var flats: [GPUMesh] = []
+    private var redwood: GPUMesh?
+    private var ground: GPUMesh
+
+    private let cullPipeline: MTLComputePipelineState
+    private let tiers: Int
+    /// Per (species, tier) bucket: where its list starts in `visible`.
+    private let listBase: MTLBuffer
+    private var listBases: [UInt32] = []
+    /// Indirect arguments as each frame starts: index counts filled in, instance counts 0.
+    private let argsTemplate: MTLBuffer
+    private var args: [MTLBuffer] = []
+    private var visible: [MTLBuffer] = []
+    private var slot = 0
+    private let inFlight = DispatchSemaphore(value: ForestRenderer.ring)
+
+    let skyColor = SIMD3<Float>(0.32, 0.50, 0.80)
+
+    init(device: MTLDevice, export: ForestExport, colorFormat: MTLPixelFormat, k: Int) throws {
+        self.device = device
+        self.export = export
+        self.colorFormat = colorFormat
+        self.k = max(1, min(k, export.perLeaf))
+
+        guard let lib = device.makeDefaultLibrary() else { throw ExportError(description: "no default Metal library") }
+        func pipeline(_ v: String, _ f: String, blend: Bool) throws -> MTLRenderPipelineState {
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = lib.makeFunction(name: v)
+            d.fragmentFunction = lib.makeFunction(name: f)
+            d.colorAttachments[0].pixelFormat = colorFormat
+            d.depthAttachmentPixelFormat = .depth32Float
+            if blend {
+                let c = d.colorAttachments[0]!
+                c.isBlendingEnabled = true
+                c.sourceRGBBlendFactor = .sourceAlpha
+                c.destinationRGBBlendFactor = .oneMinusSourceAlpha
+                c.sourceAlphaBlendFactor = .one
+                c.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+            }
+            return try device.makeRenderPipelineState(descriptor: d)
+        }
+        sprayPipeline = try pipeline("sprayVertex", "leafFragment", blend: false)
+        meshPipeline = try pipeline("meshVertex", "meshFragment", blend: false)
+        blendPipeline = try pipeline("meshVertex", "meshFragment", blend: true)
+        skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
+        cullPipeline = try device.makeComputePipelineState(function: lib.makeFunction(name: "cullSprays")!)
+
+        let dw = MTLDepthStencilDescriptor()
+        dw.depthCompareFunction = .greater   // reversed Z
+        dw.isDepthWriteEnabled = true
+        depthWrite = device.makeDepthStencilState(descriptor: dw)!
+        let dn = MTLDepthStencilDescriptor()
+        dn.depthCompareFunction = .always
+        dn.isDepthWriteEnabled = false
+        depthNone = device.makeDepthStencilState(descriptor: dn)!
+
+        let sd = MTLSamplerDescriptor()
+        sd.minFilter = .linear; sd.magFilter = .linear; sd.mipFilter = .linear
+        sd.sAddressMode = .repeat; sd.tAddressMode = .repeat
+        sd.maxAnisotropy = 8
+        sampler = device.makeSamplerState(descriptor: sd)!
+        dummy = device.makeBuffer(length: 16)!
+
+        func buffer<T>(_ a: [T]) -> MTLBuffer {
+            a.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: max($0.count, 16), options: .storageModeShared)! }
+        }
+        sprays = buffer(export.sprays)
+        protos = buffer(export.protos)
+        for (name, s) in export.shapes {
+            shapes[name] = (buffer(s.xy), buffer(s.index), s.index.count)
+        }
+        // Buckets: every species x every tier, each with room for all of that species' sprays.
+        var t = 1
+        while (export.perLeaf >> t) >= minK { t += 1 }
+        tiers = t
+        var perSpecies = [Int](repeating: 0, count: export.species.count)
+        for sp in export.sprays { perSpecies[Int(sp.species)] += 1 }
+        var bases: [UInt32] = [], template: [UInt32] = [], total = 0
+        for (si, name) in export.species.enumerated() {
+            let indexCount = UInt32(shapes[name]?.count ?? 0)
+            for _ in 0..<tiers {
+                bases.append(UInt32(total))
+                total += perSpecies[si]
+                template += [indexCount, 0, 0, 0, 0]
+            }
+        }
+        listBases = bases
+        listBase = buffer(bases)
+        argsTemplate = buffer(template)
+        for _ in 0..<ForestRenderer.ring {
+            args.append(device.makeBuffer(length: template.count * 4, options: .storageModeShared)!)
+            visible.append(device.makeBuffer(length: max(total, 1) * 4, options: .storageModePrivate)!)
+        }
+
+        let loader = MTKTextureLoader(device: device)
+        func texture(_ file: String) -> MTLTexture? {
+            let url = export.texturesDir.appendingPathComponent(file)
+            return try? loader.newTexture(URL: url, options: [.SRGB: true, .generateMipmaps: true])
+        }
+        func mesh(_ m: MeshArrays, _ draw: MeshDraw, texture tex: MTLTexture? = nil) -> GPUMesh {
+            GPUMesh(pos: buffer(m.pos), normal: m.normal.map(buffer), uv: m.uv.map(buffer), alpha: m.alpha.map(buffer),
+                    index: buffer(m.index), indexCount: m.index.count, texture: tex, draw: draw)
+        }
+        let tint = SIMD4(export.barkTint, 1)
+        for g in export.groves {
+            guard let b = g.bark else { continue }
+            bark[g.id] = mesh(b, MeshDraw(color: tint, mode: 0, uvScale: 1), texture: texture("bark/\(g.species)_color.jpg"))
+        }
+        if let r = export.redwoodBark {
+            redwood = mesh(r, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1), texture: texture("bark/redwood_color.jpg"))
+        }
+        for gg in export.groveGrounds {
+            flats.append(mesh(gg.mesh, MeshDraw(color: SIMD4(gg.color, 1), mode: 2, uvScale: 1)))
+        }
+        for r in export.roads {
+            flats.append(mesh(r, MeshDraw(color: SIMD4(0.30, 0.20, 0.15, 1), mode: 1, uvScale: 1)))
+        }
+        // The ground: a disc well past the forest, at y = 0.
+        var gp: [Float] = [0, 0, 0], gu: [Float] = [0, 0], gi: [UInt32] = []
+        let segs = 96, radius = export.worldRadius * 6
+        for i in 0...segs {
+            let a = Float(i) / Float(segs) * 2 * .pi
+            gp += [cosf(a) * radius, 0, sinf(a) * radius]
+            gu += [0, 0]
+            if i > 0 { gi += [0, UInt32(i + 1), UInt32(i)] }
+        }
+        ground = mesh(MeshArrays(pos: gp, uv: gu, index: gi), MeshDraw(color: SIMD4(export.groundColor, 1), mode: 1, uvScale: 1))
+    }
+
+    func uniforms(camera: FlyCamera, aspect: Float) -> FrameUniforms {
+        let vp = camera.projection(aspect: aspect) * camera.view()
+        return FrameUniforms(
+            viewProj: vp, invViewProj: vp.inverse,
+            camPos: SIMD4(camera.position, 1),
+            sunDir: SIMD4(export.sunDir, 0),
+            sunColor: SIMD4(export.sunColor * export.sunIntensity, 0),
+            skyColor: SIMD4(skyColor, 1),
+            groundColor: SIMD4(export.groundColor, 1),
+            params: SIMD4(fogDensity, exposure, 0, 0))
+    }
+
+    /// The k dial's tier: tier t draws perLeaf >> t leaves.
+    private var firstTier: Int {
+        var t = 0
+        while t < tiers - 1 && (export.perLeaf >> (t + 1)) >= k { t += 1 }
+        return t
+    }
+
+    /// Encodes one frame: the cull pass, then the render pass `pass` (which must clear depth to 0).
+    /// Returns the ring slot used; read `stats(slot:)` once the command buffer completes.
+    @discardableResult
+    func encode(_ cb: MTLCommandBuffer, pass: MTLRenderPassDescriptor, camera: FlyCamera, aspect: Float) -> Int {
+        inFlight.wait()
+        let sem = inFlight
+        cb.addCompletedHandler { _ in sem.signal() }
+        slot = (slot + 1) % ForestRenderer.ring
+        let s = slot
+        var f = uniforms(camera: camera, aspect: aspect)
+        let planes = FlyCamera.planes(f.viewProj)
+
+        if drawSprays {
+            let blit = cb.makeBlitCommandEncoder()!
+            blit.copy(from: argsTemplate, sourceOffset: 0, to: args[s], destinationOffset: 0, size: argsTemplate.length)
+            blit.endEncoding()
+            var c = CullParams(planes: (planes[0], planes[1], planes[2], planes[3], planes[4]),
+                               camPos: SIMD4(camera.position, 1), sprayCount: UInt32(export.sprays.count),
+                               tiers: UInt32(tiers), firstTier: UInt32(firstTier), protoN: UInt32(export.perLeaf),
+                               lodDistance: lodDistance)
+            let ce = cb.makeComputeCommandEncoder()!
+            ce.setComputePipelineState(cullPipeline)
+            ce.setBuffer(sprays, offset: 0, index: 0)
+            ce.setBytes(&c, length: MemoryLayout<CullParams>.stride, index: 1)
+            ce.setBuffer(args[s], offset: 0, index: 2)
+            ce.setBuffer(visible[s], offset: 0, index: 3)
+            ce.setBuffer(listBase, offset: 0, index: 4)
+            ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
+                               threadsPerThreadgroup: MTLSize(width: cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
+            ce.endEncoding()
+        }
+
+        let enc = cb.makeRenderCommandEncoder(descriptor: pass)!
+        defer { enc.endEncoding() }
+
+        enc.setFrontFacing(.counterClockwise)
+        enc.setCullMode(.none)
+
+        // Sky and ground first, writing no depth: everything else stands in front of them.
+        enc.setDepthStencilState(depthNone)
+        enc.setRenderPipelineState(skyPipeline)
+        enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+
+        enc.setRenderPipelineState(meshPipeline)
+        drawMesh(enc, ground, &f)
+        enc.setRenderPipelineState(blendPipeline)
+        for m in flats { drawMesh(enc, m, &f) }
+
+        enc.setDepthStencilState(depthWrite)
+        enc.setRenderPipelineState(meshPipeline)
+        enc.setCullMode(.back)
+        for g in export.groves where FlyCamera.sphereVisible(planes, g.center, g.radius + 40) {
+            if let b = bark[g.id] { drawMesh(enc, b, &f) }
+        }
+        if let r = redwood { drawMesh(enc, r, &f) }
+        enc.setCullMode(.none)
+
+        guard drawSprays else { return s }
+        enc.setRenderPipelineState(sprayPipeline)
+        enc.setVertexBuffer(sprays, offset: 0, index: 1)
+        enc.setVertexBuffer(protos, offset: 0, index: 2)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 3)
+        enc.setVertexBuffer(visible[s], offset: 0, index: 5)
+        enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+        for (si, name) in export.species.enumerated() {
+            guard let shape = shapes[name] else { continue }
+            enc.setVertexBuffer(shape.vb, offset: 0, index: 0)
+            for t in firstTier..<tiers {
+                let b = si * tiers + t
+                let kt = export.perLeaf >> t
+                var d = SprayDraw(listBase: listBases[b], k: UInt32(kt), protoN: UInt32(export.perLeaf),
+                                  leafGrow: keepCover ? sqrtf(Float(export.perLeaf) / Float(kt)) : 1)
+                enc.setVertexBytes(&d, length: MemoryLayout<SprayDraw>.stride, index: 4)
+                enc.drawIndexedPrimitives(type: .triangle, indexType: .uint32, indexBuffer: shape.ib,
+                                          indexBufferOffset: 0, indirectBuffer: args[s], indirectBufferOffset: b * 20)
+            }
+        }
+        return s
+    }
+
+    /// What the frame in `slot` drew; valid once its command buffer has completed.
+    func stats(slot s: Int) -> FrameStats {
+        let a = args[s].contents().bindMemory(to: UInt32.self, capacity: listBases.count * 5)
+        var st = FrameStats()
+        for (si, name) in export.species.enumerated() {
+            let tris = (shapes[name]?.count ?? 0) / 3
+            for t in 0..<tiers {
+                let leaves = Int(a[(si * tiers + t) * 5 + 1])
+                st.leaves += leaves
+                st.sprays += leaves / (export.perLeaf >> t)
+                st.triangles += leaves * tris
+            }
+        }
+        return st
+    }
+
+    private func drawMesh(_ enc: MTLRenderCommandEncoder, _ m: GPUMesh, _ f: inout FrameUniforms) {
+        var d = m.draw
+        enc.setVertexBuffer(m.pos, offset: 0, index: 0)
+        enc.setVertexBuffer(m.normal ?? dummy, offset: 0, index: 1)
+        enc.setVertexBuffer(m.uv ?? dummy, offset: 0, index: 2)
+        enc.setVertexBuffer(m.alpha ?? dummy, offset: 0, index: 3)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
+        enc.setVertexBytes(&d, length: MemoryLayout<MeshDraw>.stride, index: 5)
+        enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+        enc.setFragmentBytes(&d, length: MemoryLayout<MeshDraw>.stride, index: 1)
+        enc.setFragmentTexture(m.texture, index: 0)
+        enc.setFragmentSamplerState(sampler, index: 0)
+        enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32,
+                                  indexBuffer: m.index, indexBufferOffset: 0)
+    }
+}

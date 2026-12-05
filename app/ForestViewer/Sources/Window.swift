@@ -1,0 +1,185 @@
+// The interactive window: an MTKView with a fly camera.
+//
+//   W A S D   move          E / Space  up      Q / C  down     Shift  4x faster
+//   drag      look          scroll     change speed
+//   [ ]       halve / double leaves per spray (k)
+//   , .       shrink / grow the full-density distance   0  distance tiers off
+//   T         toggle keeping cover when k is small     F  cycle fog     V  sprays on / off
+//   H         back to home  P  print the camera as --eye / --target arguments
+
+import AppKit
+import MetalKit
+import simd
+
+final class ForestView: MTKView {
+    var keys = Set<UInt16>()
+    var onKey: ((String) -> Void)?
+    var onDrag: ((CGFloat, CGFloat) -> Void)?
+    var onScroll: ((CGFloat) -> Void)?
+
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with e: NSEvent) {
+        keys.insert(e.keyCode)
+        if !e.isARepeat, let c = e.charactersIgnoringModifiers?.lowercased() { onKey?(c) }
+    }
+    override func keyUp(with e: NSEvent) { keys.remove(e.keyCode) }
+    override func flagsChanged(with e: NSEvent) {
+        if e.modifierFlags.contains(.shift) { keys.insert(56) } else { keys.remove(56) }
+    }
+    override func mouseDragged(with e: NSEvent) { onDrag?(e.deltaX, e.deltaY) }
+    override func scrollWheel(with e: NSEvent) { onScroll?(e.scrollingDeltaY) }
+}
+
+final class ViewerController: NSObject, MTKViewDelegate {
+    let renderer: ForestRenderer
+    let queue: MTLCommandQueue
+    let home: FlyCamera
+    var camera: FlyCamera
+    var speed: Float = 8
+    weak var view: ForestView?
+    weak var window: NSWindow?
+    private var last = CACurrentMediaTime()
+    private var gpuMs: Double = 0
+    private var frameMs: Double = 0
+    private var titleAt: Double = 0
+    private var stats = FrameStats()
+
+    init(renderer: ForestRenderer, camera: FlyCamera, device: MTLDevice) {
+        self.renderer = renderer
+        self.camera = camera
+        self.home = camera
+        queue = device.makeCommandQueue()!
+    }
+
+    func key(_ c: String) {
+        switch c {
+        case "[": renderer.k = max(1, renderer.k / 2)
+        case "]": renderer.k = min(renderer.export.perLeaf, renderer.k * 2)
+        case "t": renderer.keepCover.toggle()
+        case ",": renderer.lodDistance = max(0, renderer.lodDistance / 1.5)
+        case ".": renderer.lodDistance = renderer.lodDistance == 0 ? 5 : renderer.lodDistance * 1.5
+        case "0": renderer.lodDistance = 0
+        case "v": renderer.drawSprays.toggle()
+        case "f":
+            let steps: [Float] = [0, 0.002, 0.006, 0.015]
+            renderer.fogDensity = steps[((steps.firstIndex(of: renderer.fogDensity) ?? 0) + 1) % steps.count]
+        case "h": camera = home
+        case "p":
+            let p = camera.position, t = camera.position + camera.forward * 10
+            print(String(format: "--eye %.2f %.2f %.2f --target %.2f %.2f %.2f --fov %.0f", p.x, p.y, p.z, t.x, t.y, t.z, camera.fov))
+        default: break
+        }
+    }
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
+    func draw(in view: MTKView) {
+        let now = CACurrentMediaTime()
+        let dt = Float(min(now - last, 0.1))
+        frameMs = frameMs * 0.9 + (now - last) * 1000 * 0.1
+        last = now
+        move(dt)
+
+        guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
+              let cb = queue.makeCommandBuffer() else { return }
+        let size = view.drawableSize
+        let slot = renderer.encode(cb, pass: pass, camera: camera, aspect: Float(size.width / max(size.height, 1)))
+        cb.present(drawable)
+        let r = renderer
+        cb.addCompletedHandler { [weak self] cb in
+            let ms = (cb.gpuEndTime - cb.gpuStartTime) * 1000
+            let st = r.stats(slot: slot)
+            DispatchQueue.main.async {
+                self?.gpuMs = (self?.gpuMs ?? 0) * 0.9 + ms * 0.1
+                self?.stats = st
+            }
+        }
+        cb.commit()
+
+        if now - titleAt > 0.25 {
+            titleAt = now
+            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f",
+                                   1000 / max(frameMs, 0.01), gpuMs, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance,
+                                   Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
+                                   size.width, size.height)
+        }
+    }
+
+    private func move(_ dt: Float) {
+        guard let keys = view?.keys, !keys.isEmpty else { return }
+        var d = SIMD3<Float>(0, 0, 0)
+        let f = camera.forward, r = camera.right
+        if keys.contains(13) { d += f }          // W
+        if keys.contains(1) { d -= f }           // S
+        if keys.contains(2) { d += r }           // D
+        if keys.contains(0) { d -= r }           // A
+        if keys.contains(14) || keys.contains(49) { d.y += 1 }   // E, Space
+        if keys.contains(12) || keys.contains(8) { d.y -= 1 }    // Q, C
+        guard simd_length(d) > 0 else { return }
+        let boost: Float = keys.contains(56) ? 4 : 1
+        camera.position += simd_normalize(d) * speed * boost * dt
+    }
+
+    func drag(_ dx: CGFloat, _ dy: CGFloat) {
+        camera.yaw -= Float(dx) * 0.004
+        camera.pitch = max(-1.5, min(1.5, camera.pitch - Float(dy) * 0.004))
+    }
+
+    func scroll(_ dy: CGFloat) {
+        speed = max(0.5, min(400, speed * powf(1.1, Float(dy) / 4)))
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    var window: NSWindow!
+    var controller: ViewerController!
+    let device: MTLDevice
+    let export: ForestExport
+    let options: Options
+
+    init(device: MTLDevice, export: ForestExport, options: Options) {
+        self.device = device
+        self.export = export
+        self.options = options
+    }
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        let view = ForestView(frame: NSRect(x: 0, y: 0, width: 1600, height: 900), device: device)
+        view.colorPixelFormat = .bgra8Unorm_srgb
+        view.depthStencilPixelFormat = .depth32Float
+        view.clearDepth = 0
+        view.preferredFramesPerSecond = 120
+        let renderer: ForestRenderer
+        do {
+            renderer = try ForestRenderer(device: device, export: export, colorFormat: view.colorPixelFormat, k: options.k)
+        } catch { fail("renderer: \(error)") }
+        renderer.fogDensity = options.fog
+        renderer.keepCover = options.keepCover
+        renderer.lodDistance = options.lod
+        controller = ViewerController(renderer: renderer, camera: options.camera(export), device: device)
+        controller.view = view
+        view.delegate = controller
+        view.onKey = { [weak self] in self?.controller.key($0) }
+        view.onDrag = { [weak self] in self?.controller.drag($0, $1) }
+        view.onScroll = { [weak self] in self?.controller.scroll($0) }
+
+        window = NSWindow(contentRect: view.frame, styleMask: [.titled, .closable, .resizable, .miniaturizable],
+                          backing: .buffered, defer: false)
+        window.contentView = view
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(view)
+        controller.window = window
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
+}
+
+func runWindow(_ device: MTLDevice, _ export: ForestExport, _ options: Options) {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let delegate = AppDelegate(device: device, export: export, options: options)
+    app.delegate = delegate
+    app.run()
+}

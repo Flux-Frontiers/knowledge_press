@@ -22,6 +22,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   fewer instances thins every spray evenly. Nothing in the game draws
   them yet. `scripts/forest3d/export.mjs --sprays N` writes the
   prototypes, and the species preview page takes `?sprays=N&reach=R`.
+- **Forest Viewer: a Metal viewer for the export with twig sprays.**
+  `app/ForestViewer` is a standalone Mac developer tool, not part of the
+  app. It draws bark, roads and every spray as two-level instances, with
+  a compute pass that culls sprays to the view and thins far ones by
+  distance, and a fly camera. `--snapshot` renders offscreen with GPU
+  timings; `--check` compares its spray math with `flattenSprays`
+  (`web/scripts/forest3d/spray_ref.mjs` writes the reference).
 
 ## [1.61.0] - 2026-12-01
 

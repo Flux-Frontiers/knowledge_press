@@ -33,6 +33,9 @@ app/macos/Forest/*
 app/fm-repro/FMRepro.xcodeproj/
 app/fm-repro/Info.plist
 app/fm-repro/build/
+app/ForestViewer/ForestViewer.xcodeproj/
+app/ForestViewer/Info.plist
+app/ForestViewer/build/
 
 # Renders: test screenshots, icon concepts, tvOS tests, forest videos.
 renders/
