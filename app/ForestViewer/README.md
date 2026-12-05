@@ -30,6 +30,7 @@ $V /tmp/forest-sprays --k 128
 | `--thin` | Keep the leaf size when `k` is small, so thinner sprays show gaps. By default leaves grow by sqrt(N / k) to keep the canopy's cover |
 | `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
 | `--no-shadows` | Turn the ray-traced sun shadows off |
+| `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel within M meters (default off, 12 m) |
 | `--fog D` | Exponential fog density per meter (default 0) |
 | `--snapshot OUT.png [--size W H] [--frames N]` | Render offscreen, with no window, write a PNG, and print the GPU time per frame |
 | `--check REF.json` | Compare the spray composition with a dump of `twigSpray.ts` `flattenSprays` |
@@ -39,12 +40,15 @@ In the window:
 | Key | Action |
 |---|---|
 | W A S D | Move |
+| Arrow keys | Look around |
+| M | Mouse-look: the cursor hides and the mouse turns the camera; M or Esc leaves it |
 | E or Space / Q or C | Up / down |
 | Shift | Move 4x faster |
 | Drag / scroll | Look / change speed |
 | `[` `]` | Halve or double `k` |
 | `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
 | T / F / V / O | Keep cover on or off; cycle fog; sprays on or off; shadows on or off |
+| B | Ambient occlusion: off, 2, 4, 8 rays a pixel |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
 
 The title bar shows frames per second, GPU time, `k`, and the leaves and
@@ -72,12 +76,21 @@ The input contract is the "Twig sprays" section of
   Every leaf, trunk and ground pixel traces one ray toward the sun. Shadows
   always use the full spray, so they do not change with the camera's tier.
   This needs a GPU with ray tracing; without one the viewer draws no shadows.
+- **The redwood's needles** are the game's textured cards, cut out where
+  the texture's alpha is under 0.5. In the ray scene they are the only
+  geometry that is not opaque: a shadow ray that meets one samples the
+  texture, so the needles cast needle-shaped shadows.
+- **Ambient occlusion (experimental, off by default).** Each pixel sends
+  cosine-weighted rays over its hemisphere and dims the sky and ground
+  ambient by the share that hit something within the range. The rays turn
+  by a fixed per-pixel dither. Each ray costs about 5 to 6 ms on the oak
+  grove view, against 1 ms for the sun ray: AO rays scatter and the sun's
+  do not. A half-resolution AO pass that accumulates over frames is the
+  next step.
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
-  a little translucency, ACES tone mapping. Ambient occlusion and bounce
-  light come next.
+  a little translucency, ACES tone mapping. Bounce light comes later.
 
-Not drawn yet: the redwood's needle sprays, spray twigs, grass, rocks,
-exhibits and signposts.
+Not drawn yet: spray twigs, grass, rocks, exhibits and signposts.
 
 ## Checks and measurements
 

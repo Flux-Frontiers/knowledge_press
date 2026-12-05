@@ -1,11 +1,12 @@
 // The interactive window: an MTKView with a fly camera.
 //
 //   W A S D   move          E / Space  up      Q / C  down     Shift  4x faster
-//   drag      look          scroll     change speed
+//   arrows    look          drag       look    M  mouse-look on / off (Esc leaves it)
+//   scroll    change speed
 //   [ ]       halve / double leaves per spray (k)
 //   , .       shrink / grow the full-density distance   0  distance tiers off
 //   T         toggle keeping cover when k is small     F  cycle fog     V  sprays on / off
-//   O         sun shadows on / off
+//   O         sun shadows on / off     B  ambient occlusion rays: off, 2, 4, 8
 //   H         back to home  P  print the camera as --eye / --target arguments
 
 import AppKit
@@ -17,9 +18,18 @@ final class ForestView: MTKView {
     var onKey: ((String) -> Void)?
     var onDrag: ((CGFloat, CGFloat) -> Void)?
     var onScroll: ((CGFloat) -> Void)?
+    /// Mouse-look: the cursor is hidden and held still, and every move turns the camera.
+    var mouseLook = false {
+        didSet {
+            guard mouseLook != oldValue else { return }
+            if mouseLook { NSCursor.hide() } else { NSCursor.unhide() }
+            CGAssociateMouseAndMouseCursorPosition(mouseLook ? 0 : 1)
+        }
+    }
 
     override var acceptsFirstResponder: Bool { true }
     override func keyDown(with e: NSEvent) {
+        if e.keyCode == 53 { mouseLook = false; return }   // Esc
         keys.insert(e.keyCode)
         if !e.isARepeat, let c = e.charactersIgnoringModifiers?.lowercased() { onKey?(c) }
     }
@@ -28,6 +38,8 @@ final class ForestView: MTKView {
         if e.modifierFlags.contains(.shift) { keys.insert(56) } else { keys.remove(56) }
     }
     override func mouseDragged(with e: NSEvent) { onDrag?(e.deltaX, e.deltaY) }
+    override func mouseMoved(with e: NSEvent) { if mouseLook { onDrag?(e.deltaX, e.deltaY) } }
+    override func viewDidMoveToWindow() { window?.acceptsMouseMovedEvents = true }
     override func scrollWheel(with e: NSEvent) { onScroll?(e.scrollingDeltaY) }
 }
 
@@ -62,6 +74,10 @@ final class ViewerController: NSObject, MTKViewDelegate {
         case "0": renderer.lodDistance = 0
         case "v": renderer.drawSprays.toggle()
         case "o": renderer.shadows.toggle()
+        case "b":
+            let steps = [0, 2, 4, 8]
+            renderer.aoRays = steps[((steps.firstIndex(of: renderer.aoRays) ?? -1) + 1) % steps.count]
+        case "m": view?.mouseLook.toggle()
         case "f":
             let steps: [Float] = [0, 0.002, 0.006, 0.015]
             renderer.fogDensity = steps[((steps.firstIndex(of: renderer.fogDensity) ?? 0) + 1) % steps.count]
@@ -100,8 +116,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
         if now - titleAt > 0.25 {
             titleAt = now
-            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  shadows %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f",
-                                   1000 / max(frameMs, 0.01), gpuMs, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off",
+            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  shadows %@  AO %d  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f",
+                                   1000 / max(frameMs, 0.01), gpuMs, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays,
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
                                    size.width, size.height)
         }
@@ -109,6 +125,12 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
     private func move(_ dt: Float) {
         guard let keys = view?.keys, !keys.isEmpty else { return }
+        // Arrow keys turn the camera, 1.5 radians a second.
+        let turn: Float = 1.5 * dt
+        if keys.contains(123) { camera.yaw += turn }
+        if keys.contains(124) { camera.yaw -= turn }
+        if keys.contains(126) { camera.pitch = min(1.5, camera.pitch + turn) }
+        if keys.contains(125) { camera.pitch = max(-1.5, camera.pitch - turn) }
         var d = SIMD3<Float>(0, 0, 0)
         let f = camera.forward, r = camera.right
         if keys.contains(13) { d += f }          // W
@@ -159,6 +181,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         renderer.keepCover = options.keepCover
         renderer.lodDistance = options.lod
         renderer.shadows = options.shadows
+        renderer.aoRays = options.aoRays
+        renderer.aoRange = options.aoRange
         controller = ViewerController(renderer: renderer, camera: options.camera(export), device: device)
         controller.view = view
         view.delegate = controller

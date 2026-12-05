@@ -26,6 +26,8 @@ struct Options {
     var keepCover = true
     var lod: Float = 30
     var shadows = true
+    var aoRays = 0
+    var aoRange: Float = 12
 
     init(_ args: [String]) {
         var i = 0
@@ -45,6 +47,8 @@ struct Options {
             case "--thin": keepCover = false
             case "--lod": lod = f()
             case "--no-shadows": shadows = false
+            case "--ao": aoRays = Int(next()) ?? aoRays
+            case "--ao-range": aoRange = f()
             case let a where !a.hasPrefix("-") && dir == nil: dir = URL(fileURLWithPath: a)
             default: break   // AppKit passes its own -NS... arguments
             }

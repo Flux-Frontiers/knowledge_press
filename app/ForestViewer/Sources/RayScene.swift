@@ -27,7 +27,7 @@ final class RayScene {
         }
         // Collected, then built in one command buffer.
         var pending: [(MTLPrimitiveAccelerationStructureDescriptor, MTLAccelerationStructure)] = []
-        func primitive(pos: [Float], index: [UInt32]) -> Int {
+        func primitive(pos: [Float], index: [UInt32], opaque: Bool = true) -> Int {
             let g = MTLAccelerationStructureTriangleGeometryDescriptor()
             g.vertexBuffer = buffer(pos)
             g.vertexStride = 12
@@ -35,7 +35,7 @@ final class RayScene {
             g.indexBuffer = buffer(index)
             g.indexType = .uint32
             g.triangleCount = index.count / 3
-            g.opaque = true
+            g.opaque = opaque
             let d = MTLPrimitiveAccelerationStructureDescriptor()
             d.geometryDescriptors = [g]
             let sizes = device.accelerationStructureSizes(descriptor: d)
@@ -45,13 +45,13 @@ final class RayScene {
             triangles += index.count / 3
             return structures.count - 1
         }
-        func instance(_ m: simd_float4x4, _ index: Int) {
+        func instance(_ m: simd_float4x4, _ index: Int, opaque: Bool = true) {
             var d = MTLAccelerationStructureInstanceDescriptor()
             let c = m.columns
             d.transformationMatrix = MTLPackedFloat4x3(columns: (
                 MTLPackedFloat3Make(c.0.x, c.0.y, c.0.z), MTLPackedFloat3Make(c.1.x, c.1.y, c.1.z),
                 MTLPackedFloat3Make(c.2.x, c.2.y, c.2.z), MTLPackedFloat3Make(c.3.x, c.3.y, c.3.z)))
-            d.options = .opaque
+            d.options = opaque ? .opaque : .nonOpaque
             d.mask = 0xff
             d.accelerationStructureIndex = UInt32(index)
             descriptors.append(d)
@@ -92,6 +92,16 @@ final class RayScene {
             instance(matrix_identity_float4x4, primitive(pos: b.pos, index: b.index))
         }
         if let r = export.redwoodBark { instance(matrix_identity_float4x4, primitive(pos: r.pos, index: r.index)) }
+        // The redwood's needle cards: not opaque, so the shadow query tests their texture's alpha.
+        if let card = export.cardMesh, !export.redwoodCards.isEmpty {
+            let ci = primitive(pos: card.pos, index: card.index, opaque: false)
+            for c in export.redwoodCards {
+                var m = simd_float4x4(c.quat)
+                m.columns.0 *= c.scale.x; m.columns.1 *= c.scale.y; m.columns.2 *= c.scale.z
+                m.columns.3 = SIMD4(c.pos, 1)
+                instance(m, ci, opaque: false)
+            }
+        }
 
         let top = MTLInstanceAccelerationStructureDescriptor()
         top.instancedAccelerationStructures = structures

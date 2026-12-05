@@ -70,6 +70,13 @@ final class ForestExport {
     var sprays: [GPUSpray] = []
     var groves: [Grove] = []
     var redwoodBark: MeshArrays?
+    /// The redwood's needle sprays: textured cards, one per spray.
+    struct Card { var pos: SIMD3<Float>; var quat: simd_quatf; var scale: SIMD3<Float>; var color: SIMD3<Float> }
+    var redwoodCards: [Card] = []
+    /// The card: 4 corners (x, y, z), uvs, 6 indices; and its RGBA texture, rows top first.
+    var cardMesh: MeshArrays?
+    var cardRGBA: [UInt8] = []
+    var cardSize = (0, 0)
     var roads: [MeshArrays] = []
     var groveGrounds: [(mesh: MeshArrays, color: SIMD3<Float>)] = []
     let groundColor: SIMD3<Float>
@@ -121,6 +128,21 @@ final class ForestExport {
         if files["redwood_bark_pos"] != nil {
             redwoodBark = MeshArrays(pos: try array("redwood_bark_pos"), normal: try array("redwood_bark_normal"),
                                      uv: try array("redwood_bark_uv"), index: try array("redwood_bark_index"))
+        }
+        if files["redwood_spray_pos"] != nil {
+            let p: [Float] = try array("redwood_spray_pos"), q: [Float] = try array("redwood_spray_quat")
+            let s: [Float] = try array("redwood_spray_scale"), c: [Float] = try array("redwood_spray_color")
+            for i in 0..<(p.count / 3) {
+                redwoodCards.append(Card(
+                    pos: SIMD3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]),
+                    quat: simd_quatf(ix: q[i * 4 + 1], iy: q[i * 4 + 2], iz: q[i * 4 + 3], r: q[i * 4]),
+                    scale: SIMD3(s[i * 3], s[i * 3 + 1], s[i * 3 + 2]),
+                    color: SIMD3(c[i * 3], c[i * 3 + 1], c[i * 3 + 2])))
+            }
+            cardMesh = MeshArrays(pos: try array("spray_card_pos"), uv: try array("spray_card_uv"), index: try array("spray_card_index"))
+            cardRGBA = try array("redwood_spray_rgba")
+            let size = (m["redwood"] as! [String: Any])["spraySize"] as! [Int]
+            cardSize = (size[0], size[1])
         }
         for name in m["roads"] as? [String] ?? [] {
             roads.append(MeshArrays(pos: try array("\(name)_pos"), uv: try array("\(name)_uv"), index: try array("\(name)_index")))

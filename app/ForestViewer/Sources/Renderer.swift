@@ -19,6 +19,14 @@ struct FrameUniforms {
     var skyColor: SIMD4<Float>
     var groundColor: SIMD4<Float>
     var params: SIMD4<Float>
+    var ao: SIMD4<Float>
+}
+
+struct GPUCard {
+    var pos: SIMD4<Float>
+    var quat: SIMD4<Float>
+    var scale: SIMD4<Float>
+    var color: SIMD4<Float>
 }
 
 struct SprayDraw {
@@ -81,6 +89,10 @@ final class ForestRenderer {
     var drawSprays = true
     /// Ray-traced sun shadows, when the GPU has ray tracing.
     var shadows = true
+    /// Ray-traced ambient occlusion: rays per pixel (0 off), reach in meters, strength 0...1.
+    var aoRays = 0
+    var aoRange: Float = 12
+    var aoStrength: Float = 1
     let rayScene: RayScene?
     /// Meters out to which sprays keep the k dial's density; past it leaves halve with each
     /// sqrt 2 of distance. 0 turns distance tiers off.
@@ -94,6 +106,15 @@ final class ForestRenderer {
     private let meshPipeline: MTLRenderPipelineState
     private let blendPipeline: MTLRenderPipelineState
     private let skyPipeline: MTLRenderPipelineState
+    private let cardPipeline: MTLRenderPipelineState
+    private var cards: MTLBuffer?
+    private var cardCount = 0
+    private var cardPos: MTLBuffer?
+    private var cardUVs: MTLBuffer?
+    private var cardIndex: MTLBuffer?
+    /// The card's uv at each triangle corner, for the shadow query.
+    private var cardCornerUV: MTLBuffer
+    private var cardTexture: MTLTexture?
     private let depthWrite: MTLDepthStencilState
     private let depthNone: MTLDepthStencilState
     private let sampler: MTLSamplerState
@@ -148,6 +169,7 @@ final class ForestRenderer {
         meshPipeline = try pipeline("meshVertex", "meshFragment", blend: false)
         blendPipeline = try pipeline("meshVertex", "meshFragment", blend: true)
         skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
+        cardPipeline = try pipeline("cardVertex", "cardFragment", blend: false)
         cullPipeline = try device.makeComputePipelineState(function: lib.makeFunction(name: "cullSprays")!)
 
         let dw = MTLDepthStencilDescriptor()
@@ -231,6 +253,32 @@ final class ForestRenderer {
         }
         ground = mesh(MeshArrays(pos: gp, uv: gu, index: gi), MeshDraw(color: SIMD4(export.groundColor, 1), mode: 1, uvScale: 1))
 
+        cardCornerUV = device.makeBuffer(length: 64)!
+        if let card = export.cardMesh, !export.redwoodCards.isEmpty {
+            cards = buffer(export.redwoodCards.map {
+                GPUCard(pos: SIMD4($0.pos, 1), quat: $0.quat.vector, scale: SIMD4($0.scale, 0), color: SIMD4($0.color, 1))
+            })
+            cardCount = export.redwoodCards.count
+            cardPos = buffer(card.pos)
+            cardUVs = buffer(card.uv!)
+            cardIndex = buffer(card.index)
+            cardCornerUV = buffer(card.index.flatMap { [card.uv![Int($0) * 2], card.uv![Int($0) * 2 + 1]] })
+            let (w, h) = export.cardSize
+            let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: w, height: h, mipmapped: true)
+            td.usage = .shaderRead
+            let tex = device.makeTexture(descriptor: td)!
+            export.cardRGBA.withUnsafeBytes {
+                tex.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: w * 4)
+            }
+            let q = device.makeCommandQueue()!.makeCommandBuffer()!
+            let b = q.makeBlitCommandEncoder()!
+            b.generateMipmaps(for: tex)
+            b.endEncoding()
+            q.commit()
+            q.waitUntilCompleted()
+            cardTexture = tex
+        }
+
         if device.supportsRaytracing {
             let start = Date()
             rayScene = try RayScene(device: device, queue: device.makeCommandQueue()!, export: export)
@@ -252,7 +300,8 @@ final class ForestRenderer {
             sunColor: SIMD4(export.sunColor * export.sunIntensity, 0),
             skyColor: SIMD4(skyColor, 1),
             groundColor: SIMD4(export.groundColor, 1),
-            params: SIMD4(fogDensity, exposure, shadows && rayScene != nil ? 1 : 0, 0))
+            params: SIMD4(fogDensity, exposure, shadows && rayScene != nil ? 1 : 0, 0),
+            ao: SIMD4(rayScene != nil ? Float(aoRays) : 0, aoRange, aoStrength, 0))
     }
 
     /// The k dial's tier: tier t draws perLeaf >> t leaves.
@@ -300,6 +349,8 @@ final class ForestRenderer {
             enc.setFragmentAccelerationStructure(rs.tlas, bufferIndex: 2)
             enc.useResources(rs.blas, usage: .read, stages: .fragment)
         }
+        enc.setFragmentBuffer(cardCornerUV, offset: 0, index: 3)
+        enc.setFragmentTexture(cardTexture, index: 1)
 
         enc.setFrontFacing(.counterClockwise)
         enc.setCullMode(.none)
@@ -323,6 +374,16 @@ final class ForestRenderer {
         }
         if let r = redwood { drawMesh(enc, r, &f) }
         enc.setCullMode(.none)
+        if let cards, let cardPos, let cardUVs, let cardIndex {
+            enc.setRenderPipelineState(cardPipeline)
+            enc.setVertexBuffer(cardPos, offset: 0, index: 0)
+            enc.setVertexBuffer(cardUVs, offset: 0, index: 1)
+            enc.setVertexBuffer(cards, offset: 0, index: 2)
+            enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 3)
+            enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+            enc.drawIndexedPrimitives(type: .triangle, indexCount: 6, indexType: .uint32, indexBuffer: cardIndex,
+                                      indexBufferOffset: 0, instanceCount: cardCount)
+        }
 
         guard drawSprays else { return s }
         enc.setRenderPipelineState(sprayPipeline)

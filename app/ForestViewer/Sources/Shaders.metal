@@ -15,7 +15,25 @@ struct Frame {
     float4 skyColor;
     float4 groundColor;
     float4 params;      // x fog density per meter, y exposure, z sun shadows on
+    float4 ao;          // x rays per pixel (0 off), y range in meters, z strength
 };
+
+/// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
+struct Card {
+    float4 pos;
+    float4 quat;
+    float4 scale;
+    float4 color;
+};
+
+constexpr sampler cardSampler(filter::linear, mip_filter::linear, address::clamp_to_edge);
+
+// Every fragment that traces rays takes these: the scene, the needle card's texture,
+// and the card's uv at each of its triangles' corners (6 entries).
+#define TRACE_ARGS instance_acceleration_structure scene [[buffer(2)]], \
+                   constant float2 *cardUV [[buffer(3)]], \
+                   texture2d<float> cardTex [[texture(1)]]
+#define TRACE scene, cardUV, cardTex
 
 struct Spray {
     float4 posScale;    // position with lift, uniform scale
@@ -74,28 +92,65 @@ static float3 finish(float3 lit, float3 world, constant Frame &f) {
     return aces(lit * f.params.y);
 }
 
-/// 1 where the sun reaches `world`, 0 where any leaf, twig or trunk is in the way.
+/// True when anything blocks the ray. Leaves and bark are opaque and end the search at once;
+/// the redwood's needle cards are not, and block only where their texture's alpha passes 0.5,
+/// as the game's alphaTest does.
+static bool occluded(ray r, instance_acceleration_structure scene, constant float2 *cardUV, texture2d<float> cardTex) {
+    intersection_params p;
+    p.accept_any_intersection(true);
+    p.assume_geometry_type(geometry_type::triangle);
+    intersection_query<triangle_data, instancing> q(r, scene, p);
+    while (q.next()) {
+        uint t = q.get_candidate_primitive_id() * 3;
+        float2 b = q.get_candidate_triangle_barycentric_coord();
+        float2 uv = cardUV[t] * (1.0 - b.x - b.y) + cardUV[t + 1] * b.x + cardUV[t + 2] * b.y;
+        if (cardTex.sample(cardSampler, float2(uv.x, 1.0 - uv.y), level(0)).a >= 0.5) q.commit_triangle_intersection();
+    }
+    return q.get_committed_intersection_type() != intersection_type::none;
+}
+
+/// 1 where the sun reaches `world`, 0 where a leaf, needle, twig or trunk is in the way.
 /// The ray starts just off the surface on its sunward side, so a leaf never shadows itself.
-static float sunVisible(float3 world, float3 n, constant Frame &f, instance_acceleration_structure scene) {
+static float sunVisible(float3 world, float3 n, constant Frame &f, instance_acceleration_structure scene,
+                        constant float2 *cardUV, texture2d<float> cardTex) {
     if (f.params.z == 0.0) return 1.0;
     float3 L = f.sunDir.xyz;
     float side = dot(n, L) >= 0.0 ? 1.0 : -1.0;
     float bias = 0.01 + 0.0005 * distance(world, f.camPos.xyz);
-    ray r(world + n * side * bias, L, 0.0, 1000.0);
-    intersector<triangle_data, instancing> shadow;
-    shadow.accept_any_intersection(true);
-    shadow.assume_geometry_type(geometry_type::triangle);
-    shadow.force_opacity(forced_opacity::opaque);
-    return shadow.intersect(r, scene).type == intersection_type::none ? 1.0 : 0.0;
+    return occluded(ray(world + n * side * bias, L, 0.0, 1000.0), TRACE) ? 0.0 : 1.0;
 }
 
-/// Lambert sun plus hemisphere ambient; `translucent` lets back-lit leaves glow.
-static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, float translucent, float sun) {
+/// Ambient occlusion: the share of the hemisphere about `n` open to the sky within f.ao.y
+/// meters, from f.ao.x cosine-weighted rays. The rays turn by a per-pixel dither
+/// (interleaved gradient noise), fixed on screen so the grain does not crawl.
+static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, instance_acceleration_structure scene,
+                     constant float2 *cardUV, texture2d<float> cardTex) {
+    uint count = uint(f.ao.x);
+    if (count == 0) return 1.0;
+    float3 t = normalize(abs(n.y) < 0.9 ? cross(n, float3(0, 1, 0)) : cross(n, float3(1, 0, 0)));
+    float3 b = cross(n, t);
+    float dither = fract(52.9829189 * fract(dot(pixel, float2(0.06711056, 0.00583715))));
+    float bias = 0.01 + 0.0005 * distance(world, f.camPos.xyz);
+    float3 origin = world + n * bias;
+    uint open = 0;
+    for (uint i = 0; i < count; i++) {
+        float u = (float(i) + dither) / float(count);
+        float phi = (float(i) * 2.39996323 + dither * 6.2831853);
+        float rad = sqrt(u);
+        float3 dir = t * (rad * cos(phi)) + b * (rad * sin(phi)) + n * sqrt(max(0.0, 1.0 - u));
+        if (!occluded(ray(origin, dir, 0.0, f.ao.y), TRACE)) open++;
+    }
+    return mix(1.0, float(open) / float(count), f.ao.z);
+}
+
+/// Lambert sun plus hemisphere ambient scaled by how open the sky is; `translucent` lets
+/// back-lit leaves glow.
+static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, float translucent, float sun, float sky) {
     float3 L = f.sunDir.xyz;
     float ndl = dot(n, L);
     float3 direct = f.sunColor.rgb * max(ndl, 0.0) / M_PI_F * sun;
     float3 through = f.sunColor.rgb * max(-ndl, 0.0) / M_PI_F * translucent * sun;
-    float3 ambient = mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, n.y * 0.5 + 0.5) * 0.35;
+    float3 ambient = mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, n.y * 0.5 + 0.5) * 0.35 * sky;
     return albedo * (direct + through + ambient);
 }
 
@@ -131,11 +186,12 @@ vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
 
 fragment float4 leafFragment(LeafOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
-                             instance_acceleration_structure scene [[buffer(2)]]) {
+                             TRACE_ARGS) {
     float3 n = normalize(in.normal);
     // Two-sided: light the face the camera sees.
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
-    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(in.world, n, f, scene));
+    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
+                       skyOpen(in.world, n, in.position.xy, f, TRACE));
     return float4(finish(lit, in.world, f), 1.0);
 }
 
@@ -184,6 +240,44 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
     visible[listBase[bucket] + slot] = i;
 }
 
+// --- the redwood's needle cards -------------------------------------------
+
+struct CardOut {
+    float4 position [[position]];
+    float3 world;
+    float3 normal;
+    float2 uv;
+    float3 color;
+};
+
+vertex CardOut cardVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                          const device packed_float3 *pos [[buffer(0)]],
+                          const device float2 *uv [[buffer(1)]],
+                          const device Card *cards [[buffer(2)]],
+                          constant Frame &f [[buffer(3)]]) {
+    Card c = cards[iid];
+    float3 world = c.pos.xyz + qrot(c.quat, float3(pos[vid]) * c.scale.xyz);
+    CardOut o;
+    o.position = f.viewProj * float4(world, 1.0);
+    o.world = world;
+    o.normal = qrot(c.quat, float3(0, 1, 0));   // the card lies in its x-z plane
+    o.uv = uv[vid];
+    o.color = c.color.rgb;
+    return o;
+}
+
+fragment float4 cardFragment(CardOut in [[stage_in]],
+                             constant Frame &f [[buffer(0)]],
+                             TRACE_ARGS) {
+    float4 t = cardTex.sample(cardSampler, float2(in.uv.x, 1.0 - in.uv.y));
+    if (t.a < 0.5) discard_fragment();
+    float3 n = normalize(in.normal);
+    if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
+    float3 lit = light(in.color * t.rgb, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
+                       skyOpen(in.world, n, in.position.xy, f, TRACE));
+    return float4(finish(lit, in.world, f), 1.0);
+}
+
 // --- meshes: bark, roads, grove grounds, ground ----------------------------
 
 struct MeshOut {
@@ -214,13 +308,14 @@ vertex MeshOut meshVertex(uint vid [[vertex_id]],
 fragment float4 meshFragment(MeshOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
                              constant MeshDraw &d [[buffer(1)]],
-                             instance_acceleration_structure scene [[buffer(2)]],
+                             TRACE_ARGS,
                              texture2d<float> tex [[texture(0)]],
                              sampler smp [[sampler(0)]]) {
     float3 albedo = d.color.rgb;
     if (d.mode == 0) albedo *= tex.sample(smp, in.uv).rgb;
     float3 n = normalize(in.normal);
-    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, scene));
+    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
+                       skyOpen(in.world, n, in.position.xy, f, TRACE));
     return float4(finish(lit, in.world, f), in.alpha * d.color.a);
 }
 

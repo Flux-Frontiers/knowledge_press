@@ -26,7 +26,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `app/ForestViewer` is a standalone Mac developer tool, not part of the
   app. It draws bark, roads and every spray as two-level instances, with
   a compute pass that culls sprays to the view and thins far ones by
-  distance, and a fly camera. `--snapshot` renders offscreen with GPU
+  distance, and a fly camera. It also draws the redwood's needle cards,
+  traces sun shadows (needle cards cut out by their texture), and has
+  experimental ray-traced ambient occlusion. `--snapshot` renders offscreen with GPU
   timings; `--check` compares its spray math with `flattenSprays`
   (`web/scripts/forest3d/spray_ref.mjs` writes the reference).
 

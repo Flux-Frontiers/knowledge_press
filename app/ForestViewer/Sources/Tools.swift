@@ -48,6 +48,8 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     renderer.keepCover = o.keepCover
     renderer.lodDistance = o.lod
     renderer.shadows = o.shadows
+    renderer.aoRays = o.aoRays
+    renderer.aoRange = o.aoRange
     let camera = o.camera(export)
 
     let cd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: w, height: h, mipmapped: false)
@@ -82,8 +84,8 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     }
     let steady = times.count > 3 ? Array(times.dropFirst(2)).sorted() : times.sorted()
     let median = steady[steady.count / 2]
-    print(String(format: "%@ %dx%d k=%d lod=%gm fog=%g shadows=%@: %d sprays, %.1fM leaves, %.0fM triangles; GPU %.2f ms median of %d frames",
-                 device.name, w, h, renderer.k, renderer.lodDistance, renderer.fogDensity, renderer.shadows ? "on" : "off", stats.sprays,
+    print(String(format: "%@ %dx%d k=%d lod=%gm fog=%g shadows=%@ ao=%d: %d sprays, %.1fM leaves, %.0fM triangles; GPU %.2f ms median of %d frames",
+                 device.name, w, h, renderer.k, renderer.lodDistance, renderer.fogDensity, renderer.shadows ? "on" : "off", renderer.aoRays, stats.sprays,
                  Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, median, steady.count))
 
     var bytes = [UInt8](repeating: 0, count: w * h * 4)
