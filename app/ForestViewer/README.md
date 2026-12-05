@@ -30,7 +30,9 @@ $V /tmp/forest-sprays --k 128
 | `--thin` | Keep the leaf size when `k` is small, so thinner sprays show gaps. By default leaves grow by sqrt(N / k) to keep the canopy's cover |
 | `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
 | `--no-shadows` | Turn the ray-traced sun shadows off |
-| `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel within M meters (default off, 100 m) |
+| `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
+| `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
+| `--dolly M --pan DEG` | Snapshot: move and turn the camera each frame, to check motion vectors |
 | `--scale S` | Render at S times the output resolution and upscale with MetalFX. The window defaults to the display's point resolution (0.5 on Retina); snapshots default to 1 |
 | `--fog D` | Exponential fog density per meter (default 0) |
 | `--snapshot OUT.png [--size W H] [--frames N]` | Render offscreen, with no window, write a PNG, and print the GPU time per frame |
@@ -49,8 +51,9 @@ In the window:
 | `[` `]` | Halve or double `k` |
 | `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
 | T / F / V / O | Keep cover on or off; cycle fog; sprays on or off; shadows on or off |
-| B | Ambient occlusion: off, 2, 4, 8 rays a pixel |
+| B | Ambient occlusion: 1, 2, 4 rays a pixel, off |
 | U | Render scale: 50, 67, 75, 100% |
+| Y | Upscaler: native, spatial, temporal |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
 | Cmd-Q | Quit |
 
@@ -83,19 +86,25 @@ The input contract is the "Twig sprays" section of
   the texture's alpha is under 0.5. In the ray scene they are the only
   geometry that is not opaque: a shadow ray that meets one samples the
   texture, so the needles cast needle-shaped shadows.
-- **Ambient occlusion (experimental, off by default).** Each pixel sends
+- **Ambient occlusion (1 ray a pixel by default).** Each pixel sends
   cosine-weighted rays over its hemisphere and dims the sky and ground
   ambient by the share that hit something within the range. Rays heading
   below the horizon count as blocked by the ground, which is not in the ray
   scene. The rays turn
   by a fixed per-pixel dither. Each ray costs about 5 to 6 ms on the oak
   grove view, against 1 ms for the sun ray: AO rays scatter and the sun's
-  do not. A half-resolution AO pass that accumulates over frames is the
-  next step.
-- **MetalFX upscaling.** The window renders at a fraction of its size and
-  MetalFX's spatial scaler fills in the rest, so every per-pixel cost
+  do not. Under the temporal upscaler the dither turns every frame, so 1
+  ray a pixel accumulates into smooth occlusion: about 4.5 ms on the oak
+  grove at 3200x1800 rendered at 50%.
+- **MetalFX upscaling.** Everything renders offscreen at a fraction of the
+  output size: tone-mapped color, per-pixel motion and a readable
+  reversed-Z depth. MetalFX's temporal scaler (the default) jitters the
+  camera by a Halton sub-pixel offset each frame and accumulates frames
+  along the motion vectors, which anti-aliases leaf edges and twigs. The
+  spatial scaler (Y) works one frame at a time and is blockier. Either way, so every per-pixel cost
   (shading, the shadow ray, ambient occlusion) falls with the square of the
-  scale. On the oak grove at 3200x1800 with shadows (M5 Max, viewer
+  scale. At 3200x1800 and `k` = 64, the temporal scaler at 50% took 7.9 ms
+  against 12.0 ms native. Earlier, with the spatial scaler, on the oak grove at 3200x1800 with shadows (M5 Max, viewer
   closed, 60 frames): 23.1 ms at full size, 16.2 ms rendered at 50%, and
   8.1 ms at 50% with `k` = 64. Ambient occlusion at 50% adds about 10 ms
   for 2 rays and 23 ms for 4. The scaler takes the tone-mapped 8-bit sRGB
@@ -112,6 +121,8 @@ Not drawn yet: spray twigs, grass, rocks, exhibits and signposts.
 `web/scripts/forest3d/spray_ref.mjs`. On the willow grove (grove 5, 20
 leaves across slots and ranks) they agree to 1.2e-7 m in position. The
 check covers the math, not the shader itself; the snapshots cover that.
+
+Ambient occlusion is on by default now; every timing below was taken without it (`--ao 0` today), unless the line says otherwise.
 
 GPU time per frame on an **Apple M5 Max**, 1920x1080, export at N = 128 and
 reach 1.5, **no fog**, `k` = 128. This is not the base M3 budget, which is

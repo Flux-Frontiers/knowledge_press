@@ -7,15 +7,17 @@ using namespace metal;
 using namespace metal::raytracing;
 
 struct Frame {
-    float4x4 viewProj;
+    float4x4 viewProj;      // jittered when the temporal upscaler runs
     float4x4 invViewProj;
+    float4x4 curViewProj;   // this frame, unjittered: for motion vectors
+    float4x4 prevViewProj;  // last frame, unjittered
     float4 camPos;
     float4 sunDir;      // xyz toward the sun
     float4 sunColor;    // linear rgb times intensity
     float4 skyColor;
     float4 groundColor;
     float4 params;      // x fog density per meter, y exposure, z sun shadows on
-    float4 ao;          // x rays per pixel (0 off), y range in meters, z strength
+    float4 ao;          // x rays per pixel (0 off), y range in meters, z strength, w frame number
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -75,6 +77,26 @@ static float3 aces(float3 x) {
     return saturate((x * (a * x + b)) / (x * (c * x + d) + e));
 }
 
+/// What every scene fragment writes: tone-mapped color, and the pixel's motion from this frame
+/// to the last in uv units (MetalFX scales it to pixels).
+struct FragOut {
+    float4 color [[color(0)]];
+    float2 motion [[color(1)]];
+};
+
+static float2 motionOf(float3 world, constant Frame &f) {
+    float4 c = f.curViewProj * float4(world, 1.0);
+    float4 p = f.prevViewProj * float4(world, 1.0);
+    return (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5);
+}
+
+static FragOut out(float3 color, float alpha, float3 world, constant Frame &f) {
+    FragOut o;
+    o.color = float4(color, alpha);
+    o.motion = motionOf(world, f);
+    return o;
+}
+
 static float3 skyAt(float3 dir, constant Frame &f) {
     float h = saturate(dir.y);
     float3 zenith = f.skyColor.rgb * 0.55;
@@ -128,14 +150,15 @@ static float sunVisible(float3 world, float3 n, constant Frame &f, instance_acce
 
 /// Ambient occlusion: the share of the hemisphere about `n` open to the sky within f.ao.y
 /// meters, from f.ao.x cosine-weighted rays. The rays turn by a per-pixel dither
-/// (interleaved gradient noise), fixed on screen so the grain does not crawl.
+/// (interleaved gradient noise) that also turns each frame, so the temporal upscaler averages
+/// a few rays a pixel into many.
 static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, instance_acceleration_structure scene,
                      constant float2 *cardUV, texture2d<float> cardTex) {
     uint count = uint(f.ao.x);
     if (count == 0) return 1.0;
     float3 t = normalize(abs(n.y) < 0.9 ? cross(n, float3(0, 1, 0)) : cross(n, float3(1, 0, 0)));
     float3 b = cross(n, t);
-    float dither = fract(52.9829189 * fract(dot(pixel, float2(0.06711056, 0.00583715))));
+    float dither = fract(52.9829189 * fract(dot(pixel, float2(0.06711056, 0.00583715))) + f.ao.w * 0.618034);
     float bias = 0.01 + 0.0005 * distance(world, f.camPos.xyz);
     float3 origin = world + n * bias;
     uint open = 0;
@@ -193,7 +216,7 @@ vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
     return o;
 }
 
-fragment float4 leafFragment(LeafOut in [[stage_in]],
+fragment FragOut leafFragment(LeafOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
                              TRACE_ARGS) {
     float3 n = normalize(in.normal);
@@ -201,7 +224,7 @@ fragment float4 leafFragment(LeafOut in [[stage_in]],
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
     float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
-    return float4(finish(lit, in.world, f), 1.0);
+    return out(finish(lit, in.world, f), 1.0, in.world, f);
 }
 
 // --- GPU culling ------------------------------------------------------------
@@ -275,7 +298,7 @@ vertex CardOut cardVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
     return o;
 }
 
-fragment float4 cardFragment(CardOut in [[stage_in]],
+fragment FragOut cardFragment(CardOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
                              TRACE_ARGS) {
     float4 t = cardTex.sample(cardSampler, float2(in.uv.x, 1.0 - in.uv.y));
@@ -284,7 +307,7 @@ fragment float4 cardFragment(CardOut in [[stage_in]],
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
     float3 lit = light(in.color * t.rgb, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
-    return float4(finish(lit, in.world, f), 1.0);
+    return out(finish(lit, in.world, f), 1.0, in.world, f);
 }
 
 // --- meshes: bark, roads, grove grounds, ground ----------------------------
@@ -314,7 +337,7 @@ vertex MeshOut meshVertex(uint vid [[vertex_id]],
     return o;
 }
 
-fragment float4 meshFragment(MeshOut in [[stage_in]],
+fragment FragOut meshFragment(MeshOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
                              constant MeshDraw &d [[buffer(1)]],
                              TRACE_ARGS,
@@ -325,7 +348,7 @@ fragment float4 meshFragment(MeshOut in [[stage_in]],
     float3 n = normalize(in.normal);
     float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
-    return float4(finish(lit, in.world, f), in.alpha * d.color.a);
+    return out(finish(lit, in.world, f), in.alpha * d.color.a, in.world, f);
 }
 
 // --- sky: one full-screen triangle at the far plane ------------------------
@@ -343,8 +366,28 @@ vertex SkyOut skyVertex(uint vid [[vertex_id]]) {
     return o;
 }
 
-fragment float4 skyFragment(SkyOut in [[stage_in]], constant Frame &f [[buffer(0)]]) {
+fragment FragOut skyFragment(SkyOut in [[stage_in]], constant Frame &f [[buffer(0)]]) {
     float4 h = f.invViewProj * float4(in.ndc, 0.5, 1.0);
     float3 dir = normalize(h.xyz / h.w - f.camPos.xyz);
-    return float4(aces(skyAt(dir, f) * f.params.y), 1.0);
+    return out(aces(skyAt(dir, f) * f.params.y), 1.0, f.camPos.xyz + dir * 1.0e5, f);
+}
+
+// --- present: the (upscaled) frame into the drawable or a snapshot ----------
+
+struct PresentOut {
+    float4 position [[position]];
+    float2 uv;
+};
+
+vertex PresentOut presentVertex(uint vid [[vertex_id]]) {
+    float2 p = float2((vid << 1) & 2, vid & 2) * 2.0 - 1.0;
+    PresentOut o;
+    o.position = float4(p, 0.0, 1.0);
+    o.uv = float2(p.x, -p.y) * 0.5 + 0.5;
+    return o;
+}
+
+fragment float4 presentFragment(PresentOut in [[stage_in]], texture2d<float> frame [[texture(0)]]) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    return float4(frame.sample(s, in.uv).rgb, 1.0);
 }

@@ -43,44 +43,37 @@ func runCheck(_ export: ForestExport, _ url: URL) -> Bool {
 /// Renders offscreen `frames` times and writes the last frame as a PNG.
 func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ out: URL) throws {
     let (w, h) = o.size
-    let renderer = try ForestRenderer(device: device, export: export, colorFormat: .rgba8Unorm_srgb, k: o.k)
+    let renderer = try ForestRenderer(device: device, export: export, k: o.k)
     renderer.fogDensity = o.fog
     renderer.keepCover = o.keepCover
     renderer.lodDistance = o.lod
     renderer.shadows = o.shadows
     renderer.aoRays = o.aoRays
     renderer.aoRange = o.aoRange
-    let camera = o.camera(export)
+    var camera = o.camera(export)
 
     let cd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: w, height: h, mipmapped: false)
     cd.usage = [.renderTarget, .shaderRead]
     cd.storageMode = .shared
     let color = device.makeTexture(descriptor: cd)!
-    let dd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: renderer.depthFormat, width: w, height: h, mipmapped: false)
-    dd.usage = .renderTarget
-    dd.storageMode = .private
-    let depth = device.makeTexture(descriptor: dd)!
 
     // Offscreen, the scale applies only when asked for, so old measurements stay comparable.
-    let up = Upscaler(device: device, format: .rgba8Unorm_srgb)
-    let scaled = o.scaleSet && o.scale < 1 && up.prepare(output: w, h, scale: o.scale)
-    let pass = MTLRenderPassDescriptor()
-    pass.colorAttachments[0].texture = color
-    pass.colorAttachments[0].loadAction = .clear
-    pass.colorAttachments[0].storeAction = .store
-    pass.depthAttachment.texture = depth
-    pass.depthAttachment.loadAction = .clear
-    pass.depthAttachment.clearDepth = 0
-    pass.depthAttachment.storeAction = .dontCare
+    // A scaled snapshot is temporal unless --upscale says otherwise; its frames jitter and accumulate.
+    let up = try Upscaler(device: device, presentFormat: .rgba8Unorm_srgb)
+    if o.flipJitter { up.jitterSign = -1 }
+    up.prepare(output: w, h, scale: o.scaleSet ? o.scale : 1, mode: o.upscale ?? .temporal)
 
     let queue = device.makeCommandQueue()!
     var times: [Double] = []
     var stats = FrameStats()
     for _ in 0..<max(1, o.frames) {
+        camera.position += camera.forward * o.dolly
+        camera.yaw += o.pan * .pi / 180
         let cb = queue.makeCommandBuffer()!
         var frameStats = FrameStats()
-        renderer.encode(cb, pass: scaled ? up.pass() : pass, camera: camera, aspect: Float(w) / Float(h)) { frameStats = $0 }
-        if scaled { up.encode(cb, to: color) }
+        let jitter = up.nextJitter()
+        renderer.encode(cb, pass: up.pass(), camera: camera, aspect: Float(w) / Float(h), jitter: jitter, size: up.inputSize) { frameStats = $0 }
+        up.encode(cb, jitter: jitter, to: color)
         cb.commit()
         cb.waitUntilCompleted()
         if let e = cb.error { throw e }
@@ -90,7 +83,7 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     let steady = times.count > 3 ? Array(times.dropFirst(2)).sorted() : times.sorted()
     let median = steady[steady.count / 2]
     print(String(format: "%@ %dx%d%@ k=%d lod=%gm fog=%g shadows=%@ ao=%d: %d sprays, %.1fM leaves, %.0fM triangles; GPU %.2f ms median of %d frames",
-                 device.name, w, h, scaled ? String(format: " from %dx%d", up.inputSize.0, up.inputSize.1) : "", renderer.k, renderer.lodDistance, renderer.fogDensity, renderer.shadows ? "on" : "off", renderer.aoRays, stats.sprays,
+                 device.name, w, h, up.mode == .native ? "" : String(format: " from %dx%d %@", up.inputSize.0, up.inputSize.1, up.mode.rawValue), renderer.k, renderer.lodDistance, renderer.fogDensity, renderer.shadows ? "on" : "off", renderer.aoRays, stats.sprays,
                  Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, median, steady.count))
 
     var bytes = [UInt8](repeating: 0, count: w * h * 4)

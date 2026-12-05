@@ -13,6 +13,8 @@ import simd
 struct FrameUniforms {
     var viewProj: simd_float4x4
     var invViewProj: simd_float4x4
+    var curViewProj: simd_float4x4
+    var prevViewProj: simd_float4x4
     var camPos: SIMD4<Float>
     var sunDir: SIMD4<Float>
     var sunColor: SIMD4<Float>
@@ -77,7 +79,6 @@ struct FrameStats {
 final class ForestRenderer {
     let device: MTLDevice
     let export: ForestExport
-    let colorFormat: MTLPixelFormat
     let depthFormat = MTLPixelFormat.depth32Float
 
     /// Leaves drawn per spray, 1 to perLeaf.
@@ -142,10 +143,13 @@ final class ForestRenderer {
 
     let skyColor = SIMD3<Float>(0.32, 0.50, 0.80)
 
-    init(device: MTLDevice, export: ForestExport, colorFormat: MTLPixelFormat, k: Int) throws {
+    /// Last frame's unjittered view-projection, for motion vectors; nil drops the history.
+    private var prevViewProj: simd_float4x4?
+    private var frameNumber: Float = 0
+
+    init(device: MTLDevice, export: ForestExport, k: Int) throws {
         self.device = device
         self.export = export
-        self.colorFormat = colorFormat
         self.k = max(1, min(k, export.perLeaf))
 
         guard let lib = device.makeDefaultLibrary() else { throw ExportError(description: "no default Metal library") }
@@ -153,7 +157,8 @@ final class ForestRenderer {
             let d = MTLRenderPipelineDescriptor()
             d.vertexFunction = lib.makeFunction(name: v)
             d.fragmentFunction = lib.makeFunction(name: f)
-            d.colorAttachments[0].pixelFormat = colorFormat
+            d.colorAttachments[0].pixelFormat = Upscaler.colorFormat
+            d.colorAttachments[1].pixelFormat = Upscaler.motionFormat
             d.depthAttachmentPixelFormat = .depth32Float
             if blend {
                 let c = d.colorAttachments[0]!
@@ -291,18 +296,29 @@ final class ForestRenderer {
         }
     }
 
-    func uniforms(camera: FlyCamera, aspect: Float) -> FrameUniforms {
-        let vp = camera.projection(aspect: aspect) * camera.view()
+    /// :param jitter: Sub-pixel camera offset in pixels of `size` (x right, y down).
+    func uniforms(camera: FlyCamera, aspect: Float, jitter: SIMD2<Float> = .zero, size: (Int, Int) = (1, 1)) -> FrameUniforms {
+        let proj = camera.projection(aspect: aspect), view = camera.view()
+        let vp = proj * view
+        // Shift the image by the jitter: clip x, y gain offset times w, and w is -z in view space.
+        var jp = proj
+        jp.columns.2.x -= 2 * jitter.x / Float(size.0)
+        jp.columns.2.y += 2 * jitter.y / Float(size.1)
+        let jvp = jp * view
         return FrameUniforms(
-            viewProj: vp, invViewProj: vp.inverse,
+            viewProj: jvp, invViewProj: jvp.inverse,
+            curViewProj: vp, prevViewProj: prevViewProj ?? vp,
             camPos: SIMD4(camera.position, 1),
             sunDir: SIMD4(export.sunDir, 0),
             sunColor: SIMD4(export.sunColor * export.sunIntensity, 0),
             skyColor: SIMD4(skyColor, 1),
             groundColor: SIMD4(export.groundColor, 1),
             params: SIMD4(fogDensity, exposure, shadows && rayScene != nil ? 1 : 0, 0),
-            ao: SIMD4(rayScene != nil ? Float(aoRays) : 0, aoRange, aoStrength, 0))
+            ao: SIMD4(rayScene != nil ? Float(aoRays) : 0, aoRange, aoStrength, frameNumber))
     }
+
+    /// Drops the motion history: the next frame's motion vectors are zero.
+    func forgetHistory() { prevViewProj = nil }
 
     /// The k dial's tier: tier t draws perLeaf >> t leaves.
     private var firstTier: Int {
@@ -316,6 +332,7 @@ final class ForestRenderer {
     /// before the slot is released for reuse.
     @discardableResult
     func encode(_ cb: MTLCommandBuffer, pass: MTLRenderPassDescriptor, camera: FlyCamera, aspect: Float,
+                jitter: SIMD2<Float> = .zero, size: (Int, Int) = (1, 1),
                 onStats: ((FrameStats) -> Void)? = nil) -> Int {
         inFlight.wait()
         slot = (slot + 1) % ForestRenderer.ring
@@ -325,7 +342,9 @@ final class ForestRenderer {
             if let onStats, let self { onStats(self.stats(slot: s)) }
             sem.signal()
         }
-        var f = uniforms(camera: camera, aspect: aspect)
+        var f = uniforms(camera: camera, aspect: aspect, jitter: jitter, size: size)
+        prevViewProj = f.curViewProj
+        frameNumber += 1
         let planes = FlyCamera.planes(f.viewProj)
 
         if drawSprays {

@@ -26,11 +26,18 @@ struct Options {
     var keepCover = true
     var lod: Float = 30
     var shadows = true
-    var aoRays = 0
+    var aoRays = 1
     var aoRange: Float = 100
     /// Render resolution over the output's; below 1, MetalFX upscales.
     var scale: Float = 0.5
     var scaleSet = false
+    var upscale: UpscaleMode?
+    /// Flip the jitter sign handed to MetalFX (a check of the convention).
+    var flipJitter = false
+    /// Snapshot: move the camera forward this many meters and turn it this many degrees each frame,
+    /// to check motion vectors.
+    var dolly: Float = 0
+    var pan: Float = 0
 
     init(_ args: [String]) {
         var i = 0
@@ -53,6 +60,10 @@ struct Options {
             case "--ao": aoRays = Int(next()) ?? aoRays
             case "--ao-range": aoRange = f()
             case "--scale": scale = f(); scaleSet = true
+            case "--upscale": upscale = UpscaleMode(rawValue: next())
+            case "--flip-jitter": flipJitter = true
+            case "--dolly": dolly = f()
+            case "--pan": pan = f()
             case let a where !a.hasPrefix("-") && dir == nil: dir = URL(fileURLWithPath: a)
             default: break   // AppKit passes its own -NS... arguments
             }

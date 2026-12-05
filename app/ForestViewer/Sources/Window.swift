@@ -7,7 +7,8 @@
 //   , .       shrink / grow the full-density distance   0  distance tiers off
 //   T         toggle keeping cover when k is small     F  cycle fog     V  sprays on / off
 //   U         render scale: 50, 67, 75, 100% (MetalFX upscales the rest)
-//   O         sun shadows on / off     B  ambient occlusion rays: off, 2, 4, 8
+//   Y         upscaler: native, spatial, temporal (default temporal)
+//   O         sun shadows on / off     B  ambient occlusion rays: 1, 2, 4, off
 //   H         back to home  P  print the camera as --eye / --target arguments
 
 import AppKit
@@ -53,6 +54,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
     /// Render resolution over the window's; below 1, MetalFX upscales.
     var renderScale: Float = 0.5
     var upscaler: Upscaler?
+    var upscaleMode = UpscaleMode.temporal
     /// The scale the last frame actually rendered at (1 when MetalFX could not scale).
     private var shownScale: Float = 1
     weak var view: ForestView?
@@ -81,7 +83,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         case "v": renderer.drawSprays.toggle()
         case "o": renderer.shadows.toggle()
         case "b":
-            let steps = [0, 2, 4, 8]
+            let steps = [1, 2, 4, 0]
             renderer.aoRays = steps[((steps.firstIndex(of: renderer.aoRays) ?? -1) + 1) % steps.count]
         case "m": view?.mouseLook.toggle()
         case "u":
@@ -90,7 +92,13 @@ final class ViewerController: NSObject, MTKViewDelegate {
         case "f":
             let steps: [Float] = [0, 0.002, 0.006, 0.015]
             renderer.fogDensity = steps[((steps.firstIndex(of: renderer.fogDensity) ?? 0) + 1) % steps.count]
-        case "h": camera = home
+        case "h":
+            camera = home
+            renderer.forgetHistory()
+            upscaler?.reset = true
+        case "y":
+            let all = UpscaleMode.allCases
+            upscaleMode = all[(all.firstIndex(of: upscaleMode)! + 1) % all.count]
         case "p":
             let p = camera.position, t = camera.position + camera.forward * 10
             print(String(format: "--eye %.2f %.2f %.2f --target %.2f %.2f %.2f --fov %.0f", p.x, p.y, p.z, t.x, t.y, t.z, camera.fov))
@@ -111,15 +119,12 @@ final class ViewerController: NSObject, MTKViewDelegate {
         let size = view.drawableSize
         let aspect = Float(size.width / max(size.height, 1))
         let report: (FrameStats) -> Void = { [weak self] st in DispatchQueue.main.async { self?.stats = st } }
-        if renderScale < 1, let up = upscaler, up.prepare(output: Int(size.width), Int(size.height), scale: renderScale) {
-            shownScale = renderScale
-            renderer.encode(cb, pass: up.pass(), camera: camera, aspect: aspect, onStats: report)
-            up.encode(cb, to: drawable.texture)
-        } else {
-            guard let pass = view.currentRenderPassDescriptor else { return }
-            shownScale = 1
-            renderer.encode(cb, pass: pass, camera: camera, aspect: aspect, onStats: report)
-        }
+        guard let up = upscaler else { return }
+        up.prepare(output: Int(size.width), Int(size.height), scale: renderScale, mode: upscaleMode)
+        shownScale = Float(up.inputSize.0) / Float(max(up.outputSize.0, 1))
+        let jitter = up.nextJitter()
+        renderer.encode(cb, pass: up.pass(), camera: camera, aspect: aspect, jitter: jitter, size: up.inputSize, onStats: report)
+        up.encode(cb, jitter: jitter, to: drawable.texture)
         cb.present(drawable)
         cb.addCompletedHandler { [weak self] cb in
             let ms = (cb.gpuEndTime - cb.gpuStartTime) * 1000
@@ -129,10 +134,10 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
         if now - titleAt > 0.25 {
             titleAt = now
-            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  shadows %@  AO %d  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%%",
+            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  shadows %@  AO %d  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
                                    1000 / max(frameMs, 0.01), gpuMs, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays,
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
-                                   size.width, size.height, shownScale * 100)
+                                   size.width, size.height, shownScale * 100, upscaler?.mode.rawValue ?? "")
         }
     }
 
@@ -185,13 +190,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         let view = ForestView(frame: NSRect(x: 0, y: 0, width: 1600, height: 900), device: device)
         view.colorPixelFormat = .bgra8Unorm_srgb
-        view.depthStencilPixelFormat = .depth32Float
+        view.depthStencilPixelFormat = .invalid   // the forest renders offscreen with its own depth
         view.clearDepth = 0
         view.preferredFramesPerSecond = 120
         view.framebufferOnly = false   // the upscaler copies into the drawable
         let renderer: ForestRenderer
         do {
-            renderer = try ForestRenderer(device: device, export: export, colorFormat: view.colorPixelFormat, k: options.k)
+            renderer = try ForestRenderer(device: device, export: export, k: options.k)
         } catch { fail("renderer: \(error)") }
         renderer.fogDensity = options.fog
         renderer.keepCover = options.keepCover
@@ -203,7 +208,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.view = view
         // By default render at the display's point resolution: half on a Retina screen, full on a 1x one.
         controller.renderScale = options.scaleSet ? options.scale : Float(1 / (NSScreen.main?.backingScaleFactor ?? 2))
-        controller.upscaler = Upscaler(device: device, format: view.colorPixelFormat)
+        do {
+            controller.upscaler = try Upscaler(device: device, presentFormat: view.colorPixelFormat)
+        } catch { fail("upscaler: \(error)") }
+        if let m = options.upscale { controller.upscaleMode = m }
         view.delegate = controller
         view.onKey = { [weak self] in self?.controller.key($0) }
         view.onDrag = { [weak self] in self?.controller.drag($0, $1) }

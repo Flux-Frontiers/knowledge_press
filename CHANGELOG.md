@@ -28,8 +28,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   a compute pass that culls sprays to the view and thins far ones by
   distance, and a fly camera. It also draws the redwood's needle cards,
   traces sun shadows (needle cards cut out by their texture), and has
-  experimental ray-traced ambient occlusion, and renders at a fraction
-  of the window's size with MetalFX upscaling. `--snapshot` renders offscreen with GPU
+  ray-traced ambient occlusion, and renders at a fraction of the window's
+  size with MetalFX's temporal upscaler, which anti-aliases the foliage
+  and averages 1 occlusion ray a pixel over frames. `--snapshot` renders offscreen with GPU
   timings; `--check` compares its spray math with `flattenSprays`
   (`web/scripts/forest3d/spray_ref.mjs` writes the reference).
 
