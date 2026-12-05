@@ -7,12 +7,13 @@
 //
 //   node scripts/forest3d/export.mjs OUT_DIR [--season summer] [--region X Z R]
 //        [--time noon|sunrise|sunset|night|ISO] [--date YYYY-MM-DD] [--sun-alt DEG]
-//        [--place LAT LON] [--flyin FPS T0 T1] [--sprays N] [--spray-variants V]
+//        [--place LAT LON] [--flyin FPS T0 T1] [--sprays N] [--spray-variants V] [--spray-reach R]
 //
 // --sprays N writes the twig sprays (twigSpray.ts): V prototypes a species (default 8) of N
 // leaves each, in the passage leaf's frame, and which one each passage leaf wears. The leaf
 // arrays are unchanged; a renderer instances a prototype on every leaf, scaled by the leaf's
-// half-length (its scale y), in place of the leaf's own blade.
+// half-length (its scale y) times R (default 1), and raised by the leaf's lift so a hanging
+// spray clears the ground, in place of the leaf's own blade.
 //
 // --flyin writes the game's fly-in camera (droneScript.ts) from T0 to T1 seconds, a pose
 // per frame at FPS, for build_blend.py to key.
@@ -52,7 +53,7 @@ const { getForest } = game("forest");
 const { SPECIES, leafOutline } = game("species");
 const { SEASONS } = game("seasons");
 const { leafHash } = game("leafLod");
-const { growSpray, sprayLeafSize, sprayVariant } = game("twigSpray");
+const { growSpray, sprayLeafSize, sprayLift, sprayVariant, SPRAY_CLEARANCE } = game("twigSpray");
 const { ribbon, fillets, disc, RING_W, SPOKE_W, SPUR_W } = game("roads");
 const { DAY_OVERRIDE } = game("daylight");
 const { floorLitter, rockGeometry, tuftGeometry } = game("forestFloor");
@@ -76,6 +77,7 @@ const reg = opt("--region", 3);
 const flyArg = opt("--flyin", 3);
 const sprayN = Math.max(0, Math.round(+(opt("--sprays", 1)?.[0] ?? 0)));
 const sprayV = Math.min(255, Math.max(1, Math.round(+(opt("--spray-variants", 1)?.[0] ?? 8))));
+const sprayReach = +(opt("--spray-reach", 1)?.[0] ?? 1);
 const region = reg ? { x: +reg[0], z: +reg[1], r: +reg[2] } : null;
 const within = (x, z, pad = 0) => !region || Math.hypot(x - region.x, z - region.z) <= region.r + pad;
 
@@ -207,6 +209,10 @@ forest.chunks.forEach((c, ci) => {
     // Which prototype each leaf wears, and the leaf's index in the game's forest: the passage it stands for.
     dump(`leaf_${ci}_variant`, Uint8Array.from(V));
     dump(`leaf_${ci}_index`, Uint32Array.from(I));
+    // How far each spray is raised so its lowest leaf clears the ground (twigSpray.ts sprayLift), at this reach.
+    const name = SPECIES[c.species].name;
+    dump(`leaf_${ci}_lift`, Float32Array.from(I, (i, k) =>
+      sprayLift(growSpray(name, V[k], sprayN), pos[i * 3 + 1], quat, i * 4, scale[i * 3 + 1] * sprayReach)));
   }
   chunks.push({ id: ci, genre: c.genre, species: SPECIES[c.species].name, x: c.x, z: c.z, radius: c.radius, leaves: P.length / 3 });
 });
@@ -239,7 +245,7 @@ if (sprayN) {
     }
     species[name] = { leafSize: sprayLeafSize(name, sprayN), radius, twigs };
   }
-  sprays = { perLeaf: sprayN, variants: sprayV, species, leaves: chunks.reduce((n, c) => n + c.leaves, 0) * sprayN };
+  sprays = { perLeaf: sprayN, variants: sprayV, reach: sprayReach, clearance: SPRAY_CLEARANCE, species, leaves: chunks.reduce((n, c) => n + c.leaves, 0) * sprayN };
 }
 
 // --- the corpus redwood at the hub (CorpusRedwood.tsx) ------------------------

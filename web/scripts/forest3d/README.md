@@ -71,15 +71,18 @@ The export adds:
 | `spray_<species>_<v>_shade` | 0 to 255 a leaf, darker toward the inside of the spray |
 | `spray_<species>_<v>_twigs` | Twig segments, 8 floats each: start x, y, z, radius, end x, y, z, radius |
 | `leaf_<grove>_variant` | Which prototype each exported leaf wears |
+| `leaf_<grove>_lift` | Metres to raise each spray so its lowest leaf keeps 0.5 m off the ground; 0 for most |
 | `leaf_<grove>_index` | The leaf's index in the game's forest: the passage it stands for |
 
 `--spray-variants V` sets the prototypes a species (default 8).
-`manifest.sprays` records N, V, and each species' leaf size and bounding
+`--spray-reach R` scales every spray about its leaf (default 1); above 1,
+neighbouring sprays close over the gaps between passages. `manifest.sprays`
+records N, V, R, the clearance, and each species' leaf size and bounding
 radius in spray units.
 
 To draw a spray, instance its prototype on a leaf with the leaf's position
-and quaternion and one uniform scale, the leaf's `scale` y, in place of the
-leaf's own blade. A prototype's leaves are in rank order: the first k are
+plus its lift in y, its quaternion, and one uniform scale, the leaf's
+`scale` y times R, in place of the leaf's own blade. A prototype's leaves are in rank order: the first k are
 an even, thinner spray, so density is the number of instances drawn.
 
 The whole forest is 408,343 passage leaves. At N = 128 that is 52 million

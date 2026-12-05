@@ -323,6 +323,37 @@ export function sprayVariant(leaf: number, variants: number): number {
   return (h >>> 0) % Math.max(1, variants);
 }
 
+/** The least height a spray's lowest leaf keeps above the ground, metres: a willow's whips stop short of the grass. */
+export const SPRAY_CLEARANCE = 0.5;
+
+/**
+ * How far to raise a spray so its lowest leaf and twig clear the ground. Most
+ * sprays need none; a hanging spray on a low limb is lifted whole, by no more
+ * than it needs, so it keeps its shape.
+ *
+ * :param proto: The spray's prototype.
+ * :param y: The passage leaf's height (its `pos` y).
+ * :param quat: The passage leaf's quaternion, as an array and the offset of its x.
+ * :param at: Offset of the quaternion's x in `quat`.
+ * :param scale: The spray's uniform scale: the leaf's half-length times any reach.
+ * :param clearance: The height to keep, metres.
+ */
+export function sprayLift(proto: SprayPrototype, y: number, quat: ArrayLike<number>, at: number, scale: number, clearance = SPRAY_CLEARANCE): number {
+  const qx = quat[at]!, qy = quat[at + 1]!, qz = quat[at + 2]!, qw = quat[at + 3]!;
+  // The rotation's y row: a point's height after the turn.
+  const rx = 2 * (qx * qy + qw * qz), ry = 1 - 2 * (qx * qx + qz * qz), rz = 2 * (qy * qz - qw * qx);
+  // Nothing in the spray is lower than its bounding sphere.
+  if (y - proto.radius * scale >= clearance) return 0;
+  let low = Infinity;
+  for (let i = 0; i < proto.count; i++) {
+    low = Math.min(low, rx * proto.pos[i * 3]! + ry * proto.pos[i * 3 + 1]! + rz * proto.pos[i * 3 + 2]! - proto.scale[i * 3 + 1]!);
+  }
+  for (let k = 0; k < proto.twigCount * 2; k++) {
+    low = Math.min(low, rx * proto.twigs[k * 4]! + ry * proto.twigs[k * 4 + 1]! + rz * proto.twigs[k * 4 + 2]!);
+  }
+  return Math.max(0, clearance - (y + low * scale));
+}
+
 /** The passage leaves a spray hangs from: `forest.leaves`, or any arrays laid out the same way. */
 export type PassageLeaves = { pos: ArrayLike<number>; quat: ArrayLike<number>; scale: ArrayLike<number>; tint: ArrayLike<number> };
 
@@ -361,10 +392,11 @@ export type FlatSprays = {
  * :param keep: Leaves it rejects grow no spray (a season's leaf fall, a region).
  * :param reach: Scales every spray about its passage leaf's centre. At 1 a spray fills the
  *   blade's own place; above it the sprays of neighbouring passages close over the gaps between them.
+ * :param clearance: The height every spray keeps above the ground (sprayLift); null lets them fall where they hang.
  */
 export function flattenSprays(
   leaves: PassageLeaves, start: number, count: number, prototypes: SprayPrototype[],
-  keep?: (leaf: number) => boolean, reach = 1,
+  keep?: (leaf: number) => boolean, reach = 1, clearance: number | null = SPRAY_CLEARANCE,
 ): FlatSprays {
   const perLeaf = prototypes[0]?.count ?? 0;
   if (prototypes.some((p) => p.count !== perLeaf)) throw new Error("flattenSprays: every prototype must carry the same count");
@@ -378,9 +410,10 @@ export function flattenSprays(
   let tw = 0;
   kept.forEach((i, slot) => {
     const proto = prototypes[sprayVariant(i, prototypes.length)]!;
-    const px = leaves.pos[i * 3]!, py = leaves.pos[i * 3 + 1]!, pz = leaves.pos[i * 3 + 2]!;
     const qx = leaves.quat[i * 4]!, qy = leaves.quat[i * 4 + 1]!, qz = leaves.quat[i * 4 + 2]!, qw = leaves.quat[i * 4 + 3]!;
     const s = leaves.scale[i * 3 + 1]! * reach;
+    const px = leaves.pos[i * 3]!, pz = leaves.pos[i * 3 + 2]!;
+    const py = leaves.pos[i * 3 + 1]! + (clearance === null ? 0 : sprayLift(proto, leaves.pos[i * 3 + 1]!, leaves.quat, i * 4, s, clearance));
     // v' = v + 2 q x (q x v + w v): the passage leaf's rotation.
     const turn = (x: number, y: number, z: number): V3 => {
       const cx = qy * z - qz * y + qw * x, cy = qz * x - qx * z + qw * y, cz = qx * y - qy * x + qw * z;

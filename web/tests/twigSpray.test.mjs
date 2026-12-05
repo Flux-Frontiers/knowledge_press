@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { flattenSprays, growSpray, leafArea, SPRAY_HABITS, SPRAY_MAX, sprayLeafSize, sprayTwigMesh, sprayVariant } = require(`${process.env.FOREST_TEST_BUILD}/twigSpray.js`);
+const { flattenSprays, SPRAY_CLEARANCE, sprayLift, growSpray, leafArea, SPRAY_HABITS, SPRAY_MAX, sprayLeafSize, sprayTwigMesh, sprayVariant } = require(`${process.env.FOREST_TEST_BUILD}/twigSpray.js`);
 const { SPECIES } = require(`${process.env.FOREST_TEST_BUILD}/species.js`);
 
 const names = SPECIES.map((s) => s.name);
@@ -84,7 +84,7 @@ test("flattening places each spray in its passage leaf's frame, rank-major", () 
   const h = Math.SQRT1_2;
   const leaves = { pos: [0, 0, 0, 10, 5, -3], quat: [0, 0, 0, 1, 0, 0, h, h], scale: [0.3, 0.5, 0.05, 0.6, 2, 0.1], tint: [3, 6] };
   const protos = [0, 1, 2].map((v) => growSpray("birch", v, 40));
-  const flat = flattenSprays(leaves, 0, 2, protos);
+  const flat = flattenSprays(leaves, 0, 2, protos, undefined, 1, null);
   assert.equal(flat.count, 80);
   assert.equal(flat.sprays, 2);
   assert.deepEqual([...flat.parent.subarray(0, 4)], [0, 1, 0, 1]);
@@ -104,7 +104,7 @@ test("flattening places each spray in its passage leaf's frame, rank-major", () 
   }
   assert.equal(flat.twigCount, protos[sprayVariant(0, 3)].twigCount + protos[sprayVariant(1, 3)].twigCount);
   // `keep` drops a passage and its spray; `reach` scales the rest about the leaf's centre.
-  const one = flattenSprays(leaves, 0, 2, protos, (i) => i === 1, 2);
+  const one = flattenSprays(leaves, 0, 2, protos, (i) => i === 1, 2, null);
   assert.equal(one.count, 40);
   assert.ok(one.parent.every((p) => p === 1));
   near(one.pos[0] - 10, (flat.pos[3] - 10) * 2, "reach");
@@ -128,4 +128,21 @@ test("the twig mesh is one closed-seam prism a segment", () => {
   assert.equal(m.index.length, p.twigCount * 18);
   assert.ok(Math.max(...m.index) < m.pos.length / 3);
   assert.ok(m.pos.every(Number.isFinite) && m.normal.every(Number.isFinite));
+});
+
+test("a hanging spray on a low limb is raised just clear of the ground, and a high one is left alone", () => {
+  const protos = [growSpray("willow", 0, 96)];
+  const leaves = { pos: [0, 0.4, 0, 0, 9, 0], quat: [0, 0, 0, 1, 0, 0, 0, 1], scale: [0.3, 0.5, 0.05, 0.3, 0.5, 0.05], tint: [0, 0] };
+  const lowest = (f, parent) => {
+    let y = Infinity;
+    for (let i = 0; i < f.count; i++) if (f.parent[i] === parent) y = Math.min(y, f.pos[i * 3 + 1] - f.scale[i * 3 + 1]);
+    for (let k = 0; k < f.twigCount * 2; k++) if ((k < protos[0].twigCount * 2) === (parent === 0)) y = Math.min(y, f.twigs[k * 4 + 1]);
+    return y;
+  };
+  const free = flattenSprays(leaves, 0, 2, protos, undefined, 1.5, null);
+  assert.ok(lowest(free, 0) < 0, "the fixture's low spray should dip under the ground when left to hang");
+  const held = flattenSprays(leaves, 0, 2, protos, undefined, 1.5);
+  assert.ok(Math.abs(lowest(held, 0) - SPRAY_CLEARANCE) < 1e-4, `lowest point ${lowest(held, 0)}`);
+  assert.equal(lowest(held, 1), lowest(free, 1));
+  assert.equal(sprayLift(protos[0], 9, leaves.quat, 4, 0.75), 0);
 });
