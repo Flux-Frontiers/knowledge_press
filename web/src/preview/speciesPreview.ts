@@ -3,6 +3,9 @@
  * side by side, for comparing crown habits. Not part of the game build.
  *
  * Query: ?chunks=250,1000,2500 (one row per size) &view=side|top
+ * &sprays=N dresses every passage leaf in a twig spray of N leaves (twigSpray.ts), with
+ * &variants=V sprays a species (default 6), &reach=R scaling each spray (default 1), and
+ * &species=oak,maple to grow only some.
  */
 import {
   AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, HemisphereLight,
@@ -10,7 +13,8 @@ import {
   RepeatWrapping, Scene, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { emitBark, emitLeaves, growTree, type BarkBuffers } from "../game/growTree";
-import { leafOutline, SPECIES } from "../game/species";
+import { leafOutline, SPECIES as ALL_SPECIES } from "../game/species";
+import { flattenSprays, growSpray, sprayTwigMesh } from "../game/twigSpray";
 
 const REP_GENRE: Record<string, string> = {
   oak: "philosophy", chestnut: "english-literature", fir: "science-fiction", plane: "letters", blackthorn: "horror", maple: "american-literature", douglas: "natural-history",
@@ -20,6 +24,11 @@ const FOLIAGE = ["#4f7a2e", "#5b8a34", "#46702a", "#6a9a3c", "#557f30", "#3f6526
 const params = new URLSearchParams(location.search);
 const sizes = (params.get("chunks") ?? "250,1000,2500").split(",").map(Number);
 const top = params.get("view") === "top";
+const sprays = Number(params.get("sprays") ?? 0);
+const variants = Number(params.get("variants") ?? 6);
+const reach = Number(params.get("reach") ?? 1);
+const only = params.get("species")?.split(",");
+const SPECIES = ALL_SPECIES.filter((s) => !only || only.includes(s.name));
 
 const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -32,6 +41,7 @@ const sun = new DirectionalLight("#fff6e0", 2.2);
 sun.position.set(30, 60, 40);
 scene.add(sun);
 
+const shadeColor = new Color();
 const loader = new TextureLoader();
 const COL = 24, ROW = 26;
 const labels = document.getElementById("labels")!;
@@ -50,7 +60,7 @@ SPECIES.forEach((sp, si) => {
     const x = (si - (SPECIES.length - 1) / 2) * COL;
     const z = top ? (ri - (sizes.length - 1) / 2) * ROW : 0;
     const y0 = top ? 0 : -ri * ROW;
-    const g = growTree({ slug: `preview-${nChunks}`, genre: REP_GENRE[sp.name]!, nChunks, species: si });
+    const g = growTree({ slug: `preview-${nChunks}`, genre: REP_GENRE[sp.name]!, nChunks, species: ALL_SPECIES.indexOf(sp) });
     maxH = Math.max(maxH, g.trunkHeight);
     const bark: BarkBuffers = { pos: [], normal: [], uv: [], index: [] };
     emitBark(g, x, z, bark, sp.barkAspect);
@@ -62,8 +72,23 @@ SPECIES.forEach((sp, si) => {
     const trunk = new Mesh(geo, barkMat);
     trunk.position.y = y0;
     scene.add(trunk);
-    const pos: number[] = [], scale: number[] = [], tint: number[] = [], quat: number[] = [];
-    const count = emitLeaves(g, x, z, pos, scale, tint, quat, 0.22);
+    let pos: ArrayLike<number> = [], scale: ArrayLike<number> = [], tint: ArrayLike<number> = [], quat: ArrayLike<number> = [];
+    let count = emitLeaves(g, x, z, pos as number[], scale as number[], tint as number[], quat as number[], 0.22);
+    let shade: Uint8Array | null = null;
+    if (sprays > 0) {
+      const protos = Array.from({ length: variants }, (_, v) => growSpray(sp.name, v, sprays));
+      const flat = flattenSprays({ pos, quat, scale, tint }, 0, count, protos, undefined, reach);
+      ({ pos, quat, scale, tint, count, shade } = flat);
+      const tw = sprayTwigMesh(flat.twigs);
+      const twGeo = new BufferGeometry();
+      twGeo.setAttribute("position", new BufferAttribute(tw.pos, 3));
+      twGeo.setAttribute("normal", new BufferAttribute(tw.normal, 3));
+      twGeo.setAttribute("uv", new BufferAttribute(tw.uv, 2));
+      twGeo.setIndex(new BufferAttribute(tw.index, 1));
+      const twigs = new Mesh(twGeo, barkMat);
+      twigs.position.y = y0;
+      scene.add(twigs);
+    }
     const leaves = new InstancedMesh(leafGeo, leafMat, count);
     const m = new Matrix4();
     for (let i = 0; i < count; i++) {
@@ -73,7 +98,9 @@ SPECIES.forEach((sp, si) => {
         new Vector3(scale[i * 3]!, scale[i * 3 + 1]!, scale[i * 3 + 2]!),
       );
       leaves.setMatrixAt(i, m);
-      leaves.setColorAt(i, foliage[tint[i]! % foliage.length]!);
+      // A spray's inner leaves are darker, its outer ones lighter (SprayPrototype.shade).
+      const c = foliage[tint[i]! % foliage.length]!;
+      leaves.setColorAt(i, shade ? shadeColor.copy(c).multiplyScalar(0.7 + 0.6 * (shade[i]! / 255)) : c);
     }
     scene.add(leaves);
     if (!top) {

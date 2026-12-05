@@ -11,6 +11,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Twig sprays: dense foliage for renderers that can afford it.**
+  `web/src/game/twigSpray.ts` grows a branchlet of real leaves in each
+  passage leaf's place: a main twig, side shoots, and up to 1,024 leaves
+  hung by the species' own arrangement. A spray is a prototype that every
+  passage leaf instances, so the forest still has one anchor per passage
+  and each leaf names its passage. Leaves are in rank order, so drawing
+  fewer instances thins every spray evenly. Nothing in the game draws
+  them yet. `scripts/forest3d/export.mjs --sprays N` writes the
+  prototypes, and the species preview page takes `?sprays=N&reach=R`.
+
 ## [1.61.0] - 2026-12-01
 
 ### Added

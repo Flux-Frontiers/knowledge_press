@@ -57,6 +57,35 @@ hub is at the origin.
 Not yet included: exhibits, signposts, compass rose, lantern trail, cart,
 sundial, sky objects and fog.
 
+## Twig sprays
+
+`export.mjs --sprays N` adds the dense foliage (`src/game/twigSpray.ts`). A
+spray is a small branchlet of N leaves grown in a passage leaf's place: a
+main twig, side shoots, and leaves hung by the species' own arrangement
+(alternate, opposite, or a conifer's ranks). The leaf arrays do not change.
+The export adds:
+
+| File | Contents |
+|---|---|
+| `spray_<species>_<v>_pos`, `_quat`, `_scale` | One prototype's leaves in the passage leaf's frame: y from the stalk at -1 to the tip at +1, x across the blade, z its face normal. Quaternions are w, x, y, z |
+| `spray_<species>_<v>_shade` | 0 to 255 a leaf, darker toward the inside of the spray |
+| `spray_<species>_<v>_twigs` | Twig segments, 8 floats each: start x, y, z, radius, end x, y, z, radius |
+| `leaf_<grove>_variant` | Which prototype each exported leaf wears |
+| `leaf_<grove>_index` | The leaf's index in the game's forest: the passage it stands for |
+
+`--spray-variants V` sets the prototypes a species (default 8).
+`manifest.sprays` records N, V, and each species' leaf size and bounding
+radius in spray units.
+
+To draw a spray, instance its prototype on a leaf with the leaf's position
+and quaternion and one uniform scale, the leaf's `scale` y, in place of the
+leaf's own blade. A prototype's leaves are in rank order: the first k are
+an even, thinner spray, so density is the number of instances drawn.
+
+The whole forest is 408,343 passage leaves. At N = 128 that is 52 million
+leaves about 10 cm long, from 11 species x 8 prototypes of 128 leaves.
+`build_blend.py` does not read the sprays yet.
+
 ## Time of day and stars
 
 `export.mjs --time noon|sunrise|sunset|night` (or an ISO time) puts the
