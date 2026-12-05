@@ -30,7 +30,8 @@ $V /tmp/forest-sprays --k 128
 | `--thin` | Keep the leaf size when `k` is small, so thinner sprays show gaps. By default leaves grow by sqrt(N / k) to keep the canopy's cover |
 | `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
 | `--no-shadows` | Turn the ray-traced sun shadows off |
-| `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel within M meters (default off, 12 m) |
+| `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel within M meters (default off, 100 m) |
+| `--scale S` | Render at S times the output resolution and upscale with MetalFX. The window defaults to the display's point resolution (0.5 on Retina); snapshots default to 1 |
 | `--fog D` | Exponential fog density per meter (default 0) |
 | `--snapshot OUT.png [--size W H] [--frames N]` | Render offscreen, with no window, write a PNG, and print the GPU time per frame |
 | `--check REF.json` | Compare the spray composition with a dump of `twigSpray.ts` `flattenSprays` |
@@ -49,7 +50,9 @@ In the window:
 | `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
 | T / F / V / O | Keep cover on or off; cycle fog; sprays on or off; shadows on or off |
 | B | Ambient occlusion: off, 2, 4, 8 rays a pixel |
+| U | Render scale: 50, 67, 75, 100% |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
+| Cmd-Q | Quit |
 
 The title bar shows frames per second, GPU time, `k`, and the leaves and
 triangles drawn.
@@ -82,11 +85,19 @@ The input contract is the "Twig sprays" section of
   texture, so the needles cast needle-shaped shadows.
 - **Ambient occlusion (experimental, off by default).** Each pixel sends
   cosine-weighted rays over its hemisphere and dims the sky and ground
-  ambient by the share that hit something within the range. The rays turn
+  ambient by the share that hit something within the range. Rays heading
+  below the horizon count as blocked by the ground, which is not in the ray
+  scene. The rays turn
   by a fixed per-pixel dither. Each ray costs about 5 to 6 ms on the oak
   grove view, against 1 ms for the sun ray: AO rays scatter and the sun's
   do not. A half-resolution AO pass that accumulates over frames is the
   next step.
+- **MetalFX upscaling.** The window renders at a fraction of its size and
+  MetalFX's spatial scaler fills in the rest, so every per-pixel cost
+  (shading, the shadow ray, ambient occlusion) falls with the square of the
+  scale. The dense groves are limited by pixels, not triangles: the oak
+  grove at 3200x1800, `k` = 64, took 15.5 ms with shadows at full size and
+  8.1 ms rendered at 50%.
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 

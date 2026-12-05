@@ -6,6 +6,7 @@
 //   [ ]       halve / double leaves per spray (k)
 //   , .       shrink / grow the full-density distance   0  distance tiers off
 //   T         toggle keeping cover when k is small     F  cycle fog     V  sprays on / off
+//   U         render scale: 50, 67, 75, 100% (MetalFX upscales the rest)
 //   O         sun shadows on / off     B  ambient occlusion rays: off, 2, 4, 8
 //   H         back to home  P  print the camera as --eye / --target arguments
 
@@ -49,6 +50,11 @@ final class ViewerController: NSObject, MTKViewDelegate {
     let home: FlyCamera
     var camera: FlyCamera
     var speed: Float = 8
+    /// Render resolution over the window's; below 1, MetalFX upscales.
+    var renderScale: Float = 0.5
+    var upscaler: Upscaler?
+    /// The scale the last frame actually rendered at (1 when MetalFX could not scale).
+    private var shownScale: Float = 1
     weak var view: ForestView?
     weak var window: NSWindow?
     private var last = CACurrentMediaTime()
@@ -78,6 +84,9 @@ final class ViewerController: NSObject, MTKViewDelegate {
             let steps = [0, 2, 4, 8]
             renderer.aoRays = steps[((steps.firstIndex(of: renderer.aoRays) ?? -1) + 1) % steps.count]
         case "m": view?.mouseLook.toggle()
+        case "u":
+            let steps: [Float] = [0.5, 0.67, 0.75, 1]
+            renderScale = steps[((steps.firstIndex(of: renderScale) ?? -1) + 1) % steps.count]
         case "f":
             let steps: [Float] = [0, 0.002, 0.006, 0.015]
             renderer.fogDensity = steps[((steps.firstIndex(of: renderer.fogDensity) ?? 0) + 1) % steps.count]
@@ -98,28 +107,32 @@ final class ViewerController: NSObject, MTKViewDelegate {
         last = now
         move(dt)
 
-        guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
-              let cb = queue.makeCommandBuffer() else { return }
+        guard let drawable = view.currentDrawable, let cb = queue.makeCommandBuffer() else { return }
         let size = view.drawableSize
-        let slot = renderer.encode(cb, pass: pass, camera: camera, aspect: Float(size.width / max(size.height, 1)))
+        let aspect = Float(size.width / max(size.height, 1))
+        let report: (FrameStats) -> Void = { [weak self] st in DispatchQueue.main.async { self?.stats = st } }
+        if renderScale < 1, let up = upscaler, up.prepare(output: Int(size.width), Int(size.height), scale: renderScale) {
+            shownScale = renderScale
+            renderer.encode(cb, pass: up.pass(), camera: camera, aspect: aspect, onStats: report)
+            up.encode(cb, to: drawable.texture)
+        } else {
+            guard let pass = view.currentRenderPassDescriptor else { return }
+            shownScale = 1
+            renderer.encode(cb, pass: pass, camera: camera, aspect: aspect, onStats: report)
+        }
         cb.present(drawable)
-        let r = renderer
         cb.addCompletedHandler { [weak self] cb in
             let ms = (cb.gpuEndTime - cb.gpuStartTime) * 1000
-            let st = r.stats(slot: slot)
-            DispatchQueue.main.async {
-                self?.gpuMs = (self?.gpuMs ?? 0) * 0.9 + ms * 0.1
-                self?.stats = st
-            }
+            DispatchQueue.main.async { self?.gpuMs = (self?.gpuMs ?? 0) * 0.9 + ms * 0.1 }
         }
         cb.commit()
 
         if now - titleAt > 0.25 {
             titleAt = now
-            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  shadows %@  AO %d  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f",
+            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  shadows %@  AO %d  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%%",
                                    1000 / max(frameMs, 0.01), gpuMs, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays,
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
-                                   size.width, size.height)
+                                   size.width, size.height, shownScale * 100)
         }
     }
 
@@ -173,6 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         view.depthStencilPixelFormat = .depth32Float
         view.clearDepth = 0
         view.preferredFramesPerSecond = 120
+        view.framebufferOnly = false   // the upscaler copies into the drawable
         let renderer: ForestRenderer
         do {
             renderer = try ForestRenderer(device: device, export: export, colorFormat: view.colorPixelFormat, k: options.k)
@@ -185,6 +199,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         renderer.aoRange = options.aoRange
         controller = ViewerController(renderer: renderer, camera: options.camera(export), device: device)
         controller.view = view
+        // By default render at the display's point resolution: half on a Retina screen, full on a 1x one.
+        controller.renderScale = options.scaleSet ? options.scale : Float(1 / (NSScreen.main?.backingScaleFactor ?? 2))
+        controller.upscaler = Upscaler(device: device, format: view.colorPixelFormat)
         view.delegate = controller
         view.onKey = { [weak self] in self?.controller.key($0) }
         view.onDrag = { [weak self] in self?.controller.drag($0, $1) }
@@ -206,6 +223,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 func runWindow(_ device: MTLDevice, _ export: ForestExport, _ options: Options) {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
+    // A main menu with Quit, so Cmd-Q works.
+    let menu = NSMenu(), appItem = NSMenuItem()
+    menu.addItem(appItem)
+    let appMenu = NSMenu()
+    appMenu.addItem(withTitle: "Quit Forest Viewer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    appItem.submenu = appMenu
+    app.mainMenu = menu
     let delegate = AppDelegate(device: device, export: export, options: options)
     app.delegate = delegate
     app.run()

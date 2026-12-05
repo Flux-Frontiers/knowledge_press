@@ -91,7 +91,7 @@ final class ForestRenderer {
     var shadows = true
     /// Ray-traced ambient occlusion: rays per pixel (0 off), reach in meters, strength 0...1.
     var aoRays = 0
-    var aoRange: Float = 12
+    var aoRange: Float = 100
     var aoStrength: Float = 1
     let rayScene: RayScene?
     /// Meters out to which sprays keep the k dial's density; past it leaves halve with each
@@ -312,14 +312,19 @@ final class ForestRenderer {
     }
 
     /// Encodes one frame: the cull pass, then the render pass `pass` (which must clear depth to 0).
-    /// Returns the ring slot used; read `stats(slot:)` once the command buffer completes.
+    /// Returns the ring slot used. `onStats` gets what the frame drew when it completes, read
+    /// before the slot is released for reuse.
     @discardableResult
-    func encode(_ cb: MTLCommandBuffer, pass: MTLRenderPassDescriptor, camera: FlyCamera, aspect: Float) -> Int {
+    func encode(_ cb: MTLCommandBuffer, pass: MTLRenderPassDescriptor, camera: FlyCamera, aspect: Float,
+                onStats: ((FrameStats) -> Void)? = nil) -> Int {
         inFlight.wait()
-        let sem = inFlight
-        cb.addCompletedHandler { _ in sem.signal() }
         slot = (slot + 1) % ForestRenderer.ring
         let s = slot
+        let sem = inFlight
+        cb.addCompletedHandler { [weak self] _ in
+            if let onStats, let self { onStats(self.stats(slot: s)) }
+            sem.signal()
+        }
         var f = uniforms(camera: camera, aspect: aspect)
         let planes = FlyCamera.planes(f.viewProj)
 

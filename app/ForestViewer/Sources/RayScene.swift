@@ -52,7 +52,8 @@ final class RayScene {
                 MTLPackedFloat3Make(c.0.x, c.0.y, c.0.z), MTLPackedFloat3Make(c.1.x, c.1.y, c.1.z),
                 MTLPackedFloat3Make(c.2.x, c.2.y, c.2.z), MTLPackedFloat3Make(c.3.x, c.3.y, c.3.z)))
             d.options = opaque ? .opaque : .nonOpaque
-            d.mask = 0xff
+            // Mask 1: opaque leaves and bark. Mask 2: the needle cards, tested against their texture.
+            d.mask = opaque ? 1 : 2
             d.accelerationStructureIndex = UInt32(index)
             descriptors.append(d)
         }

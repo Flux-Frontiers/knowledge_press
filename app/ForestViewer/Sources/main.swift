@@ -27,7 +27,10 @@ struct Options {
     var lod: Float = 30
     var shadows = true
     var aoRays = 0
-    var aoRange: Float = 12
+    var aoRange: Float = 100
+    /// Render resolution over the output's; below 1, MetalFX upscales.
+    var scale: Float = 0.5
+    var scaleSet = false
 
     init(_ args: [String]) {
         var i = 0
@@ -49,6 +52,7 @@ struct Options {
             case "--no-shadows": shadows = false
             case "--ao": aoRays = Int(next()) ?? aoRays
             case "--ao-range": aoRange = f()
+            case "--scale": scale = f(); scaleSet = true
             case let a where !a.hasPrefix("-") && dir == nil: dir = URL(fileURLWithPath: a)
             default: break   // AppKit passes its own -NS... arguments
             }

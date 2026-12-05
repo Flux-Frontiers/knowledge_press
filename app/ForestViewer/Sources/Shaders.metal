@@ -92,14 +92,20 @@ static float3 finish(float3 lit, float3 world, constant Frame &f) {
     return aces(lit * f.params.y);
 }
 
-/// True when anything blocks the ray. Leaves and bark are opaque and end the search at once;
-/// the redwood's needle cards are not, and block only where their texture's alpha passes 0.5,
-/// as the game's alphaTest does.
+/// True when anything blocks the ray. Leaves and bark (instance mask 1) are opaque and go
+/// through the fixed-function intersector. The redwood's needle cards (mask 2) block only where
+/// their texture's alpha passes 0.5, as the game's alphaTest does; only rays that reach the
+/// redwood's bounds pay for that query.
 static bool occluded(ray r, instance_acceleration_structure scene, constant float2 *cardUV, texture2d<float> cardTex) {
+    intersector<triangle_data, instancing> solid;
+    solid.accept_any_intersection(true);
+    solid.assume_geometry_type(geometry_type::triangle);
+    solid.force_opacity(forced_opacity::opaque);
+    if (solid.intersect(r, scene, 1).type != intersection_type::none) return true;
     intersection_params p;
     p.accept_any_intersection(true);
     p.assume_geometry_type(geometry_type::triangle);
-    intersection_query<triangle_data, instancing> q(r, scene, p);
+    intersection_query<triangle_data, instancing> q(r, scene, 2, p);
     while (q.next()) {
         uint t = q.get_candidate_primitive_id() * 3;
         float2 b = q.get_candidate_triangle_barycentric_coord();
@@ -138,6 +144,9 @@ static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, in
         float phi = (float(i) * 2.39996323 + dither * 6.2831853);
         float rad = sqrt(u);
         float3 dir = t * (rad * cos(phi)) + b * (rad * sin(phi)) + n * sqrt(max(0.0, 1.0 - u));
+        // The ground is not in the ray scene: a ray heading down meets it at y = 0.
+        if (dir.y < 0.0 && origin.y > 0.0 && origin.y / -dir.y < f.ao.y) continue;
+        if (dir.y < 0.0 && origin.y <= 0.0) continue;
         if (!occluded(ray(origin, dir, 0.0, f.ao.y), TRACE)) open++;
     }
     return mix(1.0, float(open) / float(count), f.ao.z);

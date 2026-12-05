@@ -61,6 +61,9 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     dd.storageMode = .private
     let depth = device.makeTexture(descriptor: dd)!
 
+    // Offscreen, the scale applies only when asked for, so old measurements stay comparable.
+    let up = Upscaler(device: device, format: .rgba8Unorm_srgb)
+    let scaled = o.scaleSet && o.scale < 1 && up.prepare(output: w, h, scale: o.scale)
     let pass = MTLRenderPassDescriptor()
     pass.colorAttachments[0].texture = color
     pass.colorAttachments[0].loadAction = .clear
@@ -75,17 +78,19 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     var stats = FrameStats()
     for _ in 0..<max(1, o.frames) {
         let cb = queue.makeCommandBuffer()!
-        let s = renderer.encode(cb, pass: pass, camera: camera, aspect: Float(w) / Float(h))
+        var frameStats = FrameStats()
+        renderer.encode(cb, pass: scaled ? up.pass() : pass, camera: camera, aspect: Float(w) / Float(h)) { frameStats = $0 }
+        if scaled { up.encode(cb, to: color) }
         cb.commit()
         cb.waitUntilCompleted()
         if let e = cb.error { throw e }
-        stats = renderer.stats(slot: s)
+        stats = frameStats
         times.append((cb.gpuEndTime - cb.gpuStartTime) * 1000)
     }
     let steady = times.count > 3 ? Array(times.dropFirst(2)).sorted() : times.sorted()
     let median = steady[steady.count / 2]
-    print(String(format: "%@ %dx%d k=%d lod=%gm fog=%g shadows=%@ ao=%d: %d sprays, %.1fM leaves, %.0fM triangles; GPU %.2f ms median of %d frames",
-                 device.name, w, h, renderer.k, renderer.lodDistance, renderer.fogDensity, renderer.shadows ? "on" : "off", renderer.aoRays, stats.sprays,
+    print(String(format: "%@ %dx%d%@ k=%d lod=%gm fog=%g shadows=%@ ao=%d: %d sprays, %.1fM leaves, %.0fM triangles; GPU %.2f ms median of %d frames",
+                 device.name, w, h, scaled ? String(format: " from %dx%d", up.inputSize.0, up.inputSize.1) : "", renderer.k, renderer.lodDistance, renderer.fogDensity, renderer.shadows ? "on" : "off", renderer.aoRays, stats.sprays,
                  Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, median, steady.count))
 
     var bytes = [UInt8](repeating: 0, count: w * h * 4)
