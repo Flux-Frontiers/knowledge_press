@@ -52,8 +52,9 @@ export type SprayHabit = {
    * Leaf area index of an open-grown crown: one-sided leaf area over the crown's ground
    * footprint. With `blade` it sets how many leaves a spray needs (export.mjs --leaf-area).
    * Oak 4.4 (Karlik), plane 2.7 (Peper 2001), birch 3.7, sugar maple 5.5 (4 to 7); horse
-   * chestnut, blackthorn, willow and poplar are assumed, and so are the conifers: dense silver
-   * and Douglas fir crowns 7 and 8, the open stone pine parasol 3.
+   * chestnut, blackthorn, willow and poplar are assumed, and so are the conifers. Real silver
+   * and Douglas fir crowns are denser (about 7 and 8); 3.5 and 4 halve their shoots, which
+   * cost the frame rate most. The open stone pine parasol is 3.
    */
   lai?: number;
 };
@@ -65,7 +66,7 @@ export const SPRAY_HABITS: Record<SpeciesName, SprayHabit> = {
   // Horse chestnut: stout shoots, opposite pairs.
   chestnut: { arrangement: "opposite", shootAngle: 0.85, divergence: 0.95, droop: 0.1, flat: 0.5, cover: 1.8, blade: 0.2, lai: 4 },
   // Silver fir: flat sprays, needles ranked either side.
-  fir: { arrangement: "ranked", shootAngle: 1.0, divergence: 0.7, droop: 0.12, flat: 0.92, cover: 1.5, blade: 0.12, lai: 7,
+  fir: { arrangement: "ranked", shootAngle: 1.0, divergence: 0.7, droop: 0.12, flat: 0.92, cover: 1.5, blade: 0.12, lai: 3.5,
     needles: { perSide: 10, length: 0.024, width: 0.004, angle: 1.2 } },
   // London plane: big leaves on long, open shoots.
   plane: { arrangement: "alternate", shootAngle: 0.9, divergence: 0.85, droop: 0.12, flat: 0.6, cover: 1.5, blade: 0.15, lai: 2.7 },
@@ -83,7 +84,7 @@ export const SPRAY_HABITS: Record<SpeciesName, SprayHabit> = {
   // Sugar maple: opposite pairs, held flat to the light.
   maple: { arrangement: "opposite", shootAngle: 0.9, divergence: 0.95, droop: 0.08, flat: 0.7, cover: 1.7, blade: 0.11, lai: 5.5 },
   // Douglas fir: needles all round the twig, shoots sagging a little.
-  douglas: { arrangement: "ranked", shootAngle: 0.9, divergence: 0.75, droop: 0.2, flat: 0.45, cover: 1.5, blade: 0.14, lai: 8,
+  douglas: { arrangement: "ranked", shootAngle: 0.9, divergence: 0.75, droop: 0.2, flat: 0.45, cover: 1.5, blade: 0.14, lai: 4,
     needles: { perSide: 10, length: 0.025, width: 0.003, angle: 1.35 } },
 };
 
