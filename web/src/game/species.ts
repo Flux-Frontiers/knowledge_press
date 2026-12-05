@@ -302,7 +302,7 @@ export function leafOutline(leaf: LeafShape): [number, number][] {
  * Give a leaf a stalk: squeeze the blade into y in [STALK_TOP, 1] and hang it
  * from a thin petiole down to y = -1, the point the instance pins to the twig.
  */
-const STALK_TOP = -0.62;
+export const STALK_TOP = -0.62;
 const STALK_HALF_WIDTH = 0.04;
 function withStalk(pts: [number, number][]): [number, number][] {
   const squeezed = pts.map(([x, y]) => [x, STALK_TOP + ((y + 1) * (1 - STALK_TOP)) / 2] as [number, number]);

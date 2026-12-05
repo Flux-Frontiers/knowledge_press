@@ -60,6 +60,9 @@ final class ForestExport {
     let files: [String: [String: Any]]
 
     let perLeaf: Int
+    /// Leaves each species draws of a spray's perLeaf, in `species` order: the first that many
+    /// (export.mjs --leaf-area); perLeaf for every species in an export without it.
+    let drawn: [Int]
     let variants: Int
     let reach: Float
     /// Species in prototype-slot order.
@@ -102,7 +105,12 @@ final class ForestExport {
         perLeaf = sp["perLeaf"] as! Int
         variants = sp["variants"] as! Int
         reach = Float(sp["reach"] as! Double)
-        species = (sp["species"] as! [String: Any]).keys.sorted()
+        let spSpecies = sp["species"] as! [String: Any]
+        species = spSpecies.keys.sorted()
+        let n = perLeaf
+        drawn = species.map { name in
+            max(1, min((spSpecies[name] as? [String: Any])?["leaves"] as? Int ?? n, n))
+        }
 
         groundColor = Self.vec3(m["ground"])
         barkTint = Self.vec3(m["barkTint"])
