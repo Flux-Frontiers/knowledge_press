@@ -1,0 +1,123 @@
+// The forest as Metal ray-tracing acceleration structures, for sun shadows.
+//
+// Two levels, as the sprays are drawn: one primitive structure per spray prototype
+// (species x variant, all N leaves in the passage leaf's frame) and one per bark mesh;
+// one instance per passage leaf with its position plus lift, quaternion and uniform
+// scale. Shadows always use the full spray, whatever tier the camera draws it at, so
+// a spray's shadow does not change as you walk toward it. Built once at load.
+
+import Metal
+import simd
+
+final class RayScene {
+    let tlas: MTLAccelerationStructure
+    /// Every primitive structure the instances use; the render encoder must declare them.
+    let blas: [MTLAccelerationStructure]
+    let triangles: Int
+
+    init(device: MTLDevice, queue: MTLCommandQueue, export: ForestExport) throws {
+        guard device.supportsRaytracing else { throw ExportError(description: "this GPU has no ray tracing") }
+        let N = export.perLeaf
+        var structures: [MTLAccelerationStructure] = []
+        var descriptors: [MTLAccelerationStructureInstanceDescriptor] = []
+        var triangles = 0
+
+        func buffer<T>(_ a: [T]) -> MTLBuffer {
+            a.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: max($0.count, 16), options: .storageModeShared)! }
+        }
+        // Collected, then built in one command buffer.
+        var pending: [(MTLPrimitiveAccelerationStructureDescriptor, MTLAccelerationStructure)] = []
+        func primitive(pos: [Float], index: [UInt32]) -> Int {
+            let g = MTLAccelerationStructureTriangleGeometryDescriptor()
+            g.vertexBuffer = buffer(pos)
+            g.vertexStride = 12
+            g.vertexFormat = .float3
+            g.indexBuffer = buffer(index)
+            g.indexType = .uint32
+            g.triangleCount = index.count / 3
+            g.opaque = true
+            let d = MTLPrimitiveAccelerationStructureDescriptor()
+            d.geometryDescriptors = [g]
+            let sizes = device.accelerationStructureSizes(descriptor: d)
+            let a = device.makeAccelerationStructure(size: sizes.accelerationStructureSize)!
+            pending.append((d, a))
+            structures.append(a)
+            triangles += index.count / 3
+            return structures.count - 1
+        }
+        func instance(_ m: simd_float4x4, _ index: Int) {
+            var d = MTLAccelerationStructureInstanceDescriptor()
+            let c = m.columns
+            d.transformationMatrix = MTLPackedFloat4x3(columns: (
+                MTLPackedFloat3Make(c.0.x, c.0.y, c.0.z), MTLPackedFloat3Make(c.1.x, c.1.y, c.1.z),
+                MTLPackedFloat3Make(c.2.x, c.2.y, c.2.z), MTLPackedFloat3Make(c.3.x, c.3.y, c.3.z)))
+            d.options = .opaque
+            d.mask = 0xff
+            d.accelerationStructureIndex = UInt32(index)
+            descriptors.append(d)
+        }
+
+        // Spray prototypes: every leaf's outline placed in the passage leaf's frame.
+        var protoIndex: [Int] = []
+        for (si, name) in export.species.enumerated() {
+            guard let shape = export.shapes[name] else { throw ExportError(description: "no leaf shape for \(name)") }
+            let nv = shape.xy.count / 2
+            for v in 0..<export.variants {
+                var pos: [Float] = [], index: [UInt32] = []
+                pos.reserveCapacity(N * nv * 3)
+                for r in 0..<N {
+                    let p = export.protos[(si * export.variants + v) * N + r]
+                    let q = simd_quatf(ix: p.quat.x, iy: p.quat.y, iz: p.quat.z, r: p.quat.w)
+                    let base = UInt32(pos.count / 3)
+                    for i in 0..<nv {
+                        let local = q.act(SIMD3(shape.xy[i * 2] * p.scale.x, shape.xy[i * 2 + 1] * p.scale.y, 0))
+                        pos += [p.posShade.x + local.x, p.posShade.y + local.y, p.posShade.z + local.z]
+                    }
+                    index += shape.index.map { $0 + base }
+                }
+                protoIndex.append(primitive(pos: pos, index: index))
+            }
+        }
+        for s in export.sprays {
+            let q = simd_quatf(ix: s.quat.x, iy: s.quat.y, iz: s.quat.z, r: s.quat.w)
+            let scale = s.posScale.w
+            var m = simd_float4x4(q)
+            m.columns.0 *= scale; m.columns.1 *= scale; m.columns.2 *= scale
+            m.columns.3 = SIMD4(s.posScale.x, s.posScale.y, s.posScale.z, 1)
+            instance(m, protoIndex[Int(s.proto)])
+        }
+        // Bark, in world space already.
+        for g in export.groves {
+            guard let b = g.bark, !b.index.isEmpty else { continue }
+            instance(matrix_identity_float4x4, primitive(pos: b.pos, index: b.index))
+        }
+        if let r = export.redwoodBark { instance(matrix_identity_float4x4, primitive(pos: r.pos, index: r.index)) }
+
+        let top = MTLInstanceAccelerationStructureDescriptor()
+        top.instancedAccelerationStructures = structures
+        top.instanceCount = descriptors.count
+        top.instanceDescriptorBuffer = buffer(descriptors)
+        top.instanceDescriptorType = .default
+        let topSizes = device.accelerationStructureSizes(descriptor: top)
+        tlas = device.makeAccelerationStructure(size: topSizes.accelerationStructureSize)!
+
+        let scratchSize = max(topSizes.buildScratchBufferSize,
+                              pending.map { device.accelerationStructureSizes(descriptor: $0.0).buildScratchBufferSize }.max() ?? 0)
+        let scratch = device.makeBuffer(length: max(scratchSize, 16), options: .storageModePrivate)!
+        // Primitive builds share one scratch buffer, so each goes in its own encoder pass, in order.
+        let cb = queue.makeCommandBuffer()!
+        for (d, a) in pending {
+            let e = cb.makeAccelerationStructureCommandEncoder()!
+            e.build(accelerationStructure: a, descriptor: d, scratchBuffer: scratch, scratchBufferOffset: 0)
+            e.endEncoding()
+        }
+        let e = cb.makeAccelerationStructureCommandEncoder()!
+        e.build(accelerationStructure: tlas, descriptor: top, scratchBuffer: scratch, scratchBufferOffset: 0)
+        e.endEncoding()
+        cb.commit()
+        cb.waitUntilCompleted()
+        if let err = cb.error { throw err }
+        blas = structures
+        self.triangles = triangles
+    }
+}

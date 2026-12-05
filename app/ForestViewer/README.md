@@ -29,6 +29,7 @@ $V /tmp/forest-sprays --k 128
 | `--lod M` | Meters out to which sprays keep `k` leaves (default 30). Past it, leaves halve each time the distance grows by sqrt 2, down to 4. `0` turns tiers off |
 | `--thin` | Keep the leaf size when `k` is small, so thinner sprays show gaps. By default leaves grow by sqrt(N / k) to keep the canopy's cover |
 | `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
+| `--no-shadows` | Turn the ray-traced sun shadows off |
 | `--fog D` | Exponential fog density per meter (default 0) |
 | `--snapshot OUT.png [--size W H] [--frames N]` | Render offscreen, with no window, write a PNG, and print the GPU time per frame |
 | `--check REF.json` | Compare the spray composition with a dump of `twigSpray.ts` `flattenSprays` |
@@ -43,7 +44,7 @@ In the window:
 | Drag / scroll | Look / change speed |
 | `[` `]` | Halve or double `k` |
 | `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
-| T / F / V | Keep cover on or off; cycle fog; sprays on or off |
+| T / F / V / O | Keep cover on or off; cycle fog; sprays on or off; shadows on or off |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
 
 The title bar shows frames per second, GPU time, `k`, and the leaves and
@@ -65,9 +66,15 @@ The input contract is the "Twig sprays" section of
 - **Leaves are real outline geometry.** The game's leaf outlines are
   triangulated, not alpha-tested cards, so the GPU's hidden-surface removal
   works.
-- **Lighting is a placeholder.** Sun, sky and ground ambient, a little
-  translucency, ACES tone mapping. Shadows, ambient occlusion and bounce
-  light are step 4.
+- **Ray-traced sun shadows.** At load the viewer builds one acceleration
+  structure per spray prototype (all N leaves) and per bark mesh, and one
+  instance per passage leaf, the same two levels as the draw (`RayScene.swift`).
+  Every leaf, trunk and ground pixel traces one ray toward the sun. Shadows
+  always use the full spray, so they do not change with the camera's tier.
+  This needs a GPU with ray tracing; without one the viewer draws no shadows.
+- **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
+  a little translucency, ACES tone mapping. Ambient occlusion and bounce
+  light come next.
 
 Not drawn yet: the redwood's needle sprays, spray twigs, grass, rocks,
 exhibits and signposts.
@@ -90,6 +97,10 @@ still to be measured.
 | Home spot, ground level | 13.1M leaves, 31.7 ms | 0.9M leaves, 2.9 ms |
 | Inside the oak grove, eye level | 7.0M leaves, 21.2 ms | 2.1M leaves, 7.2 ms |
 | Whole forest from above | 52.2M leaves, 102 ms | 1.6M leaves, 4.2 ms |
+
+Shadows add about 1 ms: the oak grove view is 9.4 ms without them and
+10.5 ms with them (408,364 instances over 2M prototype triangles, built in
+0.1 s).
 
 Before GPU culling (one draw per grove, groves culled on the CPU), the home
 view drew 20.3M leaves in 50.8 ms.

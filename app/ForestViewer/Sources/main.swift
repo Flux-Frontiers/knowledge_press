@@ -25,6 +25,7 @@ struct Options {
     var check: URL?
     var keepCover = true
     var lod: Float = 30
+    var shadows = true
 
     init(_ args: [String]) {
         var i = 0
@@ -43,6 +44,7 @@ struct Options {
             case "--check": check = URL(fileURLWithPath: next())
             case "--thin": keepCover = false
             case "--lod": lod = f()
+            case "--no-shadows": shadows = false
             case let a where !a.hasPrefix("-") && dir == nil: dir = URL(fileURLWithPath: a)
             default: break   // AppKit passes its own -NS... arguments
             }

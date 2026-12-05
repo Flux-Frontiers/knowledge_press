@@ -4,6 +4,7 @@
 
 #include <metal_stdlib>
 using namespace metal;
+using namespace metal::raytracing;
 
 struct Frame {
     float4x4 viewProj;
@@ -13,7 +14,7 @@ struct Frame {
     float4 sunColor;    // linear rgb times intensity
     float4 skyColor;
     float4 groundColor;
-    float4 params;      // x fog density per meter, y exposure
+    float4 params;      // x fog density per meter, y exposure, z sun shadows on
 };
 
 struct Spray {
@@ -73,12 +74,27 @@ static float3 finish(float3 lit, float3 world, constant Frame &f) {
     return aces(lit * f.params.y);
 }
 
+/// 1 where the sun reaches `world`, 0 where any leaf, twig or trunk is in the way.
+/// The ray starts just off the surface on its sunward side, so a leaf never shadows itself.
+static float sunVisible(float3 world, float3 n, constant Frame &f, instance_acceleration_structure scene) {
+    if (f.params.z == 0.0) return 1.0;
+    float3 L = f.sunDir.xyz;
+    float side = dot(n, L) >= 0.0 ? 1.0 : -1.0;
+    float bias = 0.01 + 0.0005 * distance(world, f.camPos.xyz);
+    ray r(world + n * side * bias, L, 0.0, 1000.0);
+    intersector<triangle_data, instancing> shadow;
+    shadow.accept_any_intersection(true);
+    shadow.assume_geometry_type(geometry_type::triangle);
+    shadow.force_opacity(forced_opacity::opaque);
+    return shadow.intersect(r, scene).type == intersection_type::none ? 1.0 : 0.0;
+}
+
 /// Lambert sun plus hemisphere ambient; `translucent` lets back-lit leaves glow.
-static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, float translucent) {
+static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, float translucent, float sun) {
     float3 L = f.sunDir.xyz;
     float ndl = dot(n, L);
-    float3 direct = f.sunColor.rgb * max(ndl, 0.0) / M_PI_F;
-    float3 through = f.sunColor.rgb * max(-ndl, 0.0) / M_PI_F * translucent;
+    float3 direct = f.sunColor.rgb * max(ndl, 0.0) / M_PI_F * sun;
+    float3 through = f.sunColor.rgb * max(-ndl, 0.0) / M_PI_F * translucent * sun;
     float3 ambient = mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, n.y * 0.5 + 0.5) * 0.35;
     return albedo * (direct + through + ambient);
 }
@@ -113,12 +129,13 @@ vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
     return o;
 }
 
-fragment float4 leafFragment(LeafOut in [[stage_in]], bool front [[front_facing]],
-                             constant Frame &f [[buffer(0)]]) {
+fragment float4 leafFragment(LeafOut in [[stage_in]],
+                             constant Frame &f [[buffer(0)]],
+                             instance_acceleration_structure scene [[buffer(2)]]) {
     float3 n = normalize(in.normal);
     // Two-sided: light the face the camera sees.
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
-    float3 lit = light(in.color, n, in.world, f, 0.45);
+    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(in.world, n, f, scene));
     return float4(finish(lit, in.world, f), 1.0);
 }
 
@@ -197,11 +214,13 @@ vertex MeshOut meshVertex(uint vid [[vertex_id]],
 fragment float4 meshFragment(MeshOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
                              constant MeshDraw &d [[buffer(1)]],
+                             instance_acceleration_structure scene [[buffer(2)]],
                              texture2d<float> tex [[texture(0)]],
                              sampler smp [[sampler(0)]]) {
     float3 albedo = d.color.rgb;
     if (d.mode == 0) albedo *= tex.sample(smp, in.uv).rgb;
-    float3 lit = light(albedo, normalize(in.normal), in.world, f, 0.0);
+    float3 n = normalize(in.normal);
+    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, scene));
     return float4(finish(lit, in.world, f), in.alpha * d.color.a);
 }
 

@@ -5,6 +5,7 @@
 //   [ ]       halve / double leaves per spray (k)
 //   , .       shrink / grow the full-density distance   0  distance tiers off
 //   T         toggle keeping cover when k is small     F  cycle fog     V  sprays on / off
+//   O         sun shadows on / off
 //   H         back to home  P  print the camera as --eye / --target arguments
 
 import AppKit
@@ -60,6 +61,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         case ".": renderer.lodDistance = renderer.lodDistance == 0 ? 5 : renderer.lodDistance * 1.5
         case "0": renderer.lodDistance = 0
         case "v": renderer.drawSprays.toggle()
+        case "o": renderer.shadows.toggle()
         case "f":
             let steps: [Float] = [0, 0.002, 0.006, 0.015]
             renderer.fogDensity = steps[((steps.firstIndex(of: renderer.fogDensity) ?? 0) + 1) % steps.count]
@@ -98,8 +100,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
         if now - titleAt > 0.25 {
             titleAt = now
-            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f",
-                                   1000 / max(frameMs, 0.01), gpuMs, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance,
+            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  shadows %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f",
+                                   1000 / max(frameMs, 0.01), gpuMs, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off",
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
                                    size.width, size.height)
         }
@@ -156,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         renderer.fogDensity = options.fog
         renderer.keepCover = options.keepCover
         renderer.lodDistance = options.lod
+        renderer.shadows = options.shadows
         controller = ViewerController(renderer: renderer, camera: options.camera(export), device: device)
         controller.view = view
         view.delegate = controller

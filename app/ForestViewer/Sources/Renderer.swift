@@ -79,6 +79,9 @@ final class ForestRenderer {
     var fogDensity: Float = 0
     var exposure: Float = 1
     var drawSprays = true
+    /// Ray-traced sun shadows, when the GPU has ray tracing.
+    var shadows = true
+    let rayScene: RayScene?
     /// Meters out to which sprays keep the k dial's density; past it leaves halve with each
     /// sqrt 2 of distance. 0 turns distance tiers off.
     var lodDistance: Float = 30
@@ -227,6 +230,17 @@ final class ForestRenderer {
             if i > 0 { gi += [0, UInt32(i + 1), UInt32(i)] }
         }
         ground = mesh(MeshArrays(pos: gp, uv: gu, index: gi), MeshDraw(color: SIMD4(export.groundColor, 1), mode: 1, uvScale: 1))
+
+        if device.supportsRaytracing {
+            let start = Date()
+            rayScene = try RayScene(device: device, queue: device.makeCommandQueue()!, export: export)
+            print(String(format: "ray scene: %d primitive structures, %.0fM triangles, %d instances, built in %.1f s",
+                         rayScene!.blas.count, Double(rayScene!.triangles) / 1e6, export.sprays.count + bark.count + 1,
+                         Date().timeIntervalSince(start)))
+        } else {
+            rayScene = nil
+            print("no ray tracing on this GPU: no shadows")
+        }
     }
 
     func uniforms(camera: FlyCamera, aspect: Float) -> FrameUniforms {
@@ -238,7 +252,7 @@ final class ForestRenderer {
             sunColor: SIMD4(export.sunColor * export.sunIntensity, 0),
             skyColor: SIMD4(skyColor, 1),
             groundColor: SIMD4(export.groundColor, 1),
-            params: SIMD4(fogDensity, exposure, 0, 0))
+            params: SIMD4(fogDensity, exposure, shadows && rayScene != nil ? 1 : 0, 0))
     }
 
     /// The k dial's tier: tier t draws perLeaf >> t leaves.
@@ -282,6 +296,10 @@ final class ForestRenderer {
 
         let enc = cb.makeRenderCommandEncoder(descriptor: pass)!
         defer { enc.endEncoding() }
+        if let rs = rayScene {
+            enc.setFragmentAccelerationStructure(rs.tlas, bufferIndex: 2)
+            enc.useResources(rs.blas, usage: .read, stages: .fragment)
+        }
 
         enc.setFrontFacing(.counterClockwise)
         enc.setCullMode(.none)
