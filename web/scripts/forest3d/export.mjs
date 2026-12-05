@@ -61,7 +61,7 @@ const { getForest } = game("forest");
 const { SPECIES, leafOutline } = game("species");
 const { SEASONS } = game("seasons");
 const { leafHash } = game("leafLod");
-const { growSpray, meanLeafArea, realLeafSize, sprayLeafSize, sprayLift, sprayVariant, SPRAY_CLEARANCE, SPRAY_HABITS } = game("twigSpray");
+const { growSpray, meanLeafArea, realLeafSize, sprayLeafSize, sprayOutline, sprayLift, sprayVariant, SPRAY_CLEARANCE, SPRAY_HABITS } = game("twigSpray");
 const { ribbon, fillets, disc, RING_W, SPOKE_W, SPUR_W } = game("roads");
 const { DAY_OVERRIDE } = game("daylight");
 const { floorLitter, rockGeometry, tuftGeometry } = game("forestFloor");
@@ -186,7 +186,7 @@ const chunks = [];
 // --leaf-area: also how many of a spray's N leaves the species draws, so its crowns carry
 // their real leaf area: crown LAI times the crown's footprint (the hull of its passage leaves
 // seen from above), summed over the species' trees. N is then the most any species may draw;
-// a species with no LAI (the conifers) draws LEAF_AREA_BASE leaves at its filling size.
+// a species with no blade or LAI draws LEAF_AREA_BASE leaves.
 const LEAF_AREA_BASE = 128;
 const plans = new Map();
 function hullArea(pts) {
@@ -221,7 +221,10 @@ function plan(name) {
   const sorted = [...ys].sort((a, b) => a - b);
   let size = realLeafSize(name, sorted[sorted.length >> 1] * sprayReach), leaves = sprayN;
   const lai = SPRAY_HABITS[name].lai;
-  if (leafArea && size === undefined) { size = sprayLeafSize(name, LEAF_AREA_BASE); leaves = Math.min(sprayN, LEAF_AREA_BASE); }
+  if (leafArea && (size === undefined || lai === undefined)) {
+    size ??= sprayLeafSize(name, LEAF_AREA_BASE);
+    leaves = Math.min(sprayN, LEAF_AREA_BASE);
+  }
   if (leafArea && lai !== undefined && size !== undefined) {
     // Leaf area one spray leaf adds, summed over every passage leaf: m2 per leaf drawn in each spray.
     const per = meanLeafArea(growSpray(name, 0, sprayN, size));
@@ -285,7 +288,9 @@ forest.chunks.forEach((c, ci) => {
 });
 
 const leafShapes = SPECIES.map((s) => {
-  const g = new THREE.ShapeGeometry(new THREE.Shape(leafOutline(s.leaf).map(([x, y]) => new THREE.Vector2(x, y))));
+  // With --real-leaves the shape is the spray's own (a conifer's needled shoot); the viewer draws only sprays.
+  const outline = realLeaves ? sprayOutline(s.name) : leafOutline(s.leaf);
+  const g = new THREE.ShapeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))));
   dump(`shape_${s.name}_pos`, g.getAttribute("position").array);
   dump(`shape_${s.name}_index`, new Uint32Array(g.getIndex().array));
   return s.name;

@@ -38,15 +38,22 @@ export type SprayHabit = {
   cover: number;
   /**
    * The real blade length in meters, the middle of the species' published range (stalk not
-   * counted; horse chestnut's is one leaflet). `realLeafSize` uses it. Absent for the conifers,
-   * whose needles are drawn larger than life until they become twig cards.
+   * counted; horse chestnut's is one leaflet). `realLeafSize` uses it. A conifer's spray leaf
+   * is a needled shoot, so its blade is the shoot's length and `needles` sets the needles on it.
    */
   blade?: number;
+  /**
+   * A conifer's needles on one shoot (`needleOutline`), in meters: count either side, length,
+   * width and angle from the shoot (radians). Width is drawn at twice life so a needle still
+   * covers a pixel at a few meters; real needles are 1.5 to 2 mm.
+   */
+  needles?: { perSide: number; length: number; width: number; angle: number };
   /**
    * Leaf area index of an open-grown crown: one-sided leaf area over the crown's ground
    * footprint. With `blade` it sets how many leaves a spray needs (export.mjs --leaf-area).
    * Oak 4.4 (Karlik), plane 2.7 (Peper 2001), birch 3.7, sugar maple 5.5 (4 to 7); horse
-   * chestnut, blackthorn, willow and poplar are assumed.
+   * chestnut, blackthorn, willow and poplar are assumed, and so are the conifers: dense silver
+   * and Douglas fir crowns 7 and 8, the open stone pine parasol 3.
    */
   lai?: number;
 };
@@ -58,13 +65,15 @@ export const SPRAY_HABITS: Record<SpeciesName, SprayHabit> = {
   // Horse chestnut: stout shoots, opposite pairs.
   chestnut: { arrangement: "opposite", shootAngle: 0.85, divergence: 0.95, droop: 0.1, flat: 0.5, cover: 1.8, blade: 0.2, lai: 4 },
   // Silver fir: flat sprays, needles ranked either side.
-  fir: { arrangement: "ranked", shootAngle: 1.0, divergence: 0.7, droop: 0.12, flat: 0.92, cover: 1.5 },
+  fir: { arrangement: "ranked", shootAngle: 1.0, divergence: 0.7, droop: 0.12, flat: 0.92, cover: 1.5, blade: 0.12, lai: 7,
+    needles: { perSide: 10, length: 0.024, width: 0.004, angle: 1.2 } },
   // London plane: big leaves on long, open shoots.
   plane: { arrangement: "alternate", shootAngle: 0.9, divergence: 0.85, droop: 0.12, flat: 0.6, cover: 1.5, blade: 0.15, lai: 2.7 },
   // Blackthorn: short spur shoots square to the twig, small leaves.
   blackthorn: { arrangement: "alternate", shootAngle: 1.3, divergence: 0.8, droop: 0, flat: 0.3, cover: 1.3, blade: 0.033, lai: 3 },
   // Stone pine: tufts standing all round the shoot.
-  pine: { arrangement: "ranked", shootAngle: 0.7, divergence: 0.6, droop: 0, flat: 0.25, cover: 1.4 },
+  pine: { arrangement: "ranked", shootAngle: 0.7, divergence: 0.6, droop: 0, flat: 0.25, cover: 1.4, blade: 0.25, lai: 3,
+    needles: { perSide: 8, length: 0.12, width: 0.003, angle: 0.5 } },
   // Silver birch: fine shoots that hang.
   birch: { arrangement: "alternate", shootAngle: 0.75, divergence: 0.8, droop: 0.45, flat: 0.5, cover: 1.3, blade: 0.05, lai: 3.7 },
   // Weeping willow: long whips close to the twig, hanging straight down.
@@ -74,7 +83,8 @@ export const SPRAY_HABITS: Record<SpeciesName, SprayHabit> = {
   // Sugar maple: opposite pairs, held flat to the light.
   maple: { arrangement: "opposite", shootAngle: 0.9, divergence: 0.95, droop: 0.08, flat: 0.7, cover: 1.7, blade: 0.11, lai: 5.5 },
   // Douglas fir: needles all round the twig, shoots sagging a little.
-  douglas: { arrangement: "ranked", shootAngle: 0.9, divergence: 0.75, droop: 0.2, flat: 0.45, cover: 1.5 },
+  douglas: { arrangement: "ranked", shootAngle: 0.9, divergence: 0.75, droop: 0.2, flat: 0.45, cover: 1.5, blade: 0.14, lai: 8,
+    needles: { perSide: 10, length: 0.025, width: 0.003, angle: 1.35 } },
 };
 
 export type SprayPrototype = {
@@ -153,6 +163,43 @@ export function leafArea(species: SpeciesName): number {
 }
 
 /**
+ * The outline a spray draws for one of its leaves: the species' leaf, or for a conifer with
+ * `needles` a needled shoot at real proportions. In leafOutline's frame: the shoot runs from
+ * the stalk at y = -1 to the tip at 1, its needled part above STALK_TOP, and x is pre-stretched
+ * by the spray's own aspect, so a spray leaf of half-length h is h * LEAF_ASPECT wide a unit of x.
+ *
+ * :param species: The species.
+ */
+export function sprayOutline(species: SpeciesName): [number, number][] {
+  const habit = SPRAY_HABITS[species];
+  const n = habit.needles;
+  if (!n || habit.blade === undefined) return leafOutline(SPECIES.find((s) => s.name === species)!.leaf);
+  // Outline units a meter, along the shoot and across it.
+  const along = (1 - STALK_TOP) / habit.blade, across = along / LEAF_ASPECT;
+  const stem = 0.001 * across;
+  const dx = n.length * Math.sin(n.angle) * across, dy = n.length * Math.cos(n.angle) * along;
+  const half = ((n.width / 2) / Math.sin(n.angle)) * along;
+  const right: [number, number][] = [[stem, 1]];
+  for (let k = 0; k < n.perSide; k++) {
+    const y = 0.95 - ((0.95 - STALK_TOP - 0.05) * k) / Math.max(1, n.perSide - 1);
+    right.push([stem, y + half], [stem + dx, y + dy], [stem, y - half]);
+  }
+  right.push([stem, -1]);
+  return [[0, 1], ...right.slice(1), ...right.slice(1).reverse().map(([x, y]) => [-x, y] as [number, number])];
+}
+
+/** The area of `sprayOutline`, in its own unit coordinates. */
+export function sprayOutlineArea(species: SpeciesName): number {
+  const pts = sprayOutline(species);
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x0, y0] = pts[i]!, [x1, y1] = pts[(i + 1) % pts.length]!;
+    a += x0 * y1 - x1 * y0;
+  }
+  return Math.abs(a) / 2;
+}
+
+/**
  * A spray leaf's half-length, in spray units, for a spray of `perLeaf` leaves:
  * the size at which they cover the footprint `cover` times over. More leaves
  * are smaller leaves, so the count is a dial from a few broad blades to a fine
@@ -188,7 +235,7 @@ export function realLeafSize(species: SpeciesName, sprayScale: number): number |
 export function meanLeafArea(proto: SprayPrototype): number {
   let a = 0;
   for (let i = 0; i < proto.count; i++) a += proto.scale[i * 3]! * proto.scale[i * 3 + 1]!;
-  return (leafArea(proto.species) * a) / Math.max(1, proto.count);
+  return (sprayOutlineArea(proto.species) * a) / Math.max(1, proto.count);
 }
 
 /** A polyline with its running length, sampled by distance along it. */
