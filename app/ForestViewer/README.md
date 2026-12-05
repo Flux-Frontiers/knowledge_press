@@ -1,0 +1,159 @@
+# Forest Viewer
+
+A Metal viewer for the web forest's geometry with twig sprays: step 3 of
+the native cinematic forest. It reads a forest3d export from a folder named
+on the command line. It is a developer tool and does not ship in the app.
+
+## Build and run
+
+Run from `web/`, then from `app/ForestViewer`:
+
+```bash
+# 1. Export the forest with sprays (about 5 s, 75 MB).
+node scripts/forest3d/export.mjs /tmp/forest-sprays --sprays 128 --spray-reach 1.5
+
+# 2. Build the viewer.
+cd ../app/ForestViewer
+xcodegen generate
+xcodebuild -project ForestViewer.xcodeproj -scheme ForestViewer -configuration Release \
+    -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+V=build/Build/Products/Release/ForestViewer.app/Contents/MacOS/ForestViewer
+
+# 3. Fly. Without --eye it starts at the game's home spot.
+$V /tmp/forest-sprays --k 128
+```
+
+| Option | Meaning |
+|---|---|
+| `--k N` | Leaves drawn per spray near the camera (default and maximum: the export's N) |
+| `--lod M` | Meters out to which sprays keep `k` leaves (default 30). Past it, leaves halve each time the distance grows by sqrt 2, down to 4. `0` turns tiers off |
+| `--thin` | Keep the leaf size when `k` is small, so thinner sprays show gaps. By default leaves grow by sqrt(N / k) to keep the canopy's cover |
+| `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
+| `--no-shadows` | Turn the ray-traced sun shadows off |
+| `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
+| `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
+| `--dolly M --pan DEG` | Snapshot: move and turn the camera each frame, to check motion vectors |
+| `--scale S` | Render at S times the output resolution and upscale with MetalFX. The window defaults to the display's point resolution (0.5 on Retina); snapshots default to 1 |
+| `--fog D` | Fog density per meter at the ground (default 0.01; 0 is off). It thins with height |
+| `--fog-ambient A --fog-g G --fog-falloff F` | Fog tuning: sky light it scatters (0.2), forward scatter of sunlight (0.75), thinning per meter of height (0.08) |
+| `--snapshot OUT.png [--size W H] [--frames N]` | Render offscreen, with no window, write a PNG, and print the GPU time per frame |
+| `--check REF.json` | Compare the spray composition with a dump of `twigSpray.ts` `flattenSprays` |
+
+In the window:
+
+| Key | Action |
+|---|---|
+| W A S D | Move |
+| Arrow keys | Look around |
+| M | Mouse-look: the cursor hides and the mouse turns the camera; M or Esc leaves it |
+| E or Space / Q or C | Up / down |
+| Shift | Move 4x faster |
+| Drag / scroll | Look / change speed |
+| `[` `]` | Halve or double `k` |
+| `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
+| T / F / V / O | Keep cover on or off; fog 0.01, 0.02, 0.04, off; sprays on or off; shadows on or off |
+| B | Ambient occlusion: 1, 2, 4 rays a pixel, off |
+| U | Render scale: 50, 67, 75, 100% |
+| Y | Upscaler: native, spatial, temporal |
+| H / P | Back to the start; print the camera as `--eye --target` arguments |
+| Cmd-Q | Quit |
+
+The title bar shows frames per second, GPU time, `k`, and the leaves and
+triangles drawn.
+
+## How it draws
+
+The input contract is the "Twig sprays" section of
+[web/scripts/forest3d/README.md](../../web/scripts/forest3d/README.md).
+
+- **Two levels, never flattened.** One buffer holds every passage leaf:
+  position plus lift, quaternion, uniform scale (leaf scale y times reach),
+  color and prototype. A second holds the prototypes: species x variant x
+  rank. The vertex shader composes them as `flattenSprays` does.
+- **GPU culling.** Each frame a compute pass tests every spray's bounding
+  sphere against the frustum and picks a tier by distance. Tier t draws the
+  first N >> t leaves. Leaves are in rank order, so any prefix is an even
+  spray. Each species and tier is one indirect indexed draw.
+- **Leaves are real outline geometry.** The game's leaf outlines are
+  triangulated, not alpha-tested cards, so the GPU's hidden-surface removal
+  works.
+- **Ray-traced sun shadows.** At load the viewer builds one acceleration
+  structure per spray prototype (all N leaves) and per bark mesh, and one
+  instance per passage leaf, the same two levels as the draw (`RayScene.swift`).
+  Every leaf, trunk and ground pixel traces one ray toward the sun. Shadows
+  always use the full spray, so they do not change with the camera's tier.
+  This needs a GPU with ray tracing; without one the viewer draws no shadows.
+- **The redwood's needles** are the game's textured cards, cut out where
+  the texture's alpha is under 0.5. In the ray scene they are the only
+  geometry that is not opaque: a shadow ray that meets one samples the
+  texture, so the needles cast needle-shaped shadows.
+- **Ambient occlusion (1 ray a pixel by default).** Each pixel sends
+  cosine-weighted rays over its hemisphere and dims the sky and ground
+  ambient by the share that hit something within the range. Rays heading
+  below the horizon count as blocked by the ground, which is not in the ray
+  scene. The rays turn
+  by a fixed per-pixel dither. Each ray costs about 5 to 6 ms on the oak
+  grove view, against 1 ms for the sun ray: AO rays scatter and the sun's
+  do not. Under the temporal upscaler the dither turns every frame, so 1
+  ray a pixel accumulates into smooth occlusion: about 4.5 ms on the oak
+  grove at 3200x1800 rendered at 50%.
+- **MetalFX upscaling.** Everything renders offscreen at a fraction of the
+  output size: tone-mapped color, per-pixel motion and a readable
+  reversed-Z depth. MetalFX's temporal scaler (the default) jitters the
+  camera by a Halton sub-pixel offset each frame and accumulates frames
+  along the motion vectors, which anti-aliases leaf edges and twigs. The
+  spatial scaler (Y) works one frame at a time and is blockier. Either way, so every per-pixel cost
+  (shading, the shadow ray, ambient occlusion) falls with the square of the
+  scale. At 3200x1800 and `k` = 64, the temporal scaler at 50% took 7.9 ms
+  against 12.0 ms native. Earlier, with the spatial scaler, on the oak grove at 3200x1800 with shadows (M5 Max, viewer
+  closed, 60 frames): 23.1 ms at full size, 16.2 ms rendered at 50%, and
+  8.1 ms at 50% with `k` = 64. Ambient occlusion at 50% adds about 10 ms
+  for 2 rays and 23 ms for 4. The scaler takes the tone-mapped 8-bit sRGB
+  image in perceptual mode; it refuses linear mode for that format.
+- **Fog and sun shafts.** A froxel volume covers the view: one cell per
+  8x8 render pixels, 64 slices deep to 300 m, spaced exponentially. Each
+  frame a compute pass fills every cell with height fog, lit by the sky and
+  by the sun through one shadow ray, so the canopy and trunks cut shafts
+  of light out of it. A second pass accumulates light and transmittance
+  front to back, and every pixel reads the volume at its own depth. Each
+  cell samples a new point inside itself every frame and blends 10% of it
+  into its own value from last frame's volume, reprojected. Without that,
+  each cell is lit or shadowed as a whole and looking into the sun shows
+  the cells as squares. Fog costs about 1 ms (M5 Max, 1920x1080 from 50%,
+  k = 128, fog 0.02). Shafts show best with a low sun:
+  export with `--time sunset` or `--time sunrise`.
+- **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
+  a little translucency, ACES tone mapping. Bounce light comes later.
+
+Not drawn yet: spray twigs, grass, rocks, exhibits and signposts.
+
+## Checks and measurements
+
+`--check` compares the viewer's CPU copy of the shader's composition
+(`ForestExport.worldLeaf`) with `flattenSprays`. Make the reference with
+`web/scripts/forest3d/spray_ref.mjs`. On the willow grove (grove 5, 20
+leaves across slots and ranks) they agree to 1.2e-7 m in position. The
+check covers the math, not the shader itself; the snapshots cover that.
+
+Ambient occlusion and fog are on by default now; every timing below was taken without them (`--ao 0 --fog 0` today), unless the line says otherwise.
+
+GPU time per frame on an **Apple M5 Max**, 1920x1080, export at N = 128 and
+reach 1.5, **no fog**, `k` = 128. This is not the base M3 budget, which is
+still to be measured.
+
+| View | Tiers off (`--lod 0`) | `--lod 30` |
+|---|---|---|
+| Willow grove from 40 m | 8.8M leaves, 11.9 ms | 1.1M leaves, 2.4 ms |
+| Home spot, ground level | 13.1M leaves, 31.7 ms | 0.9M leaves, 2.9 ms |
+| Inside the oak grove, eye level | 7.0M leaves, 21.2 ms | 2.1M leaves, 7.2 ms |
+| Whole forest from above | 52.2M leaves, 102 ms | 1.6M leaves, 4.2 ms |
+
+Shadows add about 1 ms: the oak grove view is 9.4 ms without them and
+10.5 ms with them (408,364 instances over 2M prototype triangles, built in
+0.1 s).
+
+Before GPU culling (one draw per grove, groves culled on the CPU), the home
+view drew 20.3M leaves in 50.8 ms.
+
+The oak grove at `--lod 30` and `--lod 0` look the same at a glance.
+Tier changes pop, because nothing blends between tiers yet.

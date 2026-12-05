@@ -7,7 +7,13 @@
 //
 //   node scripts/forest3d/export.mjs OUT_DIR [--season summer] [--region X Z R]
 //        [--time noon|sunrise|sunset|night|ISO] [--date YYYY-MM-DD] [--sun-alt DEG]
-//        [--place LAT LON] [--flyin FPS T0 T1]
+//        [--place LAT LON] [--flyin FPS T0 T1] [--sprays N] [--spray-variants V] [--spray-reach R]
+//
+// --sprays N writes the twig sprays (twigSpray.ts): V prototypes a species (default 8) of N
+// leaves each, in the passage leaf's frame, and which one each passage leaf wears. The leaf
+// arrays are unchanged; a renderer instances a prototype on every leaf, scaled by the leaf's
+// half-length (its scale y) times R (default 1), and raised by the leaf's lift so a hanging
+// spray clears the ground, in place of the leaf's own blade.
 //
 // --flyin writes the game's fly-in camera (droneScript.ts) from T0 to T1 seconds, a pose
 // per frame at FPS, for build_blend.py to key.
@@ -47,6 +53,7 @@ const { getForest } = game("forest");
 const { SPECIES, leafOutline } = game("species");
 const { SEASONS } = game("seasons");
 const { leafHash } = game("leafLod");
+const { growSpray, sprayLeafSize, sprayLift, sprayVariant, SPRAY_CLEARANCE } = game("twigSpray");
 const { ribbon, fillets, disc, RING_W, SPOKE_W, SPUR_W } = game("roads");
 const { DAY_OVERRIDE } = game("daylight");
 const { floorLitter, rockGeometry, tuftGeometry } = game("forestFloor");
@@ -68,6 +75,9 @@ const opt = (name, n) => {
 const season = opt("--season", 1)?.[0] ?? "summer";
 const reg = opt("--region", 3);
 const flyArg = opt("--flyin", 3);
+const sprayN = Math.max(0, Math.round(+(opt("--sprays", 1)?.[0] ?? 0)));
+const sprayV = Math.min(255, Math.max(1, Math.round(+(opt("--spray-variants", 1)?.[0] ?? 8))));
+const sprayReach = +(opt("--spray-reach", 1)?.[0] ?? 1);
 const region = reg ? { x: +reg[0], z: +reg[1], r: +reg[2] } : null;
 const within = (x, z, pad = 0) => !region || Math.hypot(x - region.x, z - region.z) <= region.r + pad;
 
@@ -178,11 +188,13 @@ forest.chunks.forEach((c, ci) => {
   const [dh, ds, dl] = SPECIES[c.species].foliageShift;
   const foliage = pal.foliage.map((h) => new THREE.Color(h).offsetHSL(dh, ds, dl));
   const { pos, scale, quat, tint, treeIndex } = forest.leaves;
-  const P = [], Q = [], S = [], C = [];
+  const P = [], Q = [], S = [], C = [], V = [], I = [];
   for (let i = c.leafStart; i < c.leafStart + c.leafCount; i++) {
     if (pal.density < 0.999 && leafHash(i) >= pal.density) continue;
     const t = forest.trees[treeIndex[i]];
     if (!within(t.x, t.z)) continue;
+    V.push(sprayVariant(i, sprayV));
+    I.push(i);
     P.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
     Q.push(quat[i * 4 + 3], quat[i * 4], quat[i * 4 + 1], quat[i * 4 + 2]); // w, x, y, z for Blender
     S.push(scale[i * 3], scale[i * 3 + 1], scale[i * 3 + 2]);
@@ -193,6 +205,15 @@ forest.chunks.forEach((c, ci) => {
   dump(`leaf_${ci}_quat`, new Float32Array(Q));
   dump(`leaf_${ci}_scale`, new Float32Array(S));
   dump(`leaf_${ci}_color`, new Float32Array(C));
+  if (sprayN) {
+    // Which prototype each leaf wears, and the leaf's index in the game's forest: the passage it stands for.
+    dump(`leaf_${ci}_variant`, Uint8Array.from(V));
+    dump(`leaf_${ci}_index`, Uint32Array.from(I));
+    // How far each spray is raised so its lowest leaf clears the ground (twigSpray.ts sprayLift), at this reach.
+    const name = SPECIES[c.species].name;
+    dump(`leaf_${ci}_lift`, Float32Array.from(I, (i, k) =>
+      sprayLift(growSpray(name, V[k], sprayN), pos[i * 3 + 1], quat, i * 4, scale[i * 3 + 1] * sprayReach)));
+  }
   chunks.push({ id: ci, genre: c.genre, species: SPECIES[c.species].name, x: c.x, z: c.z, radius: c.radius, leaves: P.length / 3 });
 });
 
@@ -202,6 +223,30 @@ const leafShapes = SPECIES.map((s) => {
   dump(`shape_${s.name}_index`, new Uint32Array(g.getIndex().array));
   return s.name;
 });
+
+// --- twig sprays (twigSpray.ts): the prototypes of every species in the export -----------
+let sprays = null;
+if (sprayN) {
+  const species = {};
+  for (const name of new Set(chunks.map((c) => c.species))) {
+    const twigs = [];
+    let radius = 0;
+    for (let v = 0; v < sprayV; v++) {
+      const p = growSpray(name, v, sprayN);
+      const Q = new Float32Array(p.count * 4);
+      for (let i = 0; i < p.count; i++) Q.set([p.quat[i * 4 + 3], p.quat[i * 4], p.quat[i * 4 + 1], p.quat[i * 4 + 2]], i * 4); // w, x, y, z
+      dump(`spray_${name}_${v}_pos`, p.pos);
+      dump(`spray_${name}_${v}_quat`, Q);
+      dump(`spray_${name}_${v}_scale`, p.scale);
+      dump(`spray_${name}_${v}_shade`, p.shade);
+      dump(`spray_${name}_${v}_twigs`, p.twigs);
+      twigs.push(p.twigCount);
+      radius = Math.max(radius, p.radius);
+    }
+    species[name] = { leafSize: sprayLeafSize(name, sprayN), radius, twigs };
+  }
+  sprays = { perLeaf: sprayN, variants: sprayV, reach: sprayReach, clearance: SPRAY_CLEARANCE, species, leaves: chunks.reduce((n, c) => n + c.leaves, 0) * sprayN };
+}
 
 // --- the corpus redwood at the hub (CorpusRedwood.tsx) ------------------------
 // Its sprays' color per season, as CorpusRedwood.tsx FOLIAGE has it.
@@ -346,7 +391,7 @@ if (flyArg) {
 }
 
 const manifest = {
-  season, region, files, chunks, leafShapes, redwood, roads, groves,
+  season, region, files, chunks, leafShapes, sprays, redwood, roads, groves,
   ground: [ground.r, ground.g, ground.b],
   barkTint: (() => { const w = new THREE.Color(pal.wood).lerp(new THREE.Color("#ffffff"), 0.55); return [w.r, w.g, w.b]; })(),
   textures: join(web, "public/textures"),
@@ -361,4 +406,5 @@ writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest));
 console.log(`sky: ${timeArg} at ${at.toISOString()} (${skyOut.timeZone}), sun ${skyOut.sunAltitude.toFixed(1)} deg up, `
   + `moon ${(state.moonFraction * 100).toFixed(0)}% lit`);
 console.log(`${chunks.length} groves, ${chunks.reduce((n, c) => n + c.leaves, 0)} leaves, redwood ${redwood ? "yes" : "no"}, `
+  + (sprays ? `sprays ${sprays.variants} x ${sprays.perLeaf} a species (${sprays.leaves} leaves drawn), ` : "")
   + `roads ${roads.length}, grove grounds ${groves.length}, grass ${litterOut.grass}, rocks ${litterOut.rocks} -> ${out}`);

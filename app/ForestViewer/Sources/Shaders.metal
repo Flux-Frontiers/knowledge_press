@@ -1,0 +1,490 @@
+// Shaders for the Metal forest viewer. Game coordinates: Y-up, meters.
+// Lighting is deliberately simple at this step: sun, sky/ground ambient, a little
+// leaf translucency, optional exponential fog. Shadows and bounce light are step 4.
+
+#include <metal_stdlib>
+using namespace metal;
+using namespace metal::raytracing;
+
+struct Frame {
+    float4x4 viewProj;      // jittered when the temporal upscaler runs
+    float4x4 invViewProj;
+    float4x4 curViewProj;   // this frame, unjittered: for motion vectors
+    float4x4 prevViewProj;  // last frame, unjittered
+    float4 camPos;
+    float4 sunDir;      // xyz toward the sun
+    float4 sunColor;    // linear rgb times intensity
+    float4 skyColor;
+    float4 groundColor;
+    float4 params;      // x fog density per meter, y exposure, z sun shadows on
+    float4 ao;          // x rays per pixel (0 off), y range in meters, z strength, w frame number
+    float4 camRight;    // xyz camera right, w tan of half the horizontal field of view
+    float4 camUp;       // xyz camera up, w tan of half the vertical field of view
+    float4 camFwd;      // xyz camera forward
+    float4 fog;         // x density per meter at the ground (0 off), y height falloff per meter,
+                        // z sun anisotropy g, w far edge of the fog volume in meters
+    float4 fogGrid;     // xyz froxels across, down and deep; w ambient in-scatter strength
+    float4 screen;      // xy render size in pixels
+    float4 prevCamPos;  // last frame's camera; w is 1 when the fog has a history to blend with
+    float4 prevCamFwd;
+};
+
+/// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
+struct Card {
+    float4 pos;
+    float4 quat;
+    float4 scale;
+    float4 color;
+};
+
+constexpr sampler cardSampler(filter::linear, mip_filter::linear, address::clamp_to_edge);
+
+// Every fragment that traces rays takes these: the scene, the needle card's texture,
+// and the card's uv at each of its triangles' corners (6 entries).
+#define TRACE_ARGS instance_acceleration_structure scene [[buffer(2)]], \
+                   constant float2 *cardUV [[buffer(3)]], \
+                   texture2d<float> cardTex [[texture(1)]]
+#define TRACE scene, cardUV, cardTex
+
+struct Spray {
+    float4 posScale;    // position with lift, uniform scale
+    float4 quat;        // x, y, z, w
+    float4 color;
+    uint proto;
+    float radius;       // bounding sphere about posScale.xyz
+    uint species;
+    uint pad;
+};
+
+struct ProtoLeaf {
+    float4 posShade;
+    float4 quat;
+    float4 scale;
+};
+
+struct SprayDraw {
+    uint listBase;      // this bucket's first entry in the visible list
+    uint k;             // leaves drawn per spray: the first k in rank order
+    uint protoN;        // leaves per prototype in the buffer
+    float leafGrow;     // leaf size factor that keeps coverage when k < protoN
+};
+
+struct MeshDraw {
+    float4 color;
+    uint mode;          // 0 textured bark, 1 flat color, 2 flat color with vertex alpha
+    float uvScale;
+    uint pad0, pad1;
+};
+
+static float3 qrot(float4 q, float3 v) {
+    float3 t = 2.0 * cross(q.xyz, v);
+    return v + q.w * t + cross(q.xyz, t);
+}
+
+static float3 aces(float3 x) {
+    const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+    return saturate((x * (a * x + b)) / (x * (c * x + d) + e));
+}
+
+/// What every scene fragment writes: tone-mapped color, and the pixel's motion from this frame
+/// to the last in uv units (MetalFX scales it to pixels).
+struct FragOut {
+    float4 color [[color(0)]];
+    float2 motion [[color(1)]];
+};
+
+static float2 motionOf(float3 world, constant Frame &f) {
+    float4 c = f.curViewProj * float4(world, 1.0);
+    float4 p = f.prevViewProj * float4(world, 1.0);
+    return (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5);
+}
+
+static FragOut out(float3 color, float alpha, float3 world, constant Frame &f) {
+    FragOut o;
+    o.color = float4(color, alpha);
+    o.motion = motionOf(world, f);
+    return o;
+}
+
+static float3 skyAt(float3 dir, constant Frame &f) {
+    float h = saturate(dir.y);
+    float3 zenith = f.skyColor.rgb * 0.55;
+    float3 horizon = mix(f.skyColor.rgb, float3(1.0), 0.35);
+    float3 c = mix(horizon, zenith, pow(h, 0.6));
+    float sun = pow(saturate(dot(dir, f.sunDir.xyz)), 900.0) * 40.0;
+    return c + f.sunColor.rgb * sun;
+}
+
+// --- fog: a froxel volume -------------------------------------------------
+//
+// The volume is a grid over the view: x and y across the screen, z in slices whose view depth
+// grows exponentially from FOG_NEAR to f.fog.w. fogInject fills each froxel with height fog
+// lit by the sun (through one shadow ray: the sun shafts) and by the sky; fogIntegrate
+// accumulates in-scattered light and transmittance front to back. A pixel reads the volume at
+// its own depth: color times transmittance plus in-scattered light.
+
+constant float FOG_NEAR = 0.3;
+
+static float fogSliceDepth(float s, constant Frame &f) { return FOG_NEAR * pow(f.fog.w / FOG_NEAR, s); }
+
+static float3 applyFog(float3 lit, float viewDepth, float2 pixel, constant Frame &f, texture3d<float> vol) {
+    if (f.fog.x <= 0.0) return lit;
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    float slice = log(max(viewDepth, FOG_NEAR) / FOG_NEAR) / log(f.fog.w / FOG_NEAR);
+    float4 v = vol.sample(s, float3(pixel / f.screen.xy, slice - 0.5 / f.fogGrid.z));
+    return lit * v.a + v.rgb;
+}
+
+static float3 finish(float3 lit, float3 world, float2 pixel, constant Frame &f, texture3d<float> vol) {
+    lit = applyFog(lit, dot(world - f.camPos.xyz, f.camFwd.xyz), pixel, f, vol);
+    return aces(lit * f.params.y);
+}
+
+#define FOG_ARG texture3d<float> fogVol [[texture(2)]]
+
+/// True when anything blocks the ray. Leaves and bark (instance mask 1) are opaque and go
+/// through the fixed-function intersector. The redwood's needle cards (mask 2) block only where
+/// their texture's alpha passes 0.5, as the game's alphaTest does; only rays that reach the
+/// redwood's bounds pay for that query.
+static bool occluded(ray r, instance_acceleration_structure scene, constant float2 *cardUV, texture2d<float> cardTex) {
+    intersector<triangle_data, instancing> solid;
+    solid.accept_any_intersection(true);
+    solid.assume_geometry_type(geometry_type::triangle);
+    solid.force_opacity(forced_opacity::opaque);
+    if (solid.intersect(r, scene, 1).type != intersection_type::none) return true;
+    intersection_params p;
+    p.accept_any_intersection(true);
+    p.assume_geometry_type(geometry_type::triangle);
+    intersection_query<triangle_data, instancing> q(r, scene, 2, p);
+    while (q.next()) {
+        uint t = q.get_candidate_primitive_id() * 3;
+        float2 b = q.get_candidate_triangle_barycentric_coord();
+        float2 uv = cardUV[t] * (1.0 - b.x - b.y) + cardUV[t + 1] * b.x + cardUV[t + 2] * b.y;
+        if (cardTex.sample(cardSampler, float2(uv.x, 1.0 - uv.y), level(0)).a >= 0.5) q.commit_triangle_intersection();
+    }
+    return q.get_committed_intersection_type() != intersection_type::none;
+}
+
+/// 1 where the sun reaches `world`, 0 where a leaf, needle, twig or trunk is in the way.
+/// The ray starts just off the surface on its sunward side, so a leaf never shadows itself.
+static float sunVisible(float3 world, float3 n, constant Frame &f, instance_acceleration_structure scene,
+                        constant float2 *cardUV, texture2d<float> cardTex) {
+    if (f.params.z == 0.0) return 1.0;
+    float3 L = f.sunDir.xyz;
+    float side = dot(n, L) >= 0.0 ? 1.0 : -1.0;
+    float bias = 0.01 + 0.0005 * distance(world, f.camPos.xyz);
+    return occluded(ray(world + n * side * bias, L, 0.0, 1000.0), TRACE) ? 0.0 : 1.0;
+}
+
+/// Ambient occlusion: the share of the hemisphere about `n` open to the sky within f.ao.y
+/// meters, from f.ao.x cosine-weighted rays. The rays turn by a per-pixel dither
+/// (interleaved gradient noise) that also turns each frame, so the temporal upscaler averages
+/// a few rays a pixel into many.
+static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, instance_acceleration_structure scene,
+                     constant float2 *cardUV, texture2d<float> cardTex) {
+    uint count = uint(f.ao.x);
+    if (count == 0) return 1.0;
+    float3 t = normalize(abs(n.y) < 0.9 ? cross(n, float3(0, 1, 0)) : cross(n, float3(1, 0, 0)));
+    float3 b = cross(n, t);
+    float dither = fract(52.9829189 * fract(dot(pixel, float2(0.06711056, 0.00583715))) + f.ao.w * 0.618034);
+    float bias = 0.01 + 0.0005 * distance(world, f.camPos.xyz);
+    float3 origin = world + n * bias;
+    uint open = 0;
+    for (uint i = 0; i < count; i++) {
+        float u = (float(i) + dither) / float(count);
+        float phi = (float(i) * 2.39996323 + dither * 6.2831853);
+        float rad = sqrt(u);
+        float3 dir = t * (rad * cos(phi)) + b * (rad * sin(phi)) + n * sqrt(max(0.0, 1.0 - u));
+        // The ground is not in the ray scene: a ray heading down meets it at y = 0.
+        if (dir.y < 0.0 && origin.y > 0.0 && origin.y / -dir.y < f.ao.y) continue;
+        if (dir.y < 0.0 && origin.y <= 0.0) continue;
+        if (!occluded(ray(origin, dir, 0.0, f.ao.y), TRACE)) open++;
+    }
+    return mix(1.0, float(open) / float(count), f.ao.z);
+}
+
+/// Lambert sun plus hemisphere ambient scaled by how open the sky is; `translucent` lets
+/// back-lit leaves glow.
+static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, float translucent, float sun, float sky) {
+    float3 L = f.sunDir.xyz;
+    float ndl = dot(n, L);
+    float3 direct = f.sunColor.rgb * max(ndl, 0.0) / M_PI_F * sun;
+    float3 through = f.sunColor.rgb * max(-ndl, 0.0) / M_PI_F * translucent * sun;
+    float3 ambient = mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, n.y * 0.5 + 0.5) * 0.35 * sky;
+    return albedo * (direct + through + ambient);
+}
+
+// --- sprays ----------------------------------------------------------------
+
+struct LeafOut {
+    float4 position [[position]];
+    float3 world;
+    float3 normal;
+    float3 color;
+};
+
+vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                           const device float2 *shape [[buffer(0)]],
+                           const device Spray *sprays [[buffer(1)]],
+                           const device ProtoLeaf *protos [[buffer(2)]],
+                           constant Frame &f [[buffer(3)]],
+                           constant SprayDraw &d [[buffer(4)]],
+                           const device uint *visible [[buffer(5)]]) {
+    Spray s = sprays[visible[d.listBase + iid / d.k]];
+    uint r = iid % d.k;
+    ProtoLeaf p = protos[s.proto * d.protoN + r];
+    float3 local = float3(shape[vid] * p.scale.xy * d.leafGrow, 0.0);
+    float3 inSpray = p.posShade.xyz + qrot(p.quat, local);
+    float3 world = s.posScale.xyz + s.posScale.w * qrot(s.quat, inSpray);
+    LeafOut o;
+    o.position = f.viewProj * float4(world, 1.0);
+    o.world = world;
+    o.normal = qrot(s.quat, qrot(p.quat, float3(0, 0, 1)));
+    o.color = s.color.rgb * mix(0.35, 1.0, p.posShade.w);
+    return o;
+}
+
+fragment FragOut leafFragment(LeafOut in [[stage_in]],
+                             constant Frame &f [[buffer(0)]],
+                             TRACE_ARGS, FOG_ARG) {
+    float3 n = normalize(in.normal);
+    // Two-sided: light the face the camera sees.
+    if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
+    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
+                       skyOpen(in.world, n, in.position.xy, f, TRACE));
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
+}
+
+// --- GPU culling ------------------------------------------------------------
+//
+// One thread per spray: frustum test on its bounding sphere, then a tier by distance.
+// Tier t draws the first protoN >> t leaves; leaves per spray fall with projected area,
+// halving each time the distance grows by sqrt 2 past lodDistance. Each (species, tier)
+// bucket is one indirect draw whose instanceCount the kernel grows by k per spray; the
+// spray's place in the bucket's visible list is that count over k.
+
+struct CullParams {
+    float4 planes[5];
+    float4 camPos;
+    uint sprayCount;
+    uint tiers;         // tier t draws protoN >> t leaves
+    uint firstTier;     // the nearest tier: the k dial
+    uint protoN;
+    float lodDistance;  // meters at full (dial) density; 0 keeps every spray at firstTier
+    uint pad0, pad1, pad2;
+};
+
+kernel void cullSprays(uint i [[thread_position_in_grid]],
+                       const device Spray *sprays [[buffer(0)]],
+                       constant CullParams &c [[buffer(1)]],
+                       device atomic_uint *args [[buffer(2)]],
+                       device uint *visible [[buffer(3)]],
+                       const device uint *listBase [[buffer(4)]]) {
+    if (i >= c.sprayCount) return;
+    Spray s = sprays[i];
+    float3 p = s.posScale.xyz;
+    for (uint k = 0; k < 5; k++) {
+        if (dot(c.planes[k].xyz, p) + c.planes[k].w < -s.radius) return;
+    }
+    uint t = c.firstTier;
+    if (c.lodDistance > 0.0) {
+        float d = max(distance(p, c.camPos.xyz) - s.radius, 0.0);
+        float ratio = d * d / (c.lodDistance * c.lodDistance);
+        if (ratio > 1.0) t += uint(floor(log2(ratio)));
+    }
+    t = min(t, c.tiers - 1);
+    uint k = c.protoN >> t;
+    uint bucket = s.species * c.tiers + t;
+    // MTLDrawIndexedPrimitivesIndirectArguments: instanceCount is the second of five words.
+    uint slot = atomic_fetch_add_explicit(&args[bucket * 5 + 1], k, memory_order_relaxed) / k;
+    visible[listBase[bucket] + slot] = i;
+}
+
+// --- the redwood's needle cards -------------------------------------------
+
+struct CardOut {
+    float4 position [[position]];
+    float3 world;
+    float3 normal;
+    float2 uv;
+    float3 color;
+};
+
+vertex CardOut cardVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                          const device packed_float3 *pos [[buffer(0)]],
+                          const device float2 *uv [[buffer(1)]],
+                          const device Card *cards [[buffer(2)]],
+                          constant Frame &f [[buffer(3)]]) {
+    Card c = cards[iid];
+    float3 world = c.pos.xyz + qrot(c.quat, float3(pos[vid]) * c.scale.xyz);
+    CardOut o;
+    o.position = f.viewProj * float4(world, 1.0);
+    o.world = world;
+    o.normal = qrot(c.quat, float3(0, 1, 0));   // the card lies in its x-z plane
+    o.uv = uv[vid];
+    o.color = c.color.rgb;
+    return o;
+}
+
+fragment FragOut cardFragment(CardOut in [[stage_in]],
+                             constant Frame &f [[buffer(0)]],
+                             TRACE_ARGS, FOG_ARG) {
+    float4 t = cardTex.sample(cardSampler, float2(in.uv.x, 1.0 - in.uv.y));
+    if (t.a < 0.5) discard_fragment();
+    float3 n = normalize(in.normal);
+    if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
+    float3 lit = light(in.color * t.rgb, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
+                       skyOpen(in.world, n, in.position.xy, f, TRACE));
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
+}
+
+// --- meshes: bark, roads, grove grounds, ground ----------------------------
+
+struct MeshOut {
+    float4 position [[position]];
+    float3 world;
+    float3 normal;
+    float2 uv;
+    float alpha;
+};
+
+vertex MeshOut meshVertex(uint vid [[vertex_id]],
+                          const device packed_float3 *pos [[buffer(0)]],
+                          const device packed_float3 *normal [[buffer(1)]],
+                          const device float2 *uv [[buffer(2)]],
+                          const device float *alpha [[buffer(3)]],
+                          constant Frame &f [[buffer(4)]],
+                          constant MeshDraw &d [[buffer(5)]]) {
+    MeshOut o;
+    float3 w = float3(pos[vid]);
+    o.position = f.viewProj * float4(w, 1.0);
+    o.world = w;
+    o.normal = d.mode == 0 ? float3(normal[vid]) : float3(0, 1, 0);
+    o.uv = uv[vid] * d.uvScale;
+    o.alpha = d.mode == 2 ? alpha[vid] : 1.0;
+    return o;
+}
+
+fragment FragOut meshFragment(MeshOut in [[stage_in]],
+                             constant Frame &f [[buffer(0)]],
+                             constant MeshDraw &d [[buffer(1)]],
+                             TRACE_ARGS, FOG_ARG,
+                             texture2d<float> tex [[texture(0)]],
+                             sampler smp [[sampler(0)]]) {
+    float3 albedo = d.color.rgb;
+    if (d.mode == 0) albedo *= tex.sample(smp, in.uv).rgb;
+    float3 n = normalize(in.normal);
+    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
+                       skyOpen(in.world, n, in.position.xy, f, TRACE));
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), in.alpha * d.color.a, in.world, f);
+}
+
+// --- sky: one full-screen triangle at the far plane ------------------------
+
+struct SkyOut {
+    float4 position [[position]];
+    float2 ndc;
+};
+
+vertex SkyOut skyVertex(uint vid [[vertex_id]]) {
+    float2 p = float2((vid << 1) & 2, vid & 2) * 2.0 - 1.0;
+    SkyOut o;
+    o.position = float4(p, 0.0, 1.0);   // reversed Z: 0 is infinitely far
+    o.ndc = p;
+    return o;
+}
+
+fragment FragOut skyFragment(SkyOut in [[stage_in]], constant Frame &f [[buffer(0)]], FOG_ARG) {
+    float4 h = f.invViewProj * float4(in.ndc, 0.5, 1.0);
+    float3 dir = normalize(h.xyz / h.w - f.camPos.xyz);
+    // The sky stands behind the whole volume.
+    float3 sky = applyFog(skyAt(dir, f), f.fog.w * 2.0, in.position.xy, f, fogVol);
+    return out(aces(sky * f.params.y), 1.0, f.camPos.xyz + dir * 1.0e5, f);
+}
+
+// --- fog volume passes -------------------------------------------------------
+
+kernel void fogInject(uint3 id [[thread_position_in_grid]],
+                      constant Frame &f [[buffer(0)]],
+                      TRACE_ARGS,
+                      texture3d<half, access::write> vol [[texture(0)]],
+                      texture3d<float> history [[texture(2)]]) {
+    uint3 dim = uint3(f.fogGrid.xyz);
+    if (any(id >= dim)) return;
+    // Each froxel samples a point jittered anywhere within its cell, a new one every frame
+    // (R2 sequence across, interleaved noise in depth), and blends with its own past, so a
+    // shaft's edge resolves finer than the cell.
+    float n = f.ao.w;
+    float2 across = fract(float2(0.7548777, 0.5698403) * n + float2(id.z) * float2(0.3819660, 0.6180340));
+    float jitter = fract(52.9829189 * fract(dot(float2(id.xy), float2(0.06711056, 0.00583715))) + n * 0.618034);
+    float depth = fogSliceDepth((float(id.z) + jitter) / float(dim.z), f);
+    float2 ndc = (float2(id.xy) + across) / float2(dim.xy) * 2.0 - 1.0;
+    float3 dir = f.camFwd.xyz + ndc.x * f.camRight.w * f.camRight.xyz - ndc.y * f.camUp.w * f.camUp.xyz;
+    float3 p = f.camPos.xyz + dir * depth;   // dir's forward part is 1, so this is view depth
+    float density = p.y < 0.0 ? 0.0 : f.fog.x * exp(-p.y * f.fog.y);
+    float sun = 1.0;
+    if (f.params.z != 0.0 && density > 0.0) {
+        sun = occluded(ray(p, f.sunDir.xyz, 0.0, 1000.0), TRACE) ? 0.0 : 1.0;
+    }
+    float g = f.fog.z, c = dot(normalize(dir), f.sunDir.xyz);
+    float phase = (1.0 - g * g) / (4.0 * M_PI_F * pow(1.0 + g * g - 2.0 * g * c, 1.5));
+    float3 ambient = mix(f.skyColor.rgb, float3(1.0), 0.35) * f.fogGrid.w;
+    float4 now = float4((f.sunColor.rgb * phase * sun + ambient) * density, density);
+    // The same point in last frame's volume.
+    if (f.prevCamPos.w > 0.0) {
+        float4 c = f.prevViewProj * float4(p, 1.0);
+        float2 uv = float2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
+        float d = dot(p - f.prevCamPos.xyz, f.prevCamFwd.xyz);
+        float w = log(max(d, FOG_NEAR) / FOG_NEAR) / log(f.fog.w / FOG_NEAR);
+        if (c.w > 0.0 && all(uv >= 0.0) && all(uv <= 1.0) && w >= 0.0 && w <= 1.0) {
+            constexpr sampler s(filter::linear, address::clamp_to_edge);
+            now = mix(history.sample(s, float3(uv, w)), now, 0.1);
+        }
+    }
+    vol.write(half4(now), id);
+}
+
+kernel void fogIntegrate(uint2 id [[thread_position_in_grid]],
+                         constant Frame &f [[buffer(0)]],
+                         texture3d<half, access::read> inject [[texture(0)]],
+                         texture3d<half, access::write> vol [[texture(1)]]) {
+    uint3 dim = uint3(f.fogGrid.xyz);
+    if (id.x >= dim.x || id.y >= dim.y) return;
+    float2 ndc = (float2(id) + 0.5) / float2(dim.xy) * 2.0 - 1.0;
+    float stretch = length(f.camFwd.xyz + ndc.x * f.camRight.w * f.camRight.xyz - ndc.y * f.camUp.w * f.camUp.xyz);
+    float3 light = 0.0;
+    float trans = 1.0;
+    float near = FOG_NEAR;
+    for (uint z = 0; z < dim.z; z++) {
+        float far = fogSliceDepth(float(z + 1) / float(dim.z), f);
+        float4 v = float4(inject.read(uint3(id, z)));
+        float step = (far - near) * stretch;
+        float t = exp(-v.a * step);
+        // Light scattered within the slice, integrated exactly for constant density.
+        float3 within = v.a > 1e-6 ? v.rgb * (1.0 - t) / v.a : v.rgb * step;
+        light += trans * within;
+        trans *= t;
+        vol.write(half4(half3(light), half(trans)), uint3(id, z));
+        near = far;
+    }
+}
+
+// --- present: the (upscaled) frame into the drawable or a snapshot ----------
+
+struct PresentOut {
+    float4 position [[position]];
+    float2 uv;
+};
+
+vertex PresentOut presentVertex(uint vid [[vertex_id]]) {
+    float2 p = float2((vid << 1) & 2, vid & 2) * 2.0 - 1.0;
+    PresentOut o;
+    o.position = float4(p, 0.0, 1.0);
+    o.uv = float2(p.x, -p.y) * 0.5 + 0.5;
+    return o;
+}
+
+fragment float4 presentFragment(PresentOut in [[stage_in]], texture2d<float> frame [[texture(0)]]) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    return float4(frame.sample(s, in.uv).rgb, 1.0);
+}

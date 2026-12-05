@@ -144,6 +144,7 @@ raise the caps in `growTree.ts` if you want denser Hamlet-scale skeletons.
 catalog.ts, catalogPart1-6.ts, catalogTypes.ts
                265 trees: genre, chunks, excerpt, tags, corpus folder, diary periods
 growTree.ts    space colonization + pipe-model radii + leaf points; diary year limbs
+twigSpray.ts   twig sprays: a branchlet of real leaves per passage leaf, as instanced prototypes
 species.ts     genre -> tree species: habit, bark, leaf outline, foliage shift
 forest.ts      hub-and-spoke grove layout (crown-aware placement), roads, tour loop, home
 forestWorker.ts  grows the forest off the main thread

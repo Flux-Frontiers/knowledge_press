@@ -11,6 +11,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Twig sprays: dense foliage for renderers that can afford it.**
+  `web/src/game/twigSpray.ts` grows a branchlet of real leaves in each
+  passage leaf's place: a main twig, side shoots, and up to 1,024 leaves
+  hung by the species' own arrangement. A spray is a prototype that every
+  passage leaf instances, so the forest still has one anchor per passage
+  and each leaf names its passage. Leaves are in rank order, so drawing
+  fewer instances thins every spray evenly. Nothing in the game draws
+  them yet. `scripts/forest3d/export.mjs --sprays N` writes the
+  prototypes, and the species preview page takes `?sprays=N&reach=R`.
+- **Forest Viewer: a Metal viewer for the export with twig sprays.**
+  `app/ForestViewer` is a standalone Mac developer tool, not part of the
+  app. It draws bark, roads and every spray as two-level instances, with
+  a compute pass that culls sprays to the view and thins far ones by
+  distance, and a fly camera. It also draws the redwood's needle cards,
+  traces sun shadows (needle cards cut out by their texture), and has
+  ray-traced ambient occlusion, and renders at a fraction of the window's
+  size with MetalFX's temporal upscaler, which anti-aliases the foliage
+  and averages 1 occlusion ray a pixel over frames. Height fog in a froxel
+  volume, each cell shadow-tested against the sun, gives sun shafts through
+  the canopy. `--snapshot` renders offscreen with GPU
+  timings; `--check` compares its spray math with `flattenSprays`
+  (`web/scripts/forest3d/spray_ref.mjs` writes the reference).
+
 ## [1.61.0] - 2026-12-01
 
 ### Added

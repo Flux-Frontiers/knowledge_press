@@ -1,0 +1,120 @@
+// Forest Viewer: a Metal viewer for a forest3d export with twig sprays.
+//
+//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D]
+//   ForestViewer EXPORT_DIR --snapshot OUT.png [--size W H] [--frames N] ...
+//   ForestViewer EXPORT_DIR --check REF.json
+//
+// --snapshot renders offscreen, with no window, and reports GPU time per frame.
+// --check compares the spray composition with twigSpray.ts flattenSprays (a JSON dump).
+
+import AppKit
+import Foundation
+import Metal
+import simd
+
+struct Options {
+    var dir: URL?
+    var k = Int.max   // the export's N; the renderer clamps
+    var eye: SIMD3<Float>?
+    var target = SIMD3<Float>(0, 0, 0)
+    var fov: Float = 55
+    var fog: Float = 0.01
+    var snapshot: URL?
+    var size = (1920, 1080)
+    var frames = 30
+    var check: URL?
+    var keepCover = true
+    var lod: Float = 30
+    var shadows = true
+    var aoRays = 1
+    var aoRange: Float = 100
+    /// Render resolution over the output's; below 1, MetalFX upscales.
+    var scale: Float = 0.5
+    var scaleSet = false
+    var upscale: UpscaleMode?
+    /// Flip the jitter sign handed to MetalFX (a check of the convention).
+    var flipJitter = false
+    /// Snapshot: move the camera forward this many meters and turn it this many degrees each frame,
+    /// to check motion vectors.
+    var dolly: Float = 0
+    var fogAmbient: Float?, fogG: Float?, fogFalloff: Float?
+    var pan: Float = 0
+
+    init(_ args: [String]) {
+        var i = 0
+        func next() -> String { i += 1; return i < args.count ? args[i] : "" }
+        func f() -> Float { Float(next()) ?? 0 }
+        while i < args.count {
+            switch args[i] {
+            case "--k": k = Int(next()) ?? k
+            case "--eye": eye = SIMD3(f(), f(), f())
+            case "--target": target = SIMD3(f(), f(), f())
+            case "--fov": fov = f()
+            case "--fog": fog = f()
+            case "--snapshot": snapshot = URL(fileURLWithPath: next())
+            case "--size": size = (Int(next()) ?? 1920, Int(next()) ?? 1080)
+            case "--frames": frames = Int(next()) ?? frames
+            case "--check": check = URL(fileURLWithPath: next())
+            case "--thin": keepCover = false
+            case "--lod": lod = f()
+            case "--no-shadows": shadows = false
+            case "--ao": aoRays = Int(next()) ?? aoRays
+            case "--ao-range": aoRange = f()
+            case "--scale": scale = f(); scaleSet = true
+            case "--upscale": upscale = UpscaleMode(rawValue: next())
+            case "--flip-jitter": flipJitter = true
+            case "--dolly": dolly = f()
+            case "--fog-ambient": fogAmbient = f()
+            case "--fog-g": fogG = f()
+            case "--fog-falloff": fogFalloff = f()
+            case "--pan": pan = f()
+            case let a where !a.hasPrefix("-") && dir == nil: dir = URL(fileURLWithPath: a)
+            default: break   // AppKit passes its own -NS... arguments
+            }
+            i += 1
+        }
+    }
+
+    func apply(_ r: ForestRenderer) {
+        r.fogDensity = fog
+        if let fogAmbient { r.fogAmbient = fogAmbient }
+        if let fogG { r.fogAnisotropy = fogG }
+        if let fogFalloff { r.fogFalloff = fogFalloff }
+    }
+
+    func camera(_ export: ForestExport) -> FlyCamera {
+        if let eye { return FlyCamera(eye: eye, target: target, fov: fov) }
+        var c = FlyCamera()
+        c.position = SIMD3(export.home.x, 1.7, export.home.z)
+        c.yaw = export.home.yaw
+        c.fov = fov
+        return c
+    }
+}
+
+func fail(_ message: String) -> Never {
+    FileHandle.standardError.write((message + "\n").data(using: .utf8)!)
+    exit(1)
+}
+
+let options = Options(Array(CommandLine.arguments.dropFirst()))
+guard let dir = options.dir else {
+    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--snapshot OUT.png] [--check REF.json]")
+}
+guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
+
+let loadStart = Date()
+let export: ForestExport
+do { export = try ForestExport(dir: dir) } catch { fail("cannot read \(dir.path): \(error)") }
+print(String(format: "loaded %d groves, %d sprays, %d leaves at full density (%d a spray, reach %.2f) in %.1f s",
+             export.groves.count, export.sprays.count, export.fullLeaves, export.perLeaf, export.reach,
+             Date().timeIntervalSince(loadStart)))
+
+if let check = options.check {
+    exit(runCheck(export, check) ? 0 : 1)
+}
+if let out = options.snapshot {
+    do { try runSnapshot(device, export, options, out) } catch { fail("snapshot failed: \(error)") }
+    exit(0)
+}
+runWindow(device, export, options)
