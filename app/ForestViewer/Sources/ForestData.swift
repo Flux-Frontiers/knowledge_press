@@ -23,7 +23,8 @@ struct GPUSpray {
     var radius: Float
     /// Species slot (index into ForestExport.species).
     var species: UInt32
-    var pad: UInt32 = 0
+    /// Meters posScale.y stands above the passage leaf: the wind sways a spray by its leaf.
+    var lift: Float
 }
 
 /// One leaf of a spray prototype (Shaders.metal `ProtoLeaf`), in the passage leaf's frame.
@@ -217,7 +218,7 @@ final class ForestExport {
                     quat: SIMD4(quat[i * 4 + 1], quat[i * 4 + 2], quat[i * 4 + 3], quat[i * 4]),
                     color: SIMD4(color[i * 3], color[i * 3 + 1], color[i * 3 + 2], 0),
                     proto: UInt32(slot * variants + Int(variant[i])),
-                    radius: s * protoRadius, species: UInt32(slot)))
+                    radius: s * protoRadius, species: UInt32(slot), lift: lift[i]))
             }
             let center = (lo + hi) / 2
             var bark: MeshArrays?

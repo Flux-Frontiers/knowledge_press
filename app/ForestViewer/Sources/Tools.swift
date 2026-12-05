@@ -69,6 +69,8 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     for _ in 0..<max(1, o.frames) {
         camera.position += camera.forward * o.dolly
         camera.yaw += o.pan * .pi / 180
+        // The wind's clock runs at 60 frames a second, so stills and timings repeat.
+        if renderer.wind { renderer.windTime += 1.0 / 60 }
         let cb = queue.makeCommandBuffer()!
         var frameStats = FrameStats()
         let jitter = up.nextJitter()
@@ -82,8 +84,8 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     }
     let steady = times.count > 3 ? Array(times.dropFirst(2)).sorted() : times.sorted()
     let median = steady[steady.count / 2]
-    print(String(format: "%@ %dx%d%@ k=%d lod=%gm fog=%g shadows=%@ ao=%d: %d sprays, %.1fM leaves, %.0fM triangles; GPU %.2f ms median of %d frames",
-                 device.name, w, h, up.mode == .native ? "" : String(format: " from %dx%d %@", up.inputSize.0, up.inputSize.1, up.mode.rawValue), renderer.k, renderer.lodDistance, renderer.fogDensity, renderer.shadows ? "on" : "off", renderer.aoRays, stats.sprays,
+    print(String(format: "%@ %dx%d%@ k=%d lod=%gm fog=%g shadows=%@ ao=%d wind=%@: %d sprays, %.1fM leaves, %.0fM triangles; GPU %.2f ms median of %d frames",
+                 device.name, w, h, up.mode == .native ? "" : String(format: " from %dx%d %@", up.inputSize.0, up.inputSize.1, up.mode.rawValue), renderer.k, renderer.lodDistance, renderer.fogDensity, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off", stats.sprays,
                  Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, median, steady.count))
 
     var bytes = [UInt8](repeating: 0, count: w * h * 4)

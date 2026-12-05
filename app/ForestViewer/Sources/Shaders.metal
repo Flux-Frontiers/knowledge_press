@@ -27,6 +27,7 @@ struct Frame {
     float4 screen;      // xy render size in pixels
     float4 prevCamPos;  // last frame's camera; w is 1 when the fog has a history to blend with
     float4 prevCamFwd;
+    float4 wind;        // x time in seconds, y last frame's time, z strength (0 still, 1 on), w last frame's strength
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -53,7 +54,7 @@ struct Spray {
     uint proto;
     float radius;       // bounding sphere about posScale.xyz
     uint species;
-    uint pad;
+    float lift;         // meters posScale.y stands above the passage leaf
 };
 
 struct ProtoLeaf {
@@ -105,6 +106,44 @@ static FragOut out(float3 color, float alpha, float3 world, constant Frame &f) {
     o.motion = motionOf(world, f);
     return o;
 }
+
+/// For a point that moved: `prev` is where it was last frame.
+static FragOut out(float3 color, float3 world, float3 prev, constant Frame &f) {
+    FragOut o;
+    o.color = float4(color, 1.0);
+    float4 c = f.curViewProj * float4(world, 1.0);
+    float4 p = f.prevViewProj * float4(prev, 1.0);
+    o.motion = (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5);
+    return o;
+}
+
+// --- wind: the Forest's leaf wind (web/src/game/Trees.tsx) -----------------
+
+constant float2 WIND_DIR = float2(0.93, 0.37);
+
+/// Slow gusts rolling across the forest; windRotors.ts gust() is the same term.
+static float gustAt(float3 base, float t) { return 0.65 + 0.35 * sin(t * 0.35 + base.x * 0.02); }
+
+/// Crown sway in x and z of a leaf at `base`: more the higher the leaf, in waves across a grove.
+static float3 swayAt(float3 base, float t, float strength) {
+    float sway = sin(t * 1.1 + base.x * 0.05 + base.z * 0.04) + 0.4 * sin(t * 2.3 + base.z * 0.07);
+    float2 xz = WIND_DIR * sway * gustAt(base, t) * strength * 0.009 * base.y;
+    return float3(xz.x, 0.0, xz.y);
+}
+
+/// A leaf's flap about its stalk, along its face normal, per meter of leaf length at the tip.
+/// `gust` is the gust times the strength; a spray's leaves share their passage leaf's.
+static float flapAt(float3 base, float t, float gust) {
+    float phase = base.x * 0.31 + base.z * 0.27;
+    return (sin(t * 4.0 + phase * 3.0) + 0.5 * sin(t * 6.4 + phase * 1.7)) * gust * 0.35;
+}
+
+/// One spray's wind this frame and last, written by swaySprays: the sway in x and z, now and
+/// last frame, and the gust times the strength, now and last frame.
+struct SprayWind {
+    float4 sway;        // x, z now; x, z last frame
+    float4 gust;        // now, last frame
+};
 
 static float3 skyAt(float3 dir, constant Frame &f) {
     float h = saturate(dir.y);
@@ -219,6 +258,8 @@ static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, fl
 struct LeafOut {
     float4 position [[position]];
     float3 world;
+    float3 prev;        // last frame's world position, for motion vectors
+    float flap;         // meters the flap moved this point along `normal`
     float3 normal;
     float3 color;
 };
@@ -229,17 +270,32 @@ vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
                            const device ProtoLeaf *protos [[buffer(2)]],
                            constant Frame &f [[buffer(3)]],
                            constant SprayDraw &d [[buffer(4)]],
-                           const device uint *visible [[buffer(5)]]) {
-    Spray s = sprays[visible[d.listBase + iid / d.k]];
+                           const device uint *visible [[buffer(5)]],
+                           const device SprayWind *wind [[buffer(6)]]) {
+    uint si = visible[d.listBase + iid / d.k];
+    Spray s = sprays[si];
     uint r = iid % d.k;
     ProtoLeaf p = protos[s.proto * d.protoN + r];
     float3 local = float3(shape[vid] * p.scale.xy * d.leafGrow, 0.0);
     float3 inSpray = p.posShade.xyz + qrot(p.quat, local);
-    float3 world = s.posScale.xyz + s.posScale.w * qrot(s.quat, inSpray);
+    float3 rest = s.posScale.xyz + s.posScale.w * qrot(s.quat, inSpray);
+    float3 n = qrot(s.quat, qrot(p.quat, float3(0, 0, 1)));
     LeafOut o;
-    o.position = f.viewProj * float4(world, 1.0);
-    o.world = world;
-    o.normal = qrot(s.quat, qrot(p.quat, float3(0, 0, 1)));
+    o.world = rest;
+    o.prev = rest;
+    o.flap = 0.0;
+    if (f.wind.z + f.wind.w > 0.0) {
+        // The spray sways as a whole, as the Forest sways its passage leaf; each leaf flaps
+        // about its stalk (the shape's y = -1), phased by its own place in the spray.
+        SprayWind w = wind[si];
+        float3 center = s.posScale.xyz + s.posScale.w * qrot(s.quat, p.posShade.xyz);
+        float reach = (shape[vid].y + 1.0) * 0.5 * s.posScale.w * p.scale.y * d.leafGrow;
+        o.flap = flapAt(center, f.wind.x, w.gust.x) * reach;
+        o.world = rest + float3(w.sway.x, 0.0, w.sway.y) + n * o.flap;
+        o.prev = rest + float3(w.sway.z, 0.0, w.sway.w) + n * flapAt(center, f.wind.y, w.gust.y) * reach;
+    }
+    o.position = f.viewProj * float4(o.world, 1.0);
+    o.normal = n;
     o.color = s.color.rgb * mix(0.35, 1.0, p.posShade.w);
     return o;
 }
@@ -248,11 +304,14 @@ fragment FragOut leafFragment(LeafOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
                              TRACE_ARGS, FOG_ARG) {
     float3 n = normalize(in.normal);
+    // Rays start where the ray scene holds this leaf (swayed, not flapped), or a flapping leaf
+    // shades itself.
+    float3 rayFrom = in.world - n * in.flap;
     // Two-sided: light the face the camera sees.
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
-    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
-                       skyOpen(in.world, n, in.position.xy, f, TRACE));
-    return out(finish(lit, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
+    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(rayFrom, n, f, TRACE),
+                       skyOpen(rayFrom, n, in.position.xy, f, TRACE));
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
 }
 
 // --- GPU culling ------------------------------------------------------------
@@ -285,8 +344,10 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
     if (i >= c.sprayCount) return;
     Spray s = sprays[i];
     float3 p = s.posScale.xyz;
+    // The wind moves a spray up to 0.0126 m per meter of height, and flaps its leaves a little.
+    float r = s.radius + 0.0126 * max(p.y, 0.0) + 0.1;
     for (uint k = 0; k < 5; k++) {
-        if (dot(c.planes[k].xyz, p) + c.planes[k].w < -s.radius) return;
+        if (dot(c.planes[k].xyz, p) + c.planes[k].w < -r) return;
     }
     uint t = c.firstTier;
     if (c.lodDistance > 0.0) {
@@ -300,6 +361,35 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
     // MTLDrawIndexedPrimitivesIndirectArguments: instanceCount is the second of five words.
     uint slot = atomic_fetch_add_explicit(&args[bucket * 5 + 1], k, memory_order_relaxed) / k;
     visible[listBase[bucket] + slot] = i;
+}
+
+// --- wind in the ray scene ---------------------------------------------------
+//
+// Once per spray per frame: its sway and gust, now and last frame, for the spray vertex
+// shader; and, with a ray scene, its instance moved by the sway (the sprays are the first
+// MTLAccelerationStructureInstanceDescriptors), which a refit of the instance structure follows.
+
+struct InstanceDescriptor {
+    packed_float3 columns[4];
+    uint options;
+    uint mask;
+    uint intersectionFunctionTableOffset;
+    uint accelerationStructureIndex;
+};
+
+kernel void swaySprays(uint i [[thread_position_in_grid]],
+                       const device Spray *sprays [[buffer(0)]],
+                       device InstanceDescriptor *instances [[buffer(1)]],
+                       constant Frame &f [[buffer(2)]],
+                       constant uint2 &countRays [[buffer(3)]],
+                       device SprayWind *wind [[buffer(4)]]) {
+    if (i >= countRays.x) return;
+    Spray s = sprays[i];
+    float3 passage = s.posScale.xyz - float3(0, s.lift, 0);
+    float3 now = swayAt(passage, f.wind.x, f.wind.z), prev = swayAt(passage, f.wind.y, f.wind.w);
+    wind[i].sway = float4(now.x, now.z, prev.x, prev.z);
+    wind[i].gust = float4(gustAt(passage, f.wind.x) * f.wind.z, gustAt(passage, f.wind.y) * f.wind.w, 0, 0);
+    if (countRays.y != 0) instances[i].columns[3] = packed_float3(s.posScale.xyz + now);
 }
 
 // --- the redwood's needle cards -------------------------------------------

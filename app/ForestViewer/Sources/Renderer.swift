@@ -30,6 +30,7 @@ struct FrameUniforms {
     var screen: SIMD4<Float>
     var prevCamPos: SIMD4<Float>
     var prevCamFwd: SIMD4<Float>
+    var wind: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -102,6 +103,10 @@ final class ForestRenderer {
     var aoRays = 0
     var aoRange: Float = 100
     var aoStrength: Float = 1
+    /// The Forest's leaf wind: crowns sway, leaves flap, and the shadows follow the sway.
+    var wind = true
+    /// The wind's clock in seconds; the caller advances it while the wind blows.
+    var windTime: Float = 0
     let rayScene: RayScene?
     /// Meters out to which sprays keep the k dial's density; past it leaves halve with each
     /// sqrt 2 of distance. 0 turns distance tiers off.
@@ -176,6 +181,13 @@ final class ForestRenderer {
     /// Last frame's unjittered view-projection, for motion vectors; nil drops the history.
     private var prevViewProj: simd_float4x4?
     private var frameNumber: Float = 0
+    /// Last frame's wind time and strength, for motion vectors; nil drops the history.
+    private var prevWind: (time: Float, strength: Float)?
+    private let swayPipeline: MTLComputePipelineState
+    /// Each spray's wind this frame (Shaders.metal SprayWind), from swaySprays.
+    private let sprayWind: MTLBuffer
+    /// The ray scene holds every spray at rest, so a still frame need not refit it.
+    private var raysAtRest = true
 
     init(device: MTLDevice, export: ForestExport, k: Int) throws {
         self.device = device
@@ -206,6 +218,7 @@ final class ForestRenderer {
         skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
         cardPipeline = try pipeline("cardVertex", "cardFragment", blend: false)
         cullPipeline = try device.makeComputePipelineState(function: lib.makeFunction(name: "cullSprays")!)
+        swayPipeline = try device.makeComputePipelineState(function: lib.makeFunction(name: "swaySprays")!)
         fogInject = try device.makeComputePipelineState(function: lib.makeFunction(name: "fogInject")!)
         fogIntegrate = try device.makeComputePipelineState(function: lib.makeFunction(name: "fogIntegrate")!)
         let nd = MTLTextureDescriptor()
@@ -236,6 +249,7 @@ final class ForestRenderer {
         }
         sprays = buffer(export.sprays)
         protos = buffer(export.protos)
+        sprayWind = device.makeBuffer(length: max(export.sprays.count, 1) * 32, options: .storageModePrivate)!
         for (name, s) in export.shapes {
             shapes[name] = (buffer(s.xy), buffer(s.index), s.index.count)
         }
@@ -348,6 +362,7 @@ final class ForestRenderer {
         jp.columns.2.x -= 2 * jitter.x / Float(size.0)
         jp.columns.2.y += 2 * jitter.y / Float(size.1)
         let jvp = jp * view
+        let strength: Float = wind ? 1 : 0
         return FrameUniforms(
             viewProj: jvp, invViewProj: jvp.inverse,
             curViewProj: vp, prevViewProj: prevViewProj ?? vp,
@@ -363,7 +378,8 @@ final class ForestRenderer {
             fogGrid: SIMD4(Float(fogGrid.0), Float(fogGrid.1), Float(fogGrid.2), fogAmbient),
             screen: SIMD4(Float(size.0), Float(size.1), 0, 0),
             prevCamPos: SIMD4(prevCam?.pos ?? camera.position, prevCam == nil ? 0 : 1),
-            prevCamFwd: SIMD4(prevCam?.fwd ?? fwd, 0))
+            prevCamFwd: SIMD4(prevCam?.fwd ?? fwd, 0),
+            wind: SIMD4(windTime, prevWind?.time ?? windTime, strength, prevWind?.strength ?? strength))
     }
 
     /// Makes the fog volume for this render size, if it changed.
@@ -389,6 +405,7 @@ final class ForestRenderer {
     func forgetHistory() {
         prevViewProj = nil
         prevCam = nil
+        prevWind = nil
     }
 
     /// Leaves species `si` draws a spray at tier t: its own count halved t times.
@@ -419,6 +436,7 @@ final class ForestRenderer {
         if fogDensity > 0 { prepareFog(size) }
         var f = uniforms(camera: camera, aspect: aspect, jitter: jitter, size: size)
         prevViewProj = f.curViewProj
+        prevWind = (f.wind.x, f.wind.z)
         frameNumber += 1
         // Fog history is valid next frame only if this frame made fog.
         prevCam = fogDensity > 0 ? (camera.position, camera.forward) : nil
@@ -443,6 +461,25 @@ final class ForestRenderer {
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
                                threadsPerThreadgroup: MTLSize(width: cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
+        }
+
+        // Wind: each spray's sway for the vertex shader; with a ray scene, each spray instance
+        // moved by its sway and a refit, before anything traces rays. Once the wind stops, one
+        // more pass puts the sprays back at rest.
+        if f.wind.z > 0 || f.wind.w > 0 || !raysAtRest {
+            var countRays = SIMD2<UInt32>(UInt32(export.sprays.count), rayScene != nil ? 1 : 0)
+            let ce = cb.makeComputeCommandEncoder()!
+            ce.setComputePipelineState(swayPipeline)
+            ce.setBuffer(sprays, offset: 0, index: 0)
+            ce.setBuffer(rayScene?.instances ?? dummy, offset: 0, index: 1)
+            ce.setBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
+            ce.setBytes(&countRays, length: 8, index: 3)
+            ce.setBuffer(sprayWind, offset: 0, index: 4)
+            ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
+                               threadsPerThreadgroup: MTLSize(width: swayPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
+            ce.endEncoding()
+            rayScene?.encodeRefit(cb)
+            raysAtRest = f.wind.z == 0
         }
 
         if fogDensity > 0, fogScatter.count == 2, let volume = fogVolume {
@@ -518,6 +555,7 @@ final class ForestRenderer {
         enc.setVertexBuffer(protos, offset: 0, index: 2)
         enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 3)
         enc.setVertexBuffer(visible[s], offset: 0, index: 5)
+        enc.setVertexBuffer(sprayWind, offset: 0, index: 6)
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
         for (si, name) in export.species.enumerated() {
             guard let shape = shapes[name] else { continue }

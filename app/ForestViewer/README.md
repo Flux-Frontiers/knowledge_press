@@ -30,6 +30,7 @@ $V /tmp/forest-sprays --k 128
 | `--thin` | Keep the leaf size when `k` is small, so thinner sprays show gaps. By default leaves grow by sqrt(N / k) to keep the canopy's cover |
 | `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
 | `--no-shadows` | Turn the ray-traced sun shadows off |
+| `--wind 0\|1` | The Forest's leaf wind, on by default. Snapshots run its clock at 60 frames a second |
 | `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
 | `--dolly M --pan DEG` | Snapshot: move and turn the camera each frame, to check motion vectors |
@@ -53,6 +54,7 @@ In the window:
 | `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
 | T / F / V / O | Keep cover on or off; fog 0.01, 0.02, 0.04, off; sprays on or off; shadows on or off |
 | B | Ambient occlusion: 1, 2, 4 rays a pixel, off |
+| G | Wind on or off; its clock stops while it is off |
 | U | Render scale: 50, 67, 75, 100% |
 | Y | Upscaler: native, spatial, temporal |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
@@ -83,6 +85,20 @@ The input contract is the "Twig sprays" section of
   Every leaf, trunk and ground pixel traces one ray toward the sun. Shadows
   always use the full spray, so they do not change with the camera's tier.
   This needs a GPU with ray tracing; without one the viewer draws no shadows.
+- **Wind,** as in the Forest (`web/src/game/Trees.tsx`, the leaf vertex
+  shader). Each spray sways as a whole by the crown sway the game gives its
+  passage leaf, about 0.2 m at the top of a 20 m tree, under the same slow
+  gusts. Each leaf flaps about its stalk along its face normal, phased by
+  its own place in the spray. A compute pass works out each spray's sway
+  once a frame, moves its instance in the ray scene and refits the instance
+  structure, so shadows, ambient occlusion and the fog's sun shafts follow
+  the sway. The flap stays out of the ray scene, so a leaf's rays start
+  from its swayed, unflapped place and it never shades itself. Motion
+  vectors use last frame's wind, so the temporal upscaler keeps swaying
+  leaves sharp. Bark and the redwood's needle cards stay still, as in the
+  game. On the oak grove at eye level (M5 Max, 3200x1800 from 50%, k =
+  1024, lod 30, shadows, AO 1, fog 0.01, the conifer-sunset export at N =
+  1024): 18.8 ms before wind, 19.7 ms with wind off, 20.8 ms with it on.
 - **The redwood's needles** are the game's textured cards, cut out where
   the texture's alpha is under 0.5. In the ray scene they are the only
   geometry that is not opaque: a shadow ray that meets one samples the
