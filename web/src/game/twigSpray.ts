@@ -52,9 +52,9 @@ export type SprayHabit = {
    * Leaf area index of an open-grown crown: one-sided leaf area over the crown's ground
    * footprint. With `blade` it sets how many leaves a spray needs (export.mjs --leaf-area).
    * Oak 4.4 (Karlik), plane 2.7 (Peper 2001), birch 3.7, sugar maple 5.5 (4 to 7); horse
-   * chestnut, blackthorn, willow and poplar are assumed, and so are the conifers. Real silver
-   * and Douglas fir crowns are denser (about 7 and 8); 3.5 and 4 halve their shoots, which
-   * cost the frame rate most. The open stone pine parasol is 3.
+   * chestnut, blackthorn, willow and poplar are assumed, and so are the conifers, for which no
+   * crown figure was found. Silver and Douglas fir started at an assumed 7 and 8 and were halved
+   * to 3.5 and 4 for frame rate; the open stone pine parasol is an assumed 3.
    */
   lai?: number;
 };
