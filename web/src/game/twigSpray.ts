@@ -44,8 +44,10 @@ export type SprayHabit = {
   blade?: number;
   /**
    * A conifer's needles on one shoot (`needleOutline`), in meters: count either side, length,
-   * width and angle from the shoot (radians). Width is drawn at twice life so a needle still
-   * covers a pixel at a few meters; real needles are 1.5 to 2 mm.
+   * width and angle from the shoot (radians). Real needles are 1.5 to 2 mm wide. The firs draw
+   * them at three times that, so fewer shoots fill a crown; each stone pine needle stands for
+   * its pair, at four times one needle's width. Thin needles cost frame rate twice over: in
+   * triangles to draw and in the shadow and AO rays that graze them.
    */
   needles?: { perSide: number; length: number; width: number; angle: number };
   /**
@@ -67,14 +69,14 @@ export const SPRAY_HABITS: Record<SpeciesName, SprayHabit> = {
   chestnut: { arrangement: "opposite", shootAngle: 0.85, divergence: 0.95, droop: 0.1, flat: 0.5, cover: 1.8, blade: 0.2, lai: 4 },
   // Silver fir: flat sprays, needles ranked either side.
   fir: { arrangement: "ranked", shootAngle: 1.0, divergence: 0.7, droop: 0.12, flat: 0.92, cover: 1.5, blade: 0.12, lai: 3.5,
-    needles: { perSide: 10, length: 0.024, width: 0.004, angle: 1.2 } },
+    needles: { perSide: 10, length: 0.024, width: 0.006, angle: 1.2 } },
   // London plane: big leaves on long, open shoots.
   plane: { arrangement: "alternate", shootAngle: 0.9, divergence: 0.85, droop: 0.12, flat: 0.6, cover: 1.5, blade: 0.15, lai: 2.7 },
   // Blackthorn: short spur shoots square to the twig, small leaves.
   blackthorn: { arrangement: "alternate", shootAngle: 1.3, divergence: 0.8, droop: 0, flat: 0.3, cover: 1.3, blade: 0.033, lai: 3 },
   // Stone pine: tufts standing all round the shoot.
   pine: { arrangement: "ranked", shootAngle: 0.7, divergence: 0.6, droop: 0, flat: 0.25, cover: 1.4, blade: 0.25, lai: 3,
-    needles: { perSide: 8, length: 0.12, width: 0.003, angle: 0.5 } },
+    needles: { perSide: 5, length: 0.12, width: 0.006, angle: 0.5 } },
   // Silver birch: fine shoots that hang.
   birch: { arrangement: "alternate", shootAngle: 0.75, divergence: 0.8, droop: 0.45, flat: 0.5, cover: 1.3, blade: 0.05, lai: 3.7 },
   // Weeping willow: long whips close to the twig, hanging straight down.
@@ -85,7 +87,7 @@ export const SPRAY_HABITS: Record<SpeciesName, SprayHabit> = {
   maple: { arrangement: "opposite", shootAngle: 0.9, divergence: 0.95, droop: 0.08, flat: 0.7, cover: 1.7, blade: 0.11, lai: 5.5 },
   // Douglas fir: needles all round the twig, shoots sagging a little.
   douglas: { arrangement: "ranked", shootAngle: 0.9, divergence: 0.75, droop: 0.2, flat: 0.45, cover: 1.5, blade: 0.14, lai: 4,
-    needles: { perSide: 10, length: 0.025, width: 0.003, angle: 1.35 } },
+    needles: { perSide: 10, length: 0.025, width: 0.0045, angle: 1.35 } },
 };
 
 export type SprayPrototype = {
