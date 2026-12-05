@@ -61,7 +61,7 @@ const { getForest } = game("forest");
 const { SPECIES, leafOutline } = game("species");
 const { SEASONS } = game("seasons");
 const { leafHash } = game("leafLod");
-const { growSpray, meanLeafArea, realLeafSize, sprayLeafSize, sprayOutline, sprayLift, sprayVariant, SPRAY_CLEARANCE, SPRAY_HABITS } = game("twigSpray");
+const { growSpray, meanLeafArea, realLeafSize, sprayLeafSize, sprayOutline, needleMesh, sprayLift, sprayVariant, SPRAY_CLEARANCE, SPRAY_HABITS } = game("twigSpray");
 const { ribbon, fillets, disc, RING_W, SPOKE_W, SPUR_W } = game("roads");
 const { DAY_OVERRIDE } = game("daylight");
 const { floorLitter, rockGeometry, tuftGeometry } = game("forestFloor");
@@ -289,6 +289,12 @@ forest.chunks.forEach((c, ci) => {
 
 const leafShapes = SPECIES.map((s) => {
   // With --real-leaves the shape is the spray's own (a conifer's needled shoot); the viewer draws only sprays.
+  const mesh = realLeaves ? needleMesh(s.name) : undefined;
+  if (mesh) {
+    dump(`shape_${s.name}_pos`, Float32Array.from({ length: mesh.xy.length / 2 * 3 }, (_, i) => (i % 3 === 2 ? 0 : mesh.xy[(i / 3 | 0) * 2 + (i % 3)])));
+    dump(`shape_${s.name}_index`, Uint32Array.from(mesh.index));
+    return s.name;
+  }
   const outline = realLeaves ? sprayOutline(s.name) : leafOutline(s.leaf);
   const g = new THREE.ShapeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))));
   dump(`shape_${s.name}_pos`, g.getAttribute("position").array);

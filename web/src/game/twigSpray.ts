@@ -189,6 +189,32 @@ export function sprayOutline(species: SpeciesName): [number, number][] {
   return [[0, 1], ...right.slice(1), ...right.slice(1).reverse().map(([x, y]) => [-x, y] as [number, number])];
 }
 
+/**
+ * A conifer's needled shoot as bare triangles, in `sprayOutline`'s frame: the stem as one
+ * quad and each needle as one triangle on it. Triangulating the outline instead spends about
+ * three times the triangles on the stem's many edge points. Undefined for a species without
+ * `needles`.
+ *
+ * :param species: The species.
+ */
+export function needleMesh(species: SpeciesName): { xy: number[]; index: number[] } | undefined {
+  if (!SPRAY_HABITS[species].needles) return undefined;
+  const pts = sprayOutline(species);
+  // sprayOutline: tip, then the right side (needles as base, tip, base; then the stem foot), then the mirror.
+  const side = (pts.length - 1) / 2;
+  const stem = pts[side]![0];
+  const xy = [-stem, -1, stem, -1, stem, 1, -stem, 1];
+  const index = [0, 1, 2, 0, 2, 3];
+  for (let k = 1; k + 2 < side; k += 3) {
+    for (const s of [1, -1]) {
+      const base = xy.length / 2;
+      for (let j = 0; j < 3; j++) xy.push(s * pts[k + j]![0], pts[k + j]![1]);
+      index.push(base, base + 1, base + 2);
+    }
+  }
+  return { xy, index };
+}
+
 /** The area of `sprayOutline`, in its own unit coordinates. */
 export function sprayOutlineArea(species: SpeciesName): number {
   const pts = sprayOutline(species);
