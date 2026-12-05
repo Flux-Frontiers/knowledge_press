@@ -46,8 +46,9 @@ final class Upscaler {
         sd.outputWidth = w; sd.outputHeight = h
         sd.colorTextureFormat = format
         sd.outputTextureFormat = format
-        // An _srgb texture is read as linear values, so the scaler works in linear.
-        sd.colorProcessingMode = .linear
+        // Perceptual: the input is tone-mapped 8-bit sRGB. (MetalFX refuses .linear for this
+        // format, and the frame would silently render at full size.)
+        sd.colorProcessingMode = .perceptual
         scaler = sd.makeSpatialScaler(device: device)
         guard let scaler else {
             failed = (iw, ih, w, h)

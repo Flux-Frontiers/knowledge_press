@@ -95,9 +95,11 @@ The input contract is the "Twig sprays" section of
 - **MetalFX upscaling.** The window renders at a fraction of its size and
   MetalFX's spatial scaler fills in the rest, so every per-pixel cost
   (shading, the shadow ray, ambient occlusion) falls with the square of the
-  scale. The dense groves are limited by pixels, not triangles: the oak
-  grove at 3200x1800, `k` = 64, took 15.5 ms with shadows at full size and
-  8.1 ms rendered at 50%.
+  scale. On the oak grove at 3200x1800 with shadows (M5 Max, viewer
+  closed, 60 frames): 23.1 ms at full size, 16.2 ms rendered at 50%, and
+  8.1 ms at 50% with `k` = 64. Ambient occlusion at 50% adds about 10 ms
+  for 2 rays and 23 ms for 4. The scaler takes the tone-mapped 8-bit sRGB
+  image in perceptual mode; it refuses linear mode for that format.
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 
