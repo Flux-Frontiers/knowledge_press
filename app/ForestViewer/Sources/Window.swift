@@ -5,7 +5,7 @@
 //   scroll    change speed
 //   [ ]       halve / double leaves per spray (k)
 //   , .       shrink / grow the full-density distance   0  distance tiers off
-//   T         toggle keeping cover when k is small     F  cycle fog     V  sprays on / off
+//   T         toggle keeping cover when k is small     F  fog: 0.01, 0.02, 0.04, off     V  sprays on / off
 //   U         render scale: 50, 67, 75, 100% (MetalFX upscales the rest)
 //   Y         upscaler: native, spatial, temporal (default temporal)
 //   O         sun shadows on / off     B  ambient occlusion rays: 1, 2, 4, off
@@ -90,7 +90,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
             let steps: [Float] = [0.5, 0.67, 0.75, 1]
             renderScale = steps[((steps.firstIndex(of: renderScale) ?? -1) + 1) % steps.count]
         case "f":
-            let steps: [Float] = [0, 0.002, 0.006, 0.015]
+            let steps: [Float] = [0.01, 0.02, 0.04, 0]
             renderer.fogDensity = steps[((steps.firstIndex(of: renderer.fogDensity) ?? 0) + 1) % steps.count]
         case "h":
             camera = home
@@ -198,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             renderer = try ForestRenderer(device: device, export: export, k: options.k)
         } catch { fail("renderer: \(error)") }
-        renderer.fogDensity = options.fog
+        options.apply(renderer)
         renderer.keepCover = options.keepCover
         renderer.lodDistance = options.lod
         renderer.shadows = options.shadows

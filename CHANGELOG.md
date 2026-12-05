@@ -30,7 +30,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   traces sun shadows (needle cards cut out by their texture), and has
   ray-traced ambient occlusion, and renders at a fraction of the window's
   size with MetalFX's temporal upscaler, which anti-aliases the foliage
-  and averages 1 occlusion ray a pixel over frames. `--snapshot` renders offscreen with GPU
+  and averages 1 occlusion ray a pixel over frames. Height fog in a froxel
+  volume, each cell shadow-tested against the sun, gives sun shafts through
+  the canopy. `--snapshot` renders offscreen with GPU
   timings; `--check` compares its spray math with `flattenSprays`
   (`web/scripts/forest3d/spray_ref.mjs` writes the reference).
 

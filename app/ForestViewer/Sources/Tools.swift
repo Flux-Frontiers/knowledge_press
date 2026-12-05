@@ -44,7 +44,7 @@ func runCheck(_ export: ForestExport, _ url: URL) -> Bool {
 func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ out: URL) throws {
     let (w, h) = o.size
     let renderer = try ForestRenderer(device: device, export: export, k: o.k)
-    renderer.fogDensity = o.fog
+    o.apply(renderer)
     renderer.keepCover = o.keepCover
     renderer.lodDistance = o.lod
     renderer.shadows = o.shadows

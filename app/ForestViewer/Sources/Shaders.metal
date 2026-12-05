@@ -18,6 +18,13 @@ struct Frame {
     float4 groundColor;
     float4 params;      // x fog density per meter, y exposure, z sun shadows on
     float4 ao;          // x rays per pixel (0 off), y range in meters, z strength, w frame number
+    float4 camRight;    // xyz camera right, w tan of half the horizontal field of view
+    float4 camUp;       // xyz camera up, w tan of half the vertical field of view
+    float4 camFwd;      // xyz camera forward
+    float4 fog;         // x density per meter at the ground (0 off), y height falloff per meter,
+                        // z sun anisotropy g, w far edge of the fog volume in meters
+    float4 fogGrid;     // xyz froxels across, down and deep; w ambient in-scatter strength
+    float4 screen;      // xy render size in pixels
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -106,13 +113,32 @@ static float3 skyAt(float3 dir, constant Frame &f) {
     return c + f.sunColor.rgb * sun;
 }
 
-static float3 finish(float3 lit, float3 world, constant Frame &f) {
-    float3 toEye = world - f.camPos.xyz;
-    float dist = length(toEye);
-    float fog = 1.0 - exp(-f.params.x * dist);
-    lit = mix(lit, skyAt(normalize(float3(toEye.x, max(toEye.y, 0.0), toEye.z)), f), fog);
+// --- fog: a froxel volume -------------------------------------------------
+//
+// The volume is a grid over the view: x and y across the screen, z in slices whose view depth
+// grows exponentially from FOG_NEAR to f.fog.w. fogInject fills each froxel with height fog
+// lit by the sun (through one shadow ray: the sun shafts) and by the sky; fogIntegrate
+// accumulates in-scattered light and transmittance front to back. A pixel reads the volume at
+// its own depth: color times transmittance plus in-scattered light.
+
+constant float FOG_NEAR = 0.3;
+
+static float fogSliceDepth(float s, constant Frame &f) { return FOG_NEAR * pow(f.fog.w / FOG_NEAR, s); }
+
+static float3 applyFog(float3 lit, float viewDepth, float2 pixel, constant Frame &f, texture3d<float> vol) {
+    if (f.fog.x <= 0.0) return lit;
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    float slice = log(max(viewDepth, FOG_NEAR) / FOG_NEAR) / log(f.fog.w / FOG_NEAR);
+    float4 v = vol.sample(s, float3(pixel / f.screen.xy, slice - 0.5 / f.fogGrid.z));
+    return lit * v.a + v.rgb;
+}
+
+static float3 finish(float3 lit, float3 world, float2 pixel, constant Frame &f, texture3d<float> vol) {
+    lit = applyFog(lit, dot(world - f.camPos.xyz, f.camFwd.xyz), pixel, f, vol);
     return aces(lit * f.params.y);
 }
+
+#define FOG_ARG texture3d<float> fogVol [[texture(2)]]
 
 /// True when anything blocks the ray. Leaves and bark (instance mask 1) are opaque and go
 /// through the fixed-function intersector. The redwood's needle cards (mask 2) block only where
@@ -218,13 +244,13 @@ vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
 
 fragment FragOut leafFragment(LeafOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
-                             TRACE_ARGS) {
+                             TRACE_ARGS, FOG_ARG) {
     float3 n = normalize(in.normal);
     // Two-sided: light the face the camera sees.
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
     float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
-    return out(finish(lit, in.world, f), 1.0, in.world, f);
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
 }
 
 // --- GPU culling ------------------------------------------------------------
@@ -300,14 +326,14 @@ vertex CardOut cardVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
 
 fragment FragOut cardFragment(CardOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
-                             TRACE_ARGS) {
+                             TRACE_ARGS, FOG_ARG) {
     float4 t = cardTex.sample(cardSampler, float2(in.uv.x, 1.0 - in.uv.y));
     if (t.a < 0.5) discard_fragment();
     float3 n = normalize(in.normal);
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
     float3 lit = light(in.color * t.rgb, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
-    return out(finish(lit, in.world, f), 1.0, in.world, f);
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
 }
 
 // --- meshes: bark, roads, grove grounds, ground ----------------------------
@@ -340,7 +366,7 @@ vertex MeshOut meshVertex(uint vid [[vertex_id]],
 fragment FragOut meshFragment(MeshOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
                              constant MeshDraw &d [[buffer(1)]],
-                             TRACE_ARGS,
+                             TRACE_ARGS, FOG_ARG,
                              texture2d<float> tex [[texture(0)]],
                              sampler smp [[sampler(0)]]) {
     float3 albedo = d.color.rgb;
@@ -348,7 +374,7 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
     float3 n = normalize(in.normal);
     float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
-    return out(finish(lit, in.world, f), in.alpha * d.color.a, in.world, f);
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), in.alpha * d.color.a, in.world, f);
 }
 
 // --- sky: one full-screen triangle at the far plane ------------------------
@@ -366,10 +392,64 @@ vertex SkyOut skyVertex(uint vid [[vertex_id]]) {
     return o;
 }
 
-fragment FragOut skyFragment(SkyOut in [[stage_in]], constant Frame &f [[buffer(0)]]) {
+fragment FragOut skyFragment(SkyOut in [[stage_in]], constant Frame &f [[buffer(0)]], FOG_ARG) {
     float4 h = f.invViewProj * float4(in.ndc, 0.5, 1.0);
     float3 dir = normalize(h.xyz / h.w - f.camPos.xyz);
-    return out(aces(skyAt(dir, f) * f.params.y), 1.0, f.camPos.xyz + dir * 1.0e5, f);
+    // The sky stands behind the whole volume.
+    float3 sky = applyFog(skyAt(dir, f), f.fog.w * 2.0, in.position.xy, f, fogVol);
+    return out(aces(sky * f.params.y), 1.0, f.camPos.xyz + dir * 1.0e5, f);
+}
+
+// --- fog volume passes -------------------------------------------------------
+
+kernel void fogInject(uint3 id [[thread_position_in_grid]],
+                      constant Frame &f [[buffer(0)]],
+                      TRACE_ARGS,
+                      texture3d<half, access::write> vol [[texture(0)]]) {
+    uint3 dim = uint3(f.fogGrid.xyz);
+    if (any(id >= dim)) return;
+    // Each froxel samples a depth jittered within its slice, turning every frame: the temporal
+    // upscaler averages the banding away.
+    float jitter = fract(52.9829189 * fract(dot(float2(id.xy), float2(0.06711056, 0.00583715))) + f.ao.w * 0.618034);
+    float depth = fogSliceDepth((float(id.z) + jitter) / float(dim.z), f);
+    float2 ndc = (float2(id.xy) + 0.5) / float2(dim.xy) * 2.0 - 1.0;
+    float3 dir = f.camFwd.xyz + ndc.x * f.camRight.w * f.camRight.xyz - ndc.y * f.camUp.w * f.camUp.xyz;
+    float3 p = f.camPos.xyz + dir * depth;   // dir's forward part is 1, so this is view depth
+    float density = p.y < 0.0 ? 0.0 : f.fog.x * exp(-p.y * f.fog.y);
+    float sun = 1.0;
+    if (f.params.z != 0.0 && density > 0.0) {
+        sun = occluded(ray(p, f.sunDir.xyz, 0.0, 1000.0), TRACE) ? 0.0 : 1.0;
+    }
+    float g = f.fog.z, c = dot(normalize(dir), f.sunDir.xyz);
+    float phase = (1.0 - g * g) / (4.0 * M_PI_F * pow(1.0 + g * g - 2.0 * g * c, 1.5));
+    float3 ambient = mix(f.skyColor.rgb, float3(1.0), 0.35) * f.fogGrid.w;
+    float3 scatter = (f.sunColor.rgb * phase * sun + ambient) * density;
+    vol.write(half4(half3(scatter), half(density)), id);
+}
+
+kernel void fogIntegrate(uint2 id [[thread_position_in_grid]],
+                         constant Frame &f [[buffer(0)]],
+                         texture3d<half, access::read> inject [[texture(0)]],
+                         texture3d<half, access::write> vol [[texture(1)]]) {
+    uint3 dim = uint3(f.fogGrid.xyz);
+    if (id.x >= dim.x || id.y >= dim.y) return;
+    float2 ndc = (float2(id) + 0.5) / float2(dim.xy) * 2.0 - 1.0;
+    float stretch = length(f.camFwd.xyz + ndc.x * f.camRight.w * f.camRight.xyz - ndc.y * f.camUp.w * f.camUp.xyz);
+    float3 light = 0.0;
+    float trans = 1.0;
+    float near = FOG_NEAR;
+    for (uint z = 0; z < dim.z; z++) {
+        float far = fogSliceDepth(float(z + 1) / float(dim.z), f);
+        float4 v = float4(inject.read(uint3(id, z)));
+        float step = (far - near) * stretch;
+        float t = exp(-v.a * step);
+        // Light scattered within the slice, integrated exactly for constant density.
+        float3 within = v.a > 1e-6 ? v.rgb * (1.0 - t) / v.a : v.rgb * step;
+        light += trans * within;
+        trans *= t;
+        vol.write(half4(half3(light), half(trans)), uint3(id, z));
+        near = far;
+    }
 }
 
 // --- present: the (upscaled) frame into the drawable or a snapshot ----------

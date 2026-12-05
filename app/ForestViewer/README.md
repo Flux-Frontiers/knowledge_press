@@ -34,7 +34,8 @@ $V /tmp/forest-sprays --k 128
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
 | `--dolly M --pan DEG` | Snapshot: move and turn the camera each frame, to check motion vectors |
 | `--scale S` | Render at S times the output resolution and upscale with MetalFX. The window defaults to the display's point resolution (0.5 on Retina); snapshots default to 1 |
-| `--fog D` | Exponential fog density per meter (default 0) |
+| `--fog D` | Fog density per meter at the ground (default 0.01; 0 is off). It thins with height |
+| `--fog-ambient A --fog-g G --fog-falloff F` | Fog tuning: sky light it scatters (0.2), forward scatter of sunlight (0.75), thinning per meter of height (0.08) |
 | `--snapshot OUT.png [--size W H] [--frames N]` | Render offscreen, with no window, write a PNG, and print the GPU time per frame |
 | `--check REF.json` | Compare the spray composition with a dump of `twigSpray.ts` `flattenSprays` |
 
@@ -50,7 +51,7 @@ In the window:
 | Drag / scroll | Look / change speed |
 | `[` `]` | Halve or double `k` |
 | `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
-| T / F / V / O | Keep cover on or off; cycle fog; sprays on or off; shadows on or off |
+| T / F / V / O | Keep cover on or off; fog 0.01, 0.02, 0.04, off; sprays on or off; shadows on or off |
 | B | Ambient occlusion: 1, 2, 4 rays a pixel, off |
 | U | Render scale: 50, 67, 75, 100% |
 | Y | Upscaler: native, spatial, temporal |
@@ -109,6 +110,15 @@ The input contract is the "Twig sprays" section of
   8.1 ms at 50% with `k` = 64. Ambient occlusion at 50% adds about 10 ms
   for 2 rays and 23 ms for 4. The scaler takes the tone-mapped 8-bit sRGB
   image in perceptual mode; it refuses linear mode for that format.
+- **Fog and sun shafts.** A froxel volume covers the view: one cell per
+  12x12 render pixels, 64 slices deep to 300 m, spaced exponentially. Each
+  frame a compute pass fills every cell with height fog, lit by the sky and
+  by the sun through one shadow ray, so the canopy and trunks cut shafts
+  of light out of it. A second pass accumulates light and transmittance
+  front to back, and every pixel reads the volume at its own depth. The
+  sample depths jitter each frame and the temporal upscaler averages them.
+  Fog costs under 1 ms on the oak grove. Shafts show best with a low sun:
+  export with `--time sunset` or `--time sunrise`.
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 
@@ -122,7 +132,7 @@ Not drawn yet: spray twigs, grass, rocks, exhibits and signposts.
 leaves across slots and ranks) they agree to 1.2e-7 m in position. The
 check covers the math, not the shader itself; the snapshots cover that.
 
-Ambient occlusion is on by default now; every timing below was taken without it (`--ao 0` today), unless the line says otherwise.
+Ambient occlusion and fog are on by default now; every timing below was taken without them (`--ao 0 --fog 0` today), unless the line says otherwise.
 
 GPU time per frame on an **Apple M5 Max**, 1920x1080, export at N = 128 and
 reach 1.5, **no fog**, `k` = 128. This is not the base M3 budget, which is

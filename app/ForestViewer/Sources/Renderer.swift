@@ -22,6 +22,12 @@ struct FrameUniforms {
     var groundColor: SIMD4<Float>
     var params: SIMD4<Float>
     var ao: SIMD4<Float>
+    var camRight: SIMD4<Float>
+    var camUp: SIMD4<Float>
+    var camFwd: SIMD4<Float>
+    var fog: SIMD4<Float>
+    var fogGrid: SIMD4<Float>
+    var screen: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -116,6 +122,22 @@ final class ForestRenderer {
     /// The card's uv at each triangle corner, for the shadow query.
     private var cardCornerUV: MTLBuffer
     private var cardTexture: MTLTexture?
+
+    /// Fog: density per meter at the ground (fogDensity, 0 is off), how fast it thins with
+    /// height, how strongly the sun scatters forward (Henyey-Greenstein g), how far the volume
+    /// reaches, and how much sky light it scatters.
+    var fogFalloff: Float = 0.08
+    var fogAnisotropy: Float = 0.75
+    var fogFar: Float = 300
+    var fogAmbient: Float = 0.2
+    /// Froxels: one per 12 x 12 render pixels, 64 slices deep.
+    static let fogPixels = 12, fogSlices = 64
+    private let fogInject: MTLComputePipelineState
+    private let fogIntegrate: MTLComputePipelineState
+    private var fogScatter: MTLTexture?
+    private var fogVolume: MTLTexture?
+    private var fogGrid = (0, 0, 0)
+    private let fogNone: MTLTexture
     private let depthWrite: MTLDepthStencilState
     private let depthNone: MTLDepthStencilState
     private let sampler: MTLSamplerState
@@ -176,6 +198,14 @@ final class ForestRenderer {
         skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
         cardPipeline = try pipeline("cardVertex", "cardFragment", blend: false)
         cullPipeline = try device.makeComputePipelineState(function: lib.makeFunction(name: "cullSprays")!)
+        fogInject = try device.makeComputePipelineState(function: lib.makeFunction(name: "fogInject")!)
+        fogIntegrate = try device.makeComputePipelineState(function: lib.makeFunction(name: "fogIntegrate")!)
+        let nd = MTLTextureDescriptor()
+        nd.textureType = .type3D
+        nd.pixelFormat = .rgba16Float
+        nd.width = 1; nd.height = 1; nd.depth = 1
+        nd.usage = .shaderRead
+        fogNone = device.makeTexture(descriptor: nd)!
 
         let dw = MTLDepthStencilDescriptor()
         dw.depthCompareFunction = .greater   // reversed Z
@@ -299,6 +329,10 @@ final class ForestRenderer {
     /// :param jitter: Sub-pixel camera offset in pixels of `size` (x right, y down).
     func uniforms(camera: FlyCamera, aspect: Float, jitter: SIMD2<Float> = .zero, size: (Int, Int) = (1, 1)) -> FrameUniforms {
         let proj = camera.projection(aspect: aspect), view = camera.view()
+        let fwd = camera.forward
+        let right = simd_normalize(simd_cross(fwd, SIMD3(0, 1, 0)))
+        let up = simd_cross(right, fwd)
+        let tanY = tanf(camera.fov * .pi / 360)
         let vp = proj * view
         // Shift the image by the jitter: clip x, y gain offset times w, and w is -z in view space.
         var jp = proj
@@ -314,7 +348,29 @@ final class ForestRenderer {
             skyColor: SIMD4(skyColor, 1),
             groundColor: SIMD4(export.groundColor, 1),
             params: SIMD4(fogDensity, exposure, shadows && rayScene != nil ? 1 : 0, 0),
-            ao: SIMD4(rayScene != nil ? Float(aoRays) : 0, aoRange, aoStrength, frameNumber))
+            ao: SIMD4(rayScene != nil ? Float(aoRays) : 0, aoRange, aoStrength, frameNumber),
+            camRight: SIMD4(right, tanY * aspect), camUp: SIMD4(up, tanY), camFwd: SIMD4(fwd, 0),
+            fog: SIMD4(fogDensity, fogFalloff, fogAnisotropy, fogFar),
+            fogGrid: SIMD4(Float(fogGrid.0), Float(fogGrid.1), Float(fogGrid.2), fogAmbient),
+            screen: SIMD4(Float(size.0), Float(size.1), 0, 0))
+    }
+
+    /// Makes the fog volume for this render size, if it changed.
+    private func prepareFog(_ size: (Int, Int)) {
+        let grid = ((size.0 + Self.fogPixels - 1) / Self.fogPixels, (size.1 + Self.fogPixels - 1) / Self.fogPixels, Self.fogSlices)
+        guard grid != fogGrid || fogVolume == nil else { return }
+        fogGrid = grid
+        func volume() -> MTLTexture {
+            let d = MTLTextureDescriptor()
+            d.textureType = .type3D
+            d.pixelFormat = .rgba16Float
+            d.width = grid.0; d.height = grid.1; d.depth = grid.2
+            d.usage = [.shaderRead, .shaderWrite]
+            d.storageMode = .private
+            return device.makeTexture(descriptor: d)!
+        }
+        fogScatter = volume()
+        fogVolume = volume()
     }
 
     /// Drops the motion history: the next frame's motion vectors are zero.
@@ -342,6 +398,7 @@ final class ForestRenderer {
             if let onStats, let self { onStats(self.stats(slot: s)) }
             sem.signal()
         }
+        if fogDensity > 0 { prepareFog(size) }
         var f = uniforms(camera: camera, aspect: aspect, jitter: jitter, size: size)
         prevViewProj = f.curViewProj
         frameNumber += 1
@@ -367,8 +424,30 @@ final class ForestRenderer {
             ce.endEncoding()
         }
 
+        if fogDensity > 0, let scatter = fogScatter, let volume = fogVolume {
+            let ce = cb.makeComputeCommandEncoder()!
+            ce.setBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+            if let rs = rayScene {
+                ce.setAccelerationStructure(rs.tlas, bufferIndex: 2)
+                ce.useResources(rs.blas, usage: .read)
+            }
+            ce.setBuffer(cardCornerUV, offset: 0, index: 3)
+            ce.setTexture(cardTexture, index: 1)
+            ce.setComputePipelineState(fogInject)
+            ce.setTexture(scatter, index: 0)
+            ce.dispatchThreads(MTLSize(width: fogGrid.0, height: fogGrid.1, depth: fogGrid.2),
+                               threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
+            ce.setComputePipelineState(fogIntegrate)
+            ce.setTexture(scatter, index: 0)
+            ce.setTexture(volume, index: 1)
+            ce.dispatchThreads(MTLSize(width: fogGrid.0, height: fogGrid.1, depth: 1),
+                               threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
+            ce.endEncoding()
+        }
+
         let enc = cb.makeRenderCommandEncoder(descriptor: pass)!
         defer { enc.endEncoding() }
+        enc.setFragmentTexture(fogDensity > 0 ? fogVolume : fogNone, index: 2)
         if let rs = rayScene {
             enc.setFragmentAccelerationStructure(rs.tlas, bufferIndex: 2)
             enc.useResources(rs.blas, usage: .read, stages: .fragment)

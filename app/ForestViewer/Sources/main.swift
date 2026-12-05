@@ -18,7 +18,7 @@ struct Options {
     var eye: SIMD3<Float>?
     var target = SIMD3<Float>(0, 0, 0)
     var fov: Float = 55
-    var fog: Float = 0
+    var fog: Float = 0.01
     var snapshot: URL?
     var size = (1920, 1080)
     var frames = 30
@@ -37,6 +37,7 @@ struct Options {
     /// Snapshot: move the camera forward this many meters and turn it this many degrees each frame,
     /// to check motion vectors.
     var dolly: Float = 0
+    var fogAmbient: Float?, fogG: Float?, fogFalloff: Float?
     var pan: Float = 0
 
     init(_ args: [String]) {
@@ -63,12 +64,22 @@ struct Options {
             case "--upscale": upscale = UpscaleMode(rawValue: next())
             case "--flip-jitter": flipJitter = true
             case "--dolly": dolly = f()
+            case "--fog-ambient": fogAmbient = f()
+            case "--fog-g": fogG = f()
+            case "--fog-falloff": fogFalloff = f()
             case "--pan": pan = f()
             case let a where !a.hasPrefix("-") && dir == nil: dir = URL(fileURLWithPath: a)
             default: break   // AppKit passes its own -NS... arguments
             }
             i += 1
         }
+    }
+
+    func apply(_ r: ForestRenderer) {
+        r.fogDensity = fog
+        if let fogAmbient { r.fogAmbient = fogAmbient }
+        if let fogG { r.fogAnisotropy = fogG }
+        if let fogFalloff { r.fogFalloff = fogFalloff }
     }
 
     func camera(_ export: ForestExport) -> FlyCamera {
