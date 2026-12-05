@@ -155,6 +155,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
         guard simd_length(d) > 0 else { return }
         let boost: Float = keys.contains(56) ? 4 : 1
         camera.position += simd_normalize(d) * speed * boost * dt
+        // The ground is flat at y = 0: fly anywhere above it, never through it.
+        camera.position.y = max(camera.position.y, FlyCamera.minHeight)
     }
 
     func drag(_ dx: CGFloat, _ dy: CGFloat) {

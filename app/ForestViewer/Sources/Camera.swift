@@ -3,6 +3,8 @@
 import simd
 
 struct FlyCamera {
+    /// The lowest the eye may go, meters above the ground: about a crouch.
+    static let minHeight: Float = 0.3
     var position = SIMD3<Float>(0, 2, 10)
     var yaw: Float = 0
     var pitch: Float = 0
