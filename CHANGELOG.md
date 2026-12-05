@@ -36,7 +36,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Douglas fir and stone pine draw each spray leaf as a shoot of real
   needles: 2.4 cm on a 12 cm fir shoot, 2.5 cm on a 14 cm Douglas shoot,
   12 cm tufts on stone pine, drawn at twice real width. `--leaf-area`
-  gives them a crown leaf area index too (assumed: 7, 8 and 3).
+  gives them a crown leaf area index too (assumed; the firs thinned to 3.5 and 4 for frame rate, pine 3).
 - **Forest Viewer: a Metal viewer for the export with twig sprays.**
   `app/ForestViewer` is a standalone Mac developer tool, not part of the
   app. It draws bark, roads and every spray as two-level instances, with
