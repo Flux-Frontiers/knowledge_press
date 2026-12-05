@@ -18,7 +18,7 @@
  * spray, so a renderer sets density by drawing fewer instances.
  */
 import { mulberry32, seedFromKey } from "./math";
-import { leafOutline, SPECIES, type SpeciesName } from "./species";
+import { leafOutline, SPECIES, STALK_TOP, type SpeciesName } from "./species";
 
 /** How a species sets leaves on a shoot. */
 export type Arrangement = "alternate" | "opposite" | "ranked";
@@ -36,30 +36,36 @@ export type SprayHabit = {
   flat: number;
   /** Leaf area over the spray's footprint: the spray's own leaf area index. Sets the leaf's size for a given count. */
   cover: number;
+  /**
+   * The real blade length in meters, the middle of the species' published range (stalk not
+   * counted; horse chestnut's is one leaflet). `realLeafSize` uses it. Absent for the conifers,
+   * whose needles are drawn larger than life until they become twig cards.
+   */
+  blade?: number;
 };
 
 /** Each species' spray, after its real shoots. */
 export const SPRAY_HABITS: Record<SpeciesName, SprayHabit> = {
   // Oak: leaves crowded toward the shoot tips, standing well off the twig.
-  oak: { arrangement: "alternate", shootAngle: 0.95, divergence: 0.9, droop: 0.05, flat: 0.55, cover: 1.7 },
+  oak: { arrangement: "alternate", shootAngle: 0.95, divergence: 0.9, droop: 0.05, flat: 0.55, cover: 1.7, blade: 0.11 },
   // Horse chestnut: stout shoots, opposite pairs.
-  chestnut: { arrangement: "opposite", shootAngle: 0.85, divergence: 0.95, droop: 0.1, flat: 0.5, cover: 1.8 },
+  chestnut: { arrangement: "opposite", shootAngle: 0.85, divergence: 0.95, droop: 0.1, flat: 0.5, cover: 1.8, blade: 0.2 },
   // Silver fir: flat sprays, needles ranked either side.
   fir: { arrangement: "ranked", shootAngle: 1.0, divergence: 0.7, droop: 0.12, flat: 0.92, cover: 1.5 },
   // London plane: big leaves on long, open shoots.
-  plane: { arrangement: "alternate", shootAngle: 0.9, divergence: 0.85, droop: 0.12, flat: 0.6, cover: 1.5 },
+  plane: { arrangement: "alternate", shootAngle: 0.9, divergence: 0.85, droop: 0.12, flat: 0.6, cover: 1.5, blade: 0.15 },
   // Blackthorn: short spur shoots square to the twig, small leaves.
-  blackthorn: { arrangement: "alternate", shootAngle: 1.3, divergence: 0.8, droop: 0, flat: 0.3, cover: 1.3 },
+  blackthorn: { arrangement: "alternate", shootAngle: 1.3, divergence: 0.8, droop: 0, flat: 0.3, cover: 1.3, blade: 0.033 },
   // Stone pine: tufts standing all round the shoot.
   pine: { arrangement: "ranked", shootAngle: 0.7, divergence: 0.6, droop: 0, flat: 0.25, cover: 1.4 },
   // Silver birch: fine shoots that hang.
-  birch: { arrangement: "alternate", shootAngle: 0.75, divergence: 0.8, droop: 0.45, flat: 0.5, cover: 1.3 },
+  birch: { arrangement: "alternate", shootAngle: 0.75, divergence: 0.8, droop: 0.45, flat: 0.5, cover: 1.3, blade: 0.05 },
   // Weeping willow: long whips close to the twig, hanging straight down.
-  willow: { arrangement: "alternate", shootAngle: 0.4, divergence: 0.55, droop: 0.9, flat: 0.4, cover: 1.4 },
+  willow: { arrangement: "alternate", shootAngle: 0.4, divergence: 0.55, droop: 0.9, flat: 0.4, cover: 1.4, blade: 0.11 },
   // Lombardy poplar: shoots held up close to the twig.
-  poplar: { arrangement: "alternate", shootAngle: 0.5, divergence: 0.9, droop: -0.1, flat: 0.4, cover: 1.5 },
+  poplar: { arrangement: "alternate", shootAngle: 0.5, divergence: 0.9, droop: -0.1, flat: 0.4, cover: 1.5, blade: 0.075 },
   // Sugar maple: opposite pairs, held flat to the light.
-  maple: { arrangement: "opposite", shootAngle: 0.9, divergence: 0.95, droop: 0.08, flat: 0.7, cover: 1.7 },
+  maple: { arrangement: "opposite", shootAngle: 0.9, divergence: 0.95, droop: 0.08, flat: 0.7, cover: 1.7, blade: 0.11 },
   // Douglas fir: needles all round the twig, shoots sagging a little.
   douglas: { arrangement: "ranked", shootAngle: 0.9, divergence: 0.75, droop: 0.2, flat: 0.45, cover: 1.5 },
 };
@@ -153,6 +159,20 @@ export function sprayLeafSize(species: SpeciesName, perLeaf: number): number {
   return Math.min(LEAF_MAX, Math.sqrt((SPRAY_HABITS[species].cover * FOOTPRINT) / (Math.max(1, perLeaf) * area * LEAF_ASPECT)));
 }
 
+/**
+ * A spray leaf's half-length, in spray units, that gives the species' real blade length
+ * (`SprayHabit.blade`) when the spray is drawn at `sprayScale` meters a spray unit; undefined
+ * for a species with no blade length. The count no longer sets the size, so it sets the fullness.
+ *
+ * :param species: The species.
+ * :param sprayScale: The spray's scale in meters: a passage leaf's half-length times any reach.
+ */
+export function realLeafSize(species: SpeciesName, sprayScale: number): number | undefined {
+  const blade = SPRAY_HABITS[species].blade;
+  // The outline spans 2 units from stalk to tip; the blade is the part above STALK_TOP.
+  return blade === undefined ? undefined : blade / ((1 - STALK_TOP) * sprayScale);
+}
+
 /** A polyline with its running length, sampled by distance along it. */
 type Path = { pts: V3[]; len: number[]; total: number; r0: number; r1: number };
 function path(pts: V3[], r0: number, r1: number): Path {
@@ -187,10 +207,12 @@ const cache = new Map<string, SprayPrototype>();
  * :param species: The species, which sets the leaf arrangement and the spray's habit.
  * :param variant: Which of the species' sprays; each is a different branchlet.
  * :param perLeaf: Leaves in the spray, 1 to SPRAY_MAX.
+ * :param leafSize: The leaves' half-length in spray units (`realLeafSize`); by default
+ *   `sprayLeafSize`, the size at which the count fills the spray.
  */
-export function growSpray(species: SpeciesName, variant: number, perLeaf: number): SprayPrototype {
+export function growSpray(species: SpeciesName, variant: number, perLeaf: number, leafSize?: number): SprayPrototype {
   const n = Math.min(SPRAY_MAX, Math.max(1, Math.round(perLeaf)));
-  const key = `${species}|${variant}|${n}`;
+  const key = `${species}|${variant}|${n}|${leafSize ?? ""}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const habit = SPRAY_HABITS[species];
@@ -236,7 +258,7 @@ export function growSpray(species: SpeciesName, variant: number, perLeaf: number
   const paths = [axis, ...shoots];
 
   // Leaves: a terminal leaf on every tip the count allows, the rest at nodes shared out by length.
-  const size = sprayLeafSize(species, n);
+  const size = leafSize ?? sprayLeafSize(species, n);
   type Leaf = { stalk: V3; dir: V3; normal: V3; size: number; shade: number };
   const leaves: Leaf[] = [];
   const blade = (stalk: V3, tangent: V3, side: number, terminal: boolean, inward: number) => {

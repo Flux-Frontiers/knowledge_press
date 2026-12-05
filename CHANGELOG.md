@@ -22,6 +22,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   fewer instances thins every spray evenly. Nothing in the game draws
   them yet. `scripts/forest3d/export.mjs --sprays N` writes the
   prototypes, and the species preview page takes `?sprays=N&reach=R`.
+- **Real leaf sizes for twig sprays.** `export.mjs --real-leaves` draws
+  each broadleaf species' spray leaves at its real blade length, from
+  published ranges: oak 11 cm, horse chestnut leaflet 20, plane 15,
+  blackthorn 3.3, birch 5, willow 11, poplar 7.5, sugar maple 11. The
+  leaf count then sets how full a spray is. The conifers keep their size
+  until they are drawn as twig cards.
 - **Forest Viewer: a Metal viewer for the export with twig sprays.**
   `app/ForestViewer` is a standalone Mac developer tool, not part of the
   app. It draws bark, roads and every spray as two-level instances, with
