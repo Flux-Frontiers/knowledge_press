@@ -25,6 +25,8 @@ struct Frame {
                         // z sun anisotropy g, w far edge of the fog volume in meters
     float4 fogGrid;     // xyz froxels across, down and deep; w ambient in-scatter strength
     float4 screen;      // xy render size in pixels
+    float4 prevCamPos;  // last frame's camera; w is 1 when the fog has a history to blend with
+    float4 prevCamFwd;
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -405,14 +407,18 @@ fragment FragOut skyFragment(SkyOut in [[stage_in]], constant Frame &f [[buffer(
 kernel void fogInject(uint3 id [[thread_position_in_grid]],
                       constant Frame &f [[buffer(0)]],
                       TRACE_ARGS,
-                      texture3d<half, access::write> vol [[texture(0)]]) {
+                      texture3d<half, access::write> vol [[texture(0)]],
+                      texture3d<float> history [[texture(2)]]) {
     uint3 dim = uint3(f.fogGrid.xyz);
     if (any(id >= dim)) return;
-    // Each froxel samples a depth jittered within its slice, turning every frame: the temporal
-    // upscaler averages the banding away.
-    float jitter = fract(52.9829189 * fract(dot(float2(id.xy), float2(0.06711056, 0.00583715))) + f.ao.w * 0.618034);
+    // Each froxel samples a point jittered anywhere within its cell, a new one every frame
+    // (R2 sequence across, interleaved noise in depth), and blends with its own past, so a
+    // shaft's edge resolves finer than the cell.
+    float n = f.ao.w;
+    float2 across = fract(float2(0.7548777, 0.5698403) * n + float2(id.z) * float2(0.3819660, 0.6180340));
+    float jitter = fract(52.9829189 * fract(dot(float2(id.xy), float2(0.06711056, 0.00583715))) + n * 0.618034);
     float depth = fogSliceDepth((float(id.z) + jitter) / float(dim.z), f);
-    float2 ndc = (float2(id.xy) + 0.5) / float2(dim.xy) * 2.0 - 1.0;
+    float2 ndc = (float2(id.xy) + across) / float2(dim.xy) * 2.0 - 1.0;
     float3 dir = f.camFwd.xyz + ndc.x * f.camRight.w * f.camRight.xyz - ndc.y * f.camUp.w * f.camUp.xyz;
     float3 p = f.camPos.xyz + dir * depth;   // dir's forward part is 1, so this is view depth
     float density = p.y < 0.0 ? 0.0 : f.fog.x * exp(-p.y * f.fog.y);
@@ -423,8 +429,19 @@ kernel void fogInject(uint3 id [[thread_position_in_grid]],
     float g = f.fog.z, c = dot(normalize(dir), f.sunDir.xyz);
     float phase = (1.0 - g * g) / (4.0 * M_PI_F * pow(1.0 + g * g - 2.0 * g * c, 1.5));
     float3 ambient = mix(f.skyColor.rgb, float3(1.0), 0.35) * f.fogGrid.w;
-    float3 scatter = (f.sunColor.rgb * phase * sun + ambient) * density;
-    vol.write(half4(half3(scatter), half(density)), id);
+    float4 now = float4((f.sunColor.rgb * phase * sun + ambient) * density, density);
+    // The same point in last frame's volume.
+    if (f.prevCamPos.w > 0.0) {
+        float4 c = f.prevViewProj * float4(p, 1.0);
+        float2 uv = float2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
+        float d = dot(p - f.prevCamPos.xyz, f.prevCamFwd.xyz);
+        float w = log(max(d, FOG_NEAR) / FOG_NEAR) / log(f.fog.w / FOG_NEAR);
+        if (c.w > 0.0 && all(uv >= 0.0) && all(uv <= 1.0) && w >= 0.0 && w <= 1.0) {
+            constexpr sampler s(filter::linear, address::clamp_to_edge);
+            now = mix(history.sample(s, float3(uv, w)), now, 0.1);
+        }
+    }
+    vol.write(half4(now), id);
 }
 
 kernel void fogIntegrate(uint2 id [[thread_position_in_grid]],

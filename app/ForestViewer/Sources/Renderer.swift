@@ -28,6 +28,8 @@ struct FrameUniforms {
     var fog: SIMD4<Float>
     var fogGrid: SIMD4<Float>
     var screen: SIMD4<Float>
+    var prevCamPos: SIMD4<Float>
+    var prevCamFwd: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -130,11 +132,15 @@ final class ForestRenderer {
     var fogAnisotropy: Float = 0.75
     var fogFar: Float = 300
     var fogAmbient: Float = 0.2
-    /// Froxels: one per 12 x 12 render pixels, 64 slices deep.
-    static let fogPixels = 12, fogSlices = 64
+    /// Froxels: one per 8 x 8 render pixels, 64 slices deep.
+    static let fogPixels = 8, fogSlices = 64
     private let fogInject: MTLComputePipelineState
     private let fogIntegrate: MTLComputePipelineState
-    private var fogScatter: MTLTexture?
+    /// Two scatter volumes, this frame's and last frame's, swapping each frame.
+    private var fogScatter: [MTLTexture] = []
+    private var fogFlip = 0
+    /// Last frame's camera, for reprojecting the fog's history; nil when there is none.
+    private var prevCam: (pos: SIMD3<Float>, fwd: SIMD3<Float>)?
     private var fogVolume: MTLTexture?
     private var fogGrid = (0, 0, 0)
     private let fogNone: MTLTexture
@@ -352,7 +358,9 @@ final class ForestRenderer {
             camRight: SIMD4(right, tanY * aspect), camUp: SIMD4(up, tanY), camFwd: SIMD4(fwd, 0),
             fog: SIMD4(fogDensity, fogFalloff, fogAnisotropy, fogFar),
             fogGrid: SIMD4(Float(fogGrid.0), Float(fogGrid.1), Float(fogGrid.2), fogAmbient),
-            screen: SIMD4(Float(size.0), Float(size.1), 0, 0))
+            screen: SIMD4(Float(size.0), Float(size.1), 0, 0),
+            prevCamPos: SIMD4(prevCam?.pos ?? camera.position, prevCam == nil ? 0 : 1),
+            prevCamFwd: SIMD4(prevCam?.fwd ?? fwd, 0))
     }
 
     /// Makes the fog volume for this render size, if it changed.
@@ -369,12 +377,16 @@ final class ForestRenderer {
             d.storageMode = .private
             return device.makeTexture(descriptor: d)!
         }
-        fogScatter = volume()
+        fogScatter = [volume(), volume()]
         fogVolume = volume()
+        prevCam = nil
     }
 
     /// Drops the motion history: the next frame's motion vectors are zero.
-    func forgetHistory() { prevViewProj = nil }
+    func forgetHistory() {
+        prevViewProj = nil
+        prevCam = nil
+    }
 
     /// The k dial's tier: tier t draws perLeaf >> t leaves.
     private var firstTier: Int {
@@ -402,6 +414,8 @@ final class ForestRenderer {
         var f = uniforms(camera: camera, aspect: aspect, jitter: jitter, size: size)
         prevViewProj = f.curViewProj
         frameNumber += 1
+        // Fog history is valid next frame only if this frame made fog.
+        prevCam = fogDensity > 0 ? (camera.position, camera.forward) : nil
         let planes = FlyCamera.planes(f.viewProj)
 
         if drawSprays {
@@ -424,7 +438,9 @@ final class ForestRenderer {
             ce.endEncoding()
         }
 
-        if fogDensity > 0, let scatter = fogScatter, let volume = fogVolume {
+        if fogDensity > 0, fogScatter.count == 2, let volume = fogVolume {
+            fogFlip ^= 1
+            let scatter = fogScatter[fogFlip], history = fogScatter[fogFlip ^ 1]
             let ce = cb.makeComputeCommandEncoder()!
             ce.setBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
             if let rs = rayScene {
@@ -435,6 +451,7 @@ final class ForestRenderer {
             ce.setTexture(cardTexture, index: 1)
             ce.setComputePipelineState(fogInject)
             ce.setTexture(scatter, index: 0)
+            ce.setTexture(history, index: 2)
             ce.dispatchThreads(MTLSize(width: fogGrid.0, height: fogGrid.1, depth: fogGrid.2),
                                threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
             ce.setComputePipelineState(fogIntegrate)

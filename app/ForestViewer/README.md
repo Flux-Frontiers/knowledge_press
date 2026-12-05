@@ -111,13 +111,16 @@ The input contract is the "Twig sprays" section of
   for 2 rays and 23 ms for 4. The scaler takes the tone-mapped 8-bit sRGB
   image in perceptual mode; it refuses linear mode for that format.
 - **Fog and sun shafts.** A froxel volume covers the view: one cell per
-  12x12 render pixels, 64 slices deep to 300 m, spaced exponentially. Each
+  8x8 render pixels, 64 slices deep to 300 m, spaced exponentially. Each
   frame a compute pass fills every cell with height fog, lit by the sky and
   by the sun through one shadow ray, so the canopy and trunks cut shafts
   of light out of it. A second pass accumulates light and transmittance
-  front to back, and every pixel reads the volume at its own depth. The
-  sample depths jitter each frame and the temporal upscaler averages them.
-  Fog costs under 1 ms on the oak grove. Shafts show best with a low sun:
+  front to back, and every pixel reads the volume at its own depth. Each
+  cell samples a new point inside itself every frame and blends 10% of it
+  into its own value from last frame's volume, reprojected. Without that,
+  each cell is lit or shadowed as a whole and looking into the sun shows
+  the cells as squares. Fog costs about 1 ms (M5 Max, 1920x1080 from 50%,
+  k = 128, fog 0.02). Shafts show best with a low sun:
   export with `--time sunset` or `--time sunrise`.
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
