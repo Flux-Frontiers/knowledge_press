@@ -131,7 +131,7 @@ args = ap.parse_args(argv)
 
 data = Path(args.data)
 man = json.loads((data / "manifest.json").read_text())
-TEX = Path(man["textures"])
+TEX = data / man["textures"]
 
 # Light per time of day, calibrated by measuring the overview render (README, "Light and
 # exposure"): sun irradiance, its color temperature, the physical sky's strength, exposure.

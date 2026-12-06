@@ -15,7 +15,6 @@ From the repository root, the Makefile does all of it:
 
 ```bash
 make forest-export   # sprays and exhibits into /tmp/forest-sprays (FOREST_EXPORT=DIR to change it)
-make viewer-fonts    # once: the game's fonts for the signs
 make viewer-build    # xcodegen, then an unsigned Release build
 make viewer-run      # build, then fly; VIEWER_ARGS="--k 128" passes options
 ```
@@ -247,10 +246,10 @@ The input contract is the "Twig sprays" section of
   AO 1, fog 0.01, wind on, no viewer window open).
 - **Forest floor and brick.** The ground is Poly Haven's
   `forrest_ground_01` photo (autumn: `leaves_forest_ground`) at its true
-  size with its normal map, read from the cache
-  `web/scripts/forest3d/fetch_polyhaven.py` fills
-  (`~/Library/Caches/knowledge_press/polyhaven`, 2K maps). Without the
-  cache it falls back to the game's own copy, scaled to a forest floor's
+  size with its normal map. `export.mjs` copies it into the export from the
+  cache `web/scripts/forest3d/fetch_polyhaven.py` fills
+  (`~/Library/Caches/knowledge_press/polyhaven`, 2K maps). Without it the
+  ground falls back to the game's own copy, scaled to a forest floor's
   brightness, with a bump from its brightness. Unlike the game it is not
   multiplied by the season's green, which turns the brown litter green.
   Winter is the game's snowy gray: the photo gives it light and dark at a
@@ -265,12 +264,9 @@ The input contract is the "Twig sprays" section of
   writes their places and finished strings; `Signs.swift` builds the
   posts, boards and plates and paints the faces the game paints on
   canvases, with the same layout. The game's fonts, Cormorant Garamond and
-  Source Sans 3, are used when cached (below); otherwise Georgia and the system
-  sans, the game's own fallbacks. Genre marks are the export's SVG of the
+  Source Sans 3 (SIL Open Font License), are in the package. Genre marks are the export's SVG of the
   game's mark, laid on each stop plaza with its top toward the grove.
-  `FOREST_FACES=DIR` writes every painted face as a PNG. `./fetch_fonts.sh`
-  downloads the game's fonts (SIL Open Font License, Fontsource) into
-  `~/Library/Caches/knowledge_press/fonts`; nothing is installed. At night
+  `FOREST_FACES=DIR` writes every painted face as a PNG. At night
   the signs light as the game fakes it: gooseneck lamps whose lenses glow,
   each face glowing through a lamp-lit copy of itself, and a pool of light
   spilling on the ground (no real lights). They cost

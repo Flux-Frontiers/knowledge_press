@@ -29,7 +29,7 @@ let package = Package(
         // The forest drawn with Metal, macOS only: nothing the iOS app links
         // depends on it. app/ForestViewer is its developer shell.
         .target(
-            name: "NativeForest", resources: [.process("Shaders.metal")],
+            name: "NativeForest", resources: [.process("Shaders.metal"), .copy("Fonts")],
             swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(name: "KnowledgePress", dependencies: ["KnowledgePressUI"]),
         .testTarget(

@@ -195,28 +195,25 @@ struct Builder {
     }
 }
 
-/// Paints the game's canvases. The game's fonts (Cormorant Garamond, Source Sans 3) come from
-/// ~/Library/Caches/knowledge_press/fonts, which fetch_fonts.sh fills; without them, the game's
-/// own fallbacks, Georgia and the system sans.
+/// Paints the game's canvases in the game's fonts, Cormorant Garamond and Source Sans 3 (Fonts, SIL
+/// Open Font License); should one not load, in the game's own fallbacks, Georgia and the system sans.
 enum Faces {
-    static let fontDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/knowledge_press/fonts")
-
-    /// A font from a cached file, by its Fontsource name (family-subset-weight-style).
-    static func cached(_ file: String, _ size: CGFloat) -> NSFont? {
-        let url = fontDir.appendingPathComponent("\(file).ttf") as CFURL
-        guard let d = (CTFontManagerCreateFontDescriptorsFromURL(url) as? [CTFontDescriptor])?.first else { return nil }
+    /// A font from Fonts, by its Fontsource name (family-subset-weight-style).
+    static func bundled(_ file: String, _ size: CGFloat) -> NSFont? {
+        guard let url = Bundle.module.url(forResource: file, withExtension: "ttf", subdirectory: "Fonts"),
+              let d = (CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor])?.first else { return nil }
         return CTFontCreateWithFontDescriptor(d, size, nil) as NSFont
     }
 
     static func serif(_ size: CGFloat, italic: Bool = false, weight600: Bool = true) -> NSFont {
         let file = "cormorant-garamond-latin-\(weight600 ? 600 : 500)-\(italic ? "italic" : "normal")"
-        if let f = cached(file, size) { return f }
+        if let f = bundled(file, size) { return f }
         let names = italic ? [weight600 ? "Georgia-BoldItalic" : "Georgia-Italic"] : ["Georgia-Bold"]
         for n in names { if let f = NSFont(name: n, size: size) { return f } }
         return NSFont.systemFont(ofSize: size)
     }
     static func sans(_ size: CGFloat, weight: NSFont.Weight) -> NSFont {
-        cached("source-sans-3-latin-\(weight == .regular ? 400 : 600)-normal", size) ?? NSFont.systemFont(ofSize: size, weight: weight)
+        bundled("source-sans-3-latin-\(weight == .regular ? 400 : 600)-normal", size) ?? NSFont.systemFont(ofSize: size, weight: weight)
     }
 
     static func color(_ hex: String) -> NSColor {

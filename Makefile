@@ -60,7 +60,6 @@
 # The Metal Forest Viewer (app/ForestViewer) -- see its README:
 #   make forest-export -- export the forest with sprays and exhibits into FOREST_EXPORT
 #                         (default /tmp/forest-sprays; EXPORT_ARGS adds options, e.g. --date 2026-06-29)
-#   make viewer-fonts  -- fetch the game's fonts for the signs into the user cache
 #   make viewer-build  -- regenerate the project and build the Release viewer, unsigned
 #   make viewer-run    -- build, then open the viewer on FOREST_EXPORT (VIEWER_ARGS adds options)
 #
@@ -98,7 +97,7 @@ define unstage_forest
 	@echo "$(1) emptied."
 endef
 
-.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-fonts viewer-build viewer-run
+.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-run
 
 # ---------------------------------------------------------------------------
 # The web forest (web/)
@@ -189,9 +188,6 @@ VIEWER := $(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app/Contents/M
 forest-export:
 	cd web && node scripts/forest3d/export.mjs "$(FOREST_EXPORT)" --sprays 128 --spray-reach 1.5 $(EXPORT_ARGS)
 	cd web && node scripts/forest3d/export_exhibits.mjs "$(FOREST_EXPORT)"
-
-viewer-fonts:
-	cd $(VIEWER_DIR) && ./fetch_fonts.sh
 
 viewer-build:
 	cd $(VIEWER_DIR) && xcodegen generate
@@ -632,6 +628,24 @@ mac-stage-forest:
 mac-unstage-forest:
 	$(call unstage_forest,app/macos/Forest)
 
+# Export the native forest (NativeForest, drawn with Metal) afresh from this
+# checkout into app/macos/NativeForest. The photo floor comes from a cache, so
+# it is checked: without it the forest would ship with a plainer one.
+mac-stage-native: mac-unstage-native
+	@test -d web/node_modules \
+	  || { echo "web/node_modules is missing -- run 'make web-install' (Node 22) first."; exit 1; }
+	@cd web && node scripts/forest3d/export.mjs ../app/macos/NativeForest --sprays 1024 --spray-reach 1.5 \
+	  --leaf-area --time sunset --date 2026-06-29
+	@cd web && node scripts/forest3d/export_exhibits.mjs ../app/macos/NativeForest
+	@for f in forrest_ground_01 leaves_forest_ground; do for m in diff nor_gl; do \
+	  test -f app/macos/NativeForest/textures/ground/$$f/$${m}_2k.jpg \
+	  || { echo "No $$f photo -- run 'python3 web/scripts/forest3d/fetch_polyhaven.py' first."; exit 1; }; done; done
+	@du -sh app/macos/NativeForest
+
+# Remove the staged native forest from app/macos/NativeForest.
+mac-unstage-native:
+	$(call unstage_forest,app/macos/NativeForest)
+
 # A Debug build signed with the Apple Development identity through automatic
 # signing, which is the only way a Mac build gets a provisioning profile
 # carrying the Private Cloud Compute entitlement today. Runs from the build
@@ -663,7 +677,8 @@ mac-dev-run: mac-dev
 # the Apple Distribution identity and a Mac App Store profile, which grants
 # PCC, so this keeps the entitlements file: PCC plus the App Sandbox the
 # store requires. Stages the corpus and the forest for ios-archive's reasons.
-mac-archive: mac-stage-corpus mac-stage-forest mac-generate
+# Leaves the native forest out until it replaces the web one.
+mac-archive: mac-stage-corpus mac-stage-forest mac-unstage-native mac-generate
 	@$(ios_resolve_team); \
 	cd app/macos && xcodebuild CURRENT_PROJECT_VERSION=$(APP_BUILD) -project KnowledgePress.xcodeproj \
 	  -scheme KnowledgePress -destination 'generic/platform=macOS' \

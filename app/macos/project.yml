@@ -44,6 +44,10 @@ targets:
       # `make mac-stage-forest` fills it.
       - path: Forest
         type: folder
+      # The native forest's data, empty in a release until it replaces the web
+      # forest. `make mac-stage-native` fills it.
+      - path: NativeForest
+        type: folder
     dependencies:
       - package: GutenbergKGKit
         product: KnowledgePressUI

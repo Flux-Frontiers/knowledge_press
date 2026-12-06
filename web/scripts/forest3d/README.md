@@ -132,6 +132,10 @@ on the same date, for the Forest Viewer to switch live: the manifest's
 chose. `--time noon` is the game's "day"; the game's "noon" puts the sun
 overhead. `build_blend.py` uses the `--time` sky only.
 
+The export carries its own textures, in `textures`, so it can be moved to
+another machine or into an app. Each of the `trees` has its `book`, the
+catalog's record.
+
 More manifest entries are for the Forest Viewer: `trails`, where the lantern
 trail leads for each grove; `tour`, the roads, stops and words of the guided
 tour; `rose`, the hub's compass rose as its recorded

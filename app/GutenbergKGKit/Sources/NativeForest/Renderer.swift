@@ -1071,9 +1071,8 @@ public final class ForestRenderer {
     /// cache that fetch_polyhaven.py fills (and build_blend.py reads) has them, autumn's leaf
     /// litter or the summer floor; else the game's own gray-normalized copy.
     private static func floorLook(_ season: String, _ loader: MTKTextureLoader, _ texturesDir: URL) -> FloorLook {
-        let haven = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/knowledge_press/polyhaven")
         let asset = season == "autumn" ? ("leaves_forest_ground", Float(1.26)) : ("forrest_ground_01", Float(2))
-        let dir = haven.appendingPathComponent(asset.0)
+        let dir = texturesDir.appendingPathComponent("ground/\(asset.0)")
         let floor = try? loader.newTexture(URL: dir.appendingPathComponent("diff_2k.jpg"), options: [.SRGB: true, .generateMipmaps: true])
         let normal = try? loader.newTexture(URL: dir.appendingPathComponent("nor_gl_2k.jpg"), options: [.SRGB: false, .generateMipmaps: true])
         if let floor, let normal {
