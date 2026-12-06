@@ -46,6 +46,7 @@ $V /tmp/forest-sprays --k 128
 | `--no-shadows` | Turn the ray-traced sun shadows off |
 | `--season NAME` | Start in spring, summer, autumn or winter (default: the export's `--season`) |
 | `--time NAME` | Start at dawn, day, noon, dusk, twilight or night, or the export's own sunrise or sunset (default: the export's `--time`) |
+| `--grove GENRE` | Lead the lantern trail to this grove, such as `diaries` (default: no trail) |
 | `--wind S` | The Forest's leaf wind at S times the game's strength (default 0.6; 1 is the game's; 0 is off). Snapshots run its clock at 60 frames a second |
 | `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
@@ -76,6 +77,7 @@ In the window:
 | G | Wind on or off; its clock stops while it is off |
 | N | Next season: spring, summer, autumn, winter, as the game's HUD season button does |
 | L | Next time of day: dawn, day, noon, dusk, twilight, night, as the game's HUD clock does |
+| J | Lantern trail: to each grove in the tour's order, then off; the title names the grove |
 | U | Render scale: 50, 67, 75, 100% |
 | Y | Upscaler: native, spatial, temporal |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
@@ -273,10 +275,19 @@ The input contract is the "Twig sprays" section of
   12.76, Mysterium's 9.65 and 9.96 (M5 Max, 3200x1800 from 50%, k 1024,
   shadows, AO 1, fog 0.01, wind on, `conifer-sunset`, no viewer window
   open).
+- **The compass rose,** inlaid in the hub plaza round the redwood, its top
+  to the forest's north. `export.mjs` records the game's own drawing of it
+  (`compassRoseArt.ts`) and `Sources/Canvas.swift` replays it.
+- **The lantern trail** (`World.tsx` `LanternTrail`): 20 unlit lanterns in a
+  straight line to the picked grove. It starts at the camera, which stands
+  in for the cart. With no grove picked there is no trail, as in the game.
+  Not yet: the trail to a searched book and along the tour's road, which
+  need the game's search and tour. It costs nothing measurable: 10.87 ms
+  without it and 10.88 with it, looking from the hub to the diaries grove
+  at sunset (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1, fog 0.01,
+  wind on, `conifer-sunset`, no viewer window open).
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
-
-Not drawn yet: the lantern trail and the compass rose.
 
 ## Seasons
 

@@ -57,13 +57,14 @@ for (const f of readdirSync(join(web, "src/game")).filter((f) => f.endsWith(".ts
   writeFileSync(join(build, f.replace(/\.ts$/, ".js")), outputText);
 }
 const game = (m) => require(join(build, `${m}.js`));
-const { getForest, groveByGenre, HUB_PLAQUE_DIR, HUB_PLAQUE_DIST } = game("forest");
+const { getForest, groveApproach, groveByGenre, HUB_PLAQUE_DIR, HUB_PLAQUE_DIST } = game("forest");
 const { SPECIES, leafOutline, speciesFor } = game("species");
 const { glyphFor, MARK_INK, MARK_PAPER, MARK_BAND_R } = game("genreMarks");
 const { SEASONS } = game("seasons");
 const { leafHash } = game("leafLod");
 const { growSpray, meanLeafArea, realLeafSize, sprayLeafSize, sprayOutline, needleMesh, sprayLift, sprayVariant, SPRAY_CLEARANCE, SPRAY_HABITS } = game("twigSpray");
-const { ribbon, fillets, disc, RING_W, SPOKE_W, SPUR_W } = game("roads");
+const { ribbon, fillets, disc, RING_W, ROSE_Y, SPOKE_W, SPUR_W } = game("roads");
+const { drawCompassRose, ROSE_R } = game("compassRoseArt");
 const { DAY_OVERRIDE } = game("daylight");
 const { floorLitter, rockGeometry, tuftGeometry } = game("forestFloor");
 const { redwoodBarkPixels, sprayStrokes, SPRAY_SIZE } = game("redwoodTextures");
@@ -558,6 +559,25 @@ const marks = forest.circuit.filter((wp) => within(wp.x, wp.z)).map((wp) => {
   return { x: wp.x, z: wp.z, y: 0.07, turn: Math.atan2(-Math.cos(toward), -Math.sin(toward)),
     radius: MARK_R * (MARK_PX / 2) / (MARK_BAND_R * MARK_PX / 1024), genre: wp.genre, svg: markSvg(g?.color ?? "#888888", wp.genre) };
 });
+// Where the lantern trail leads for each grove (World.tsx LanternTrail), in the tour's order.
+const trails = forest.circuit.flatMap((wp) => {
+  const g = groveByGenre(forest, wp.genre);
+  if (!g) return [];
+  const a = groveApproach(g);
+  return [{ genre: g.genre, x: a.x, z: a.z }];
+});
+/** The hub's compass rose (CompassRose.tsx), its drawing recorded for the viewer to replay (Canvas.swift). */
+function compassRose() {
+  const size = 2048, ops = [];
+  const ctx = new Proxy({}, {
+    get: (_, k) => (...a) => { ops.push([k, ...a]); },
+    set: (_, k, v) => { ops.push([k, v]); return true; },
+  });
+  // CompassRose.tsx FLARE_MARGIN: 0.4 m of clear paving round the root flare.
+  drawCompassRose(ctx, size, (forest.corpusTree.baseRadius + 0.4) / ROSE_R);
+  return { y: ROSE_Y, radius: ROSE_R, drawing: { width: size, height: size, ops, gradients: [] } };
+}
+const rose = within(0, 0) ? compassRose() : null;
 // CorpusRedwood.tsx RedwoodPlaque. Its body is REDWOOD_BODY there; keep the two in step.
 const REDWOOD_BODY =
   "One tree for the whole library. It grows by the same rule as every book tree, doubled: " +
@@ -606,7 +626,7 @@ const manifest = {
   // Every time of day, in the order the game steps through them, and which one `sky` is.
   skies, time: ownTime,
   litter: litterOut,
-  signs, marks, plaques,
+  signs, marks, plaques, trails, rose,
   flyin,
   trees: forest.trees.map((t) => ({ x: t.x, z: t.z, slug: t.book.slug, chunk: t.chunk })),
 };

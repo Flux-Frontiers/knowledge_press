@@ -69,6 +69,21 @@ struct Builder {
         }
     }
 
+    /// three's SphereGeometry about the origin.
+    mutating func sphere(_ r: Float, around: Int, down: Int) {
+        for j in 0...down {
+            for i in 0...around {
+                let phi = Float(i) / Float(around) * 2 * .pi, theta = Float(j) / Float(down) * .pi
+                let n = SIMD3(-cosf(phi) * sinf(theta), cosf(theta), sinf(phi) * sinf(theta))
+                let a = vertex(n * r, n, SIMD2(Float(i) / Float(around), Float(j) / Float(down)))
+                guard i < around, j < down else { continue }
+                let b = a + 1, c = a + UInt32(around) + 1, d = c + 1
+                if j > 0 { index += [b, a, d] }
+                if j < down - 1 { index += [a, c, d] }
+            }
+        }
+    }
+
     /// Signposts.tsx SignLamp at `at` in the group: a bracket on the board's top edge, an arm
     /// reaching `reach` out over the face, a shade; the lens, which glows at night, goes to `lens`.
     mutating func signLamp(at: SIMD3<Float>, reach: Float = 0.42, lens: inout Builder) {

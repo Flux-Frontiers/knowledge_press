@@ -14,6 +14,7 @@
 //   G         wind on / off (the clock stops while it is off)
 //   N         next season: spring, summer, autumn, winter (the game's HUD season button)
 //   L         next time of day: dawn, day, noon, dusk, twilight, night (the game's HUD clock)
+//   J         lantern trail: to each grove in the tour's order, then off
 //   H         back to home  P  print the camera as --eye / --target arguments
 //
 // Idle: with no input for half a second the view drops to 30 frames a second while the wind
@@ -128,6 +129,10 @@ final class ViewerController: NSObject, MTKViewDelegate {
             let names = renderer.export.skies.map(\.name)
             if let i = names.firstIndex(of: renderer.time) { renderer.applyTime(names[(i + 1) % names.count]) }
             upscaler?.reset = true
+        case "j":
+            let genres = renderer.export.trails.map(\.genre)
+            let next = (genres.firstIndex { $0 == renderer.trailGrove } ?? -1) + 1
+            renderer.trailGrove = next < genres.count ? genres[next] : nil
         case "b":
             let steps = [1, 2, 4, 0]
             renderer.aoRays = steps[((steps.firstIndex(of: renderer.aoRays) ?? -1) + 1) % steps.count]
@@ -211,8 +216,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
         if now - titleAt > 0.25 {
             titleAt = now
-            window?.title = String(format: "Forest  %@  %@  %.0f fps  GPU %.1f ms  %.1f m/s  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
-                                   renderer.season, renderer.time, 1000 / max(frameMs, 0.01), gpuMs, speed, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
+            window?.title = String(format: "Forest  %@  %@%@  %.0f fps  GPU %.1f ms  %.1f m/s  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
+                                   renderer.season, renderer.time, renderer.trailGrove.map { "  to \($0)" } ?? "", 1000 / max(frameMs, 0.01), gpuMs, speed, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
                                    size.width, size.height, shownScale * 100, upscaler?.mode.rawValue ?? "")
         }
