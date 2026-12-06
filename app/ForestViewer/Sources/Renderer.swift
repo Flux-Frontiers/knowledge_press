@@ -270,6 +270,8 @@ final class ForestRenderer {
     private var shapes: [String: (vb: MTLBuffer, ib: MTLBuffer, count: Int)] = [:]
     private var bark: [Int: GPUMesh] = [:]
     private var flats: [GPUMesh] = []
+    /// Each grove's ring, and as it is drawn while the trail leads there (World.tsx).
+    private var rings: [(genre: String, plain: GPUMesh, picked: GPUMesh)] = []
     private var redwood: GPUMesh?
     /// Signposts and plaques: upright, lit by their own normals, drawn with the bark.
     private var signMeshes: [GPUMesh] = []
@@ -572,6 +574,16 @@ final class ForestRenderer {
         floorLooks[export.season] = fl
         let floor = fl.floor, floorNormal = fl.normal, floorTile = fl.tile, photo = fl.photo
         let snow: UInt32 = export.season == "winter" ? 1 : 0
+        rings = export.rings.map { r in
+            func ring(_ outer: Float, _ opacity: Float) -> GPUMesh {
+                var b = Builder(origin: SIMD3(r.x, 0, r.z), yaw: 0)
+                b.local = Builder.translate(SIMD3(0, 0.06, 0)) * Builder.rotateX(-.pi / 2)
+                b.ring(2.2, outer, segments: 20)
+                // Unlit, as the game's: black, giving off its color.
+                return mesh(b.mesh, MeshDraw(color: SIMD4(0, 0, 0, opacity), mode: 1, uvScale: 1, emissive: SIMD4(ForestExport.hexColor(r.color), 0)))
+            }
+            return (r.genre, ring(2.7, 0.55), ring(3.1, 0.92))
+        }
         groveFlatStart = flats.count
         for gg in export.groveGrounds {
             flats.append(mesh(gg.mesh, MeshDraw(color: SIMD4(Self.groveTint(gg.color, export.season, fl.gain), 1), mode: 5,
@@ -1281,6 +1293,7 @@ final class ForestRenderer {
         drawMesh(enc, ground, &f)
         enc.setRenderPipelineState(blendPipeline)
         for m in flats { drawMesh(enc, m, &f) }
+        for r in rings { drawMesh(enc, r.genre == trailGrove ? r.picked : r.plain, &f) }
         if sky.lamps > 0.01 {
             enc.setRenderPipelineState(addPipeline)
             for m in spills { drawMesh(enc, m, &f) }

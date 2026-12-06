@@ -13,6 +13,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: grove rings.** A ring in the grove's color marks each
+  grove's center, wider while the lantern trail leads there, as in the
+  game. Make exports again to get them.
 - **Forest Viewer: the cart.** R gets into the lantern cart and out again,
   and X changes the view: behind, seat or high. It drives, collides and
   lights the road as in the game. `--ride` starts in it. Make exports again
