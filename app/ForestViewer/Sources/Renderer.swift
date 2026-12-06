@@ -123,6 +123,11 @@ final class ForestRenderer {
     private let blendPipeline: MTLRenderPipelineState
     private let skyPipeline: MTLRenderPipelineState
     private let cardPipeline: MTLRenderPipelineState
+    private let litterPipeline: MTLRenderPipelineState
+    /// The floor litter: one mesh and its instances (GPUCard layout) for grass, one for rocks.
+    private struct Litter { let mesh: GPUMesh; let shade: MTLBuffer?; let items: MTLBuffer; let count: Int }
+    private var grass: Litter?
+    private var rocks: Litter?
     private var cards: MTLBuffer?
     private var cardCount = 0
     private var cardPos: MTLBuffer?
@@ -219,6 +224,7 @@ final class ForestRenderer {
         blendPipeline = try pipeline("meshVertex", "meshFragment", blend: true)
         skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
         cardPipeline = try pipeline("cardVertex", "cardFragment", blend: false)
+        litterPipeline = try pipeline("litterVertex", "litterFragment", blend: false)
         cullPipeline = try device.makeComputePipelineState(function: lib.makeFunction(name: "cullSprays")!)
         swayPipeline = try device.makeComputePipelineState(function: lib.makeFunction(name: "swaySprays")!)
         fogInject = try device.makeComputePipelineState(function: lib.makeFunction(name: "fogInject")!)
@@ -302,6 +308,17 @@ final class ForestRenderer {
         for r in export.roads {
             flats.append(mesh(r, MeshDraw(color: SIMD4(0.30, 0.20, 0.15, 1), mode: 1, uvScale: 1)))
         }
+        func items(_ l: [ForestExport.Litter]) -> MTLBuffer {
+            buffer(l.map { GPUCard(pos: SIMD4($0.pos, 1), quat: $0.quat.vector, scale: SIMD4($0.scale, 0), color: SIMD4($0.color, 1)) })
+        }
+        if let t = export.tuftMesh, !export.grass.isEmpty {
+            grass = Litter(mesh: mesh(t, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 1, uvScale: 1)),
+                           shade: buffer(export.tuftShade), items: items(export.grass), count: export.grass.count)
+        }
+        if let r = export.rockMesh, !export.rocks.isEmpty {
+            rocks = Litter(mesh: mesh(r, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1), texture: texture("rock/rock_color.jpg")),
+                           shade: nil, items: items(export.rocks), count: export.rocks.count)
+        }
         // The ground: a disc well past the forest, at y = 0.
         var gp: [Float] = [0, 0, 0], gu: [Float] = [0, 0], gi: [UInt32] = []
         let segs = 96, radius = export.worldRadius * 6
@@ -343,7 +360,7 @@ final class ForestRenderer {
             let start = Date()
             rayScene = try RayScene(device: device, queue: device.makeCommandQueue()!, export: export)
             print(String(format: "ray scene: %d primitive structures, %.0fM triangles, %d instances, built in %.1f s",
-                         rayScene!.blas.count, Double(rayScene!.triangles) / 1e6, export.sprays.count + bark.count + 1,
+                         rayScene!.blas.count, Double(rayScene!.triangles) / 1e6, export.sprays.count + bark.count + 1 + export.rocks.count,
                          Date().timeIntervalSince(start)))
         } else {
             rayScene = nil
@@ -539,7 +556,9 @@ final class ForestRenderer {
             if let b = bark[g.id] { drawMesh(enc, b, &f) }
         }
         if let r = redwood { drawMesh(enc, r, &f) }
+        if let rocks { drawLitter(enc, rocks, grass: false, &f) }
         enc.setCullMode(.none)
+        if let grass { drawLitter(enc, grass, grass: true, &f) }
         if let cards, let cardPos, let cardUVs, let cardIndex {
             enc.setRenderPipelineState(cardPipeline)
             enc.setVertexBuffer(cardPos, offset: 0, index: 0)
@@ -589,6 +608,24 @@ final class ForestRenderer {
             }
         }
         return st
+    }
+
+    private func drawLitter(_ enc: MTLRenderCommandEncoder, _ l: Litter, grass: Bool, _ f: inout FrameUniforms) {
+        var g: UInt32 = grass ? 1 : 0
+        enc.setRenderPipelineState(litterPipeline)
+        enc.setVertexBuffer(l.mesh.pos, offset: 0, index: 0)
+        enc.setVertexBuffer(l.mesh.normal ?? dummy, offset: 0, index: 1)
+        enc.setVertexBuffer(l.mesh.uv ?? dummy, offset: 0, index: 2)
+        enc.setVertexBuffer(l.shade ?? dummy, offset: 0, index: 3)
+        enc.setVertexBuffer(l.items, offset: 0, index: 4)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 5)
+        enc.setVertexBytes(&g, length: 4, index: 6)
+        enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+        enc.setFragmentBytes(&g, length: 4, index: 1)
+        enc.setFragmentTexture(l.mesh.texture, index: 0)
+        enc.setFragmentSamplerState(sampler, index: 0)
+        enc.drawIndexedPrimitives(type: .triangle, indexCount: l.mesh.indexCount, indexType: .uint32,
+                                  indexBuffer: l.mesh.index, indexBufferOffset: 0, instanceCount: l.count)
     }
 
     private func drawMesh(_ enc: MTLRenderCommandEncoder, _ m: GPUMesh, _ f: inout FrameUniforms) {

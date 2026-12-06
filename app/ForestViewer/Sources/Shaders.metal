@@ -431,6 +431,66 @@ fragment FragOut cardFragment(CardOut in [[stage_in]],
     return out(finish(lit, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
 }
 
+// --- floor litter: grass tufts and rocks (forestFloor.ts) ------------------
+//
+// Both are one mesh instanced with a position, rotation, scale and color each (the Card
+// layout). Grass is vertex-shaded, two-sided and sways; rocks are textured and cast shadows.
+
+struct LitterOut {
+    float4 position [[position]];
+    float3 world;
+    float3 prev;
+    float3 normal;
+    float2 uv;
+    float3 color;
+};
+
+/// Environment.tsx ForestFloor's grass sway, in the tuft's own frame: more toward the tip.
+static float3 tuftSway(float3 local, float3 at, float t, float strength) {
+    float ph = at.x * 0.21 + at.z * 0.17;
+    float bend = local.y * local.y * strength;
+    return local + float3(sin(t * 2.1 + ph) * 0.12 * bend, 0.0, cos(t * 1.7 + ph) * 0.07 * bend);
+}
+
+vertex LitterOut litterVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                              const device packed_float3 *pos [[buffer(0)]],
+                              const device packed_float3 *normal [[buffer(1)]],
+                              const device float2 *uv [[buffer(2)]],
+                              const device packed_float3 *shade [[buffer(3)]],
+                              const device Card *items [[buffer(4)]],
+                              constant Frame &f [[buffer(5)]],
+                              constant uint &grass [[buffer(6)]]) {
+    Card c = items[iid];
+    float3 local = float3(pos[vid]), before = local;
+    if (grass != 0) {
+        before = tuftSway(local, c.pos.xyz, f.wind.y, f.wind.w);
+        local = tuftSway(local, c.pos.xyz, f.wind.x, f.wind.z);
+    }
+    LitterOut o;
+    o.world = c.pos.xyz + qrot(c.quat, local * c.scale.xyz);
+    o.prev = c.pos.xyz + qrot(c.quat, before * c.scale.xyz);
+    o.position = f.viewProj * float4(o.world, 1.0);
+    o.normal = qrot(c.quat, float3(normal[vid]) / c.scale.xyz);
+    o.uv = grass != 0 ? float2(0.0) : uv[vid];
+    o.color = c.color.rgb * (grass != 0 ? float3(shade[vid]) : float3(1.0));
+    return o;
+}
+
+fragment FragOut litterFragment(LitterOut in [[stage_in]],
+                               constant Frame &f [[buffer(0)]],
+                               constant uint &grass [[buffer(1)]],
+                               TRACE_ARGS, FOG_ARG,
+                               texture2d<float> tex [[texture(0)]],
+                               sampler smp [[sampler(0)]]) {
+    float3 albedo = in.color;
+    if (grass == 0) albedo *= tex.sample(smp, in.uv).rgb;
+    float3 n = normalize(in.normal);
+    if (grass != 0 && dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
+    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
+                       skyOpen(in.world, n, in.position.xy, f, TRACE));
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
+}
+
 // --- meshes: bark, roads, grove grounds, ground ----------------------------
 
 struct MeshOut {
