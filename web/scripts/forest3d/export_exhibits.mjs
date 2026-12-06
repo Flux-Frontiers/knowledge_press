@@ -1,0 +1,340 @@
+#!/usr/bin/env node
+// Writes the Forest's exhibits into a forest3d export, as the game builds them: each exhibit's
+// React component (World.tsx EXHIBIT_VIEWS) is mounted with @react-three/test-renderer, which
+// builds the three.js scene with no window or WebGL. Meshes are grouped by material, the still
+// ones in world space and the ones that turn in their group's frame, with the rule each group
+// turns by. Each exhibit's plaque joins the manifest's plaques. The Forest Viewer reads them
+// (app/ForestViewer/Sources/Exhibits.swift).
+//
+//   node scripts/forest3d/export_exhibits.mjs EXPORT_DIR [--only ID[,ID...]]
+//
+// Run it after export.mjs on the same EXPORT_DIR, at the same time of day: the night-only looks
+// (floodlights, brass glow) follow the export's sky. --only rewrites just those exhibits.
+// Vite compiles the game's TSX in Node.
+import { writeFileSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const web = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const args = process.argv.slice(2);
+const outDir = resolve(args[0] ?? "");
+if (!args[0] || args[0].startsWith("--")) {
+  console.error("usage: export_exhibits.mjs EXPORT_DIR [--only ID[,ID...]]");
+  process.exit(2);
+}
+const onlyArg = args.indexOf("--only");
+const only = onlyArg >= 0 ? new Set(args[onlyArg + 1].split(",")) : null;
+
+// --- a browser's worth of globals, for the store and the canvas textures ---------------------
+const store = new Map();
+globalThis.window ??= globalThis;
+globalThis.self ??= globalThis;
+globalThis.localStorage ??= { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16);
+globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
+globalThis.location ??= { search: "", hash: "", href: "http://localhost/" };
+/** A canvas that draws nothing: the game paints some textures at runtime, which the viewer paints itself. */
+function stubCanvas() {
+  const ctx = new Proxy({}, { get: (_, k) => (k === "measureText" ? () => ({ width: 0 }) : k === "createLinearGradient" || k === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
+  const c = { width: 1, height: 1, style: {}, clientWidth: 1280, clientHeight: 800, toDataURL: () => "",
+    addEventListener() {}, removeEventListener() {},
+    // test-renderer installs its WebGL mock as a global before three asks for a context.
+    getContext: (id) => (id.startsWith("webgl") ? new globalThis.WebGL2RenderingContext(c) : ctx) };
+  return c;
+}
+globalThis.document ??= {
+  createElement: (t) => (t === "canvas" ? stubCanvas() : { style: {}, setAttribute() {}, appendChild() {} }),
+  createElementNS: (_, t) => (t === "canvas" ? stubCanvas() : t === "img" ? new StubImage() : { style: {} }),
+  body: { style: {}, appendChild() {}, removeChild() {} },
+  addEventListener() {}, removeEventListener() {},
+  hidden: false,
+};
+globalThis.screen ??= { width: 1920, height: 1080 };
+Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
+globalThis.addEventListener ??= () => {};
+globalThis.removeEventListener ??= () => {};
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.ProgressEvent ??= class extends Event { constructor(t, o = {}) { super(t); Object.assign(this, o); } };
+// An <img> that "loads" at once at 1 x 1: GLTFLoader keeps the texture, and the export takes the
+// image's bytes from the blob its src names (blobs below), not from the element.
+class StubImage {
+  constructor() { this.width = 1; this.height = 1; this.ls = {}; this.style = {}; }
+  addEventListener(k, f) { (this.ls[k] ??= []).push(f); }
+  removeEventListener() {}
+  set src(u) { this._src = u; setTimeout(() => { this.onload?.(); (this.ls.load ?? []).forEach((f) => f.call(this, { target: this })); }, 0); }
+  get src() { return this._src; }
+}
+globalThis.Image = StubImage;
+/** Every blob URL made while loading, kept past revokeObjectURL so the export can read it. */
+const blobs = new Map();
+const makeURL = URL.createObjectURL.bind(URL);
+URL.createObjectURL = (b) => { const u = makeURL(b); blobs.set(u, b); return u; };
+// The game fetches its models from models/... (relative to the page); serve them from public/.
+const local = (u) => typeof u === "string" && !/^[a-z]+:/.test(u);
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (req, opts) => {
+  const url = typeof req === "string" ? req : req.url;
+  if (url.startsWith("http://local/")) return new Response(readFileSync(join(web, "public", url.slice(13))));
+  return realFetch(req, opts);
+};
+const origRequest = globalThis.Request;
+globalThis.Request = class extends origRequest { constructor(u, o) { super(local(u) ? `http://local/${u.replace(/^\//, "")}` : u, o); } };
+
+const { createServer } = await import("vite");
+const server = await createServer({ root: web, configFile: false, logLevel: "error", appType: "custom",
+  server: { middlewareMode: true, hmr: false }, esbuild: { jsx: "automatic" } });
+const load = (p) => server.ssrLoadModule(p);
+const React = await import("react");
+const { default: TestRenderer } = await import("@react-three/test-renderer");
+
+const { getForest } = await load("/src/game/forest.ts");
+const forest = getForest();
+console.log(`forest: ${forest.exhibits.length} exhibits`);
+const wind = await load("/src/game/WindSculptures.tsx");
+const VIEW = {
+  mysterium: (await load("/src/game/Mysterium.tsx")).Mysterium,
+  flame: (await load("/src/game/FlameOfKnowledge.tsx")).FlameOfKnowledge,
+  helix: wind.HelixSculpture, darrieus: wind.DarrieusSculpture, savonius: wind.SavoniusSculpture,
+  dna: wind.DnaSculpture, mast: wind.WeatherMast,
+  sundial: (await load("/src/game/Sundial.tsx")).Sundial,
+  gutenberg: (await load("/src/game/SpiritOfGutenberg.tsx")).SpiritOfGutenberg,
+  landing: (await load("/src/game/LandingField.tsx")).LandingField,
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const THREE = await load("three");
+const { useGame } = await load("/src/game/store.ts");
+const { gust, MAST } = await load("/src/game/windRotors.ts");
+
+// The export's sky, so night-only looks (brass glow, lamps) match it.
+const manifest = JSON.parse(readFileSync(join(outDir, "manifest.json"), "utf8"));
+const region = manifest.region ?? null;
+{
+  const s = useGame.getState();
+  const daylight = manifest.sky.daylight;
+  useGame.setState({ sky: { ...s.sky, daylight, sunDir: manifest.sky.sunDir }, timeOfDay: daylight < 0.3 ? "night" : "day",
+    paused: false, preferences: { ...s.preferences, motion: true } });
+}
+
+/** Spinners whose rate the gust scales (WindSculptures.tsx useSpinners); the others turn steadily. */
+const GUSTED = new Set(["helix", "darrieus", "savonius", "dna", "mast"]);
+/** The weather mast's moving groups in scene order (WindSculptures.tsx WeatherMast): the viewer ports their rules. */
+const MAST_PARTS = ["spin", "vane", "swivel", "hinge"];
+/** The Beacon's red light (WindSculptures.tsx): it blinks at night, from the frame clock. */
+const BEACON = "ff2a1a";
+const DT = 0.05;
+
+const files = { ...manifest.files };
+const redone = (id) => !only || only.has(id);
+for (const k of Object.keys(files)) if (k.startsWith("exhibit_") && redone(k.split("_")[1])) delete files[k];
+function dump(name, arr) {
+  writeFileSync(join(outDir, `${name}.bin`), Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength));
+  files[name] = { dtype: arr.constructor.name, length: arr.length };
+}
+/** Texture images written into the export, by the blob URL the game loaded them from. */
+const imageFiles = new Map();
+const MAPS = ["map", "normalMap", "metalnessMap", "roughnessMap"];
+async function writeImages(id, materials) {
+  for (const mat of materials) {
+    for (const k of MAPS) {
+      const src = mat[k]?.image?.src, blob = src ? blobs.get(src) : null;
+      if (!blob || imageFiles.has(src)) continue;
+      const file = `exhibit_${id}_tex${imageFiles.size}.${blob.type.split("/")[1] || "bin"}`;
+      writeFileSync(join(outDir, file), Buffer.from(await blob.arrayBuffer()));
+      imageFiles.set(src, file);
+    }
+  }
+}
+/**
+ * A floodlit material's glow (Uplights.tsx useUplitMaterials), read from the uniforms its shader
+ * patch hands over: color, strength already scaled for the export's night, 1/e falloff in meters.
+ */
+function uplightOf(mat) {
+  const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+  mat.onBeforeCompile(shader, null);
+  const u = shader.uniforms;
+  if (!u.uplight) return null;
+  return { color: `#${u.uplightColor.value.getHexString()}`, strength: u.uplight.value, falloff: u.uplightFalloff.value };
+}
+/** A texture: its image file in the export, or canvas: true for one the game paints at runtime. */
+function textureOut(t) {
+  if (!t) return null;
+  const file = imageFiles.get(t.image?.src);
+  return { ...(file ? { image: file } : { canvas: true }), repeat: t.wrapS === THREE.RepeatWrapping };
+}
+/**
+ * The uv transform a material's textures share: their matrix (KHR_texture_transform), then
+ * three's flipY, so the exported uvs sample a Metal texture (top row first) as they are.
+ */
+function uvTransform(mat) {
+  const ts = MAPS.map((k) => mat[k]).filter(Boolean);
+  if (!ts.length) return null;
+  ts.forEach((t) => t.updateMatrix());
+  const m = ts[0].matrix.clone();
+  if (ts.some((t) => !t.matrix.equals(m) || t.flipY !== ts[0].flipY)) throw new Error("a material's textures differ in uv transform");
+  if (ts[0].flipY) m.premultiply(new THREE.Matrix3().set(1, 0, 0, 0, -1, 1, 0, 0, 1));
+  return m;
+}
+
+const exhibits = [];
+const exhibitPlaques = [];
+for (const e of forest.exhibits) {
+  if (only && !only.has(e.id)) continue;
+  if (region && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;
+  const View = VIEW[e.id];
+  if (!View) throw new Error(`no view for exhibit ${e.id}`);
+  const r = await TestRenderer.create(React.createElement(View, { exhibit: e, forest }));
+  const root = r.scene.instance;
+  // Models load asynchronously: wait until the mesh count settles.
+  let meshes = -1;
+  for (let tries = 0; tries < 50; tries++) {
+    await sleep(100);
+    let n = 0;
+    root.traverse((o) => { if (o.isMesh) n++; });
+    if (n === meshes && tries > 3) break;
+    meshes = n;
+  }
+  if (meshes <= 0) throw new Error(`${e.id} mounted with no meshes`);
+
+  // The plaque: its click handler opens its text in the store; its group goes through the plaque path.
+  const skip = new Set();
+  for (const inst of r.scene.findAll((n) => typeof n.props.onClick === "function")) {
+    useGame.setState({ plaque: null });
+    inst.props.onClick({ stopPropagation() {} });
+    const text = useGame.getState().plaque;
+    if (!text) throw new Error(`${e.id}: a click target that opens no plaque`);
+    const g = inst.instance;
+    g.updateWorldMatrix(true, false);
+    const p = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld);
+    exhibitPlaques.push({ x: p.x, z: p.z, yaw: g.rotation.y, title: text.title, byline: text.byline, body: text.body, exhibit: e.id });
+    skip.add(g);
+  }
+
+  // Moving groups: tick one frame and see which local rotations change.
+  const all = [];
+  root.traverse((o) => all.push(o));
+  const rest = new Map(all.map((o) => [o, { p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone(), v: o.visible }]));
+  const mats = new Set();
+  root.traverse((o) => { if (o.material && !Array.isArray(o.material)) mats.add(o.material); });
+  await writeImages(e.id, mats);
+  await r.advanceFrames(1, DT);
+  const moving = [];
+  for (const o of all) {
+    const a = rest.get(o);
+    const d = [o.rotation.x - a.r.x, o.rotation.y - a.r.y, o.rotation.z - a.r.z];
+    if (!o.position.equals(a.p) || !o.scale.equals(a.s)) {
+      // The sundial's painted shadow (Sundial.tsx stripe), hidden at rest: here the sun casts the real one.
+      if (o.isMesh && !a.v) continue;
+      throw new Error(`${e.id}: ${o.type} moves or scales; only turning groups are ported`);
+    }
+    if (d.every((v) => Math.abs(v) < 1e-9)) continue;
+    moving.push({ o, d });
+  }
+  for (const o of all) { const a = rest.get(o); o.position.copy(a.p); o.rotation.copy(a.r); o.scale.copy(a.s); o.visible = a.v; }
+  root.updateMatrixWorld(true);
+
+  const nodes = moving.map(({ o, d }, i) => {
+    let parent = -1, up = o.parent;
+    while (up && up !== root) { const k = moving.findIndex((m) => m.o === up); if (k >= 0) { parent = k; break; } up = up.parent; }
+    // The parent frame: the world, or the moving ancestor's frame.
+    const pm = o.parent.matrixWorld.clone();
+    if (parent >= 0) pm.premultiply(moving[parent].o.matrixWorld.clone().invert());
+    const node = { parent, frame: pm.elements.slice(), position: o.position.toArray(), euler: [o.rotation.x, o.rotation.y, o.rotation.z],
+      scale: o.scale.toArray() };
+    node.kind = e.id === "mast" ? MAST_PARTS[i] : "spin";
+    if (node.kind === "spin") node.rate = d.map((v) => v / ((GUSTED.has(e.id) ? gust(DT, e.x) : 1) * DT));
+    if (GUSTED.has(e.id)) node.gustX = e.x;
+    // The sock's droop, radians, from slack to full wind.
+    if (node.kind === "hinge") node.sock = [MAST.sockSlack, MAST.sockFull];
+    return node;
+  });
+  if (e.id === "mast" && nodes.length !== 4) throw new Error(`mast: ${nodes.length} moving groups, expected 4`);
+
+  // Meshes, grouped by (node, material), in the node's frame or the world's.
+  const materials = [];
+  /** Material index by material, and by its exported record: the fixtures' copies share one. */
+  const matIndex = new Map(), byRecord = new Map();
+  const parts = new Map();
+  const visible = (o) => { for (let a = o; a; a = a.parent) { if (!a.visible || skip.has(a)) return false; } return true; };
+  const lights = [];
+  root.traverse((o) => {
+    if (o.isLight && visible(o)) {
+      const p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+      lights.push({ type: o.type, pos: p.toArray(), color: `#${o.color.getHexString()}`, intensity: o.intensity, distance: o.distance ?? 0 });
+    }
+    if (!o.isMesh || !visible(o)) return;
+    if (Array.isArray(o.material) || !o.geometry.attributes.position) throw new Error(`${e.id}: unsupported ${o.type}`);
+    if (o.isInstancedMesh && o.instanceColor) throw new Error(`${e.id}: instance colors are not exported`);
+    let node = -1;
+    for (let a = o; a && a !== root; a = a.parent) { const k = moving.findIndex((m) => m.o === a); if (k >= 0) { node = k; break; } }
+    const mat = o.material;
+    if (!matIndex.has(mat)) {
+      const rec = {
+        type: mat.type, color: `#${mat.color.getHexString()}`,
+        emissive: mat.emissive ? `#${mat.emissive.getHexString()}` : "#000000", emissiveIntensity: mat.emissiveIntensity ?? 0,
+        metalness: mat.metalness ?? 0, roughness: mat.roughness ?? 1, side: mat.side, opacity: mat.opacity,
+        transparent: mat.transparent, additive: mat.blending === THREE.AdditiveBlending, vertexColors: mat.vertexColors,
+        envMap: !!mat.envMap, uplight: uplightOf(mat), normalScale: mat.normalMap ? mat.normalScale.toArray() : null,
+        beacon: mat.emissive?.getHexString() === BEACON,
+      };
+      for (const k of MAPS) rec[k] = textureOut(mat[k]);
+      const key = JSON.stringify(rec);
+      if (!byRecord.has(key)) { byRecord.set(key, materials.length); materials.push(rec); }
+      matIndex.set(mat, byRecord.get(key));
+    }
+    const key = `${node}:${matIndex.get(mat)}`;
+    if (!parts.has(key)) parts.set(key, { node, material: matIndex.get(mat), pos: [], normal: [], uv: [], index: [], hasUV: MAPS.some((k) => mat[k]), uvm: uvTransform(mat) });
+    const part = parts.get(key);
+    const frame = o.matrixWorld.clone();
+    if (node >= 0) frame.premultiply(moving[node].o.matrixWorld.clone().invert());
+    // An instanced mesh is written out as its copies.
+    const copies = o.isInstancedMesh ? Array.from({ length: o.count }, (_, i) => {
+      const im = new THREE.Matrix4(); o.getMatrixAt(i, im); return frame.clone().multiply(im);
+    }) : [frame];
+    for (const m of copies) {
+      const nm = new THREE.Matrix3().getNormalMatrix(m);
+      // Uvs only where a texture uses them.
+      const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = part.hasUV ? g.attributes.uv : null;
+      if (part.hasUV && !U) throw new Error(`${e.id}: a textured mesh with no uvs`);
+      const base = part.pos.length / 3;
+      const v = new THREE.Vector3(), n = new THREE.Vector3(), u = new THREE.Vector2();
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(m);
+        part.pos.push(v.x, v.y, v.z);
+        if (N) n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); else n.set(0, 1, 0);
+        part.normal.push(n.x, n.y, n.z);
+        if (U) { u.fromBufferAttribute(U, i).applyMatrix3(part.uvm); part.uv.push(u.x, u.y); }
+      }
+      const flip = m.determinant() < 0;
+      const idx = g.index ? Array.from({ length: g.index.count }, (_, i) => g.index.getX(i)) : Array.from({ length: P.count }, (_, i) => i);
+      const start = g.drawRange.start, count = Math.min(g.drawRange.count, idx.length - start);
+      for (let i = start; i + 2 < start + count; i += 3) {
+        const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]];
+        if (flip) part.index.push(base + a, base + c, base + b); else part.index.push(base + a, base + b, base + c);
+      }
+    }
+  });
+
+  const ex = { id: e.id, x: e.x, z: e.z, nodes, materials, lights, parts: [] };
+  let k = 0, tris = 0;
+  for (const part of parts.values()) {
+    const name = `exhibit_${e.id}_${k++}`;
+    dump(`${name}_pos`, new Float32Array(part.pos));
+    dump(`${name}_normal`, new Float32Array(part.normal));
+    if (part.hasUV) dump(`${name}_uv`, new Float32Array(part.uv));
+    dump(`${name}_index`, new Uint32Array(part.index));
+    ex.parts.push({ name, node: part.node, material: part.material, uv: part.hasUV });
+    tris += part.index.length / 3;
+  }
+  exhibits.push(ex);
+  console.log(`${e.id}: ${ex.parts.length} parts, ${materials.length} materials, ${nodes.length} moving, ${Math.round(tris)} triangles` +
+    (lights.length ? `, ${lights.length} lights` : ""));
+  await r.unmount();
+}
+
+manifest.files = files;
+manifest.exhibits = [...(manifest.exhibits ?? []).filter((e) => !redone(e.id)), ...exhibits];
+manifest.plaques = [...(manifest.plaques ?? []).filter((p) => !p.exhibit || !redone(p.exhibit)), ...exhibitPlaques];
+writeFileSync(join(outDir, "manifest.json"), JSON.stringify(manifest));
+console.log(`exhibits ${exhibits.length}, plaques ${exhibitPlaques.length} -> ${outDir}`);
+await server.close();

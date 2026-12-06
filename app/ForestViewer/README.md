@@ -12,6 +12,9 @@ Run from `web/`, then from `app/ForestViewer`:
 # 1. Export the forest with sprays (about 5 s, 75 MB).
 node scripts/forest3d/export.mjs /tmp/forest-sprays --sprays 128 --spray-reach 1.5
 
+# 1b. Optional: add the ten exhibits to that export (about 10 s).
+node scripts/forest3d/export_exhibits.mjs /tmp/forest-sprays
+
 # 2. Build the viewer.
 cd ../app/ForestViewer
 xcodegen generate
@@ -206,14 +209,40 @@ The input contract is the "Twig sprays" section of
   `~/Library/Caches/knowledge_press/fonts`; nothing is installed. At night
   the signs light as the game fakes it: gooseneck lamps whose lenses glow,
   each face glowing through a lamp-lit copy of itself, and a pool of light
-  spilling on the ground (no real lights). Not yet: the exhibits' plaques. They cost
+  spilling on the ground (no real lights). They cost
   nothing measurable: the oak grove at sunset is 20.4 ms and the start spot
   10.7 ms (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1, fog 0.01,
   wind on, `conifer-sunset`, a viewer window open).
+- **The ten exhibits,** from the game's own components. `export_exhibits.mjs`
+  mounts each one (`World.tsx` `EXHIBIT_VIEWS`) with
+  `@react-three/test-renderer`, which builds the three.js scene in Node with
+  no WebGL, ticks one frame to find the groups that turn, and writes every
+  mesh grouped by material: the still parts in world space, the turning
+  ones in their group's frame. The Spirit of Gutenberg's textures come out
+  of its GLB as they are. Each exhibit's plaque goes in the manifest's
+  `plaques`, so it is drawn as the redwood's is. `Sources/Exhibits.swift`
+  turns the groups by the game's rules (`WindSculptures.tsx`,
+  `windRotors.ts`, `Mysterium.tsx`) as functions of the wind's clock: the
+  rotors with the gusts, Kepler's shells steadily, and the weather mast's
+  cups, vane and sock. Its vane points straight into the wind; the game
+  eases it there over about a second. The exhibits are in the ray scene:
+  still parts as one instance each, each turning group as its own instance,
+  moved before the refit by a copy inside the frame's command buffer. They
+  are shaded with the game's metalness and roughness: GGX for the sun, and
+  the real sky in the reflection where the game used a painted one. At night
+  they take the game's floodlights and the masts' beacons blink. Not yet:
+  the textures the game paints on canvases at runtime (the sundial's
+  engraving and horizon ring are plain brass, the floodlights' pools on the
+  ground are not drawn), Mysterium's point light at night, and the landing
+  field's visitor event. They cost about 0.3 ms or less: the start spot is
+  9.46 ms before and 9.58 ms after, the helical rotor's plaza 13.32 and
+  12.76, Mysterium's 9.65 and 9.96 (M5 Max, 3200x1800 from 50%, k 1024,
+  shadows, AO 1, fog 0.01, wind on, `conifer-sunset`, no viewer window
+  open).
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 
-Not drawn yet: exhibits, the lantern trail, the compass rose and the Wayfarer's Wheel.
+Not drawn yet: the lantern trail, the compass rose and the Wayfarer's Wheel.
 
 ## Checks and measurements
 

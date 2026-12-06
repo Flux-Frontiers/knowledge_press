@@ -59,6 +59,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Forest Viewer: spray twigs.** Each spray within 20 m draws its main
   twig and side shoots as thin bark tubes that sway with it, as the
   species preview page draws them.
+- **Forest Viewer: the ten exhibits.** `scripts/forest3d/export_exhibits.mjs`
+  mounts each exhibit's own React component headlessly
+  (`@react-three/test-renderer`, a new dev dependency) and writes its
+  meshes, materials, textures and plaque into a forest export. The viewer
+  draws them with metal and roughness, sun shadows and AO, floodlights and
+  beacons at night, and turns the rotors, Kepler's shells and the weather
+  mast's cups, vane and sock by the game's rules.
 - **Forest Viewer: sign lamps at night and the game's fonts.** The signs and
   the redwood's plaque light up at night as in the game, and
   `fetch_fonts.sh` fetches Cormorant Garamond and Source Sans 3 for their
