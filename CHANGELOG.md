@@ -66,6 +66,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   draws them with metal and roughness, sun shadows and AO, floodlights and
   beacons at night, and turns the rotors, Kepler's shells and the weather
   mast's cups, vane and sock by the game's rules.
+- **Forest Viewer: canvas textures, Mysterium's light, a smaller moon.** The
+  exhibit export records what the game draws on its runtime canvases, and
+  the viewer replays it: the sundial's horizon and hour ring and the
+  floodlights' pools. Mysterium's point light lights it at night, the
+  weather vane lags the wind as the game's does, the moon is half the
+  game's size, and the helical rotor's floodlight is dimmed to 0.6.
 - **Forest Viewer: sign lamps at night and the game's fonts.** The signs and
   the redwood's plaque light up at night as in the game, and
   `fetch_fonts.sh` fetches Cormorant Garamond and Source Sans 3 for their

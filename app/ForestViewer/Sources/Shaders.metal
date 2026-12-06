@@ -33,6 +33,8 @@ struct Frame {
     float4 skyLook;     // x sunrise or sunset warmth, y star opacity, z faintest star magnitude
     float4 zenith;      // the game's sky dome colors for this daylight and season, linear
     float4 horizon;
+    float4 pointPos;    // one point light: xyz position, w range in meters (three.js distance, decay 2)
+    float4 pointColor;  // rgb color times intensity, w 1 when on
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -157,9 +159,12 @@ struct SprayWind {
 
 /// The game's sky dome (web/src/game/Environment.tsx Sky): zenith to horizon by daylight and
 /// season, the low sky warming toward a rising or setting sun, the sun's glow and disc, and the
-/// moon. The moon is the game's size (about 2.1 degrees across its radius, eight times the real
-/// one), mapped with NASA's LRO color mosaic, lit from the sun's side; its dark side shows
+/// moon. The moon is half the game's size (about 1.1 degrees across its radius, four times the
+/// real one; Eric found the game's too big here), mapped with NASA's LRO color mosaic, lit from the sun's side; its dark side shows
 /// faint earthshine at night.
+/// The moon's angular radius, radians.
+constant float MOON_R = 0.0187;
+
 static float3 skyAt(float3 d, constant Frame &f, texture2d<float> moonMap) {
     float daylight = f.skySun.w, warmth = f.skyLook.x;
     float3 sunDir = f.skySun.xyz, moonDir = f.moon.xyz;
@@ -179,7 +184,7 @@ static float3 skyAt(float3 d, constant Frame &f, texture2d<float> moonMap) {
     float moonUp = smoothstep(-0.03, 0.03, moonDir.y);
     float3 right = normalize(cross(moonDir, float3(0.0, 1.0, 0.0)) + float3(1e-4, 0.0, 0.0));
     float3 up = cross(right, moonDir);
-    float2 p = float2(dot(d, right), dot(d, up)) / 0.0374;
+    float2 p = float2(dot(d, right), dot(d, up)) / MOON_R;
     float r2 = dot(p, p);
     float z = sqrt(max(1.0 - r2, 0.0));
     // The near side faces us: longitude toward the viewer's right, latitude up; the map is
@@ -190,14 +195,14 @@ static float3 skyAt(float3 d, constant Frame &f, texture2d<float> moonMap) {
     // The mosaic is normalized flat and a little blue: half its color, and more contrast for the maria.
     albedo = mix(float3(dot(albedo, float3(0.2126, 0.7152, 0.0722))), albedo, 0.5);
     albedo = pow(albedo, 1.8) * 1.45;
-    if (md > 0.9993 && moonUp > 0.0 && r2 < 1.0) {
+    if (md > cos(MOON_R * 1.2) && moonUp > 0.0 && r2 < 1.0) {
         float3 n = p.x * right + p.y * up - z * moonDir;
         float lit = smoothstep(-0.04, 0.08, dot(n, sunDir));
         float edge = smoothstep(1.0, 0.85, r2) * moonUp;
         col = mix(col, albedo * 0.1, (1.0 - lit) * edge * (1.0 - daylight) * 0.75);
         col = mix(col, albedo * 1.05, lit * edge * mix(1.0, 0.55, daylight));
     }
-    col += float3(0.45, 0.5, 0.62) * pow(max(md, 0.0), 900.0) * 0.35 * f.moon.w * (1.0 - daylight) * moonUp;
+    col += float3(0.45, 0.5, 0.62) * pow(max(md, 0.0), 3600.0) * 0.35 * f.moon.w * (1.0 - daylight) * moonUp;
     return col;
 }
 
@@ -297,6 +302,13 @@ static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, fl
     float3 direct = f.sunColor.rgb * max(ndl, 0.0) / M_PI_F * sun;
     float3 through = f.sunColor.rgb * max(-ndl, 0.0) / M_PI_F * translucent * sun;
     float3 ambient = mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, n.y * 0.5 + 0.5) * 0.35 * sky;
+    if (f.pointColor.w > 0.0) {
+        // three.js's point light: inverse square, cut off smoothly at its range; no shadow, as in the game.
+        float3 toL = f.pointPos.xyz - world;
+        float d2 = max(dot(toL, toL), 0.01), d = sqrt(d2);
+        float win = pow(saturate(1.0 - pow(d / f.pointPos.w, 4.0)), 2.0);
+        direct += f.pointColor.rgb * max(dot(n, toL / d), 0.0) * win / d2 / M_PI_F;
+    }
     return albedo * (direct + through + ambient);
 }
 
@@ -837,7 +849,7 @@ vertex StarOut starVertex(uint vid [[vertex_id]], const device float4 *star [[bu
     float bright = clamp(6.0 - mag, 0.0, 7.5);
     float level = clamp(0.45 + 0.13 * bright, 0.45, 1.0) * smoothstep(0.0, 0.12, d.y)
                 * smoothstep(f.skyLook.z + 0.6, f.skyLook.z - 0.6, mag) * f.skyLook.y;
-    if (f.moon.y > -0.03) level *= step(dot(d, f.moon.xyz), cos(0.0374 * 1.15));
+    if (f.moon.y > -0.03) level *= step(dot(d, f.moon.xyz), cos(MOON_R * 1.15));
     StarOut o;
     // A direction, w 0: at infinity, so it turns with the camera and never moves with it.
     o.position = level > 0.0 ? f.viewProj * float4(d, 0.0) : float4(0.0, 0.0, -1.0, 1.0);

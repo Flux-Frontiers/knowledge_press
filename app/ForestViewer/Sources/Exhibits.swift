@@ -31,6 +31,8 @@ struct ExhibitMaterial {
     /// The game paints this texture on a canvas at runtime; it is not in the export, and the
     /// color takes the canvas's background instead.
     var canvas: Bool
+    /// What the game draws on that canvas, recorded by the export, for Canvas.swift to replay.
+    var drawing: CanvasDrawing?
 }
 
 struct ExhibitNode {
@@ -69,6 +71,10 @@ struct Exhibit {
     let materials: [ExhibitMaterial]
     let parts: [ExhibitPart]
     let lights: [ExhibitLight]
+    /// Floodlight strength here against the game's, per exhibit. The helical rotor's stainless
+    /// blades read too bright at night (Eric, 2026-12-05).
+    static let uplightScale: [String: Float] = ["helix": 0.6]
+
     /// The bounding sphere of every part at rest, for the frustum test.
     let center: SIMD3<Float>
     let radius: Float
@@ -78,16 +84,22 @@ struct Exhibit {
     static func gust(_ t: Float, _ x: Float) -> Float { 0.65 + 0.35 * sinf(t * 0.35 + x * 0.02) }
     /// The gust's integral from 0 to t: how far a gusted spinner has turned per unit rate.
     static func gustTurn(_ t: Float, _ x: Float) -> Float { 0.65 * t - (cosf(t * 0.35 + x * 0.02) - cosf(x * 0.02)) }
-    static func windHeading(_ t: Float) -> Float {
-        atan2f(0.37, 0.93) + 0.3 * sinf(t * 0.021) + 0.12 * sinf(t * 0.083 + 1.7)
-    }
     static func sockFill(_ g: Float) -> Float { min(1, max(0, (g - 0.3) / 0.7)) }
+    /// Where the vane points at time t. The game eases it toward windHeading at VANE_FOLLOW (0.8 a
+    /// second); for windHeading's two slow sines that lag is exact in closed form: each sine
+    /// through 1 / (1 + s / k), scaled by 1 / sqrt(1 + (w / k)^2) and delayed by atan(w / k).
+    static func vaneHeading(_ t: Float) -> Float {
+        let k: Float = 0.8
+        func lagged(_ a: Float, _ w: Float, _ phase: Float) -> Float {
+            a / sqrtf(1 + (w / k) * (w / k)) * sinf(w * t + phase - atanf(w / k))
+        }
+        return atan2f(0.37, 0.93) + lagged(0.3, 0.021, 0) + lagged(0.12, 0.083, 1.7)
+    }
 
-    /// A node's rotation (three.js Euler XYZ) at time t. The game eases the vane toward the wind
-    /// (VANE_FOLLOW 0.8 a second); the wind veers over minutes, so the vane is taken as on it.
+    /// A node's rotation (three.js Euler XYZ) at time t.
     func euler(_ n: ExhibitNode, _ t: Float) -> SIMD3<Float> {
         let g = Self.gust(t, n.gustX ?? x)
-        let yaw = -Self.windHeading(t)
+        let yaw = -Self.vaneHeading(t)
         switch n.kind {
         case .spin:
             return n.euler + n.rate * (n.gustX.map { Self.gustTurn(t, $0) } ?? t)
@@ -150,19 +162,23 @@ extension ForestExport {
                 let up = m["uplight"] as? [String: Any]
                 let ns = m["normalScale"] as? [Double]
                 let beacon = m["beacon"] as? Bool ?? false
-                // A canvas map the export could not carry: its background color stands in for it.
-                let fill = (tex("map")?["fill"] as? String).map { Self.hexColor($0) } ?? SIMD3<Float>(1, 1, 1)
+                // A canvas map: replayed from its recorded drawing, or, in an export from before
+                // drawings were recorded, its background color stands in for it.
+                let drawing = CanvasDrawing(tex("map")?["drawing"] as? [String: Any])
+                let fill = drawing == nil ? (tex("map")?["fill"] as? String).map { Self.hexColor($0) } ?? SIMD3<Float>(1, 1, 1) : SIMD3<Float>(1, 1, 1)
                 return ExhibitMaterial(
                     color: SIMD4(lin(m["color"]) * fill, f(m["opacity"])),
                     emissive: beacon ? .zero : lin(m["emissive"]) * f(m["emissiveIntensity"]),
                     metalness: f(m["metalness"]), roughness: f(m["roughness"]), side: m["side"] as? Int ?? 0,
                     unlit: m["type"] as? String == "MeshBasicMaterial", additive: m["additive"] as? Bool ?? false,
-                    uplight: up.flatMap { u in f(u["strength"]) > 0 ? SIMD4(lin(u["color"]) * f(u["strength"]), f(u["falloff"])) : nil },
+                    uplight: up.flatMap { u in
+                        f(u["strength"]) > 0 ? SIMD4(lin(u["color"]) * f(u["strength"]) * (Exhibit.uplightScale[id] ?? 1), f(u["falloff"])) : nil
+                    },
                     beacon: beacon ? lin(m["emissive"]) : nil,
                     map: tex("map")?["image"] as? String, normalMap: tex("normalMap")?["image"] as? String,
                     metalRoughMap: (tex("metalnessMap") ?? tex("roughnessMap"))?["image"] as? String,
                     normalScale: ns.map { SIMD2(Float($0[0]), Float($0[1])) } ?? SIMD2(1, 1),
-                    canvas: ["map", "normalMap"].contains { tex($0)?["canvas"] as? Bool ?? false })
+                    canvas: ["map", "normalMap"].contains { tex($0)?["canvas"] as? Bool ?? false }, drawing: drawing)
             }
             var lo = SIMD3<Float>(repeating: .infinity), hi = -lo
             let parts = try (e["parts"] as! [[String: Any]]).map { p -> ExhibitPart in
