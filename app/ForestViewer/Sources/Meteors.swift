@@ -57,7 +57,7 @@ struct MeteorDraw {
 }
 
 struct MeteorSky {
-    /// At most this many at once (MeteorSky.tsx); their MeteorDraws fit setVertexBytes' 4 KB.
+    /// At most this many at once (MeteorSky.tsx); 64 MeteorDraws of 64 bytes just fit setVertexBytes' 4 KB.
     static let most = 64
 
     private struct Meteor {

@@ -219,10 +219,11 @@ The input contract is the "Twig sprays" section of
   season from its radiant. Every export holds all ten showers, so any can be
   pinned to its peak without a new export. A shower shows only while its
   radiant is up. The trails write motion vectors; without them the temporal
-  upscaler dims the heads and stretches the tails. Snapshots repeat the same
-  meteors; the window does not. An event's meteor swarm is not drawn. The
-  start spot at night is 12.0 ms before and 12.2 ms after, and 12.2 ms with
-  `--meteors perseids:100000` (M5 Max, 3200x1800 from 50%, k 1024, shadows,
+  upscaler stretches the tails and dims the heads more. At 50% a faint
+  meteor's head still peaks about a fifth under native. Snapshots repeat the same
+  meteors; the window does not. An event's meteor swarm is not drawn. They
+  cost nothing measurable: the start spot at night is 9.8 ms before and
+  9.9 ms after, the best of three runs each (M5 Max, 3200x1800 from 50%, k 1024, shadows,
   AO 1, fog 0.01, wind on, no viewer window open).
 - **Forest floor and brick.** The ground is Poly Haven's
   `forrest_ground_01` photo (autumn: `leaves_forest_ground`) at its true
