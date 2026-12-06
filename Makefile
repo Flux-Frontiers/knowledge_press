@@ -57,6 +57,13 @@
 #   make web-books     -- write each book's text into web/public/books (gutenberg_kg)
 #   make web-books-publish -- upload that text for the Pages build, then redeploy
 #
+# The Metal Forest Viewer (app/ForestViewer) -- see its README:
+#   make forest-export -- export the forest with sprays and exhibits into FOREST_EXPORT
+#                         (default /tmp/forest-sprays; EXPORT_ARGS adds options, e.g. --time night)
+#   make viewer-fonts  -- fetch the game's fonts for the signs into the user cache
+#   make viewer-build  -- regenerate the project and build the Release viewer, unsigned
+#   make viewer-run    -- build, then open the viewer on FOREST_EXPORT (VIEWER_ARGS adds options)
+#
 # The user guide (docs/):
 #   make docs-install  -- create .venv-docs with mkdocs-material
 #   make docs          -- build the guide into site/, --strict
@@ -91,7 +98,7 @@ define unstage_forest
 	@echo "$(1) emptied."
 endef
 
-.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish
+.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-fonts viewer-build viewer-run
 
 # ---------------------------------------------------------------------------
 # The web forest (web/)
@@ -168,6 +175,33 @@ web-books-publish:
 	gh release upload $(BOOK_TEXT_TAG) "$(BOOK_TEXT_TARBALL)" --clobber
 	rm -f "$(BOOK_TEXT_TARBALL)"
 	gh workflow run web.yml --ref main
+
+# ---------------------------------------------------------------------------
+# The Metal Forest Viewer (app/ForestViewer): a developer tool, not shipped.
+# ---------------------------------------------------------------------------
+
+FOREST_EXPORT ?= /tmp/forest-sprays
+EXPORT_ARGS ?=
+VIEWER_ARGS ?=
+VIEWER_DIR := app/ForestViewer
+VIEWER := $(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app/Contents/MacOS/ForestViewer
+
+forest-export:
+	cd web && node scripts/forest3d/export.mjs "$(FOREST_EXPORT)" --sprays 128 --spray-reach 1.5 $(EXPORT_ARGS)
+	cd web && node scripts/forest3d/export_exhibits.mjs "$(FOREST_EXPORT)"
+
+viewer-fonts:
+	cd $(VIEWER_DIR) && ./fetch_fonts.sh
+
+viewer-build:
+	cd $(VIEWER_DIR) && xcodegen generate
+	cd $(VIEWER_DIR) && xcodebuild -project ForestViewer.xcodeproj -scheme ForestViewer \
+	  -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
+
+viewer-run: viewer-build
+	@test -f "$(FOREST_EXPORT)/manifest.json" \
+	  || { echo "No export in $(FOREST_EXPORT) -- run 'make forest-export' first."; exit 1; }
+	"$(VIEWER)" "$(FOREST_EXPORT)" $(VIEWER_ARGS)
 
 # ---------------------------------------------------------------------------
 # The app icon (app/icon)

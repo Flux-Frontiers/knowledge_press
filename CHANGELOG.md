@@ -66,6 +66,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   draws them with metal and roughness, sun shadows and AO, floodlights and
   beacons at night, and turns the rotors, Kepler's shells and the weather
   mast's cups, vane and sock by the game's rules.
+- **Forest Viewer: idles when nothing moves, and make targets.** The window
+  drops to 30 frames a second without input while the wind blows or a
+  beacon blinks, stops drawing when the scene is still, and draws nothing
+  while hidden. `make forest-export`, `viewer-fonts`, `viewer-build` and
+  `viewer-run` export and build it from the repository root.
 - **Forest Viewer: sign lamps at night and the game's fonts.** The signs and
   the redwood's plaque light up at night as in the game, and
   `fetch_fonts.sh` fetches Cormorant Garamond and Source Sans 3 for their
