@@ -41,6 +41,10 @@ struct FrameUniforms {
     /// position, w its range in meters; rgb color times intensity (candela), w 1 when it is on.
     var pointPos: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
     var pointColor: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
+    var treeAt: SIMD4<Float>
+    var treeGlow: SIMD4<Float>
+    var redwoodGlow: SIMD4<Float>
+    var redwoodFog: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -535,10 +539,10 @@ final class ForestRenderer {
         let tint = SIMD4(export.barkTint, 1)
         for g in export.groves {
             guard let b = g.bark else { continue }
-            bark[g.id] = mesh(b, MeshDraw(color: tint, mode: 0, uvScale: 1), texture: texture("bark/\(g.species)_color.jpg"))
+            bark[g.id] = mesh(b, MeshDraw(color: tint, mode: 0, uvScale: 1, pad0: 1), texture: texture("bark/\(g.species)_color.jpg"))
         }
         if let r = export.redwoodBark {
-            redwood = mesh(r, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1), texture: texture("bark/redwood_color.jpg"))
+            redwood = mesh(r, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1, pad0: 2), texture: texture("bark/redwood_color.jpg"))
         }
         // The forest floor: Poly Haven's full-color photo and its normal map when the cache that
         // fetch_polyhaven.py fills (and build_blend.py reads) has them; else the game's own
@@ -661,7 +665,38 @@ final class ForestRenderer {
             skyLook: SIMD4(sky.warmth, starOpacity, 6 - 12 * sky.daylight, 0),
             zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0),
             pointPos: (point.pos[0], point.pos[1], point.pos[2], point.pos[3]),
-            pointColor: (point.color[0] * on, point.color[1] * on, point.color[2] * on, point.color[3] * on))
+            pointColor: (point.color[0] * on, point.color[1] * on, point.color[2] * on, point.color[3] * on),
+            treeAt: litTree.tree.map { export.trees[$0] } ?? SIMD4(0, 0, 1, 1),
+            // Trees.tsx treeLight: color times TREE_LIGHT_STRENGTH.
+            treeGlow: SIMD4(ForestExport.hexColor("#ffe2c0") * 0.5 * litTree.amount, 0),
+            // CorpusRedwood.tsx: color, strength, REDWOOD_REACH of its height, and the fog lifted.
+            // 0.4 of the game's strength (0.8), which reads too bright here (Eric, 2026-12-06).
+            redwoodGlow: SIMD4(ForestExport.hexColor("#fff0dc") * 0.32 * sky.lamps, export.redwoodHeight * 1.4),
+            redwoodFog: SIMD4(0.5 * sky.lamps, 0, 0, 0))
+    }
+
+    /// The tree lit at night and how far up its lamps are.
+    private var litTree: (tree: Int?, amount: Float) = (nil, 0)
+
+    /// Lights the tree nearest the rider at night, as Trees.tsx's frame loop does: fully within
+    /// 16 m of its trunk, not at all past 32. A new tree waits for the old one's lamps to go out.
+    ///
+    /// :param rider: The rider's x and z; the camera stands in for the cart.
+    /// :param dt: Seconds since the last call; infinity skips the fade.
+    func lightTree(near rider: SIMD2<Float>, dt: Float) {
+        func distance(_ i: Int) -> Float { simd_distance(SIMD2(export.trees[i].x, export.trees[i].y), rider) }
+        let reach: Float = 32, full: Float = 16
+        var want: Int?, best = Float.infinity
+        if sky.lamps > 0 {
+            for i in export.trees.indices where distance(i) < min(best, reach) { want = i; best = distance(i) }
+            // Keep the lit tree unless another is clearly nearer, so walking between two does not flicker.
+            if let cur = litTree.tree, cur != want, distance(cur) < min(reach, best + 2) { want = cur; best = distance(cur) }
+        }
+        if want != litTree.tree, litTree.amount <= 0.01 { litTree.tree = want }
+        let target = want != nil && want == litTree.tree ? sky.lamps * (1 - min(1, max(0, (best - full) / (reach - full)))) : 0
+        // TREE_LIGHT_RATE, in full swings a second.
+        let step = dt * 1.2
+        litTree.amount += max(-step, min(step, target - litTree.amount))
     }
 
     /// The signposts, the genre marks and the redwood's plaque (Signs.swift), as the game builds

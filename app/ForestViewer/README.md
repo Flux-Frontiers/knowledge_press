@@ -269,7 +269,8 @@ The input contract is the "Twig sprays" section of
   to four point lights). The Wheel is as a new player sees it: no ride yet,
   so its studs and gold pin are unlit and its rim is plain bronze. It has no
   lectern; in the game a tap on the table opens its text. The helical rotor's floodlight is 0.6 of the
-  game's, since its stainless blades read too bright. Not yet: the landing
+  game's, since its stainless blades read too bright, and
+  the Darrieus and Savonius rotors' are 0.4. Not yet: the landing
   field's visitor event. They cost about 0.3 ms or less: the start spot is
   9.46 ms before and 9.58 ms after, the helical rotor's plaza 13.32 and
   12.76, Mysterium's 9.65 and 9.96 (M5 Max, 3200x1800 from 50%, k 1024,
@@ -286,6 +287,16 @@ The input contract is the "Twig sprays" section of
   without it and 10.88 with it, looking from the hub to the diaries grove
   at sunset (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1, fog 0.01,
   wind on, `conifer-sunset`, no viewer window open).
+- **The redwood's floodlights and the night tree light.** At night the
+  redwood glows from its ring of six lamps (`CorpusRedwood.tsx`,
+  `Uplights.tsx`) at 0.4 of the game's strength, which read too bright here,
+  and half the fog is lifted off it, so it reads from across the forest. The book tree nearest the camera, which stands in for
+  the rider, glows too (`Trees.tsx` `treeLight`): fully within 16 m of its
+  trunk, not at all past 32. Both are glows in the surface's own color, not
+  lights, as in the game. They cost about 0.2 ms: 20.3 ms before and 20.5
+  after, medians of nine runs, with both in view at night (M5 Max, 3200x1800
+  from 50%, k 1024, shadows, AO 1, fog 0.01, wind on, `conifer-sunset`, no
+  viewer window open).
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 

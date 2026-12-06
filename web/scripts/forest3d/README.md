@@ -132,9 +132,10 @@ on the same date, for the Forest Viewer to switch live: the manifest's
 chose. `--time noon` is the game's "day"; the game's "noon" puts the sun
 overhead. `build_blend.py` uses the `--time` sky only.
 
-Two more manifest entries are for the Forest Viewer: `trails`, where the
-lantern trail leads for each grove, and `rose`, the hub's compass rose as
-its recorded canvas drawing.
+More manifest entries are for the Forest Viewer: `trails`, where the lantern
+trail leads for each grove; `rose`, the hub's compass rose as its recorded
+canvas drawing; and each tree's `light`, the reach and height of its night
+light.
 
 `build_blend.py` lights each preset with its own sun irradiance, color
 temperature, sky strength and exposure. Measured on the overview, over the

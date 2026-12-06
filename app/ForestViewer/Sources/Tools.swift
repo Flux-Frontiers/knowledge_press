@@ -69,6 +69,7 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     for _ in 0..<max(1, o.frames) {
         camera.position += camera.forward * o.dolly
         camera.yaw += o.pan * .pi / 180
+        renderer.lightTree(near: SIMD2(camera.position.x, camera.position.z), dt: .infinity)
         // The wind's clock runs at 60 frames a second, so stills and timings repeat.
         if renderer.wind { renderer.windTime += 1.0 / 60 }
         let cb = queue.makeCommandBuffer()!

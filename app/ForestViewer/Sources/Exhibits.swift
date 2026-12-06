@@ -76,8 +76,9 @@ struct Exhibit {
     /// Point lights, on at night.
     let lights: [ExhibitLight]
     /// Floodlight strength here against the game's, per exhibit. The helical rotor's stainless
-    /// blades read too bright at night (Eric, 2026-12-05).
-    static let uplightScale: [String: Float] = ["helix": 0.6]
+    /// blades read too bright at night (Eric, 2026-12-05), and so do the Darrieus
+    /// and the Savonius (2026-12-06).
+    static let uplightScale: [String: Float] = ["helix": 0.6, "darrieus": 0.4, "savonius": 0.4]
 
     /// The bounding sphere of every part at rest, for the frustum test.
     let center: SIMD3<Float>
