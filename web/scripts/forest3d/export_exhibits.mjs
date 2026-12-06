@@ -123,6 +123,8 @@ const VIEW = {
   sundial: (await load("/src/game/Sundial.tsx")).Sundial,
   gutenberg: (await load("/src/game/SpiritOfGutenberg.tsx")).SpiritOfGutenberg,
   landing: (await load("/src/game/LandingField.tsx")).LandingField,
+  // Not in forest.exhibits: World.tsx mounts the Wheel on its own, beside the redwood.
+  wayfarer: (await load("/src/game/WayfarersWheel.tsx")).WayfarersWheel,
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const THREE = await load("three");
@@ -216,7 +218,9 @@ function uvTransform(mat) {
 
 const exhibits = [];
 const exhibitPlaques = [];
-for (const e of forest.exhibits) {
+// The Wayfarer's Wheel joins the exhibits here. It is drawn as a fresh player sees it: no ride
+// yet, so its studs and pin unlit and its rim plain bronze.
+for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: forest.wayfarer.z }]) {
   if (only && !only.has(e.id)) continue;
   if (region && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;
   const View = VIEW[e.id];
@@ -239,7 +243,8 @@ for (const e of forest.exhibits) {
 
   // The plaque: its click handler opens its text in the store; its group goes through the plaque path.
   const skip = new Set();
-  for (const inst of r.scene.findAll((n) => typeof n.props.onClick === "function")) {
+  // The Wheel has no lectern: a tap on the table itself opens its text, so the table is kept.
+  for (const inst of e.id === "wayfarer" ? [] : r.scene.findAll((n) => typeof n.props.onClick === "function")) {
     useGame.setState({ plaque: null });
     inst.props.onClick({ stopPropagation() {} });
     const text = useGame.getState().plaque;

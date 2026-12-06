@@ -23,7 +23,7 @@ then from `app/ForestViewer`:
 # 1. Export the forest with sprays (about 5 s, 75 MB).
 node scripts/forest3d/export.mjs /tmp/forest-sprays --sprays 128 --spray-reach 1.5
 
-# 1b. Optional: add the ten exhibits to that export (about 10 s).
+# 1b. Optional: add the ten exhibits and the Wayfarer's Wheel to that export (about 10 s).
 node scripts/forest3d/export_exhibits.mjs /tmp/forest-sprays
 
 # 2. Build the viewer.
@@ -235,7 +235,7 @@ The input contract is the "Twig sprays" section of
   nothing measurable: the oak grove at sunset is 20.4 ms and the start spot
   10.7 ms (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1, fog 0.01,
   wind on, `conifer-sunset`, a viewer window open).
-- **The ten exhibits,** from the game's own components. `export_exhibits.mjs`
+- **The ten exhibits and the Wayfarer's Wheel,** from the game's own components. `export_exhibits.mjs`
   mounts each one (`World.tsx` `EXHIBIT_VIEWS`) with
   `@react-three/test-renderer`, which builds the three.js scene in Node with
   no WebGL, ticks one frame to find the groups that turn, and writes every
@@ -259,7 +259,10 @@ The input contract is the "Twig sprays" section of
   paints on canvases at runtime (the sundial's horizon and hour ring, the
   floodlights' pools) are recorded call by call and replayed with
   CoreGraphics (`Sources/Canvas.swift`). At night Mysterium's point light
-  lights its frame and plaza. The helical rotor's floodlight is 0.6 of the
+  lights its frame and plaza, and the Wheel's lamp lights its bronze map (up
+  to four point lights). The Wheel is as a new player sees it: no ride yet,
+  so its studs and gold pin are unlit and its rim is plain bronze. It has no
+  lectern; in the game a tap on the table opens its text. The helical rotor's floodlight is 0.6 of the
   game's, since its stainless blades read too bright. Not yet: the landing
   field's visitor event. They cost about 0.3 ms or less: the start spot is
   9.46 ms before and 9.58 ms after, the helical rotor's plaza 13.32 and

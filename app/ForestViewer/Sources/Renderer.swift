@@ -37,10 +37,10 @@ struct FrameUniforms {
     var skyLook: SIMD4<Float>
     var zenith: SIMD4<Float>
     var horizon: SIMD4<Float>
-    /// One point light (Mysterium's sun at night): xyz position, w its range in meters; rgb color
-    /// times intensity (candela), w 1 when it is on.
-    var pointPos: SIMD4<Float>
-    var pointColor: SIMD4<Float>
+    /// Up to four point lights (Mysterium's sun and the Wayfarer's Wheel's lamp at night): xyz
+    /// position, w its range in meters; rgb color times intensity (candela), w 1 when it is on.
+    var pointPos: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
+    var pointColor: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
 }
 
 struct GPUCard {
@@ -258,8 +258,12 @@ final class ForestRenderer {
     private let started = Date()
     /// True when a beacon blinks: at night, with a mast in the export. The window keeps drawing for it.
     var blinking: Bool { export.daylight < 0.3 && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
-    /// The exhibits' one point light, if the export has one (Mysterium's, at night).
-    private var pointLight: ExhibitLight? { exhibits.lazy.flatMap(\.lights).first }
+    /// The exhibits' point lights, the first four, packed for FrameUniforms; unused slots are off.
+    private lazy var pointLights: (pos: [SIMD4<Float>], color: [SIMD4<Float>]) = {
+        let l = Array(exhibits.flatMap(\.lights).prefix(4))
+        let pad = Array(repeating: SIMD4<Float>.zero, count: 4 - l.count)
+        return (l.map { SIMD4($0.pos, $0.distance) } + pad, l.map { SIMD4($0.color * $0.intensity, 1) } + pad)
+    }()
     private var ground: GPUMesh
 
     private let cullPipeline: MTLComputePipelineState
@@ -632,8 +636,8 @@ final class ForestRenderer {
             // Stars come out as the sky darkens, the brightest first (Environment.tsx).
             skyLook: SIMD4(export.warmth, starOpacity, 6 - 12 * export.daylight, 0),
             zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0),
-            pointPos: pointLight.map { SIMD4($0.pos, $0.distance) } ?? .zero,
-            pointColor: pointLight.map { SIMD4($0.color * $0.intensity, 1) } ?? .zero)
+            pointPos: (pointLights.pos[0], pointLights.pos[1], pointLights.pos[2], pointLights.pos[3]),
+            pointColor: (pointLights.color[0], pointLights.color[1], pointLights.color[2], pointLights.color[3]))
     }
 
     /// The signposts, the genre marks and the redwood's plaque (Signs.swift), as the game builds

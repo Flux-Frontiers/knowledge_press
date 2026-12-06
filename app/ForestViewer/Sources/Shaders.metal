@@ -33,8 +33,8 @@ struct Frame {
     float4 skyLook;     // x sunrise or sunset warmth, y star opacity, z faintest star magnitude
     float4 zenith;      // the game's sky dome colors for this daylight and season, linear
     float4 horizon;
-    float4 pointPos;    // one point light: xyz position, w range in meters (three.js distance, decay 2)
-    float4 pointColor;  // rgb color times intensity, w 1 when on
+    float4 pointPos[4];   // up to four point lights: xyz position, w range in meters (three.js distance, decay 2)
+    float4 pointColor[4]; // rgb color times intensity, w 1 when on
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -302,12 +302,12 @@ static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, fl
     float3 direct = f.sunColor.rgb * max(ndl, 0.0) / M_PI_F * sun;
     float3 through = f.sunColor.rgb * max(-ndl, 0.0) / M_PI_F * translucent * sun;
     float3 ambient = mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, n.y * 0.5 + 0.5) * 0.35 * sky;
-    if (f.pointColor.w > 0.0) {
+    for (int k = 0; k < 4 && f.pointColor[k].w > 0.0; k++) {
         // three.js's point light: inverse square, cut off smoothly at its range; no shadow, as in the game.
-        float3 toL = f.pointPos.xyz - world;
+        float3 toL = f.pointPos[k].xyz - world;
         float d2 = max(dot(toL, toL), 0.01), d = sqrt(d2);
-        float win = pow(saturate(1.0 - pow(d / f.pointPos.w, 4.0)), 2.0);
-        direct += f.pointColor.rgb * max(dot(n, toL / d), 0.0) * win / d2 / M_PI_F;
+        float win = pow(saturate(1.0 - pow(d / f.pointPos[k].w, 4.0)), 2.0);
+        direct += f.pointColor[k].rgb * max(dot(n, toL / d), 0.0) * win / d2 / M_PI_F;
     }
     return albedo * (direct + through + ambient);
 }
