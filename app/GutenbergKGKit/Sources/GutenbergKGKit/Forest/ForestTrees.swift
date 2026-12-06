@@ -1,0 +1,102 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
+// The native forest's book trees, and which one's card is up.
+//
+// The trees come from the `manifest.json` the forest3d export writes. The card's rules are the
+// game's (web/src/game/store.ts setNearby, forest.ts treeApproach). No Metal here, so Browse can
+// ask which books have a tree without loading the forest, and the rules can be tested.
+
+import Foundation
+
+/// One book's tree.
+public struct ForestTree: Decodable, Sendable, Equatable {
+    public struct Book: Decodable, Sendable, Equatable {
+        public let slug: String
+        public let title: String
+        public let book: String
+        public let author: String
+        public let genre: String
+        public let genreLabel: String
+        public let chunks: Int
+        public let excerpt: String
+        public let year: Int?
+
+        /// The year as the game writes it (timeline.ts yearLabel): 1913, AD 180, 380 BC.
+        public var yearLabel: String? {
+            year.map { $0 < 0 ? "\(-$0) BC" : $0 < 1000 ? "AD \($0)" : String($0) }
+        }
+    }
+
+    public let x: Float
+    public let z: Float
+    /// The trunk's radius, meters.
+    public let trunk: Float
+    public let book: Book
+
+    /// :param manifest: A forest3d export's `manifest.json`.
+    public static func read(manifest: URL) throws -> [ForestTree] {
+        struct Manifest: Decodable { let trees: [ForestTree] }
+        return try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: manifest)).trees
+    }
+
+    public func distance(_ x: Float, _ z: Float) -> Float { hypotf(self.x - x, self.z - z) }
+
+    /// A pose a few meters from the tree on the side facing a point, looking at the trunk.
+    public func approach(fromX: Float, fromZ: Float) -> (x: Float, z: Float, yaw: Float) {
+        let dx = fromX - x, dz = fromZ - z
+        let d = hypotf(dx, dz)
+        // Inside the read range.
+        let k = d > 0 ? (trunk + 4.5) / d : 0
+        return (x + dx * k, z + dz * k, atan2f(dx * k, dz * k))
+    }
+}
+
+/// Which tree's card is up as the cart drives.
+public struct ForestNearby: Equatable, Sendable {
+    /// Meters from a trunk within which its book can be pressed.
+    public static let readRange: Float = 6.8
+    /// A card comes up only below this speed, m/s: roads pass within 3 m of trunks.
+    static let cardSpeed: Float = 1.5
+
+    /// The tree the app went to, whose card stays up until the cart pulls up at another.
+    public private(set) var pinned: String?
+    private var nearest: String?
+    /// The nearest tree, when its book can be pressed from here: what E presses, card or no card.
+    public private(set) var inRange: String?
+    private var card: String?
+    private var dismissed: String?
+
+    public init() {}
+
+    /// The tree whose card is up.
+    public var shown: String? { pinned ?? (card == dismissed ? nil : card) }
+
+    /// The tree whose book R opens: the one whose card is up, else the nearest in range.
+    public var readable: String? { shown ?? inRange }
+
+    public mutating func pin(_ slug: String?) { pinned = slug }
+
+    /// Puts the card away until another tree is nearest.
+    public mutating func dismiss() {
+        if pinned != nil { pinned = nil } else { dismissed = nearest }
+    }
+
+    /// :param slug: The nearest tree, or nil with none near.
+    /// :param distance: Meters to it.
+    /// :param speed: The cart's, m/s.
+    /// :param pinnedDistance: Meters to the pinned tree; infinity when none is pinned.
+    public mutating func update(nearest slug: String?, distance: Float, speed: Float, pinnedDistance: Float) {
+        let changed = slug != nearest
+        inRange = distance < Self.readRange ? slug : nil
+        let next: String? =
+            inRange == nil ? nil
+            : !changed && card != nil ? card
+            : abs(speed) < Self.cardSpeed ? slug : nil
+        // A pin yields when the cart pulls up at a different tree, away from the pinned one.
+        if next != nil, next != card, next != pinned, pinnedDistance >= Self.readRange { pinned = nil }
+        if changed { dismissed = nil }
+        nearest = slug
+        card = next
+    }
+}

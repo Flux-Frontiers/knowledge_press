@@ -14,6 +14,8 @@ public final class TourGuide: ObservableObject {
     }
 
     @Published private(set) var card: Card?
+    /// Whether the tour's card is up.
+    public var showing: Bool { card != nil }
     /// Off until asked for, as in the game.
     public var narrate = false { didSet { if !narrate { hush() } } }
     /// Told every line, for a run with no window.
@@ -113,7 +115,8 @@ public final class TourGuide: ObservableObject {
         voice.speak(u)
     }
 
-    private func hush() { voice.stopSpeaking(at: .immediate) }
+    /// Stops the voice; narration stays on for the next stop.
+    public func hush() { voice.stopSpeaking(at: .immediate) }
 }
 
 /// The HUD's card, in the game's colors (styles.css).

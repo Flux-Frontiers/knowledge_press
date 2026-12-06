@@ -52,6 +52,12 @@ struct BrowseView: View {
             }
         }
         .task(id: model.genres) { await loadShelf() }
+        // A book opened from its tree: on appearing, and while already up.
+        .onChange(of: model.browseRequest, initial: true) { _, request in
+            guard let request else { return }
+            path = request
+            model.browseRequest = nil
+        }
         .overlay(alignment: .bottom) {
             if let loadError {
                 Label(loadError, systemImage: "exclamationmark.triangle")

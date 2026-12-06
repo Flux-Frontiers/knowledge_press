@@ -24,10 +24,14 @@ let package = Package(
         // and copied here so SplashView.swift can show it without depending
         // on either app target.
         .target(
-            name: "KnowledgePressUI", dependencies: ["GutenbergKGKit"],
+            name: "KnowledgePressUI",
+            dependencies: [
+                "GutenbergKGKit",
+                .target(name: "NativeForest", condition: .when(platforms: [.macOS])),
+            ],
             resources: [.copy("Resources")]),
-        // The forest drawn with Metal, macOS only: nothing the iOS app links
-        // depends on it. app/ForestViewer is its developer shell.
+        // The forest drawn with Metal, for the Mac app's Forest tab; the iOS
+        // app does not link it. app/ForestViewer is its developer shell.
         .target(
             name: "NativeForest", resources: [.process("Shaders.metal"), .copy("Fonts")],
             swiftSettings: [.swiftLanguageMode(.v5)]),

@@ -147,6 +147,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   renderer, cart and tour are now the `NativeForest` target of
   `GutenbergKGKit`, the first step to a native forest in the Mac app. The
   viewer is a shell over it. The apps do not use it yet.
+- **The Mac app's Forest tab can run the native forest.** A build that
+  carries it (`make mac-stage-native`) opens in the lantern cart at home
+  with the game's keys. The tree you stop at shows its book, to press, open
+  in Browse or ask about, and Tree buttons go to it. Books pressed there
+  are kept only until the app quits. App Store builds keep the web forest
+  for now.
 - **The native forest's data can go in the Mac app.** A forest export now
   holds its textures and each tree's book, and the sign fonts are in the
   package. `make mac-stage-native` puts an export in the Mac app; App Store

@@ -5,8 +5,8 @@ the native cinematic forest. It reads a forest3d export from a folder named
 on the command line. It is a developer tool and does not ship in the app.
 
 The renderer, the cart and the tour are the `NativeForest` target of the
-app's package (`../GutenbergKGKit/Sources/NativeForest`), which is to become
-the Mac app's forest. The Swift files and shaders named below are there.
+app's package (`../GutenbergKGKit/Sources/NativeForest`), which the
+Mac app's Forest tab also runs. The Swift files and shaders named below are there.
 `Sources` here holds the window, its keys, and the command line.
 
 ## Build and run
