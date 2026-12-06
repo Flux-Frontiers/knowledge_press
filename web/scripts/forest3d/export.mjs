@@ -73,6 +73,7 @@ const sky = game("sky");
 const { starBuffers, applyMatrix, equatorialVector } = game("stars");
 const { planetPositions } = game("planets");
 const { SHOWERS } = game("meteors");
+const { fillScript, tourIntro, TOUR_FAREWELL, TOUR_LAP_DONE } = game("tourScript");
 
 // --- arguments ---------------------------------------------------------------
 const args = process.argv.slice(2);
@@ -574,6 +575,20 @@ const trails = forest.circuit.flatMap((wp) => {
   const a = groveApproach(g);
   return [{ genre: g.genre, x: a.x, z: a.z }];
 });
+// What the guided tour is planned from (tour.ts, leadIn.ts) and what it says. It rides no spur.
+const tourFacts = { books: forest.trees.length, groves: forest.groves.length };
+const tour = {
+  ring: forest.ringPath.map((p) => [p.x, p.z]),
+  spokes: forest.roadLines.filter((l) => l.kind === "spoke").map((l) => l.pts),
+  radii: forest.roadLines.filter((l) => l.kind === "ring").map((l) => Math.hypot(...l.pts[0])),
+  stops: forest.circuit.map(({ genre, x, z }) => ({ genre, x, z })),
+  signs: forest.signs.map(({ genre, x, z }) => ({ genre, x, z })),
+  roads: forest.roads.filter((r) => r.kind !== "spur").map((r) => [r.ax, r.az, r.bx, r.bz]),
+  plazas: forest.plazas.map(({ x, z, r }) => ({ x, z, r })),
+  groves: forest.groves.map(({ genre, label, color, narration }) => ({ genre, label, color, narration })),
+  welcome: tourIntro(tourFacts, false), welcomeBack: tourIntro(tourFacts, true),
+  lapDone: fillScript(TOUR_LAP_DONE, tourFacts), farewell: fillScript(TOUR_FAREWELL, tourFacts),
+};
 /** The hub's compass rose (CompassRose.tsx), its drawing recorded for the viewer to replay (Canvas.swift). */
 function compassRose() {
   const size = 2048, ops = [];
@@ -634,7 +649,7 @@ const manifest = {
   // Every time of day, in the order the game steps through them, and which one `sky` is.
   skies, time: ownTime, showers: SHOWERS,
   litter: litterOut,
-  signs, marks, plaques, trails, rose,
+  signs, marks, plaques, trails, tour, rose,
   // The colored ring at each grove's center (World.tsx).
   rings: forest.groves.filter((g) => within(g.x, g.z)).map((g) => ({ genre: g.genre, x: g.x, z: g.z, color: g.color })),
   flyin,

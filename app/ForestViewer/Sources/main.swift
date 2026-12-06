@@ -54,6 +54,10 @@ struct Options {
     var ride: Cart.View?
     /// Snapshot: the cart's throttle and steer (left positive), held.
     var drive = CartInput()
+    /// Set off on the guided tour, in the cart.
+    var tour = false
+    /// Snapshot: seconds to ride before the first frame.
+    var after: Float = 0
     /// Overrides the renderer's exposure (1 by day, up to 1.5 at night).
     var exposure: Float?
 
@@ -99,6 +103,8 @@ struct Options {
                 guard let v = Cart.View(rawValue: name) else { fail("--ride \(name): behind, seat or high") }
                 ride = v
             case "--drive": drive.throttle = f(); drive.steer = f()
+            case "--tour": tour = true; ride = ride ?? .behind
+            case "--after": after = f()
             case "--exposure": exposure = f()
             case let a where !a.hasPrefix("-") && dir == nil: dir = URL(fileURLWithPath: a)
             default: break   // AppKit passes its own -NS... arguments
@@ -151,7 +157,7 @@ func fail(_ message: String) -> Never {
 
 let options = Options(Array(CommandLine.arguments.dropFirst()))
 guard let dir = options.dir else {
-    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--exposure E] [--snapshot OUT.png] [--check REF.json]")
+    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--tour] [--exposure E] [--snapshot OUT.png] [--check REF.json]")
 }
 guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
 

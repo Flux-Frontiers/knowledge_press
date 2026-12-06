@@ -50,6 +50,8 @@ $V /tmp/forest-sprays --k 128
 | `--meteors RATE` | The game's `?meteors=`: `10` for ten times the real rates, `perseids` for a shower at its peak, `perseids:20` for twenty times that (default: the real rates) |
 | `--ride VIEW` | Start in the cart, seen from `behind`, `seat` or `high`, at the start spot or under `--eye` (default: fly) |
 | `--drive T S` | Snapshots: hold the cart's throttle and steer, each -1 to 1, left positive, at 60 frames a second |
+| `--tour` | Start on the guided tour, in the cart |
+| `--after S` | Snapshots: ride S seconds before the first frame. With `--tour`, prints what the tour says and when |
 | `--wind S` | The Forest's leaf wind at S times the game's strength (default 0.6; 1 is the game's; 0 is off). Snapshots run its clock at 60 frames a second |
 | `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
@@ -84,6 +86,8 @@ In the window:
 | K | Meteors: the real rates, ten times them, then each shower whose radiant is up at 20 times its peak; the title names it |
 | R | Into the cart, or out of it. It stands where you left it; from over 15 m away it comes to you |
 | X | In the cart: the view from behind, from the seat, from high |
+| I | The guided tour of every grove, from where the cart stands; I again ends it |
+| Z | Read the tour aloud, or stop; off at the start, as in the game |
 | U | Render scale: 50, 67, 75, 100% |
 | Y | Upscaler: native, spatial, temporal |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
@@ -92,7 +96,9 @@ In the window:
 In the cart the keys are the game's: W and S drive, A and D steer, Shift
 goes faster, Space brakes, and the arrows or a drag look around. `-` is the
 game's gentle pace and `=` its brisk one. H goes back to the start, cart and
-all.
+all. On the tour, steering, braking or reversing takes the cart back, and W
+hurries it along. The next tour picks up the lap where it was broken off,
+until you quit.
 
 The title bar shows frames per second, GPU time, `k`, and the leaves and
 triangles drawn.
@@ -100,7 +106,7 @@ triangles drawn.
 The window idles so it does not hold the GPU at full load while you look. It
 draws at 120 frames a second while you move. Half a second after the last
 key, mouse or scroll event it drops to 30 frames a second, as the game's
-start screen does, if the wind blows, a beacon blinks or the sky is dark enough for meteors; with nothing moving
+start screen does (not while the tour drives), if the wind blows, a beacon blinks or the sky is dark enough for meteors; with nothing moving
 it stops drawing a second later and the title says so. A minimized or
 covered window draws nothing. Any input brings back the full rate. Time
 frames with `--snapshot`, which does not idle, and close the window first.
@@ -307,8 +313,8 @@ The input contract is the "Twig sprays" section of
 - **The lantern trail** (`World.tsx` `LanternTrail`): 20 unlit lanterns in a
   straight line to the picked grove. It starts at the cart you ride, which
   puts it out on arriving, or at the camera while you fly. With no grove picked there is no trail, as in the game.
-  Not yet: the trail to a searched book and along the tour's road, which
-  need the game's search and tour. It costs nothing measurable: 10.87 ms
+  On the tour the lanterns light the road ahead instead. Not yet: the trail
+  to a searched book, which needs the game's search. It costs nothing measurable: 10.87 ms
   without it and 10.88 with it, looking from the hub to the diaries grove
   at sunset (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1, fog 0.01,
   wind on, `conifer-sunset`, no viewer window open).
@@ -326,10 +332,23 @@ The input contract is the "Twig sprays" section of
   the wind on or off. The lantern is the game's spot light, on day and
   night, and casts no shadow, as in the game. The bed holds the books of the
   gallery's parked cart, since the viewer has no library. Not yet: pressing
-  books, the tour, god's eye, and a game controller. It costs nothing
+  books, god's eye, and a game controller. It costs nothing
   measurable: 11.8 ms with and without it, behind the start spot at night,
   the best of three runs each (M5 Max, 3200x1800 from 50%, k 1024, shadows,
   AO 1, fog 0.01, wind on, no viewer window open).
+- **The guided tour** (`tour.ts`, `leadIn.ts`, `tourScript.ts`): out to the
+  ring from wherever the cart is, round the trunks if it starts in a grove,
+  a stop at each of the 20 signs, and home to the redwood in about ten
+  minutes. `Sources/Tour.swift` and `Sources/LeadIn.swift` plan and drive
+  it. From 29 starts the route and the stops are the game's, the stops come
+  within 5 frames of the game's, and the cart ends within 2 mm of it.
+  From home the cart turns round the other way, a mirror image: it starts
+  facing directly away from the road. `Sources/TourGuide.swift` shows the game's
+  cards and reads them in the system's voice. With no tour under way it
+  costs nothing measurable: 9.26 ms before and 9.28 after, riding at the
+  start spot at sunset, the best of six runs each (M5 Max, 2560x1440 from
+  50%, k 1024, shadows, AO 1, fog 0.01, wind on, no viewer window open). On
+  the tour it draws the lantern trail's 20 lanterns.
 - **The redwood's floodlights and the night tree light.** At night the
   redwood glows from its ring of six lamps (`CorpusRedwood.tsx`,
   `Uplights.tsx`) at 0.4 of the game's strength, which read too bright here,

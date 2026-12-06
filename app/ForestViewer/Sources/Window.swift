@@ -15,6 +15,8 @@
 //   N         next season: spring, summer, autumn, winter (the game's HUD season button)
 //   L         next time of day: dawn, day, noon, dusk, twilight, night (the game's HUD clock)
 //   J         lantern trail: to each grove in the tour's order, then off
+//   I         guided tour of every grove, in the cart; steer, brake or reverse to take over
+//   Z         the tour reads its words aloud: on / off
 //   H         back to home  P  print the camera as --eye / --target arguments
 //
 // Idle: with no input for half a second the view drops to 30 frames a second while the wind
@@ -89,6 +91,9 @@ final class ViewerController: NSObject, MTKViewDelegate {
     /// The view from the cart; nil while flying.
     private var ride: Cart.View?
     private var rideView = Cart.View.behind
+    let guide: TourGuide
+    /// The groves already visited when the tour under way set off.
+    private var tourSeen = 0
     /// Radians dragged since the last frame, for the cart's view.
     private var dragged = SIMD2<Float>.zero
     /// Render resolution over the window's; below 1, MetalFX upscales.
@@ -112,6 +117,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         self.renderer = renderer
         self.camera = camera
         self.home = camera
+        guide = TourGuide(map: renderer.export.tour)
         queue = device.makeCommandQueue()!
     }
 
@@ -143,6 +149,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
             let pins = [MeteorPin(), MeteorPin(boost: 10)] + renderer.showersUp.map { MeteorPin(shower: $0, boost: 20) }
             renderer.meteorPin = pins[((pins.firstIndex(of: renderer.meteorPin) ?? -1) + 1) % pins.count]
         case "r": toggleRide()
+        case "i": toggleTour()
+        case "z": guide.narrate.toggle()
         case "x":
             guard ride != nil else { break }
             let all = Cart.View.allCases
@@ -166,6 +174,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
             camera = home
             if let ride {
                 let h = renderer.export.home
+                renderer.endTour()
                 renderer.placeCart(h.x, h.z, h.yaw)
                 renderer.cart?.carry(&camera, ride, dt: .infinity)
             }
@@ -193,6 +202,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         if ride != nil {
             ride = nil
             renderer.rider = nil
+            renderer.endTour()
             camera.fov = home.fov
             return
         }
@@ -206,6 +216,15 @@ final class ViewerController: NSObject, MTKViewDelegate {
         renderer.cart?.carry(&camera, rideView, dt: .infinity)
         renderer.forgetHistory()
         upscaler?.reset = true
+    }
+
+    /// Sets off on the guided tour, getting into the cart first, or takes the cart back.
+    func toggleTour() {
+        if renderer.tour != nil { return renderer.endTour() }
+        guard renderer.export.tour != nil, renderer.hasCart else { return print("no tour in this export; make it again") }
+        if ride == nil { toggleRide() }
+        tourSeen = renderer.visited.count
+        renderer.startTour()
     }
 
     /// The held keys as the game reads them (input.ts): W/S drive, A/D steer, Shift boosts, Space
@@ -255,12 +274,13 @@ final class ViewerController: NSObject, MTKViewDelegate {
         last = now
         if let ride {
             let before = camera.position, yaw = camera.yaw
-            renderer.ride(ride, cartInput(), &camera, dt: dt)
-            // Coasting, or the view still gliding: not idle yet.
-            if simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }
+            renderer.ride(ride, cartInput(), &camera, dt: dt, busy: guide.speaking)
+            // On the tour, coasting, or the view still gliding: not idle yet.
+            if renderer.tour != nil || simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }
         } else {
             move(dt)
         }
+        guide.follow(renderer.tour, seen: tourSeen)
         renderer.lightTree(near: renderer.rider ?? SIMD2(camera.position.x, camera.position.z), dt: dt)
         renderer.stepMeteors(dt)
         if renderer.wind { renderer.windTime += dt }
@@ -285,8 +305,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
         if now - titleAt > 0.25 {
             titleAt = now
-            window?.title = String(format: "Forest  %@  %@%@%@  %.0f fps  GPU %.1f ms  %.1f m/s  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
-                                   renderer.season, renderer.time, renderer.trailGrove.map { "  to \($0)" } ?? "", renderer.meteorPin == MeteorPin() ? "" : "  meteors \(renderer.meteorPin.label)", 1000 / max(frameMs, 0.01), gpuMs, ride == nil ? speed : abs(renderer.cart?.speed ?? 0), renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
+            window?.title = String(format: "Forest  %@  %@%@%@  %@  %.0f fps  GPU %.1f ms  %.1f m/s  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
+                                   renderer.season, renderer.time, renderer.trailGrove.map { "  to \($0)" } ?? "", renderer.meteorPin == MeteorPin() ? "" : "  meteors \(renderer.meteorPin.label)", (renderer.tour == nil ? "" : "  tour") + (guide.narrate ? "  voice on" : ""), 1000 / max(frameMs, 0.01), gpuMs, ride == nil ? speed : abs(renderer.cart?.speed ?? 0), renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
                                    size.width, size.height, shownScale * 100, upscaler?.mode.rawValue ?? "")
         }
@@ -369,6 +389,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch { fail("upscaler: \(error)") }
         if let m = options.upscale { controller.upscaleMode = m }
         if let ride = options.ride { controller.start(ride) }
+        if options.tour { controller.toggleTour() }
+        let overlay = TourOverlayView(rootView: TourOverlay(guide: controller.guide))
+        overlay.sizingOptions = []   // the card never sizes the window
+        overlay.frame = view.bounds
+        overlay.autoresizingMask = [.width, .height]
+        view.addSubview(overlay)
         view.delegate = controller
         view.onKey = { [weak self] in self?.controller.key($0) }
         view.onDrag = { [weak self] in self?.controller.drag($0, $1) }
