@@ -28,6 +28,11 @@ struct Frame {
     float4 prevCamPos;  // last frame's camera; w is 1 when the fog has a history to blend with
     float4 prevCamFwd;
     float4 wind;        // x time in seconds, y last frame's time, z strength (0 still, 1 on), w last frame's strength
+    float4 skySun;      // xyz toward the sun itself (sunDir is the light, the moon at night), w daylight 0 to 1
+    float4 moon;        // xyz toward the moon, w its lit fraction
+    float4 skyLook;     // x sunrise or sunset warmth, y star opacity, z faintest star magnitude
+    float4 zenith;      // the game's sky dome colors for this daylight and season, linear
+    float4 horizon;
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -145,13 +150,50 @@ struct SprayWind {
     float4 gust;        // now, last frame
 };
 
-static float3 skyAt(float3 dir, constant Frame &f) {
-    float h = saturate(dir.y);
-    float3 zenith = f.skyColor.rgb * 0.55;
-    float3 horizon = mix(f.skyColor.rgb, float3(1.0), 0.35);
-    float3 c = mix(horizon, zenith, pow(h, 0.6));
-    float sun = pow(saturate(dot(dir, f.sunDir.xyz)), 900.0) * 40.0;
-    return c + f.sunColor.rgb * sun;
+/// The game's sky dome (web/src/game/Environment.tsx Sky): zenith to horizon by daylight and
+/// season, the low sky warming toward a rising or setting sun, the sun's glow and disc, and the
+/// moon. The moon is the game's size (about 2.1 degrees across its radius, eight times the real
+/// one), mapped with NASA's LRO color mosaic, lit from the sun's side; its dark side shows
+/// faint earthshine at night.
+static float3 skyAt(float3 d, constant Frame &f, texture2d<float> moonMap) {
+    float daylight = f.skySun.w, warmth = f.skyLook.x;
+    float3 sunDir = f.skySun.xyz, moonDir = f.moon.xyz;
+    float3 col = mix(f.horizon.rgb, f.zenith.rgb, pow(max(d.y, 0.0), 0.4));
+    float2 dh = normalize(d.xz + 1e-5), sh = normalize(sunDir.xz + 1e-5);
+    float toward = 0.35 + 0.65 * pow(max(dot(dh, sh), 0.0), 3.0);
+    col = mix(col, float3(0.98, 0.55, 0.30), warmth * toward * pow(1.0 - max(d.y, 0.0), 3.0) * 0.75);
+    float sun = max(dot(d, sunDir), 0.0);
+    float sunUp = smoothstep(-0.05, 0.02, sunDir.y);
+    col += float3(1.0, 0.55, 0.28) * pow(sun, 6.0) * 0.3 * warmth * sunUp;
+    col += float3(1.0, 0.8, 0.5) * pow(sun, 32.0) * 0.28 * daylight * sunUp;
+    // Mixed in, not added, so a low sun stays orange instead of clipping to white.
+    col = mix(col, mix(float3(1.0, 0.97, 0.88), float3(1.0, 0.42, 0.16), warmth) * 1.15, smoothstep(0.9992, 0.9997, sun) * sunUp);
+
+    // Disc coordinates and the map lookup run for every pixel, so the mip level stays defined.
+    float md = dot(d, moonDir);
+    float moonUp = smoothstep(-0.03, 0.03, moonDir.y);
+    float3 right = normalize(cross(moonDir, float3(0.0, 1.0, 0.0)) + float3(1e-4, 0.0, 0.0));
+    float3 up = cross(right, moonDir);
+    float2 p = float2(dot(d, right), dot(d, up)) / 0.0374;
+    float r2 = dot(p, p);
+    float z = sqrt(max(1.0 - r2, 0.0));
+    // The near side faces us: longitude toward the viewer's right, latitude up; the map is
+    // equirectangular, centered on longitude 0, its top row north.
+    float2 muv = float2(0.5 + atan2(p.x, max(z, 1e-4)) / 6.2831853, 0.5 - asin(clamp(p.y, -1.0, 1.0)) / 3.1415927);
+    constexpr sampler ms(filter::linear, mip_filter::linear, address::repeat);
+    float3 albedo = moonMap.sample(ms, muv).rgb;
+    // The mosaic is normalized flat and a little blue: half its color, and more contrast for the maria.
+    albedo = mix(float3(dot(albedo, float3(0.2126, 0.7152, 0.0722))), albedo, 0.5);
+    albedo = pow(albedo, 1.8) * 1.45;
+    if (md > 0.9993 && moonUp > 0.0 && r2 < 1.0) {
+        float3 n = p.x * right + p.y * up - z * moonDir;
+        float lit = smoothstep(-0.04, 0.08, dot(n, sunDir));
+        float edge = smoothstep(1.0, 0.85, r2) * moonUp;
+        col = mix(col, albedo * 0.1, (1.0 - lit) * edge * (1.0 - daylight) * 0.75);
+        col = mix(col, albedo * 1.05, lit * edge * mix(1.0, 0.55, daylight));
+    }
+    col += float3(0.45, 0.5, 0.62) * pow(max(md, 0.0), 900.0) * 0.35 * f.moon.w * (1.0 - daylight) * moonUp;
+    return col;
 }
 
 // --- fog: a froxel volume -------------------------------------------------
@@ -617,12 +659,56 @@ vertex SkyOut skyVertex(uint vid [[vertex_id]]) {
     return o;
 }
 
-fragment FragOut skyFragment(SkyOut in [[stage_in]], constant Frame &f [[buffer(0)]], FOG_ARG) {
+fragment FragOut skyFragment(SkyOut in [[stage_in]], constant Frame &f [[buffer(0)]], FOG_ARG,
+                             texture2d<float> moonMap [[texture(3)]]) {
     float4 h = f.invViewProj * float4(in.ndc, 0.5, 1.0);
     float3 dir = normalize(h.xyz / h.w - f.camPos.xyz);
     // The sky stands behind the whole volume.
-    float3 sky = applyFog(skyAt(dir, f), f.fog.w * 2.0, in.position.xy, f, fogVol);
+    float3 sky = applyFog(skyAt(dir, f, moonMap), f.fog.w * 2.0, in.position.xy, f, fogVol);
     return out(aces(sky * f.params.y), 1.0, f.camPos.xyz + dir * 1.0e5, f);
+}
+
+// --- stars: the Yale Bright Star catalog as points (Environment.tsx) ---------
+
+struct StarOut {
+    float4 position [[position]];
+    float size [[point_size]];
+    float3 color;
+};
+
+/// Brighter stars are bigger and stronger; twilight washes out the faint ones first; the air
+/// dims them near the horizon; the moon's disc hides the ones behind it.
+vertex StarOut starVertex(uint vid [[vertex_id]], const device float4 *star [[buffer(0)]],
+                          const device float4 *tint [[buffer(1)]], constant Frame &f [[buffer(2)]]) {
+    float3 d = star[vid].xyz;
+    float mag = star[vid].w;
+    float bright = clamp(6.0 - mag, 0.0, 7.5);
+    float level = clamp(0.45 + 0.13 * bright, 0.45, 1.0) * smoothstep(0.0, 0.12, d.y)
+                * smoothstep(f.skyLook.z + 0.6, f.skyLook.z - 0.6, mag) * f.skyLook.y;
+    if (f.moon.y > -0.03) level *= step(dot(d, f.moon.xyz), cos(0.0374 * 1.15));
+    StarOut o;
+    // A direction, w 0: at infinity, so it turns with the camera and never moves with it.
+    o.position = level > 0.0 ? f.viewProj * float4(d, 0.0) : float4(0.0, 0.0, -1.0, 1.0);
+    // The game's sizes are CSS pixels on a 2x screen; this is a 900-point-high window's worth,
+    // never under 1.5 render pixels, so the temporal upscaler's jitter cannot lose a star.
+    o.size = max(clamp(1.3 + 0.7 * bright, 1.3, 6.0) * f.screen.y / 900.0, 1.5);
+    o.color = tint[vid].rgb * level;
+    return o;
+}
+
+struct StarFrag {
+    float4 color [[color(0)]];
+};
+
+fragment StarFrag starFragment(StarOut in [[stage_in]], float2 pc [[point_coord]], constant Frame &f [[buffer(0)]], FOG_ARG) {
+    float a = smoothstep(1.0, 0.0, length(pc - 0.5) * 2.0);
+    float3 c = in.color * a * a;
+    if (f.fog.x > 0.0) {
+        // Seen through the fog as the sky is: its transmittance at the sky's depth.
+        constexpr sampler s(filter::linear, address::clamp_to_edge);
+        c *= fogVol.sample(s, float3(in.position.xy / f.screen.xy, 1.0 - 0.5 / f.fogGrid.z)).a;
+    }
+    return { float4(c, 0.0) };
 }
 
 // --- fog volume passes -------------------------------------------------------

@@ -1,6 +1,6 @@
 // Forest Viewer: a Metal viewer for a forest3d export with twig sprays.
 //
-//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind 0|1]
+//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind 0|1] [--exposure E]
 //   ForestViewer EXPORT_DIR --snapshot OUT.png [--size W H] [--frames N] ...
 //   ForestViewer EXPORT_DIR --check REF.json
 //
@@ -41,6 +41,8 @@ struct Options {
     var pan: Float = 0
     /// The Forest's leaf wind, on by default as in the game.
     var wind = true
+    /// Overrides the renderer's exposure (1 by day, up to 1.5 at night).
+    var exposure: Float?
 
     init(_ args: [String]) {
         var i = 0
@@ -71,6 +73,7 @@ struct Options {
             case "--fog-falloff": fogFalloff = f()
             case "--pan": pan = f()
             case "--wind": wind = next() != "0"
+            case "--exposure": exposure = f()
             case let a where !a.hasPrefix("-") && dir == nil: dir = URL(fileURLWithPath: a)
             default: break   // AppKit passes its own -NS... arguments
             }
@@ -81,6 +84,7 @@ struct Options {
     func apply(_ r: ForestRenderer) {
         r.fogDensity = fog
         r.wind = wind
+        if let exposure { r.exposure = exposure }
         if let fogAmbient { r.fogAmbient = fogAmbient }
         if let fogG { r.fogAnisotropy = fogG }
         if let fogFalloff { r.fogFalloff = fogFalloff }
@@ -103,7 +107,7 @@ func fail(_ message: String) -> Never {
 
 let options = Options(Array(CommandLine.arguments.dropFirst()))
 guard let dir = options.dir else {
-    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind 0|1] [--snapshot OUT.png] [--check REF.json]")
+    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind 0|1] [--exposure E] [--snapshot OUT.png] [--check REF.json]")
 }
 guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
 

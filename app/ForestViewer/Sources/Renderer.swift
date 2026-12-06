@@ -31,6 +31,11 @@ struct FrameUniforms {
     var prevCamPos: SIMD4<Float>
     var prevCamFwd: SIMD4<Float>
     var wind: SIMD4<Float>
+    var skySun: SIMD4<Float>
+    var moon: SIMD4<Float>
+    var skyLook: SIMD4<Float>
+    var zenith: SIMD4<Float>
+    var horizon: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -131,6 +136,11 @@ final class ForestRenderer {
     private let meshPipeline: MTLRenderPipelineState
     private let blendPipeline: MTLRenderPipelineState
     private let skyPipeline: MTLRenderPipelineState
+    private let starPipeline: MTLRenderPipelineState
+    /// The stars (ForestExport.stars) and their colors; nil when the export has none.
+    private var starBuffers: (MTLBuffer, MTLBuffer)?
+    /// NASA's LRO color map of the moon, from the game's textures; gray if it is missing.
+    private var moonMap: MTLTexture
     private let cardPipeline: MTLRenderPipelineState
     private let litterPipeline: MTLRenderPipelineState
     private let twigPipeline: MTLRenderPipelineState
@@ -205,7 +215,15 @@ final class ForestRenderer {
     private var slot = 0
     private let inFlight = DispatchSemaphore(value: ForestRenderer.ring)
 
+    /// The daytime sky's light, for the ambient term and the fog: the look the viewer was
+    /// tuned to at daylight 1. At night it goes to the game's night sky dome, much darker.
     let skyColor = SIMD3<Float>(0.32, 0.50, 0.80)
+    /// How strongly the stars show: 0.9 at night, gone by full day.
+    var starOpacity: Float { 0.9 * powf(1 - export.daylight, 2) }
+    /// The game's sky dome colors (Environment.tsx Sky) for the export's daylight and season.
+    let zenith: SIMD3<Float>, horizon: SIMD3<Float>
+    /// The ambient sky light for the export's daylight.
+    let skyLight: SIMD3<Float>
 
     /// Last frame's unjittered view-projection, for motion vectors; nil drops the history.
     private var prevViewProj: simd_float4x4?
@@ -245,6 +263,30 @@ final class ForestRenderer {
         meshPipeline = try pipeline("meshVertex", "meshFragment", blend: false)
         blendPipeline = try pipeline("meshVertex", "meshFragment", blend: true)
         skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
+        do {
+            // Stars add their light to the sky's color and leave its motion alone.
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = lib.makeFunction(name: "starVertex")
+            d.fragmentFunction = lib.makeFunction(name: "starFragment")
+            d.colorAttachments[0].pixelFormat = Upscaler.colorFormat
+            d.colorAttachments[1].pixelFormat = Upscaler.motionFormat
+            d.colorAttachments[1].writeMask = []
+            d.depthAttachmentPixelFormat = .depth32Float
+            let c = d.colorAttachments[0]!
+            c.isBlendingEnabled = true
+            c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one
+            c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
+            starPipeline = try device.makeRenderPipelineState(descriptor: d)
+        }
+        let lin = ForestExport.hexColor
+        let day = export.daylight
+        func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> { a + (b - a) * t }
+        zenith = mix(lin("#071224"), lin(export.season == "winter" ? "#7496af" : "#3563b1"), day)
+        horizon = mix(lin("#263c51"), lin(export.season == "autumn" ? "#e8c8a1" : "#7dadec"), day)
+        skyLight = mix((lin("#071224") + lin("#263c51")) * 0.5, skyColor, day)
+        // The night needs the eye's adaptation: up to 1.5x as the light goes. Higher, the fog lit
+        // by a full moon washes the night out to dusk; --exposure overrides.
+        exposure = 1 + 0.5 * (1 - day)
         cardPipeline = try pipeline("cardVertex", "cardFragment", blend: false)
         litterPipeline = try pipeline("litterVertex", "litterFragment", blend: false)
         twigPipeline = try pipeline("twigVertex", "twigFragment", blend: false)
@@ -337,6 +379,16 @@ final class ForestRenderer {
         }
 
         let loader = MTKTextureLoader(device: device)
+        if let m = try? loader.newTexture(URL: export.texturesDir.appendingPathComponent("moon/moon_color.jpg"),
+                                          options: [.SRGB: true, .generateMipmaps: true]) {
+            moonMap = m
+        } else {
+            let gray = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
+            moonMap = device.makeTexture(descriptor: gray)!
+            var px: [UInt8] = [209, 209, 209, 255]
+            moonMap.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: &px, bytesPerRow: 4)
+        }
+        if !export.stars.isEmpty { starBuffers = (buffer(export.stars), buffer(export.starColors)) }
         func texture(_ file: String) -> MTLTexture? {
             let url = export.texturesDir.appendingPathComponent(file)
             return try? loader.newTexture(URL: url, options: [.SRGB: true, .generateMipmaps: true])
@@ -440,9 +492,9 @@ final class ForestRenderer {
             camPos: SIMD4(camera.position, 1),
             sunDir: SIMD4(export.sunDir, 0),
             sunColor: SIMD4(export.sunColor * export.sunIntensity, 0),
-            skyColor: SIMD4(skyColor, 1),
+            skyColor: SIMD4(skyLight, 1),
             groundColor: SIMD4(export.groundColor, 1),
-            params: SIMD4(fogDensity, exposure, shadows && rayScene != nil ? 1 : 0, 0),
+            params: SIMD4(fogDensity, exposure, shadows && rayScene != nil && export.lightCasts ? 1 : 0, 0),
             ao: SIMD4(rayScene != nil ? Float(aoRays) : 0, aoRange, aoStrength, frameNumber),
             camRight: SIMD4(right, tanY * aspect), camUp: SIMD4(up, tanY), camFwd: SIMD4(fwd, 0),
             fog: SIMD4(fogDensity, fogFalloff, fogAnisotropy, fogFar),
@@ -450,7 +502,12 @@ final class ForestRenderer {
             screen: SIMD4(Float(size.0), Float(size.1), 0, 0),
             prevCamPos: SIMD4(prevCam?.pos ?? camera.position, prevCam == nil ? 0 : 1),
             prevCamFwd: SIMD4(prevCam?.fwd ?? fwd, 0),
-            wind: SIMD4(windTime, prevWind?.time ?? windTime, strength, prevWind?.strength ?? strength))
+            wind: SIMD4(windTime, prevWind?.time ?? windTime, strength, prevWind?.strength ?? strength),
+            skySun: SIMD4(export.skySunDir, export.daylight),
+            moon: SIMD4(export.moonDir, export.moonFraction),
+            // Stars come out as the sky darkens, the brightest first (Environment.tsx).
+            skyLook: SIMD4(export.warmth, starOpacity, 6 - 12 * export.daylight, 0),
+            zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0))
     }
 
     /// Makes the fog volume for this render size, if it changed.
@@ -599,7 +656,15 @@ final class ForestRenderer {
         enc.setDepthStencilState(depthNone)
         enc.setRenderPipelineState(skyPipeline)
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+        enc.setFragmentTexture(moonMap, index: 3)
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        if let (stars, colors) = starBuffers, starOpacity > 0.01 {
+            enc.setRenderPipelineState(starPipeline)
+            enc.setVertexBuffer(stars, offset: 0, index: 0)
+            enc.setVertexBuffer(colors, offset: 0, index: 1)
+            enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
+            enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: export.stars.count)
+        }
 
         enc.setRenderPipelineState(meshPipeline)
         drawMesh(enc, ground, &f)
