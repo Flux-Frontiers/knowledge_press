@@ -56,9 +56,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   sway each frame, so shadows, occlusion and sun shafts follow it. On by
   default; `--wind 0` or the G key turns it off. It costs about 2 ms a
   frame on an M5 Max.
+- **Forest Viewer: spray twigs.** Each spray within 20 m draws its main
+  twig and side shoots as thin bark tubes that sway with it, as the
+  species preview page draws them.
 - **Forest Viewer: grass tufts and rocks.** The game's floor litter, in the
   same places and colors. The grass sways in the wind; the rocks cast
   ray-traced shadows.
+
+### Fixed
+
+- **Forest Viewer: controls.** W A S D walk level, so looking up or down no
+  longer slows you across the ground. A trackpad's two-finger scroll turns
+  the camera instead of quietly changing speed; `-` and `=` or a mouse wheel
+  change speed, and the title shows it.
 
 ## [1.61.0] - 2026-12-01
 

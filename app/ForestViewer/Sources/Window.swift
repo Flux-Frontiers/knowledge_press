@@ -1,8 +1,9 @@
 // The interactive window: an MTKView with a fly camera.
 //
-//   W A S D   move          E / Space  up      Q / C  down     Shift  4x faster
+//   W A S D   walk level    E / Space  up      Q / C  down     Shift  4x faster
 //   arrows    look          drag       look    M  mouse-look on / off (Esc leaves it)
-//   scroll    change speed
+//   two-finger scroll  look (trackpad); a mouse wheel changes speed
+//   - =       slower / faster
 //   [ ]       halve / double leaves per spray (k)
 //   , .       shrink / grow the full-density distance   0  distance tiers off
 //   T         toggle keeping cover when k is small     F  fog: 0.01, 0.02, 0.04, off     V  sprays on / off
@@ -21,6 +22,7 @@ final class ForestView: MTKView {
     var onKey: ((String) -> Void)?
     var onDrag: ((CGFloat, CGFloat) -> Void)?
     var onScroll: ((CGFloat) -> Void)?
+    var onSwipe: ((CGFloat, CGFloat) -> Void)?
     /// Mouse-look: the cursor is hidden and held still, and every move turns the camera.
     var mouseLook = false {
         didSet {
@@ -43,7 +45,14 @@ final class ForestView: MTKView {
     override func mouseDragged(with e: NSEvent) { onDrag?(e.deltaX, e.deltaY) }
     override func mouseMoved(with e: NSEvent) { if mouseLook { onDrag?(e.deltaX, e.deltaY) } }
     override func viewDidMoveToWindow() { window?.acceptsMouseMovedEvents = true }
-    override func scrollWheel(with e: NSEvent) { onScroll?(e.scrollingDeltaY) }
+    /// A trackpad's two-finger scroll turns the camera, like a drag; a mouse wheel changes speed.
+    override func scrollWheel(with e: NSEvent) {
+        if e.hasPreciseScrollingDeltas {
+            if e.momentumPhase.isEmpty { onSwipe?(-e.scrollingDeltaX, -e.scrollingDeltaY) }
+        } else {
+            onScroll?(e.scrollingDeltaY)
+        }
+    }
 }
 
 final class ViewerController: NSObject, MTKViewDelegate {
@@ -88,6 +97,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
             let steps = [1, 2, 4, 0]
             renderer.aoRays = steps[((steps.firstIndex(of: renderer.aoRays) ?? -1) + 1) % steps.count]
         case "m": view?.mouseLook.toggle()
+        case "-": speed = max(0.5, speed / 1.5)
+        case "=": speed = min(400, speed * 1.5)
         case "u":
             let steps: [Float] = [0.5, 0.67, 0.75, 1]
             renderScale = steps[((steps.firstIndex(of: renderScale) ?? -1) + 1) % steps.count]
@@ -137,8 +148,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
         if now - titleAt > 0.25 {
             titleAt = now
-            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
-                                   1000 / max(frameMs, 0.01), gpuMs, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
+            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  %.1f m/s  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
+                                   1000 / max(frameMs, 0.01), gpuMs, speed, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
                                    size.width, size.height, shownScale * 100, upscaler?.mode.rawValue ?? "")
         }
@@ -153,7 +164,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
         if keys.contains(126) { camera.pitch = min(1.5, camera.pitch + turn) }
         if keys.contains(125) { camera.pitch = max(-1.5, camera.pitch - turn) }
         var d = SIMD3<Float>(0, 0, 0)
-        let f = camera.forward, r = camera.right
+        // Walk level: looking up or down does not slow you across the ground.
+        let f = SIMD3<Float>(-sinf(camera.yaw), 0, -cosf(camera.yaw)), r = camera.right
         if keys.contains(13) { d += f }          // W
         if keys.contains(1) { d -= f }           // S
         if keys.contains(2) { d += r }           // D
@@ -219,6 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         view.onKey = { [weak self] in self?.controller.key($0) }
         view.onDrag = { [weak self] in self?.controller.drag($0, $1) }
         view.onScroll = { [weak self] in self?.controller.scroll($0) }
+        view.onSwipe = { [weak self] in self?.controller.drag($0, $1) }
 
         window = NSWindow(contentRect: view.frame, styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)

@@ -71,6 +71,9 @@ final class ForestExport {
     /// Leaf outline per species: x, y pairs (z is 0) and triangle indices.
     var shapes: [String: (xy: [Float], index: [UInt32])] = [:]
     var protos: [GPUProtoLeaf] = []
+    /// Each prototype's twig segments, in prototype-slot order: 8 floats a segment (start x, y,
+    /// z, radius, end x, y, z, radius) in the passage leaf's frame.
+    var twigs: [[Float]] = []
     var sprays: [GPUSpray] = []
     var groves: [Grove] = []
     var redwoodBark: MeshArrays?
@@ -205,6 +208,7 @@ final class ForestExport {
                 let q: [Float] = try array("spray_\(name)_\(v)_quat")
                 let s: [Float] = try array("spray_\(name)_\(v)_scale")
                 let shade: [UInt8] = try array("spray_\(name)_\(v)_shade")
+                twigs.append(files["spray_\(name)_\(v)_twigs"] != nil ? try array("spray_\(name)_\(v)_twigs") : [])
                 guard shade.count == perLeaf else {
                     throw ExportError(description: "spray_\(name)_\(v) has \(shade.count) leaves, manifest says \(perLeaf)")
                 }
@@ -271,6 +275,45 @@ final class ForestExport {
             throw ExportError(description: "\(name).bin is \(data.count) bytes, manifest says \(length) x \(MemoryLayout<T>.stride)")
         }
         return data.withUnsafeBytes { Array($0.bindMemory(to: T.self)) }
+    }
+
+    /// Twig segments swept into thin tapered tubes, as twigSpray.ts sprayTwigMesh: one open
+    /// prism a segment with a seam vertex, `sides` faces round. Positions and normals are x, y,
+    /// z; uvs run round the tube and along it, one bark repeat every `tile` units.
+    static func twigMesh(_ twigs: [Float], sides: Int = 3, tile: Float = 0.5) -> (pos: [Float], normal: [Float], uv: [Float], index: [UInt32]) {
+        let n = twigs.count / 8, ring = sides + 1
+        var pos = [Float](), normal = [Float](), uv = [Float](), index = [UInt32]()
+        func unit(_ a: SIMD3<Float>, _ fallback: SIMD3<Float> = SIMD3(0, 1, 0)) -> SIMD3<Float> {
+            let l = simd_length(a)
+            return l < 1e-9 ? fallback : a / l
+        }
+        for k in 0..<n {
+            let a = SIMD3(twigs[k * 8], twigs[k * 8 + 1], twigs[k * 8 + 2])
+            let b = SIMD3(twigs[k * 8 + 4], twigs[k * 8 + 5], twigs[k * 8 + 6])
+            let length = simd_length(b - a)
+            let t = unit(b - a)
+            // squareTo(t, z): a unit vector square to t, as near +z as that allows.
+            let near = SIMD3<Float>(0, 0, 1)
+            let u = unit(near - t * simd_dot(near, t),
+                         abs(t.x) < 0.9 ? unit(simd_cross(t, SIMD3(1, 0, 0))) : unit(simd_cross(t, SIMD3(0, 1, 0))))
+            let w = simd_cross(t, u)
+            for (e, p) in [a, b].enumerated() {
+                let r = twigs[k * 8 + e * 4 + 3]
+                for j in 0..<ring {
+                    let ang = 2 * Float.pi * Float(j) / Float(sides)
+                    let d = u * cosf(ang) + w * sinf(ang)
+                    let q = p + d * r
+                    pos += [q.x, q.y, q.z]
+                    normal += [d.x, d.y, d.z]
+                    uv += [Float(j) / Float(sides), Float(e) * length / tile]
+                }
+            }
+            for j in 0..<sides {
+                let p = UInt32(k * 2 * ring + j), q = p + UInt32(ring)
+                index += [p, p + 1, q, p + 1, q + 1, q]
+            }
+        }
+        return (pos, normal, uv, index)
     }
 
     /// Area-weighted vertex normals, as three's computeVertexNormals: smooth where triangles

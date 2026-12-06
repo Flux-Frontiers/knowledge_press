@@ -44,12 +44,13 @@ In the window:
 
 | Key | Action |
 |---|---|
-| W A S D | Move |
+| W A S D | Walk level; looking up or down does not change ground speed |
 | Arrow keys | Look around |
 | M | Mouse-look: the cursor hides and the mouse turns the camera; M or Esc leaves it |
 | E or Space / Q or C | Up / down |
 | Shift | Move 4x faster |
-| Drag / scroll | Look / change speed |
+| Drag or two-finger scroll | Look |
+| `-` `=` or mouse wheel | Slower / faster; the speed shows in the title |
 | `[` `]` | Halve or double `k` |
 | `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
 | T / F / V / O | Keep cover on or off; fog 0.01, 0.02, 0.04, off; sprays on or off; shadows on or off |
@@ -107,6 +108,15 @@ The input contract is the "Twig sprays" section of
 
   With wind off, the leaves still carry last frame's position and the flap
   to the fragment shader, which costs most of the difference.
+- **Spray twigs.** Each prototype's twigs (the export's
+  `spray_<species>_<v>_twigs`) are swept into three-sided tubes as
+  `twigSpray.ts` `sprayTwigMesh` does, in the passage leaf's frame, so
+  they are instanced and sway with their spray. They carry the species'
+  bark photo in the season's wood tint. Twigs are 4 to 22 mm thick, so
+  only sprays within 20 m draw them: the cull pass lists those per
+  species, and each species is one indirect draw. They are not in the ray
+  scene, as their shadows would be under a pixel. On the oak and pine
+  grove views they cost no measurable time.
 - **Grass tufts and rocks,** the game's own (`forestFloor.ts`
   `floorLitter`): up to 24 round every trunk, in the same places, sizes and
   colors. Each is one instanced mesh. The grass is shaded dark at the root
@@ -156,7 +166,7 @@ The input contract is the "Twig sprays" section of
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 
-Not drawn yet: spray twigs, exhibits and signposts.
+Not drawn yet: exhibits and signposts.
 
 ## Checks and measurements
 
