@@ -753,8 +753,9 @@ fragment FragOut exhibitFragment(ExhibitOut in [[stage_in]], bool front [[front_
     if (!front) n = -n;
     if (d.flags & 2) {
         // three.js perturbNormal2Arb: the tangent frame from screen derivatives, no tangents needed.
-        float3 q0 = dfdx(in.world), q1 = dfdy(in.world);
-        float2 st0 = dfdx(in.uv), st1 = dfdy(in.uv);
+        // Metal's y runs down the screen and GLSL's up, so dfdy is negated to match.
+        float3 q0 = dfdx(in.world), q1 = -dfdy(in.world);
+        float2 st0 = dfdx(in.uv), st1 = -dfdy(in.uv);
         float3 q1perp = cross(q1, n), q0perp = cross(n, q0);
         float3 T = q1perp * st0.x + q0perp * st1.x;
         float3 B = q1perp * st0.y + q0perp * st1.y;

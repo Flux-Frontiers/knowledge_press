@@ -247,6 +247,7 @@ final class ForestRenderer {
     private var exhibitParts: [[ExhibitGPU]] = []
     private let exhibitPipeline: MTLRenderPipelineState
     private let exhibitAddPipeline: MTLRenderPipelineState
+    private let started = Date()
     private var ground: GPUMesh
 
     private let cullPipeline: MTLComputePipelineState
@@ -779,8 +780,9 @@ final class ForestRenderer {
 
     private func drawExhibits(_ enc: MTLRenderCommandEncoder, _ poses: [(now: [simd_float4x4], prev: [simd_float4x4])],
                               _ planes: [SIMD4<Float>], additive: Bool, _ f: inout FrameUniforms) {
-        // The beacons blink at night, a quarter second in every second and a half (WindSculptures.tsx Beacon).
-        let beaconOn = export.daylight < 0.3 && fmodf(f.wind.x, 1.5) < 0.25
+        // The beacons blink at night, a quarter second in every second and a half, by the clock
+        // rather than the wind's (WindSculptures.tsx Beacon).
+        let beaconOn = export.daylight < 0.3 && fmod(Date().timeIntervalSince(started), 1.5) < 0.25
         enc.setFragmentTexture(moonMap, index: 3)
         enc.setFragmentSamplerState(sampler, index: 0)
         for (i, e) in exhibits.enumerated() where FlyCamera.sphereVisible(planes, e.center, e.radius) {

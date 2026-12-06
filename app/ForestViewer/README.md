@@ -230,11 +230,13 @@ The input contract is the "Twig sprays" section of
   moved before the refit by a copy inside the frame's command buffer. They
   are shaded with the game's metalness and roughness: GGX for the sun, and
   the real sky in the reflection where the game used a painted one. At night
-  they take the game's floodlights and the masts' beacons blink. Not yet:
-  the textures the game paints on canvases at runtime (the sundial's
-  engraving and horizon ring are plain brass, the floodlights' pools on the
-  ground are not drawn), Mysterium's point light at night, and the landing
-  field's visitor event. They cost about 0.3 ms or less: the start spot is
+  they take the game's floodlights and the masts' beacons blink. The export
+  waits for the two GLB models to load, and pins the landing field to no
+  event, so it is the empty pad whatever the date. Not yet: the textures the
+  game paints on canvases at runtime (the sundial's engraving and horizon
+  ring are drawn in the canvas's background brass, the floodlights' pools on
+  the ground are not drawn), Mysterium's point light at night, and the
+  landing field's visitor event. They cost about 0.3 ms or less: the start spot is
   9.46 ms before and 9.58 ms after, the helical rotor's plaza 13.32 and
   12.76, Mysterium's 9.65 and 9.96 (M5 Max, 3200x1800 from 50%, k 1024,
   shadows, AO 1, fog 0.01, wind on, `conifer-sunset`, no viewer window

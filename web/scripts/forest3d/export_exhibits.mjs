@@ -33,10 +33,22 @@ globalThis.localStorage ??= { getItem: (k) => store.get(k) ?? null, setItem: (k,
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16);
 globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
-globalThis.location ??= { search: "", hash: "", href: "http://localhost/" };
-/** A canvas that draws nothing: the game paints some textures at runtime, which the viewer paints itself. */
+// An event id the game does not know forces no event (events.ts activeEvent), so the landing
+// field is exported as it is on most days, whatever today's date.
+globalThis.location ??= { search: "?event=none", hash: "", href: "http://localhost/?event=none" };
+/**
+ * A canvas that draws nothing: the game paints some textures at runtime. It keeps the first
+ * solid color filled on it, the texture's background, for the viewer to draw instead.
+ */
 function stubCanvas() {
-  const ctx = new Proxy({}, { get: (_, k) => (k === "measureText" ? () => ({ width: 0 }) : k === "createLinearGradient" || k === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
+  let style;
+  const filled = () => { if (c.fill === undefined && typeof style === "string") c.fill = style; };
+  const ctx = new Proxy({}, {
+    get: (_, k) => (k === "measureText" ? () => ({ width: 0 })
+      : k === "createLinearGradient" || k === "createRadialGradient" ? () => ({ addColorStop() {} })
+      : k === "fillRect" || k === "fill" ? filled : () => {}),
+    set: (_, k, v) => { if (k === "fillStyle") style = v; return true; },
+  });
   const c = { width: 1, height: 1, style: {}, clientWidth: 1280, clientHeight: 800, toDataURL: () => "",
     addEventListener() {}, removeEventListener() {},
     // test-renderer installs its WebGL mock as a global before three asks for a context.
@@ -103,6 +115,18 @@ const VIEW = {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const THREE = await load("three");
+// Models in flight: an exhibit that loads one is not mounted until every load has called back.
+let loading = 0, loaded = 0;
+{
+  // Vite leaves three to Node, so the game's components share Node's copy of the loader.
+  const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+  const original = GLTFLoader.prototype.load;
+  GLTFLoader.prototype.load = function (url, onLoad, onProgress, onError) {
+    loading++;
+    return original.call(this, url, (gltf) => { loading--; loaded++; onLoad(gltf); }, onProgress,
+      (err) => { loading--; (onError ?? console.error)(err); });
+  };
+}
 const { useGame } = await load("/src/game/store.ts");
 const { gust, MAST } = await load("/src/game/windRotors.ts");
 
@@ -160,7 +184,8 @@ function uplightOf(mat) {
 function textureOut(t) {
   if (!t) return null;
   const file = imageFiles.get(t.image?.src);
-  return { ...(file ? { image: file } : { canvas: true }), repeat: t.wrapS === THREE.RepeatWrapping };
+  const fill = typeof t.image?.fill === "string" ? `#${new THREE.Color(t.image.fill).getHexString()}` : undefined;
+  return { ...(file ? { image: file } : { canvas: true, fill }), repeat: t.wrapS === THREE.RepeatWrapping };
 }
 /**
  * The uv transform a material's textures share: their matrix (KHR_texture_transform), then
@@ -183,18 +208,21 @@ for (const e of forest.exhibits) {
   if (region && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;
   const View = VIEW[e.id];
   if (!View) throw new Error(`no view for exhibit ${e.id}`);
+  const loadedBefore = loaded;
   const r = await TestRenderer.create(React.createElement(View, { exhibit: e, forest }));
   const root = r.scene.instance;
-  // Models load asynchronously: wait until the mesh count settles.
-  let meshes = -1;
-  for (let tries = 0; tries < 50; tries++) {
+  // Models load asynchronously: wait until none is in flight and the mesh count settles.
+  let meshes = -1, settled = false;
+  for (let tries = 0; tries < 100 && !settled; tries++) {
     await sleep(100);
     let n = 0;
     root.traverse((o) => { if (o.isMesh) n++; });
-    if (n === meshes && tries > 3) break;
+    settled = loading === 0 && n === meshes && tries > 3;
     meshes = n;
   }
+  if (!settled) throw new Error(`${e.id}: still loading after 10 s`);
   if (meshes <= 0) throw new Error(`${e.id} mounted with no meshes`);
+  if (loaded > loadedBefore) console.log(`  ${e.id}: ${loaded - loadedBefore} model loaded`);
 
   // The plaque: its click handler opens its text in the store; its group goes through the plaque path.
   const skip = new Set();

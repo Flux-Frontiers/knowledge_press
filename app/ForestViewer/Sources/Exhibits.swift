@@ -28,7 +28,8 @@ struct ExhibitMaterial {
     var normalMap: String?
     var metalRoughMap: String?
     var normalScale = SIMD2<Float>(1, 1)
-    /// The game paints this texture on a canvas at runtime; it is not in the export.
+    /// The game paints this texture on a canvas at runtime; it is not in the export, and the
+    /// color takes the canvas's background instead.
     var canvas: Bool
 }
 
@@ -149,8 +150,10 @@ extension ForestExport {
                 let up = m["uplight"] as? [String: Any]
                 let ns = m["normalScale"] as? [Double]
                 let beacon = m["beacon"] as? Bool ?? false
+                // A canvas map the export could not carry: its background color stands in for it.
+                let fill = (tex("map")?["fill"] as? String).map { Self.hexColor($0) } ?? SIMD3<Float>(1, 1, 1)
                 return ExhibitMaterial(
-                    color: SIMD4(lin(m["color"]), f(m["opacity"])),
+                    color: SIMD4(lin(m["color"]) * fill, f(m["opacity"])),
                     emissive: beacon ? .zero : lin(m["emissive"]) * f(m["emissiveIntensity"]),
                     metalness: f(m["metalness"]), roughness: f(m["roughness"]), side: m["side"] as? Int ?? 0,
                     unlit: m["type"] as? String == "MeshBasicMaterial", additive: m["additive"] as? Bool ?? false,
