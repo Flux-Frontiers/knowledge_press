@@ -670,7 +670,8 @@ final class ForestRenderer {
             // Trees.tsx treeLight: color times TREE_LIGHT_STRENGTH.
             treeGlow: SIMD4(ForestExport.hexColor("#ffe2c0") * 0.5 * litTree.amount, 0),
             // CorpusRedwood.tsx: color, strength, REDWOOD_REACH of its height, and the fog lifted.
-            redwoodGlow: SIMD4(ForestExport.hexColor("#fff0dc") * 0.8 * sky.lamps, export.redwoodHeight * 1.4),
+            // 0.4 of the game's strength (0.8), which reads too bright here (Eric, 2026-12-06).
+            redwoodGlow: SIMD4(ForestExport.hexColor("#fff0dc") * 0.32 * sky.lamps, export.redwoodHeight * 1.4),
             redwoodFog: SIMD4(0.5 * sky.lamps, 0, 0, 0))
     }
 
