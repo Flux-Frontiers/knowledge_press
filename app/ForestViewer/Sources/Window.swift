@@ -12,6 +12,11 @@
 //   O         sun shadows on / off     B  ambient occlusion rays: 1, 2, 4, off
 //   G         wind on / off (the clock stops while it is off)
 //   H         back to home  P  print the camera as --eye / --target arguments
+//
+// Idle: with no input for half a second the view drops to 30 frames a second while the wind
+// blows or a beacon blinks, as the game's start screen does (ForestCanvas.tsx StartPace), and
+// stops drawing a second later when nothing moves. A hidden window draws nothing. Any input
+// brings back the full rate.
 
 import AppKit
 import MetalKit
@@ -23,6 +28,8 @@ final class ForestView: MTKView {
     var onDrag: ((CGFloat, CGFloat) -> Void)?
     var onScroll: ((CGFloat) -> Void)?
     var onSwipe: ((CGFloat, CGFloat) -> Void)?
+    /// Any key, mouse or scroll event, to wake the view from idle.
+    var onInput: (() -> Void)?
     /// Mouse-look: the cursor is hidden and held still, and every move turns the camera.
     var mouseLook = false {
         didSet {
@@ -34,19 +41,22 @@ final class ForestView: MTKView {
 
     override var acceptsFirstResponder: Bool { true }
     override func keyDown(with e: NSEvent) {
+        onInput?()
         if e.keyCode == 53 { mouseLook = false; return }   // Esc
         keys.insert(e.keyCode)
         if !e.isARepeat, let c = e.charactersIgnoringModifiers?.lowercased() { onKey?(c) }
     }
-    override func keyUp(with e: NSEvent) { keys.remove(e.keyCode) }
+    override func keyUp(with e: NSEvent) { keys.remove(e.keyCode); onInput?() }
     override func flagsChanged(with e: NSEvent) {
+        onInput?()
         if e.modifierFlags.contains(.shift) { keys.insert(56) } else { keys.remove(56) }
     }
-    override func mouseDragged(with e: NSEvent) { onDrag?(e.deltaX, e.deltaY) }
-    override func mouseMoved(with e: NSEvent) { if mouseLook { onDrag?(e.deltaX, e.deltaY) } }
+    override func mouseDragged(with e: NSEvent) { onInput?(); onDrag?(e.deltaX, e.deltaY) }
+    override func mouseMoved(with e: NSEvent) { if mouseLook { onInput?(); onDrag?(e.deltaX, e.deltaY) } }
     override func viewDidMoveToWindow() { window?.acceptsMouseMovedEvents = true }
     /// A trackpad's two-finger scroll turns the camera, like a drag; a mouse wheel changes speed.
     override func scrollWheel(with e: NSEvent) {
+        onInput?()
         if e.hasPreciseScrollingDeltas {
             if e.momentumPhase.isEmpty { onSwipe?(-e.scrollingDeltaX, -e.scrollingDeltaY) }
         } else {
@@ -74,6 +84,9 @@ final class ViewerController: NSObject, MTKViewDelegate {
     private var frameMs: Double = 0
     private var titleAt: Double = 0
     private var stats = FrameStats()
+    /// When the last input came; the view idles once it is old enough.
+    private var lastInput = CACurrentMediaTime()
+    static let fullRate = 120, idleRate = 30
 
     init(renderer: ForestRenderer, camera: FlyCamera, device: MTLDevice) {
         self.renderer = renderer
@@ -119,7 +132,34 @@ final class ViewerController: NSObject, MTKViewDelegate {
         }
     }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { wake() }
+
+    /// Back to the full rate, drawing again if the view had stopped.
+    func wake() {
+        lastInput = CACurrentMediaTime()
+        guard let view, view.window?.occlusionState.contains(.visible) ?? true else { return }
+        view.preferredFramesPerSecond = Self.fullRate
+        view.isPaused = false
+    }
+
+    /// Drops to the idle rate after half a second without input, and stops after a second when
+    /// nothing in the scene moves. The temporal upscaler has settled by then.
+    private func pace(_ view: MTKView, _ now: Double) {
+        let quiet = now - lastInput
+        guard self.view?.keys.isEmpty ?? true, quiet > 0.5 else { return }
+        if !renderer.wind && !renderer.blinking && quiet > 1.5 {
+            view.isPaused = true
+            window?.title += "  (paused until input)"
+        } else if view.preferredFramesPerSecond != Self.idleRate {
+            view.preferredFramesPerSecond = Self.idleRate
+        }
+    }
+
+    /// A hidden window, minimized or covered, draws nothing.
+    func occlusionChanged() {
+        guard let view, let window else { return }
+        if window.occlusionState.contains(.visible) { wake() } else { view.isPaused = true }
+    }
 
     func draw(in view: MTKView) {
         let now = CACurrentMediaTime()
@@ -128,6 +168,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         last = now
         move(dt)
         if renderer.wind { renderer.windTime += dt }
+        pace(view, now)
 
         guard let drawable = view.currentDrawable, let cb = queue.makeCommandBuffer() else { return }
         let size = view.drawableSize
@@ -207,7 +248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         view.colorPixelFormat = .bgra8Unorm_srgb
         view.depthStencilPixelFormat = .invalid   // the forest renders offscreen with its own depth
         view.clearDepth = 0
-        view.preferredFramesPerSecond = 120
+        view.preferredFramesPerSecond = ViewerController.fullRate
         view.framebufferOnly = false   // the upscaler copies into the drawable
         let renderer: ForestRenderer
         do {
@@ -232,6 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         view.onDrag = { [weak self] in self?.controller.drag($0, $1) }
         view.onScroll = { [weak self] in self?.controller.scroll($0) }
         view.onSwipe = { [weak self] in self?.controller.drag($0, $1) }
+        view.onInput = { [weak self] in self?.controller.wake() }
 
         window = NSWindow(contentRect: view.frame, styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
@@ -240,6 +282,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(view)
         controller.window = window
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window,
+                                               queue: .main) { [weak self] _ in self?.controller.occlusionChanged() }
         NSApp.activate(ignoringOtherApps: true)
     }
 

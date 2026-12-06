@@ -6,7 +6,18 @@ on the command line. It is a developer tool and does not ship in the app.
 
 ## Build and run
 
-Run from `web/`, then from `app/ForestViewer`:
+From the repository root, the Makefile does all of it:
+
+```bash
+make forest-export   # sprays and exhibits into /tmp/forest-sprays (FOREST_EXPORT=DIR to change it)
+make viewer-fonts    # once: the game's fonts for the signs
+make viewer-build    # xcodegen, then an unsigned Release build
+make viewer-run      # build, then fly; VIEWER_ARGS="--k 128" passes options
+```
+
+`EXPORT_ARGS` passes options to `export.mjs`, for example
+`make forest-export EXPORT_ARGS="--time night"`. By hand, run from `web/`,
+then from `app/ForestViewer`:
 
 ```bash
 # 1. Export the forest with sprays (about 5 s, 75 MB).
@@ -67,6 +78,14 @@ In the window:
 
 The title bar shows frames per second, GPU time, `k`, and the leaves and
 triangles drawn.
+
+The window idles so it does not hold the GPU at full load while you look. It
+draws at 120 frames a second while you move. Half a second after the last
+key, mouse or scroll event it drops to 30 frames a second, as the game's
+start screen does, if the wind blows or a beacon blinks; with nothing moving
+it stops drawing a second later and the title says so. A minimized or
+covered window draws nothing. Any input brings back the full rate. Time
+frames with `--snapshot`, which does not idle, and close the window first.
 
 ## How it draws
 

@@ -66,6 +66,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   draws them with metal and roughness, sun shadows and AO, floodlights and
   beacons at night, and turns the rotors, Kepler's shells and the weather
   mast's cups, vane and sock by the game's rules.
+- **Forest Viewer: idles when nothing moves, and make targets.** The window
+  drops to 30 frames a second without input while the wind blows or a
+  beacon blinks, stops drawing when the scene is still, and draws nothing
+  while hidden. `make forest-export`, `viewer-fonts`, `viewer-build` and
+  `viewer-run` export and build it from the repository root.
 - **Forest Viewer: canvas textures, Mysterium's light, a smaller moon.** The
   exhibit export records what the game draws on its runtime canvases, and
   the viewer replays it: the sundial's horizon and hour ring and the

@@ -252,6 +252,8 @@ final class ForestRenderer {
     private let exhibitPipeline: MTLRenderPipelineState
     private let exhibitAddPipeline: MTLRenderPipelineState
     private let started = Date()
+    /// True when a beacon blinks: at night, with a mast in the export. The window keeps drawing for it.
+    var blinking: Bool { export.daylight < 0.3 && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
     /// The exhibits' one point light, if the export has one (Mysterium's, at night).
     private var pointLight: ExhibitLight? { exhibits.lazy.flatMap(\.lights).first }
     private var ground: GPUMesh
