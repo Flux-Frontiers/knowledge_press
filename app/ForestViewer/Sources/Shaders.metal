@@ -80,9 +80,11 @@ struct MeshDraw {
     uint mode;          // 0 textured bark, 1 flat color, 2 flat color with vertex alpha,
                         // 3 the forest floor (texture by world x, z), 4 brick (texture and normal map),
                         // 5 the forest floor with vertex alpha (a grove's ground patch),
-                        // 6 a painted decal on the ground (texture with its alpha, premultiplied)
+                        // 6 a painted decal on the ground (texture with its alpha, premultiplied),
+                        // 8 added light: emissive times the texture's red, unlit (a lamp's spill)
     float uvScale;
     uint pad0, pad1;    // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map
+    float4 emissive;    // light given off, linear rgb; w 1 multiplies it by the glow texture
 };
 
 static float3 qrot(float4 q, float3 v) {
@@ -639,7 +641,14 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
                              TRACE_ARGS, FOG_ARG,
                              texture2d<float> tex [[texture(0)]],
                              texture2d<float> normalMap [[texture(4)]],
+                             texture2d<float> glow [[texture(5)]],
                              sampler smp [[sampler(0)]]) {
+    if (d.mode == 8) {
+        FragOut o;
+        o.color = float4(d.emissive.rgb * tex.sample(smp, in.uv).r * f.params.y, 0.0);
+        o.motion = float2(0.0);
+        return o;
+    }
     float3 albedo = d.color.rgb;
     float3 n = normalize(in.normal);
     if (d.mode == 0) albedo *= tex.sample(smp, in.uv).rgb;
@@ -678,6 +687,7 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
     }
     float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
+    lit += d.emissive.rgb * (d.emissive.w > 0.5 ? glow.sample(smp, in.uv).rgb : float3(1.0));
     return out(finish(lit, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
 }
 

@@ -198,11 +198,15 @@ The input contract is the "Twig sprays" section of
   writes their places and finished strings; `Sources/Signs.swift` builds the
   posts, boards and plates and paints the faces the game paints on
   canvases, with the same layout. The game's fonts, Cormorant Garamond and
-  Source Sans 3, are used when installed; otherwise Georgia and the system
+  Source Sans 3, are used when cached (below); otherwise Georgia and the system
   sans, the game's own fallbacks. Genre marks are the export's SVG of the
   game's mark, laid on each stop plaza with its top toward the grove.
-  `FOREST_FACES=DIR` writes every painted face as a PNG. Not yet: the sign
-  lamps and their glow at night, and the exhibits' plaques. They cost
+  `FOREST_FACES=DIR` writes every painted face as a PNG. `./fetch_fonts.sh`
+  downloads the game's fonts (SIL Open Font License, Fontsource) into
+  `~/Library/Caches/knowledge_press/fonts`; nothing is installed. At night
+  the signs light as the game fakes it: gooseneck lamps whose lenses glow,
+  each face glowing through a lamp-lit copy of itself, and a pool of light
+  spilling on the ground (no real lights). Not yet: the exhibits' plaques. They cost
   nothing measurable: the oak grove at sunset is 20.4 ms and the start spot
   10.7 ms (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1, fog 0.01,
   wind on, `conifer-sunset`, a viewer window open).

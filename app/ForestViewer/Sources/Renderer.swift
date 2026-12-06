@@ -58,6 +58,8 @@ struct MeshDraw {
     var mode: UInt32
     var uvScale: Float
     var pad0: UInt32 = 0, pad1: UInt32 = 0
+    /// Light the surface gives off, linear rgb; w 1 multiplies it by the glow texture.
+    var emissive = SIMD4<Float>(0, 0, 0, 0)
 }
 
 /// A mesh on the GPU. Missing attributes bind a one-element dummy buffer.
@@ -71,6 +73,8 @@ struct GPUMesh {
     var texture: MTLTexture?
     var draw: MeshDraw
     var normalMap: MTLTexture? = nil
+    /// The emissive map (MeshDraw.emissive.w 1): a sign's face as its lamps light it.
+    var glow: MTLTexture? = nil
 }
 
 struct CullParams {
@@ -137,6 +141,10 @@ final class ForestRenderer {
     private let sprayPipeline: MTLRenderPipelineState
     private let meshPipeline: MTLRenderPipelineState
     private let blendPipeline: MTLRenderPipelineState
+    /// Light added on top, as the game's additive spill of the sign lamps on the ground.
+    private let addPipeline: MTLRenderPipelineState
+    /// Meshes drawn with addPipeline, after the flats.
+    private var spills: [GPUMesh] = []
     private let skyPipeline: MTLRenderPipelineState
     private let starPipeline: MTLRenderPipelineState
     /// The stars (ForestExport.stars) and their colors; nil when the export has none.
@@ -266,6 +274,20 @@ final class ForestRenderer {
         sprayPipeline = try pipeline("sprayVertex", "leafFragment", blend: false)
         meshPipeline = try pipeline("meshVertex", "meshFragment", blend: false)
         blendPipeline = try pipeline("meshVertex", "meshFragment", blend: true)
+        do {
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = lib.makeFunction(name: "meshVertex")
+            d.fragmentFunction = lib.makeFunction(name: "meshFragment")
+            d.colorAttachments[0].pixelFormat = Upscaler.colorFormat
+            d.colorAttachments[1].pixelFormat = Upscaler.motionFormat
+            d.colorAttachments[1].writeMask = []
+            d.depthAttachmentPixelFormat = .depth32Float
+            let c = d.colorAttachments[0]!
+            c.isBlendingEnabled = true
+            c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one
+            c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
+            addPipeline = try device.makeRenderPipelineState(descriptor: d)
+        }
         skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
         do {
             // Stars add their light to the sky's color and leave its motion alone.
@@ -553,6 +575,23 @@ final class ForestRenderer {
         let queue = device.makeCommandQueue()!
         let white = Faces.texture(device, queue, [255, 255, 255, 255], 1, 1)
         func lin(_ hex: String) -> SIMD4<Float> { SIMD4(ForestExport.hexColor(hex), 1) }
+        // Signposts.tsx: the lamps come on as the light goes (Uplights.tsx nightLamps), and each
+        // face glows through its own lamp-lit copy (lampWash), the game's fake for sign lamps.
+        let night = min(1, max(0, (0.6 - export.daylight) / 0.45))
+        let lampGlow = ForestExport.hexColor("#ffe8c0")
+        let lensColor = ForestExport.hexColor("#3a2c1c") + (ForestExport.hexColor("#fff1d6") - ForestExport.hexColor("#3a2c1c")) * night
+        var lens = Builder()
+        let spillTex = Faces.texture(device, queue, Faces.spill(), 64, 64)
+        func spill(_ o: SIMD3<Float>, _ yaw: Float, z: Float, width: Float) {
+            guard night > 0.01 else { return }
+            var b = Builder(origin: o, yaw: yaw)
+            var scale = matrix_identity_float4x4
+            scale.columns.0.x = width; scale.columns.1.y = 1.6
+            b.local = Builder.translate(SIMD3(0, 0.08, z)) * Builder.rotateX(-.pi / 2) * scale
+            b.circle(1, segments: 24)
+            let tint = ForestExport.hexColor("#ffd9a0") * 0.22 * night
+            spills.append(mesh(b.mesh, MeshDraw(color: SIMD4(0, 0, 0, 1), mode: 8, uvScale: 1, emissive: SIMD4(tint, 1)), spillTex, nil))
+        }
         func solid(_ b: Builder, _ hex: String) {
             if !b.index.isEmpty { signMeshes.append(mesh(b.mesh, MeshDraw(color: lin(hex), mode: 0, uvScale: 1), white, nil)) }
         }
@@ -568,9 +607,12 @@ final class ForestRenderer {
             try? rep.representation(using: .png, properties: [:])?.write(to: dump.appendingPathComponent(String(format: "face-%02d.png", dumped)))
             dumped += 1
         }
-        func face(_ b: Builder, _ px: [UInt8], _ w: Int, _ h: Int) {
+        func face(_ b: Builder, _ px: [UInt8], _ w: Int, _ h: Int, lamps: [CGFloat], glow: Float) {
             save(px, w, h)
-            signMeshes.append(mesh(b.mesh, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1), Faces.texture(device, queue, px, w, h), nil))
+            var g = mesh(b.mesh, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1, emissive: SIMD4(lampGlow * glow * night, 1)),
+                         Faces.texture(device, queue, px, w, h), nil)
+            if night > 0.01 { g.glow = Faces.texture(device, queue, Faces.lampWash(px, w, h, lamps: lamps), w, h) }
+            signMeshes.append(g)
         }
         var wood = Builder(), rail = Builder(), metal = Builder()
         for sg in export.signs {
@@ -581,13 +623,16 @@ final class ForestRenderer {
             rail.box(SIMD3(0, 2.92, 0.07), SIMD3(3.4, 0.08, 0.16))
             var board = Builder(origin: o, yaw: sg.yaw)
             board.box(SIMD3(0, 2.35, 0.07), SIMD3(3.0, 1.05, 0.08))
-            face(board, Faces.sign(sg), 1024, 360)
+            face(board, Faces.sign(sg), 1024, 360, lamps: [0.27, 0.73], glow: 0.95)
             var plate = Builder(origin: o, yaw: sg.yaw)
             plate.box(SIMD3(0, 1.5, 0.07), SIMD3(2.2, 0.352, 0.04))
-            face(plate, Faces.speciesPlate(sg), 1024, 164)
+            face(plate, Faces.speciesPlate(sg), 1024, 164, lamps: [0.5], glow: 0.95 * 0.6)
+            for px: Float in [-0.8, 0.8] { metal.signLamp(at: SIMD3(px, 2.96, 0.11), lens: &lens) }
+            spill(o, sg.yaw, z: 1.1, width: 1.9)
             var gem = Builder(origin: o, yaw: sg.yaw)
             gem.octahedron(SIMD3(0, 3.05, 0), 0.12)
-            solid(gem, sg.color)
+            signMeshes.append(mesh(gem.mesh, MeshDraw(color: lin(sg.color), mode: 0, uvScale: 1,
+                                                      emissive: SIMD4(ForestExport.hexColor(sg.color) * 0.22, 0)), white, nil))
         }
         for p in export.plaques {
             let o = SIMD3<Float>(p.x, 0, p.z)
@@ -596,11 +641,17 @@ final class ForestRenderer {
             metal.cylinder(SIMD3(0, 2.37, -0.21), top: 0.02, bottom: 0.02, height: 0.28, segments: 6)
             var board = Builder(origin: o, yaw: p.yaw)
             board.box(SIMD3(0, 1.55, 0.05), SIMD3(3.0, 1.5, 0.06), tilt: -0.35)
-            face(board, Faces.plaque(p), 1536, 768)
+            face(board, Faces.plaque(p), 1536, 768, lamps: [0.5], glow: 0.95)
+            metal.signLamp(at: SIMD3(0, 2.42, -0.21), reach: 0.55, lens: &lens)
+            spill(o, p.yaw, z: 1.2, width: 1.8)
         }
         solid(wood, "#4a3a2a")
         solid(rail, "#3a322c")
         solid(metal, "#2b2d30")
+        // The lamps' lenses are unlit (meshBasicMaterial): all emission.
+        if !lens.index.isEmpty {
+            signMeshes.append(mesh(lens.mesh, MeshDraw(color: SIMD4(0, 0, 0, 1), mode: 0, uvScale: 1, emissive: SIMD4(lensColor, 0)), white, nil))
+        }
         for m in export.marks {
             var disc = Builder()
             disc.markDisc(m)
@@ -772,6 +823,10 @@ final class ForestRenderer {
         drawMesh(enc, ground, &f)
         enc.setRenderPipelineState(blendPipeline)
         for m in flats { drawMesh(enc, m, &f) }
+        if !spills.isEmpty {
+            enc.setRenderPipelineState(addPipeline)
+            for m in spills { drawMesh(enc, m, &f) }
+        }
 
         enc.setDepthStencilState(depthWrite)
         enc.setRenderPipelineState(meshPipeline)
@@ -889,6 +944,7 @@ final class ForestRenderer {
         enc.setFragmentBytes(&d, length: MemoryLayout<MeshDraw>.stride, index: 1)
         enc.setFragmentTexture(m.texture, index: 0)
         enc.setFragmentTexture(m.normalMap, index: 4)
+        enc.setFragmentTexture(m.glow, index: 5)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32,
                                   indexBuffer: m.index, indexBufferOffset: 0)

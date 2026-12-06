@@ -35,14 +35,55 @@ struct Builder {
     /// A group's transform: turn about y by `yaw`, then move to (x, 0, z) (three's Object3D).
     var origin = SIMD3<Float>(0, 0, 0)
     var yaw: Float = 0
+    /// A rigid transform inside the group, applied first (nested three.js groups).
+    var local = matrix_identity_float4x4
 
     private func place(_ p: SIMD3<Float>) -> SIMD3<Float> {
+        let q = local * SIMD4(p, 1)
         let c = cosf(yaw), s = sinf(yaw)
-        return origin + SIMD3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z)
+        return origin + SIMD3(c * q.x + s * q.z, q.y, -s * q.x + c * q.z)
     }
     private func turn(_ n: SIMD3<Float>) -> SIMD3<Float> {
+        let m = simd_normalize(SIMD3((local * SIMD4(n, 0)).x, (local * SIMD4(n, 0)).y, (local * SIMD4(n, 0)).z))
         let c = cosf(yaw), s = sinf(yaw)
-        return SIMD3(c * n.x + s * n.z, n.y, -s * n.x + c * n.z)
+        return SIMD3(c * m.x + s * m.z, m.y, -s * m.x + c * m.z)
+    }
+
+    static func translate(_ t: SIMD3<Float>) -> simd_float4x4 {
+        var m = matrix_identity_float4x4
+        m.columns.3 = SIMD4(t, 1)
+        return m
+    }
+    static func rotateX(_ a: Float) -> simd_float4x4 {
+        simd_float4x4(columns: (SIMD4(1, 0, 0, 0), SIMD4(0, cosf(a), sinf(a), 0), SIMD4(0, -sinf(a), cosf(a), 0), SIMD4(0, 0, 0, 1)))
+    }
+
+    /// three's CircleGeometry: a disc in the local x-y plane facing +z.
+    mutating func circle(_ r: Float, segments: Int) {
+        let n = SIMD3<Float>(0, 0, 1)
+        let c = vertex(SIMD3(0, 0, 0), n, SIMD2(0.5, 0.5))
+        for i in 0..<segments {
+            let a0 = Float(i) / Float(segments) * 2 * .pi, a1 = Float(i + 1) / Float(segments) * 2 * .pi
+            let p = vertex(SIMD3(cosf(a0) * r, sinf(a0) * r, 0), n, SIMD2((cosf(a0) + 1) / 2, (1 - sinf(a0)) / 2))
+            let q = vertex(SIMD3(cosf(a1) * r, sinf(a1) * r, 0), n, SIMD2((cosf(a1) + 1) / 2, (1 - sinf(a1)) / 2))
+            index += [c, p, q]
+        }
+    }
+
+    /// Signposts.tsx SignLamp at `at` in the group: a bracket on the board's top edge, an arm
+    /// reaching `reach` out over the face, a shade; the lens, which glows at night, goes to `lens`.
+    mutating func signLamp(at: SIMD3<Float>, reach: Float = 0.42, lens: inout Builder) {
+        let base = local * Builder.translate(at)
+        local = base * Builder.translate(SIMD3(0, 0.1, reach / 2)) * Builder.rotateX(.pi / 2 - 0.35)
+        cylinder(.zero, top: 0.02, bottom: 0.02, height: reach + 0.12, segments: 6)
+        let shade = base * Builder.translate(SIMD3(0, 0.18, reach)) * Builder.rotateX(-0.5)
+        local = shade
+        cylinder(.zero, top: 0.05, bottom: 0.13, height: 0.14, segments: 12, cap: false)
+        local = base
+        lens.origin = origin; lens.yaw = yaw
+        lens.local = shade * Builder.translate(SIMD3(0, -0.06, 0)) * Builder.rotateX(.pi / 2)
+        lens.circle(0.12, segments: 14)
+        local = matrix_identity_float4x4
     }
 
     private mutating func vertex(_ p: SIMD3<Float>, _ n: SIMD3<Float>, _ t: SIMD2<Float>) -> UInt32 {
@@ -76,7 +117,7 @@ struct Builder {
 
     /// three's CylinderGeometry: radii at top and bottom, height, segments, centered at `c`,
     /// with a top cap.
-    mutating func cylinder(_ c: SIMD3<Float>, top: Float, bottom: Float, height: Float, segments: Int) {
+    mutating func cylinder(_ c: SIMD3<Float>, top: Float, bottom: Float, height: Float, segments: Int, cap: Bool = true) {
         let slope = (bottom - top) / height
         for i in 0..<segments {
             let a0 = Float(i) / Float(segments) * 2 * .pi, a1 = Float(i + 1) / Float(segments) * 2 * .pi
@@ -85,6 +126,7 @@ struct Builder {
             let b0 = vertex(rim(a0, bottom, -height / 2), n(a0), SIMD2(0, 1)), b1 = vertex(rim(a1, bottom, -height / 2), n(a1), SIMD2(1, 1))
             let t1 = vertex(rim(a1, top, height / 2), n(a1), SIMD2(1, 0)), t0 = vertex(rim(a0, top, height / 2), n(a0), SIMD2(0, 0))
             index += [b0, b1, t1, b0, t1, t0]
+            guard cap else { continue }
             let up = SIMD3<Float>(0, 1, 0)
             let m = vertex(c + SIMD3(0, height / 2, 0), up, SIMD2(0.5, 0.5))
             let e0 = vertex(rim(a0, top, height / 2), up, SIMD2(0, 0)), e1 = vertex(rim(a1, top, height / 2), up, SIMD2(1, 0))
@@ -123,18 +165,28 @@ struct Builder {
     }
 }
 
-/// Paints the game's canvases. The game's fonts (Cormorant Garamond, Source Sans 3) are used
-/// when installed; otherwise its own fallbacks, Georgia and the system sans.
+/// Paints the game's canvases. The game's fonts (Cormorant Garamond, Source Sans 3) come from
+/// ~/Library/Caches/knowledge_press/fonts, which fetch_fonts.sh fills; without them, the game's
+/// own fallbacks, Georgia and the system sans.
 enum Faces {
+    static let fontDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/knowledge_press/fonts")
+
+    /// A font from a cached file, by its Fontsource name (family-subset-weight-style).
+    static func cached(_ file: String, _ size: CGFloat) -> NSFont? {
+        let url = fontDir.appendingPathComponent("\(file).ttf") as CFURL
+        guard let d = (CTFontManagerCreateFontDescriptorsFromURL(url) as? [CTFontDescriptor])?.first else { return nil }
+        return CTFontCreateWithFontDescriptor(d, size, nil) as NSFont
+    }
+
     static func serif(_ size: CGFloat, italic: Bool = false, weight600: Bool = true) -> NSFont {
-        let names = italic ? ["CormorantGaramond-SemiBoldItalic", "CormorantGaramond-MediumItalic", weight600 ? "Georgia-BoldItalic" : "Georgia-Italic"]
-                           : ["CormorantGaramond-SemiBold", "Georgia-Bold"]
+        let file = "cormorant-garamond-latin-\(weight600 ? 600 : 500)-\(italic ? "italic" : "normal")"
+        if let f = cached(file, size) { return f }
+        let names = italic ? [weight600 ? "Georgia-BoldItalic" : "Georgia-Italic"] : ["Georgia-Bold"]
         for n in names { if let f = NSFont(name: n, size: size) { return f } }
         return NSFont.systemFont(ofSize: size)
     }
     static func sans(_ size: CGFloat, weight: NSFont.Weight) -> NSFont {
-        let name = weight == .regular ? "SourceSans3-Regular" : "SourceSans3-SemiBold"
-        return NSFont(name: name, size: size) ?? NSFont.systemFont(ofSize: size, weight: weight)
+        cached("source-sans-3-latin-\(weight == .regular ? 400 : 600)-normal", size) ?? NSFont.systemFont(ofSize: size, weight: weight)
     }
 
     static func color(_ hex: String) -> NSColor {
@@ -259,6 +311,54 @@ enum Faces {
             image.draw(in: NSRect(x: 0, y: 0, width: size, height: size), from: .zero, operation: .sourceOver, fraction: 1,
                        respectFlipped: true, hints: nil)
         }
+    }
+
+    /// Signposts.tsx lampWash: the face as its lamps light it, a pool of light under each lamp
+    /// spreading down the board, over a dim base, multiplied by the face itself.
+    ///
+    /// :param lamps: Each lamp across the board, 0 at the left edge to 1 at the right.
+    static func lampWash(_ face: [UInt8], _ w: Int, _ h: Int, lamps: [CGFloat]) -> [UInt8] {
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        px.withUnsafeMutableBytes { raw in
+            let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.translateBy(x: 0, y: CGFloat(h))
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.setFillColor(color("#202020").cgColor)
+            ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            ctx.setBlendMode(.plusLighter)
+            let grad = CGGradient(colorsSpace: space, colors: [color("#ffffff").cgColor, color("#9a9a9a").cgColor, color("#000000").cgColor] as CFArray,
+                                  locations: [0, 0.5, 1])!
+            for f in lamps {
+                let r = max(CGFloat(h) * 1.3, CGFloat(w) / CGFloat(lamps.count))
+                let c = CGPoint(x: f * CGFloat(w), y: -CGFloat(h) * 0.15)
+                ctx.drawRadialGradient(grad, startCenter: c, startRadius: 0, endCenter: c, endRadius: r, options: [.drawsAfterEndLocation])
+            }
+            ctx.setBlendMode(.multiply)
+            var copy = face
+            let faceCtx = CGContext(data: &copy, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                    space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            // The face's rows are already top-down: undo the flip for this draw.
+            ctx.saveGState()
+            ctx.translateBy(x: 0, y: CGFloat(h))
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.draw(faceCtx.makeImage()!, in: CGRect(x: 0, y: 0, width: w, height: h))
+            ctx.restoreGState()
+        }
+        return px
+    }
+
+    /// A white-to-black radial gradient, 64 px: the lamps' spill on the ground.
+    static func spill() -> [UInt8] {
+        let n = 64
+        var px = [UInt8](repeating: 0, count: n * n * 4)
+        for y in 0..<n { for x in 0..<n {
+            let d = min(1, hypot(Float(x) + 0.5 - 32, Float(y) + 0.5 - 32) / 32)
+            let v = UInt8((1 - d) * 255)
+            px[(y * n + x) * 4 ..< (y * n + x) * 4 + 4] = [v, v, v, 255]
+        } }
+        return px
     }
 
     /// An sRGB texture from painted pixels, with mipmaps.

@@ -59,6 +59,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Forest Viewer: spray twigs.** Each spray within 20 m draws its main
   twig and side shoots as thin bark tubes that sway with it, as the
   species preview page draws them.
+- **Forest Viewer: sign lamps at night and the game's fonts.** The signs and
+  the redwood's plaque light up at night as in the game, and
+  `fetch_fonts.sh` fetches Cormorant Garamond and Source Sans 3 for their
+  faces.
 - **Forest Viewer: signposts, genre marks and the redwood's plaque.** Each
   grove's signpost with its board and species plate, the genre mark on each
   stop plaza, and the lectern plaque at the redwood, painted as the game
