@@ -286,6 +286,16 @@ The input contract is the "Twig sprays" section of
   without it and 10.88 with it, looking from the hub to the diaries grove
   at sunset (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1, fog 0.01,
   wind on, `conifer-sunset`, no viewer window open).
+- **The redwood's floodlights and the night tree light.** At night the
+  redwood glows from its ring of six lamps (`CorpusRedwood.tsx`,
+  `Uplights.tsx`), and half the fog is lifted off it, so it reads from
+  across the forest. The book tree nearest the camera, which stands in for
+  the rider, glows too (`Trees.tsx` `treeLight`): fully within 16 m of its
+  trunk, not at all past 32. Both are glows in the surface's own color, not
+  lights, as in the game. They cost about 0.2 ms: 20.3 ms before and 20.5
+  after, medians of nine runs, with both in view at night (M5 Max, 3200x1800
+  from 50%, k 1024, shadows, AO 1, fog 0.01, wind on, `conifer-sunset`, no
+  viewer window open).
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 

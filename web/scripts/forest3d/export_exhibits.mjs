@@ -116,6 +116,7 @@ const { getForest } = await load("/src/game/forest.ts");
 const forest = getForest();
 console.log(`forest: ${forest.exhibits.length} exhibits`);
 const wind = await load("/src/game/WindSculptures.tsx");
+const { UplightFixtures: Uplights } = await load("/src/game/Uplights.tsx");
 const VIEW = {
   mysterium: (await load("/src/game/Mysterium.tsx")).Mysterium,
   flame: (await load("/src/game/FlameOfKnowledge.tsx")).FlameOfKnowledge,
@@ -126,6 +127,8 @@ const VIEW = {
   landing: (await load("/src/game/LandingField.tsx")).LandingField,
   // Not in forest.exhibits: World.tsx mounts the Wheel on its own, beside the redwood.
   wayfarer: (await load("/src/game/WayfarersWheel.tsx")).WayfarersWheel,
+  // The redwood's ring of floodlights, as CorpusRedwood.tsx mounts it; the tree itself is export.mjs's.
+  redwood: () => React.createElement(Uplights, { radius: forest.corpusTree.baseRadius + 0.5, count: 6, pool: 3.5 }),
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const THREE = await load("three");
@@ -225,7 +228,7 @@ const exhibits = [];
 const exhibitPlaques = [];
 // The Wayfarer's Wheel joins the exhibits here. It is drawn as a fresh player sees it: no ride
 // yet, so its studs and pin unlit and its rim plain bronze.
-for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: forest.wayfarer.z }]) {
+for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: forest.wayfarer.z }, { id: "redwood", x: 0, z: 0 }]) {
   if (only && !only.has(e.id)) continue;
   if (region && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;
   const View = VIEW[e.id];

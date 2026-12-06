@@ -66,6 +66,7 @@ const { growSpray, meanLeafArea, realLeafSize, sprayLeafSize, sprayOutline, need
 const { ribbon, fillets, disc, RING_W, ROSE_Y, SPOKE_W, SPUR_W } = game("roads");
 const { drawCompassRose, ROSE_R } = game("compassRoseArt");
 const { DAY_OVERRIDE } = game("daylight");
+const { treeExtent } = game("portrait");
 const { floorLitter, rockGeometry, tuftGeometry } = game("forestFloor");
 const { redwoodBarkPixels, sprayStrokes, SPRAY_SIZE } = game("redwoodTextures");
 const sky = game("sky");
@@ -628,7 +629,11 @@ const manifest = {
   litter: litterOut,
   signs, marks, plaques, trails, rose,
   flyin,
-  trees: forest.trees.map((t) => ({ x: t.x, z: t.z, slug: t.book.slug, chunk: t.chunk })),
+  // Each tree's `light` is the reach and height of its night light (Trees.tsx treeLight).
+  trees: forest.trees.map((t) => {
+    const e = treeExtent(forest.chunks[t.chunk].bark.pos, t.woodStart, t.woodCount, t.x, t.z);
+    return { x: t.x, z: t.z, slug: t.book.slug, chunk: t.chunk, light: [Math.max(e.radius * 1.1, t.trunkRadius * 4), Math.max(e.maxY, 1)] };
+  }),
 };
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest));
 console.log(`sky: ${timeArg} at ${at.toISOString()} (${skyOut.timeZone}), sun ${skyOut.sunAltitude.toFixed(1)} deg up, `

@@ -13,6 +13,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: the redwood's floodlights and the night tree light.**
+  At night the redwood is lit from its ring of lamps and shows through the
+  fog, and the book tree nearest the camera glows, as in the game. Make
+  exports again to get the lamps and the tree light.
 - **Forest Viewer: the compass rose and the lantern trail.** The rose is
   inlaid round the redwood from the game's own drawing. The viewer's J key
   leads the lantern trail to each grove in turn, then puts it out, and

@@ -35,6 +35,10 @@ struct Frame {
     float4 horizon;
     float4 pointPos[4];   // up to four point lights: xyz position, w range in meters (three.js distance, decay 2)
     float4 pointColor[4]; // rgb color times intensity, w 1 when on
+    float4 treeAt;      // the tree lit at night: trunk x and z, the light's reach and height in meters
+    float4 treeGlow;    // rgb its light's color times strength (0 off)
+    float4 redwoodGlow; // rgb the redwood's floodlights, color times strength; w their 1/e height in meters
+    float4 redwoodFog;  // x the share of the fog lifted off the floodlit redwood
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -85,7 +89,8 @@ struct MeshDraw {
                         // 6 a painted decal on the ground (texture with its alpha, premultiplied),
                         // 8 added light: emissive times the texture's red, unlit (a lamp's spill)
     float uvScale;
-    uint pad0, pad1;    // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map,
+    uint pad0, pad1;    // mode 0: pad0 is 1 for a book tree's bark, 2 for the redwood's, for their night light;
+                        // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map,
                         // pad1 is 1 in winter: snow, with the photo's light and dark but not its color
     float4 emissive;    // light given off, linear rgb; w 1 multiplies it by the glow texture
 };
@@ -232,6 +237,23 @@ static float3 finish(float3 lit, float3 world, float2 pixel, constant Frame &f, 
     return aces(lit * f.params.y);
 }
 
+/// Trees.tsx addTreeLight: the tree nearest the rider glows at night in its own color, across its
+/// crown and fading from the ground up.
+static float3 treeLight(float3 albedo, float3 world, constant Frame &f) {
+    if (f.treeGlow.r <= 0.0) return 0.0;
+    float across = 1.0 - smoothstep(f.treeAt.z * 0.85, f.treeAt.z * 1.35, length(world.xz - f.treeAt.xy));
+    float up = 0.3 + 0.7 * exp(-max(world.y, 0.0) / (f.treeAt.w * 0.9));
+    return f.treeGlow.rgb * across * up * albedo;
+}
+
+/// The redwood's light with its floodlights (Uplights.tsx useUplitMaterials), finished: part of
+/// the fog is lifted off it, so it still reads from across the forest.
+static float3 finishRedwood(float3 lit, float3 albedo, float3 world, float2 pixel, constant Frame &f, texture3d<float> vol) {
+    lit += f.redwoodGlow.rgb * exp(-max(world.y, 0.0) / f.redwoodGlow.w) * albedo;
+    float3 fogged = applyFog(lit, dot(world - f.camPos.xyz, f.camFwd.xyz), pixel, f, vol);
+    return aces(mix(fogged, lit, f.redwoodFog.x) * f.params.y);
+}
+
 #define FOG_ARG texture3d<float> fogVol [[texture(2)]]
 
 /// True when anything blocks the ray. Leaves and bark (instance mask 1) are opaque and go
@@ -371,6 +393,7 @@ fragment FragOut leafFragment(LeafOut in [[stage_in]],
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
     float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(rayFrom, n, f, TRACE),
                        skyOpen(rayFrom, n, in.position.xy, f, TRACE));
+    lit += treeLight(in.color, in.world, f);
     return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
 }
 
@@ -492,6 +515,7 @@ fragment FragOut twigFragment(TwigOut in [[stage_in]],
     float3 n = normalize(in.normal);
     float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
+    lit += treeLight(albedo, in.world, f);
     return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
 }
 
@@ -569,7 +593,7 @@ fragment FragOut cardFragment(CardOut in [[stage_in]],
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
     float3 lit = light(in.color * t.rgb, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
-    return out(finish(lit, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
+    return out(finishRedwood(lit, in.color * t.rgb, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
 }
 
 // --- floor litter: grass tufts and rocks (forestFloor.ts) ------------------
@@ -717,6 +741,8 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
     }
     float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
+    if (d.mode == 0 && d.pad0 == 2) return out(finishRedwood(lit, albedo, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
+    if (d.mode == 0 && d.pad0 == 1) lit += treeLight(albedo, in.world, f);
     lit += d.emissive.rgb * (d.emissive.w > 0.5 ? glow.sample(smp, in.uv).rgb : float3(1.0));
     return out(finish(lit, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
 }

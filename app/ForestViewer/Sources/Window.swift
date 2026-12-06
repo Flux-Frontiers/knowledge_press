@@ -194,6 +194,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         frameMs = frameMs * 0.9 + (now - last) * 1000 * 0.1
         last = now
         move(dt)
+        renderer.lightTree(near: SIMD2(camera.position.x, camera.position.z), dt: dt)
         if renderer.wind { renderer.windTime += dt }
         pace(view, now)
 
