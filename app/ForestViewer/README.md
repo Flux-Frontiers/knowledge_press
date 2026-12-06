@@ -107,6 +107,13 @@ The input contract is the "Twig sprays" section of
 
   With wind off, the leaves still carry last frame's position and the flap
   to the fragment shader, which costs most of the difference.
+- **Grass tufts and rocks,** the game's own (`forestFloor.ts`
+  `floorLitter`): up to 24 round every trunk, in the same places, sizes and
+  colors. Each is one instanced mesh. The grass is shaded dark at the root
+  and light at the tip, and sways in the wind as `Environment.tsx` sways
+  it. The rocks carry the game's rock photo (not yet its normal map) and,
+  as in the game, cast shadows: they are in the ray scene; the grass is
+  not. On the oak grove they cost no measurable time.
 - **The redwood's needles** are the game's textured cards, cut out where
   the texture's alpha is under 0.5. In the ray scene they are the only
   geometry that is not opaque: a shadow ray that meets one samples the
@@ -149,7 +156,7 @@ The input contract is the "Twig sprays" section of
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 
-Not drawn yet: spray twigs, grass, rocks, exhibits and signposts.
+Not drawn yet: spray twigs, exhibits and signposts.
 
 ## Checks and measurements
 

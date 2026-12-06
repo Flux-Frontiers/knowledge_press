@@ -81,6 +81,16 @@ final class ForestExport {
     var cardMesh: MeshArrays?
     var cardRGBA: [UInt8] = []
     var cardSize = (0, 0)
+    /// The floor litter (forestFloor.ts floorLitter): grass tufts and rocks, each instanced from
+    /// one mesh with its own position, rotation, scale and linear color.
+    struct Litter { var pos: SIMD3<Float>; var quat: simd_quatf; var scale: SIMD3<Float>; var color: SIMD3<Float> }
+    var grass: [Litter] = []
+    var rocks: [Litter] = []
+    /// The tuft: positions, normals, indices; and its per-vertex shade (r, g, b), dark at the root.
+    var tuftMesh: MeshArrays?
+    var tuftShade: [Float] = []
+    /// The rock: unindexed faceted triangles with uvs and flat normals.
+    var rockMesh: MeshArrays?
     var roads: [MeshArrays] = []
     var groveGrounds: [(mesh: MeshArrays, color: SIMD3<Float>)] = []
     let groundColor: SIMD3<Float>
@@ -152,6 +162,25 @@ final class ForestExport {
             cardRGBA = try array("redwood_spray_rgba")
             let size = (m["redwood"] as! [String: Any])["spraySize"] as! [Int]
             cardSize = (size[0], size[1])
+        }
+        if files["tuft_pos"] != nil {
+            func litter(_ name: String) throws -> [Litter] {
+                let p: [Float] = try array("\(name)_pos"), q: [Float] = try array("\(name)_quat")
+                let s: [Float] = try array("\(name)_scale"), c: [Float] = try array("\(name)_color")
+                return (0..<(p.count / 3)).map { i in
+                    Litter(pos: SIMD3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]),
+                           quat: simd_quatf(ix: q[i * 4 + 1], iy: q[i * 4 + 2], iz: q[i * 4 + 3], r: q[i * 4]),
+                           scale: SIMD3(s[i * 3], s[i * 3 + 1], s[i * 3 + 2]),
+                           color: SIMD3(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]))
+                }
+            }
+            grass = try litter("grass")
+            rocks = try litter("rocks")
+            let tp: [Float] = try array("tuft_pos"), ti: [UInt32] = try array("tuft_index")
+            tuftMesh = MeshArrays(pos: tp, normal: Self.smoothNormals(tp, ti), index: ti)
+            tuftShade = try array("tuft_color")
+            let rp: [Float] = try array("rock_pos"), ri: [UInt32] = try array("rock_index")
+            rockMesh = MeshArrays(pos: rp, normal: Self.smoothNormals(rp, ri), uv: try array("rock_uv"), index: ri)
         }
         for name in m["roads"] as? [String] ?? [] {
             roads.append(MeshArrays(pos: try array("\(name)_pos"), uv: try array("\(name)_uv"), index: try array("\(name)_index")))
@@ -242,6 +271,23 @@ final class ForestExport {
             throw ExportError(description: "\(name).bin is \(data.count) bytes, manifest says \(length) x \(MemoryLayout<T>.stride)")
         }
         return data.withUnsafeBytes { Array($0.bindMemory(to: T.self)) }
+    }
+
+    /// Area-weighted vertex normals, as three's computeVertexNormals: smooth where triangles
+    /// share vertices, flat on an unindexed mesh such as the rock.
+    private static func smoothNormals(_ pos: [Float], _ index: [UInt32]) -> [Float] {
+        var n = [Float](repeating: 0, count: pos.count)
+        func v(_ i: UInt32) -> SIMD3<Float> { SIMD3(pos[Int(i) * 3], pos[Int(i) * 3 + 1], pos[Int(i) * 3 + 2]) }
+        for t in stride(from: 0, to: index.count, by: 3) {
+            let a = index[t], b = index[t + 1], c = index[t + 2]
+            let f = simd_cross(v(b) - v(a), v(c) - v(a))
+            for i in [a, b, c] { for k in 0..<3 { n[Int(i) * 3 + k] += f[k] } }
+        }
+        for i in stride(from: 0, to: n.count, by: 3) {
+            let l = max(simd_length(SIMD3(n[i], n[i + 1], n[i + 2])), 1e-12)
+            n[i] /= l; n[i + 1] /= l; n[i + 2] /= l
+        }
+        return n
     }
 
     private static func vec3(_ any: Any?) -> SIMD3<Float> {

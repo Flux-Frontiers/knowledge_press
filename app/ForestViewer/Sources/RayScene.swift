@@ -100,6 +100,16 @@ final class RayScene {
             instance(matrix_identity_float4x4, primitive(pos: b.pos, index: b.index))
         }
         if let r = export.redwoodBark { instance(matrix_identity_float4x4, primitive(pos: r.pos, index: r.index)) }
+        // Rocks cast shadows, as in the game; grass does not.
+        if let rock = export.rockMesh, !export.rocks.isEmpty {
+            let ri = primitive(pos: rock.pos, index: rock.index)
+            for r in export.rocks {
+                var m = simd_float4x4(r.quat)
+                m.columns.0 *= r.scale.x; m.columns.1 *= r.scale.y; m.columns.2 *= r.scale.z
+                m.columns.3 = SIMD4(r.pos, 1)
+                instance(m, ri)
+            }
+        }
         // The redwood's needle cards: not opaque, so the shadow query tests their texture's alpha.
         if let card = export.cardMesh, !export.redwoodCards.isEmpty {
             let ci = primitive(pos: card.pos, index: card.index, opaque: false)
