@@ -44,12 +44,13 @@ In the window:
 
 | Key | Action |
 |---|---|
-| W A S D | Move |
+| W A S D | Walk level; looking up or down does not change ground speed |
 | Arrow keys | Look around |
 | M | Mouse-look: the cursor hides and the mouse turns the camera; M or Esc leaves it |
 | E or Space / Q or C | Up / down |
 | Shift | Move 4x faster |
-| Drag / scroll | Look / change speed |
+| Drag or two-finger scroll | Look |
+| `-` `=` or mouse wheel | Slower / faster; the speed shows in the title |
 | `[` `]` | Halve or double `k` |
 | `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
 | T / F / V / O | Keep cover on or off; fog 0.01, 0.02, 0.04, off; sprays on or off; shadows on or off |

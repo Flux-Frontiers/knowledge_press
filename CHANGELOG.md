@@ -63,6 +63,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   same places and colors. The grass sways in the wind; the rocks cast
   ray-traced shadows.
 
+### Fixed
+
+- **Forest Viewer: controls.** W A S D walk level, so looking up or down no
+  longer slows you across the ground. A trackpad's two-finger scroll turns
+  the camera instead of quietly changing speed; `-` and `=` or a mouse wheel
+  change speed, and the title shows it.
+
 ## [1.61.0] - 2026-12-01
 
 ### Added
