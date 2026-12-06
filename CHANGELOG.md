@@ -13,6 +13,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: the time of day, switched live.** `export.mjs` bakes the
+  sky at every time the game's HUD clock steps through, and
+  `export_exhibits.mjs` writes each exhibit's day and night looks. The
+  viewer's L key cycles dawn, day, noon, dusk, twilight and night, and
+  `--time` starts at one. Lamps, floodlights, beacons, stars and exposure
+  follow. Older exports must be made again.
 - **Forest Viewer: a snowy winter floor.** Winter's ground and grove
   patches are the game's pale gray. The floor photo gives them light and
   dark but no color; before, it turned the snow dark green.

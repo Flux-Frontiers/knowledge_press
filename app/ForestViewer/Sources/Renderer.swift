@@ -90,8 +90,9 @@ struct ExhibitGPU {
     let node: Int
     let cull: MTLCullMode
     let additive: Bool
+    /// Its constants for the time of day shown; applyTime sets the lamps' share from `material`.
     var draw: ExhibitDraw
-    let beacon: SIMD3<Float>?
+    let material: ExhibitMaterial
     var map: MTLTexture?
     var normalMap: MTLTexture?
     var metalRough: MTLTexture?
@@ -110,6 +111,8 @@ struct GPUMesh {
     var normalMap: MTLTexture? = nil
     /// The emissive map (MeshDraw.emissive.w 1): a sign's face as its lamps light it.
     var glow: MTLTexture? = nil
+    /// What it gives off by day and with the lamps up (SkyLook.lamps), when they differ.
+    var lamp: (day: SIMD3<Float>, night: SIMD3<Float>)? = nil
 }
 
 struct CullParams {
@@ -151,7 +154,9 @@ final class ForestRenderer {
     /// Grow leaves by sqrt(perLeaf / k) when k < perLeaf, so a thinner spray keeps its cover.
     var keepCover = true
     var fogDensity: Float = 0
-    var exposure: Float = 1
+    /// Overrides the exposure, which is 1 by day. The night needs the eye's adaptation: up to 1.5x
+    /// as the light goes. Higher, the fog lit by a full moon washes the night out to dusk.
+    var exposure: Float?
     var drawSprays = true
     /// Ray-traced sun shadows, when the GPU has ray tracing.
     var shadows = true
@@ -186,8 +191,9 @@ final class ForestRenderer {
     private var spills: [GPUMesh] = []
     private let skyPipeline: MTLRenderPipelineState
     private let starPipeline: MTLRenderPipelineState
-    /// The stars (ForestExport.stars) and their colors; nil when the export has none.
-    private var starBuffers: (MTLBuffer, MTLBuffer)?
+    /// The stars where they stand at the time of day shown (SkyLook.stars), and their colors.
+    private var starDirs: MTLBuffer
+    private let starColors: MTLBuffer
     /// NASA's LRO color map of the moon, from the game's textures; gray if it is missing.
     private var moonMap: MTLTexture
     private let cardPipeline: MTLRenderPipelineState
@@ -257,7 +263,7 @@ final class ForestRenderer {
     private let exhibitAddPipeline: MTLRenderPipelineState
     private let started = Date()
     /// True when a beacon blinks: at night, with a mast in the export. The window keeps drawing for it.
-    var blinking: Bool { export.daylight < 0.3 && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
+    var blinking: Bool { sky.isNight && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
     /// The exhibits' point lights, the first four, packed for FrameUniforms; unused slots are off.
     private lazy var pointLights: (pos: [SIMD4<Float>], color: [SIMD4<Float>]) = {
         let l = Array(exhibits.flatMap(\.lights).prefix(4))
@@ -284,8 +290,11 @@ final class ForestRenderer {
     /// tuned to at daylight 1. At night it goes to the game's night sky dome, much darker.
     let skyColor = SIMD3<Float>(0.32, 0.50, 0.80)
     /// How strongly the stars show: 0.9 at night, gone by full day.
-    var starOpacity: Float { 0.9 * powf(1 - export.daylight, 2) }
-    /// The game's sky dome colors (Environment.tsx Sky) for the export's daylight and the season.
+    var starOpacity: Float { 0.9 * powf(1 - sky.daylight, 2) }
+    /// The time of day shown, one of the export's skies, and its sky; applyTime changes them.
+    private(set) var time: String
+    private var sky: SkyLook
+    /// The game's sky dome colors (Environment.tsx Sky) for the daylight and the season.
     private(set) var zenith: SIMD3<Float>, horizon: SIMD3<Float>
     /// The season shown, one of the export's looks, and its look; applySeason changes them.
     private(set) var season: String
@@ -298,8 +307,11 @@ final class ForestRenderer {
     private var groveFlatStart = 0
     /// The next sway pass rewrites every spray instance's rotation and scale: a season changed.
     private var reshapeRays = true
-    /// The ambient sky light for the export's daylight.
-    let skyLight: SIMD3<Float>
+    /// The ambient sky light for the daylight.
+    private var skyLight: SIMD3<Float> {
+        let night = (ForestExport.hexColor("#071224") + ForestExport.hexColor("#263c51")) * 0.5
+        return night + (skyColor - night) * sky.daylight
+    }
 
     /// Last frame's unjittered view-projection, for motion vectors; nil drops the history.
     private var prevViewProj: simd_float4x4?
@@ -385,16 +397,11 @@ final class ForestRenderer {
             c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
             starPipeline = try device.makeRenderPipelineState(descriptor: d)
         }
-        let lin = ForestExport.hexColor
-        let day = export.daylight
-        func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> { a + (b - a) * t }
-        (zenith, horizon) = Self.skyDome(export.season, day)
+        time = export.time
+        sky = export.sky(export.time) ?? export.skies[0].sky
+        (zenith, horizon) = Self.skyDome(export.season, sky.daylight)
         season = export.season
         look = export.look(export.season) ?? export.looks[0].look
-        skyLight = mix((lin("#071224") + lin("#263c51")) * 0.5, skyColor, day)
-        // The night needs the eye's adaptation: up to 1.5x as the light goes. Higher, the fog lit
-        // by a full moon washes the night out to dusk; --exposure overrides.
-        exposure = 1 + 0.5 * (1 - day)
         cardPipeline = try pipeline("cardVertex", "cardFragment", blend: false)
         litterPipeline = try pipeline("litterVertex", "litterFragment", blend: false)
         twigPipeline = try pipeline("twigVertex", "twigFragment", blend: false)
@@ -428,6 +435,8 @@ final class ForestRenderer {
         func buffer<T>(_ a: [T]) -> MTLBuffer {
             a.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: max($0.count, 16), options: .storageModeShared)! }
         }
+        starDirs = buffer(sky.stars)
+        starColors = buffer(export.starColors)
         sprays = buffer(export.sprays)
         protos = buffer(export.protos)
         sprayWind = device.makeBuffer(length: max(export.sprays.count, 1) * 32, options: .storageModePrivate)!
@@ -497,7 +506,6 @@ final class ForestRenderer {
             var px: [UInt8] = [209, 209, 209, 255]
             moonMap.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: &px, bytesPerRow: 4)
         }
-        if !export.stars.isEmpty { starBuffers = (buffer(export.stars), buffer(export.starColors)) }
         func texture(_ file: String) -> MTLTexture? {
             let url = export.texturesDir.appendingPathComponent(file)
             return try? loader.newTexture(URL: url, options: [.SRGB: true, .generateMipmaps: true])
@@ -599,6 +607,7 @@ final class ForestRenderer {
         }
         buildSigns(mesh: mesh)
         buildExhibits(loader)
+        applyTime(time)
     }
 
     /// :param jitter: Sub-pixel camera offset in pixels of `size` (x right, y down).
@@ -615,15 +624,16 @@ final class ForestRenderer {
         jp.columns.2.y += 2 * jitter.y / Float(size.1)
         let jvp = jp * view
         let strength: Float = wind ? windStrength : 0
+        let point = pointLights, on: Float = sky.isNight ? 1 : 0
         return FrameUniforms(
             viewProj: jvp, invViewProj: jvp.inverse,
             curViewProj: vp, prevViewProj: prevViewProj ?? vp,
             camPos: SIMD4(camera.position, 1),
-            sunDir: SIMD4(export.sunDir, 0),
-            sunColor: SIMD4(export.sunColor * export.sunIntensity, 0),
+            sunDir: SIMD4(sky.lightDir, 0),
+            sunColor: SIMD4(sky.lightColor * sky.lightIntensity, 0),
             skyColor: SIMD4(skyLight, 1),
             groundColor: SIMD4(look.ground, 1),
-            params: SIMD4(fogDensity, exposure, shadows && rayScene != nil && export.lightCasts ? 1 : 0, 0),
+            params: SIMD4(fogDensity, exposure ?? 1 + 0.5 * (1 - sky.daylight), shadows && rayScene != nil && sky.lightCasts ? 1 : 0, 0),
             ao: SIMD4(rayScene != nil ? Float(aoRays) : 0, aoRange, aoStrength, frameNumber),
             camRight: SIMD4(right, tanY * aspect), camUp: SIMD4(up, tanY), camFwd: SIMD4(fwd, 0),
             fog: SIMD4(fogDensity, fogFalloff, fogAnisotropy, fogFar),
@@ -632,13 +642,13 @@ final class ForestRenderer {
             prevCamPos: SIMD4(prevCam?.pos ?? camera.position, prevCam == nil ? 0 : 1),
             prevCamFwd: SIMD4(prevCam?.fwd ?? fwd, 0),
             wind: SIMD4(windTime, prevWind?.time ?? windTime, strength, prevWind?.strength ?? strength),
-            skySun: SIMD4(export.skySunDir, export.daylight),
-            moon: SIMD4(export.moonDir, export.moonFraction),
+            skySun: SIMD4(sky.sunDir, sky.daylight),
+            moon: SIMD4(sky.moonDir, sky.moonFraction),
             // Stars come out as the sky darkens, the brightest first (Environment.tsx).
-            skyLook: SIMD4(export.warmth, starOpacity, 6 - 12 * export.daylight, 0),
+            skyLook: SIMD4(sky.warmth, starOpacity, 6 - 12 * sky.daylight, 0),
             zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0),
-            pointPos: (pointLights.pos[0], pointLights.pos[1], pointLights.pos[2], pointLights.pos[3]),
-            pointColor: (pointLights.color[0], pointLights.color[1], pointLights.color[2], pointLights.color[3]))
+            pointPos: (point.pos[0], point.pos[1], point.pos[2], point.pos[3]),
+            pointColor: (point.color[0] * on, point.color[1] * on, point.color[2] * on, point.color[3] * on))
     }
 
     /// The signposts, the genre marks and the redwood's plaque (Signs.swift), as the game builds
@@ -650,20 +660,19 @@ final class ForestRenderer {
         func lin(_ hex: String) -> SIMD4<Float> { SIMD4(ForestExport.hexColor(hex), 1) }
         // Signposts.tsx: the lamps come on as the light goes (Uplights.tsx nightLamps), and each
         // face glows through its own lamp-lit copy (lampWash), the game's fake for sign lamps.
-        let night = min(1, max(0, (0.6 - export.daylight) / 0.45))
+        // applyTime sets how far they are up, from each mesh's `lamp`.
         let lampGlow = ForestExport.hexColor("#ffe8c0")
-        let lensColor = ForestExport.hexColor("#3a2c1c") + (ForestExport.hexColor("#fff1d6") - ForestExport.hexColor("#3a2c1c")) * night
         var lens = Builder()
         let spillTex = Faces.texture(device, queue, Faces.spill(), 64, 64)
         func spill(_ o: SIMD3<Float>, _ yaw: Float, z: Float, width: Float) {
-            guard night > 0.01 else { return }
             var b = Builder(origin: o, yaw: yaw)
             var scale = matrix_identity_float4x4
             scale.columns.0.x = width; scale.columns.1.y = 1.6
             b.local = Builder.translate(SIMD3(0, 0.08, z)) * Builder.rotateX(-.pi / 2) * scale
             b.circle(1, segments: 24)
-            let tint = ForestExport.hexColor("#ffd9a0") * 0.22 * night
-            spills.append(mesh(b.mesh, MeshDraw(color: SIMD4(0, 0, 0, 1), mode: 8, uvScale: 1, emissive: SIMD4(tint, 1)), spillTex, nil))
+            var s = mesh(b.mesh, MeshDraw(color: SIMD4(0, 0, 0, 1), mode: 8, uvScale: 1, emissive: SIMD4(0, 0, 0, 1)), spillTex, nil)
+            s.lamp = (.zero, ForestExport.hexColor("#ffd9a0") * 0.22)
+            spills.append(s)
         }
         func solid(_ b: Builder, _ hex: String) {
             if !b.index.isEmpty { signMeshes.append(mesh(b.mesh, MeshDraw(color: lin(hex), mode: 0, uvScale: 1), white, nil)) }
@@ -682,9 +691,10 @@ final class ForestRenderer {
         }
         func face(_ b: Builder, _ px: [UInt8], _ w: Int, _ h: Int, lamps: [CGFloat], glow: Float) {
             save(px, w, h)
-            var g = mesh(b.mesh, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1, emissive: SIMD4(lampGlow * glow * night, 1)),
+            var g = mesh(b.mesh, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1, emissive: SIMD4(0, 0, 0, 1)),
                          Faces.texture(device, queue, px, w, h), nil)
-            if night > 0.01 { g.glow = Faces.texture(device, queue, Faces.lampWash(px, w, h, lamps: lamps), w, h) }
+            g.glow = Faces.texture(device, queue, Faces.lampWash(px, w, h, lamps: lamps), w, h)
+            g.lamp = (.zero, lampGlow * glow)
             signMeshes.append(g)
         }
         var wood = Builder(), rail = Builder(), metal = Builder()
@@ -723,7 +733,9 @@ final class ForestRenderer {
         solid(metal, "#2b2d30")
         // The lamps' lenses are unlit (meshBasicMaterial): all emission.
         if !lens.index.isEmpty {
-            signMeshes.append(mesh(lens.mesh, MeshDraw(color: SIMD4(0, 0, 0, 1), mode: 0, uvScale: 1, emissive: SIMD4(lensColor, 0)), white, nil))
+            var l = mesh(lens.mesh, MeshDraw(color: SIMD4(0, 0, 0, 1), mode: 0, uvScale: 1), white, nil)
+            l.lamp = (ForestExport.hexColor("#3a2c1c"), ForestExport.hexColor("#fff1d6"))
+            signMeshes.append(l)
         }
         for m in export.marks {
             var disc = Builder()
@@ -787,9 +799,8 @@ final class ForestRenderer {
                     pos: buffer(p.mesh.pos), normal: buffer(p.mesh.normal!), uv: p.mesh.uv.map(buffer), index: buffer(p.mesh.index),
                     indexCount: p.mesh.index.count, node: p.node, cull: m.side == 2 ? .none : m.side == 1 ? .front : .back,
                     additive: m.additive,
-                    draw: ExhibitDraw(color: m.color, emissive: SIMD4(m.emissive, 0), uplight: m.uplight ?? SIMD4(0, 0, 0, 1),
-                                      normalScale: m.normalScale, metalness: m.metalness, roughness: m.roughness, flags: flags),
-                    beacon: m.beacon, map: map, normalMap: nmap, metalRough: mr)
+                    draw: ExhibitDraw(color: m.color, normalScale: m.normalScale, metalness: m.metalness, roughness: m.roughness, flags: flags),
+                    material: m, map: map, normalMap: nmap, metalRough: mr)
             }
         }
         print(String(format: "exhibits %d, %d parts, %.0fk triangles", exhibits.count, exhibitParts.reduce(0) { $0 + $1.count },
@@ -817,14 +828,14 @@ final class ForestRenderer {
                               _ planes: [SIMD4<Float>], additive: Bool, _ f: inout FrameUniforms) {
         // The beacons blink at night, a quarter second in every second and a half, by the clock
         // rather than the wind's (WindSculptures.tsx Beacon).
-        let beaconOn = export.daylight < 0.3 && fmod(Date().timeIntervalSince(started), 1.5) < 0.25
+        let beaconOn = sky.isNight && fmod(Date().timeIntervalSince(started), 1.5) < 0.25
         enc.setFragmentTexture(moonMap, index: 3)
         enc.setFragmentSamplerState(sampler, index: 0)
         for (i, e) in exhibits.enumerated() where FlyCamera.sphereVisible(planes, e.center, e.radius) {
-            for p in exhibitParts[i] where p.additive == additive {
+            for p in exhibitParts[i] where p.additive == additive && p.draw.color.w > 0 {
                 var d = p.draw
                 if p.node >= 0 { d.model = poses[i].now[p.node]; d.prevModel = poses[i].prev[p.node] }
-                if let b = p.beacon, beaconOn { d.emissive = SIMD4(b * 3, 0) }
+                if let b = p.material.beacon, beaconOn { d.emissive = SIMD4(b * 3, 0) }
                 enc.setCullMode(p.cull)
                 enc.setVertexBuffer(p.pos, offset: 0, index: 0)
                 enc.setVertexBuffer(p.normal, offset: 0, index: 1)
@@ -860,7 +871,6 @@ final class ForestRenderer {
         prevCam = nil
     }
 
-    /// Drops the motion history: the next frame's motion vectors are zero.
     /// The game's sky dome colors (Environment.tsx Sky) for a season at this daylight.
     private static func skyDome(_ season: String, _ day: Float) -> (SIMD3<Float>, SIMD3<Float>) {
         let lin = ForestExport.hexColor
@@ -906,14 +916,14 @@ final class ForestRenderer {
 
     /// Shows another of the export's seasons, as the game's HUD season button does: leaf colors
     /// and which broadleaf leaves show, the litter, bark, ground, grove patches and sky dome.
-    /// The sun stays where the export put it, as the game's does. Returns false for a season the
+    /// The sun stays where it is, as the game's does. Returns false for a season the
     /// export did not bake.
     @discardableResult
     func applySeason(_ name: String) -> Bool {
         guard let l = export.look(name) else { return false }
         season = name
         look = l
-        (zenith, horizon) = Self.skyDome(name, export.daylight)
+        (zenith, horizon) = Self.skyDome(name, sky.daylight)
         let sp = sprays.contents().bindMemory(to: GPUSpray.self, capacity: export.sprays.count)
         for i in 0..<min(l.sprays.count, export.sprays.count) { sp[i].color = SIMD4(l.sprays[i], sp[i].color.w) }
         func recolor(_ b: MTLBuffer?, _ c: [SIMD3<Float>]) {
@@ -946,6 +956,37 @@ final class ForestRenderer {
         return true
     }
 
+    /// Shows another of the export's times of day, as the game's HUD clock does: the light, sky
+    /// dome, moon and stars, the exposure, and the sign lamps, floodlights, beacons and point
+    /// lights. Returns false for a time the export did not bake.
+    @discardableResult
+    func applyTime(_ name: String) -> Bool {
+        guard let s = export.sky(name) else { return false }
+        time = name
+        sky = s
+        (zenith, horizon) = Self.skyDome(season, s.daylight)
+        // A new buffer: frames in flight still read the old one.
+        s.stars.withUnsafeBytes { starDirs = device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)! }
+        let lamps = s.lamps
+        func light(_ m: inout GPUMesh) {
+            guard let l = m.lamp else { return }
+            m.draw.emissive = SIMD4(l.day + (l.night - l.day) * lamps, m.draw.emissive.w)
+        }
+        for i in signMeshes.indices { light(&signMeshes[i]) }
+        for i in spills.indices { light(&spills[i]) }
+        for i in exhibitParts.indices {
+            for j in exhibitParts[i].indices {
+                let m = exhibitParts[i][j].material, up = m.uplight ?? SIMD4(0, 0, 0, 1)
+                exhibitParts[i][j].draw.color = m.dayColor + (m.color - m.dayColor) * lamps
+                exhibitParts[i][j].draw.emissive = SIMD4(s.isNight ? m.emissive : m.dayEmissive, 0)
+                exhibitParts[i][j].draw.uplight = SIMD4(up.x * lamps, up.y * lamps, up.z * lamps, up.w)
+            }
+        }
+        forgetHistory()
+        return true
+    }
+
+    /// Drops the motion history: the next frame's motion vectors are zero.
     func forgetHistory() {
         prevViewProj = nil
         prevCam = nil
@@ -1080,19 +1121,19 @@ final class ForestRenderer {
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
         enc.setFragmentTexture(moonMap, index: 3)
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        if let (stars, colors) = starBuffers, starOpacity > 0.01 {
+        if starOpacity > 0.01 {
             enc.setRenderPipelineState(starPipeline)
-            enc.setVertexBuffer(stars, offset: 0, index: 0)
-            enc.setVertexBuffer(colors, offset: 0, index: 1)
+            enc.setVertexBuffer(starDirs, offset: 0, index: 0)
+            enc.setVertexBuffer(starColors, offset: 0, index: 1)
             enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
-            enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: export.stars.count)
+            enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: sky.stars.count)
         }
 
         enc.setRenderPipelineState(meshPipeline)
         drawMesh(enc, ground, &f)
         enc.setRenderPipelineState(blendPipeline)
         for m in flats { drawMesh(enc, m, &f) }
-        if !spills.isEmpty {
+        if sky.lamps > 0.01 {
             enc.setRenderPipelineState(addPipeline)
             for m in spills { drawMesh(enc, m, &f) }
         }

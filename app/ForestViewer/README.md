@@ -16,7 +16,7 @@ make viewer-run      # build, then fly; VIEWER_ARGS="--k 128" passes options
 ```
 
 `EXPORT_ARGS` passes options to `export.mjs`, for example
-`make forest-export EXPORT_ARGS="--time night"`. By hand, run from `web/`,
+`make forest-export EXPORT_ARGS="--date 2026-06-29"`. By hand, run from `web/`,
 then from `app/ForestViewer`:
 
 ```bash
@@ -45,6 +45,7 @@ $V /tmp/forest-sprays --k 128
 | `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
 | `--no-shadows` | Turn the ray-traced sun shadows off |
 | `--season NAME` | Start in spring, summer, autumn or winter (default: the export's `--season`) |
+| `--time NAME` | Start at dawn, day, noon, dusk, twilight or night, or the export's own sunrise or sunset (default: the export's `--time`) |
 | `--wind S` | The Forest's leaf wind at S times the game's strength (default 0.6; 1 is the game's; 0 is off). Snapshots run its clock at 60 frames a second |
 | `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
@@ -74,6 +75,7 @@ In the window:
 | B | Ambient occlusion: 1, 2, 4 rays a pixel, off |
 | G | Wind on or off; its clock stops while it is off |
 | N | Next season: spring, summer, autumn, winter, as the game's HUD season button does |
+| L | Next time of day: dawn, day, noon, dusk, twilight, night, as the game's HUD clock does |
 | U | Render scale: 50, 67, 75, 100% |
 | Y | Upscaler: native, spatial, temporal |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
@@ -188,20 +190,20 @@ The input contract is the "Twig sprays" section of
   each cell is lit or shadowed as a whole and looking into the sun shows
   the cells as squares. Fog costs about 1 ms (M5 Max, 1920x1080 from 50%,
   k = 128, fog 0.02). Shafts show best with a low sun:
-  export with `--time sunset` or `--time sunrise`.
+  `--time dusk`, `--time dawn`, or an export made with `--time sunset`.
 - **Sky, moon and stars,** as the game's (`Environment.tsx` Sky, `sky.ts`)
-  at the export's `--time`. The dome runs from horizon to zenith by
+  at the time of day shown. The dome runs from horizon to zenith by
   daylight and season, warms toward a low sun, and draws the sun's glow and
   disc. The moon is half the game's size: about 1.1 degrees across its radius, NASA's
   LRO color map, lit from the sun's side, with earthshine at night. The
   5080 stars of the Yale Bright Star catalog are points, turned to the
-  moment by the export, brighter ones bigger, the faint ones gone first as
+  moment by the export for each time of day, brighter ones bigger, the faint ones gone first as
   the sky lightens, dimmed near the horizon and through the fog. The light
-  is the export's: the sun by day, the moon by night (it casts ray-traced
+  is the game's: the sun by day, the moon by night (it casts ray-traced
   shadows; the game's moon casts none), or faint starlight, which casts
   none. Night exposure rises to 1.5; higher, the fog lit by a full moon
-  washes the night out. A full-moon night:
-  `--time night --date 2026-06-29`. Planets and meteors are not drawn. The
+  washes the night out. For a full-moon night, export with
+  `--date 2026-06-29`. Planets and meteors are not drawn. The
   sky adds nothing measurable: the oak grove at sunset is 36.3 ms before
   and 36.5 ms after (M5 Max, 3200x1800 at full resolution, k 1024, shadows,
   AO 1, fog 0.01, wind on, `conifer-sunset`).
@@ -285,11 +287,27 @@ per species for the rest), which broadleaf leaves show (half in spring, 70%
 in autumn, a tenth in winter, as `Trees.tsx` `keepLeaf` keeps them), the
 grass and rock colors, the bark tint, the ground and grove patches (autumn's
 floor is the leaf-litter photo), the redwood's needles and the sky dome. The
-sun stays where the export put it; the game's season button does not move
-it either. The cull pass skips a dropped leaf's spray, and the sway pass
+sun stays where it is; the game's season button does not move it either. The cull pass skips a dropped leaf's spray, and the sway pass
 shrinks its ray instance to nothing, so bare winter crowns cast only their
 branches' shadows. An export from before seasons were baked does not load;
 export it again.
+
+## Time of day
+
+Every export holds the times the game's HUD clock steps through, on the
+export's date, and L switches them live: dawn and dusk (the sun 4 degrees
+up), day (the place's solar noon), noon (the sun overhead), twilight and
+night. An export made with `--time sunrise`, `--time sunset` or an ISO time
+has that one too, and starts on it. The time changes the light, sky dome,
+moon, stars and exposure. It also changes the sign lamps and floodlights
+(`Uplights.tsx` `nightLamps`), and the point lights, beacons and glowing
+brass, which come on when the sky's daylight is under 0.3, as in the game.
+`export_exhibits.mjs` writes each exhibit as it is at night, with what the
+day changes. Views of six places match the one-time exports to render
+noise, at sunset and at night. It costs nothing measurable: the oak grove at
+sunset is 23.5 ms before and 23.3 ms after (M5 Max, 3200x1800 from 50%,
+k 1024, shadows, AO 1, fog 0.01, wind on, `--date 2026-06-29`, no viewer
+window open). An export with one time of day does not load; export it again.
 
 ## Checks and measurements
 

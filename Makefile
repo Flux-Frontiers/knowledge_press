@@ -59,7 +59,7 @@
 #
 # The Metal Forest Viewer (app/ForestViewer) -- see its README:
 #   make forest-export -- export the forest with sprays and exhibits into FOREST_EXPORT
-#                         (default /tmp/forest-sprays; EXPORT_ARGS adds options, e.g. --time night)
+#                         (default /tmp/forest-sprays; EXPORT_ARGS adds options, e.g. --date 2026-06-29)
 #   make viewer-fonts  -- fetch the game's fonts for the signs into the user cache
 #   make viewer-build  -- regenerate the project and build the Release viewer, unsigned
 #   make viewer-run    -- build, then open the viewer on FOREST_EXPORT (VIEWER_ARGS adds options)

@@ -8,10 +8,13 @@ import Foundation
 import simd
 
 struct ExhibitMaterial {
-    /// Linear rgb, and opacity.
+    /// Linear rgb, and opacity, with the lamps up (SkyLook.lamps); and by day. They differ for the
+    /// floodlights' lenses and pools.
     var color: SIMD4<Float>
-    /// Linear rgb times intensity.
+    var dayColor: SIMD4<Float>
+    /// Linear rgb times intensity, at night (SkyLook.isNight) and by day.
     var emissive: SIMD3<Float>
+    var dayEmissive: SIMD3<Float>
     var metalness: Float
     var roughness: Float
     /// three.js side: 0 front, 1 back, 2 both.
@@ -19,7 +22,7 @@ struct ExhibitMaterial {
     /// MeshBasicMaterial: no lighting.
     var unlit: Bool
     var additive: Bool
-    /// The game's floodlight (Uplights.tsx): linear rgb times strength, and its 1/e height in meters.
+    /// The game's floodlight (Uplights.tsx) with the lamps up: linear rgb times strength, and its 1/e height in meters.
     var uplight: SIMD4<Float>?
     /// The beacon's red light, blinking at night (WindSculptures.tsx Beacon).
     var beacon: SIMD3<Float>?
@@ -70,6 +73,7 @@ struct Exhibit {
     let nodes: [ExhibitNode]
     let materials: [ExhibitMaterial]
     let parts: [ExhibitPart]
+    /// Point lights, on at night.
     let lights: [ExhibitLight]
     /// Floodlight strength here against the game's, per exhibit. The helical rotor's stainless
     /// blades read too bright at night (Eric, 2026-12-05).
@@ -162,13 +166,17 @@ extension ForestExport {
                 let up = m["uplight"] as? [String: Any]
                 let ns = m["normalScale"] as? [Double]
                 let beacon = m["beacon"] as? Bool ?? false
+                // What the day changes (export_exhibits.mjs lampsOf).
+                let day = m["day"] as? [String: Any] ?? m
                 // A canvas map: replayed from its recorded drawing, or, in an export from before
                 // drawings were recorded, its background color stands in for it.
                 let drawing = CanvasDrawing(tex("map")?["drawing"] as? [String: Any])
                 let fill = drawing == nil ? (tex("map")?["fill"] as? String).map { Self.hexColor($0) } ?? SIMD3<Float>(1, 1, 1) : SIMD3<Float>(1, 1, 1)
                 return ExhibitMaterial(
                     color: SIMD4(lin(m["color"]) * fill, f(m["opacity"])),
+                    dayColor: SIMD4(lin(day["color"]) * fill, f(day["opacity"])),
                     emissive: beacon ? .zero : lin(m["emissive"]) * f(m["emissiveIntensity"]),
+                    dayEmissive: beacon ? .zero : lin(day["emissive"]) * f(day["emissiveIntensity"]),
                     metalness: f(m["metalness"]), roughness: f(m["roughness"]), side: m["side"] as? Int ?? 0,
                     unlit: m["type"] as? String == "MeshBasicMaterial", additive: m["additive"] as? Bool ?? false,
                     uplight: up.flatMap { u in

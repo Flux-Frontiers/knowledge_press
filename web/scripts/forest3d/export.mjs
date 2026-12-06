@@ -101,11 +101,11 @@ const place = placeArg ? { lat: +placeArg[0], lon: +placeArg[1] } : { lat: 40, l
 const timeArg = opt("--time", 1)?.[0] ?? "noon";
 const dateArg = opt("--date", 1)?.[0];
 const sunAlt = +(opt("--sun-alt", 1)?.[0] ?? 10);
+// Without --date, the season's own solstice or equinox, so the light matches the leaves.
+const SEASON_DATE = { spring: "03-20", summer: "06-21", autumn: "09-22", winter: "12-21" };
+const day = new Date(`${dateArg ?? `${new Date().getFullYear()}-${SEASON_DATE[season]}`}T00:00:00`);
 /** The moment for a preset: scans the local day in one-minute steps, as effectiveTime does in ten. */
 function presetTime(name) {
-  // Without --date, the season's own solstice or equinox, so the light matches the leaves.
-  const SEASON_DATE = { spring: "03-20", summer: "06-21", autumn: "09-22", winter: "12-21" };
-  const day = new Date(`${dateArg ?? `${new Date().getFullYear()}-${SEASON_DATE[season]}`}T00:00:00`);
   const start = new Date(day.getFullYear(), day.getMonth(), day.getDate()).valueOf();
   if (name === "night") return sky.effectiveTime("night", new Date(start), place);
   let best = start, bestAlt = -Infinity, rise = null, set = null;
@@ -124,6 +124,8 @@ function presetTime(name) {
 }
 const at = ["noon", "sunrise", "sunset", "night"].includes(timeArg) ? presetTime(timeArg) : new Date(timeArg);
 const state = sky.skyState(at, place);
+/** The date the other times of day are on: an ISO --time brings its own. */
+const at0 = ["noon", "sunrise", "sunset", "night"].includes(timeArg) ? day : at;
 const forest = getForest();
 // Every season is baked into the export, so a viewer can switch them live as the game's HUD does;
 // the files without a season suffix are the export's own season, as before.
@@ -481,30 +483,52 @@ for (const g of forest.groves) {
   });
 }
 
-// The fixed stars, turned to this moment: world directions (three.js axes), magnitude, color.
+// The fixed stars, turned to a moment: world directions (three.js axes), magnitude, color.
 const stars = starBuffers();
-const starDir = new Float32Array(stars.dir.length);
-for (let i = 0; i < stars.mag.length; i++) {
-  starDir.set(applyMatrix(state.starMatrix, [stars.dir[i * 3], stars.dir[i * 3 + 1], stars.dir[i * 3 + 2]]), i * 3);
+function starsAt(st) {
+  const d = new Float32Array(stars.dir.length);
+  for (let i = 0; i < stars.mag.length; i++) {
+    d.set(applyMatrix(st.starMatrix, [stars.dir[i * 3], stars.dir[i * 3 + 1], stars.dir[i * 3 + 2]]), i * 3);
+  }
+  return d;
 }
-dump("star_dir", starDir);
+dump("star_dir", starsAt(state));
 dump("star_mag", stars.mag);
 dump("star_color", stars.color);
-const sunPos = sky.sunPosition(at, place);
-const skyOut = {
-  time: timeArg,
-  at: at.toISOString(),
-  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  place,
-  sunAltitude: sunPos.altitude / RAD,
-  sunAzimuth: sunPos.azimuth / RAD,
-  sunDir: state.sunDir,
-  moonDir: state.moonDir,
-  moonFraction: state.moonFraction,
-  daylight: state.daylight,
-  warmth: state.warmth,
-  light: state.light,
-};
+function skyRecord(time, when, from, st) {
+  const sun = sky.sunPosition(when, from);
+  return {
+    time,
+    at: when.toISOString(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    place: from,
+    sunAltitude: sun.altitude / RAD,
+    sunAzimuth: sun.azimuth / RAD,
+    sunDir: st.sunDir,
+    moonDir: st.moonDir,
+    moonFraction: st.moonFraction,
+    daylight: st.daylight,
+    warmth: st.warmth,
+    light: st.light,
+  };
+}
+const skyOut = skyRecord(timeArg, at, place, state);
+// Every time of day the game's HUD steps through, on the export's date, so a viewer can switch
+// them live. The export's own moment is one of them: --time noon is the game's "day" (its "noon"
+// puts the sun overhead), --time night its "night"; sunrise, sunset and an ISO time are extra.
+const ownTime = { noon: "day", night: "night", sunrise: "sunrise", sunset: "sunset" }[timeArg] ?? "export";
+const times = ["dawn", "day", "noon", "dusk", "twilight", "night"];
+if (!times.includes(ownTime)) times.splice({ sunrise: 1, sunset: 3 }[ownTime] ?? 0, 0, ownTime);
+const skies = times.map((name) => {
+  let rec = skyOut, st = state;
+  if (name !== ownTime) {
+    const when = sky.effectiveTime(name, at0, place), from = sky.skyPlace(name, when, place);
+    st = sky.skyState(when, from);
+    rec = skyRecord(name, when, from, st);
+  }
+  dump(`star_dir_${name}`, starsAt(st));
+  return { name, ...rec };
+});
 
 // --- signposts, genre marks and the redwood's plaque (Signposts.tsx, GroveMarks.tsx, CorpusRedwood.tsx) ---
 // Finished strings and places only; the viewer lays out and paints the faces.
@@ -579,6 +603,8 @@ const manifest = {
   worldRadius: forest.worldRadius,
   home: forest.home,
   sky: skyOut,
+  // Every time of day, in the order the game steps through them, and which one `sky` is.
+  skies, time: ownTime,
   litter: litterOut,
   signs, marks, plaques,
   flyin,

@@ -1,6 +1,6 @@
 // Forest Viewer: a Metal viewer for a forest3d export with twig sprays.
 //
-//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--exposure E]
+//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--exposure E]
 //   ForestViewer EXPORT_DIR --snapshot OUT.png [--size W H] [--frames N] ...
 //   ForestViewer EXPORT_DIR --check REF.json
 //
@@ -44,6 +44,8 @@ struct Options {
     var windStrength: Float?
     /// One of the seasons the export baked; nil shows the export's own.
     var season: String?
+    /// One of the times of day the export baked; nil shows the export's own.
+    var time: String?
     /// Overrides the renderer's exposure (1 by day, up to 1.5 at night).
     var exposure: Float?
 
@@ -81,6 +83,7 @@ struct Options {
                 wind = s > 0
                 if s > 0 { windStrength = s }
             case "--season": season = next()
+            case "--time": time = next()
             case "--exposure": exposure = f()
             case let a where !a.hasPrefix("-") && dir == nil: dir = URL(fileURLWithPath: a)
             default: break   // AppKit passes its own -NS... arguments
@@ -95,6 +98,9 @@ struct Options {
         if let windStrength { r.windStrength = windStrength }
         if let season, !r.applySeason(season) {
             fail("--season \(season): this export has \(r.export.looks.map(\.name).joined(separator: ", "))")
+        }
+        if let time, !r.applyTime(time) {
+            fail("--time \(time): this export has \(r.export.skies.map(\.name).joined(separator: ", "))")
         }
         if let exposure { r.exposure = exposure }
         if let fogAmbient { r.fogAmbient = fogAmbient }
@@ -119,7 +125,7 @@ func fail(_ message: String) -> Never {
 
 let options = Options(Array(CommandLine.arguments.dropFirst()))
 guard let dir = options.dir else {
-    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--exposure E] [--snapshot OUT.png] [--check REF.json]")
+    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--exposure E] [--snapshot OUT.png] [--check REF.json]")
 }
 guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
 
