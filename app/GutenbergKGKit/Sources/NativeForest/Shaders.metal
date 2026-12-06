@@ -45,6 +45,8 @@ struct Frame {
     float4 lampPos;     // the cart's lantern, a spot light: xyz position, w 1 when on
     float4 lampDir;     // xyz where it points
     float4 lampColor;   // rgb color times intensity, w range in meters
+    float4 cardMin;     // the box round the redwood's needle cards
+    float4 cardMax;
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -264,22 +266,25 @@ static float3 finishRedwood(float3 lit, float3 albedo, float3 world, float2 pixe
 
 /// True when anything blocks the ray. Leaves and bark (instance mask 1) are opaque and go
 /// through the fixed-function intersector. The redwood's needle cards (mask 2) block only where
-/// their texture's alpha passes 0.5, as the game's alphaTest does; only rays that reach the
-/// redwood's bounds pay for that query.
-static bool occluded(ray r, instance_acceleration_structure scene, constant float2 *cardUV, texture2d<float> cardTex) {
+/// their texture's alpha passes 0.5, as the game's alphaTest does. That query walks the whole
+/// scene again, so only rays that pass through the cards' box pay for it.
+static bool occluded(ray r, constant Frame &f, instance_acceleration_structure scene, constant float2 *cardUV, texture2d<float> cardTex) {
     intersector<triangle_data, instancing> solid;
     solid.accept_any_intersection(true);
     solid.assume_geometry_type(geometry_type::triangle);
     solid.force_opacity(forced_opacity::opaque);
     if (solid.intersect(r, scene, 1).type != intersection_type::none) return true;
+    float3 a = (f.cardMin.xyz - r.origin) / r.direction, b = (f.cardMax.xyz - r.origin) / r.direction;
+    float3 lo = min(a, b), hi = max(a, b);
+    if (max(max3(lo.x, lo.y, lo.z), 0.0) > min(min3(hi.x, hi.y, hi.z), r.max_distance)) return false;
     intersection_params p;
     p.accept_any_intersection(true);
     p.assume_geometry_type(geometry_type::triangle);
     intersection_query<triangle_data, instancing> q(r, scene, 2, p);
     while (q.next()) {
         uint t = q.get_candidate_primitive_id() * 3;
-        float2 b = q.get_candidate_triangle_barycentric_coord();
-        float2 uv = cardUV[t] * (1.0 - b.x - b.y) + cardUV[t + 1] * b.x + cardUV[t + 2] * b.y;
+        float2 c = q.get_candidate_triangle_barycentric_coord();
+        float2 uv = cardUV[t] * (1.0 - c.x - c.y) + cardUV[t + 1] * c.x + cardUV[t + 2] * c.y;
         if (cardTex.sample(cardSampler, float2(uv.x, 1.0 - uv.y), level(0)).a >= 0.5) q.commit_triangle_intersection();
     }
     return q.get_committed_intersection_type() != intersection_type::none;
@@ -287,13 +292,16 @@ static bool occluded(ray r, instance_acceleration_structure scene, constant floa
 
 /// 1 where the sun reaches `world`, 0 where a leaf, needle, twig or trunk is in the way.
 /// The ray starts just off the surface on its sunward side, so a leaf never shadows itself.
-static float sunVisible(float3 world, float3 n, constant Frame &f, instance_acceleration_structure scene,
+/// No ray where the answer is never seen: a helper thread's, or, unless light comes `through`
+/// the surface, on a side turned from the sun.
+static float sunVisible(float3 world, float3 n, bool through, constant Frame &f, instance_acceleration_structure scene,
                         constant float2 *cardUV, texture2d<float> cardTex) {
     if (f.params.z == 0.0) return 1.0;
     float3 L = f.sunDir.xyz;
+    if (simd_is_helper_thread() || (!through && dot(n, L) <= 0.0)) return 0.0;
     float side = dot(n, L) >= 0.0 ? 1.0 : -1.0;
     float bias = 0.01 + 0.0005 * distance(world, f.camPos.xyz);
-    return occluded(ray(world + n * side * bias, L, 0.0, 1000.0), TRACE) ? 0.0 : 1.0;
+    return occluded(ray(world + n * side * bias, L, 0.0, 1000.0), f, TRACE) ? 0.0 : 1.0;
 }
 
 /// Ambient occlusion: the share of the hemisphere about `n` open to the sky within f.ao.y
@@ -303,7 +311,7 @@ static float sunVisible(float3 world, float3 n, constant Frame &f, instance_acce
 static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, instance_acceleration_structure scene,
                      constant float2 *cardUV, texture2d<float> cardTex) {
     uint count = uint(f.ao.x);
-    if (count == 0) return 1.0;
+    if (count == 0 || simd_is_helper_thread()) return 1.0;
     float3 t = normalize(abs(n.y) < 0.9 ? cross(n, float3(0, 1, 0)) : cross(n, float3(1, 0, 0)));
     float3 b = cross(n, t);
     float dither = fract(52.9829189 * fract(dot(pixel, float2(0.06711056, 0.00583715))) + f.ao.w * 0.618034);
@@ -318,7 +326,7 @@ static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, in
         // The ground is not in the ray scene: a ray heading down meets it at y = 0.
         if (dir.y < 0.0 && origin.y > 0.0 && origin.y / -dir.y < f.ao.y) continue;
         if (dir.y < 0.0 && origin.y <= 0.0) continue;
-        if (!occluded(ray(origin, dir, 0.0, f.ao.y), TRACE)) open++;
+        if (!occluded(ray(origin, dir, 0.0, f.ao.y), f, TRACE)) open++;
     }
     return mix(1.0, float(open) / float(count), f.ao.z);
 }
@@ -405,7 +413,7 @@ fragment FragOut leafFragment(LeafOut in [[stage_in]],
     float3 rayFrom = in.world - n * in.flap;
     // Two-sided: light the face the camera sees.
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
-    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(rayFrom, n, f, TRACE),
+    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(rayFrom, n, true, f, TRACE),
                        skyOpen(rayFrom, n, in.position.xy, f, TRACE));
     lit += treeLight(in.color, in.world, f);
     return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
@@ -527,7 +535,7 @@ fragment FragOut twigFragment(TwigOut in [[stage_in]],
                              sampler smp [[sampler(0)]]) {
     float3 albedo = d.color.rgb * tex.sample(smp, in.uv).rgb;
     float3 n = normalize(in.normal);
-    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
+    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, false, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
     lit += treeLight(albedo, in.world, f);
     return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
@@ -605,7 +613,7 @@ fragment FragOut cardFragment(CardOut in [[stage_in]],
     if (t.a < 0.5) discard_fragment();
     float3 n = normalize(in.normal);
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
-    float3 lit = light(in.color * t.rgb, n, in.world, f, 0.45, sunVisible(in.world, n, f, TRACE),
+    float3 lit = light(in.color * t.rgb, n, in.world, f, 0.45, sunVisible(in.world, n, true, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
     return out(finishRedwood(lit, in.color * t.rgb, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
 }
@@ -665,7 +673,7 @@ fragment FragOut litterFragment(LitterOut in [[stage_in]],
     if (grass == 0) albedo *= tex.sample(smp, in.uv).rgb;
     float3 n = normalize(in.normal);
     if (grass != 0 && dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
-    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
+    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, false, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
     return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
 }
@@ -753,7 +761,7 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
         float3 m = normalMap.sample(smp, uv).xyz * 2.0 - 1.0;
         n = normalize(float3(m.x, m.z, m.y));
     }
-    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
+    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, false, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
     if (d.mode == 0 && d.pad0 == 2) return out(finishRedwood(lit, albedo, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
     if (d.mode == 0 && d.pad0 == 1) lit += treeLight(albedo, in.world, f);
@@ -846,7 +854,7 @@ fragment FragOut exhibitFragment(ExhibitOut in [[stage_in]], bool front [[front_
         rough *= mr.g;
         metal *= mr.b;
     }
-    float sun = sunVisible(in.world, n, f, TRACE);
+    float sun = sunVisible(in.world, n, false, f, TRACE);
     float sky = skyOpen(in.world, n, in.position.xy, f, TRACE);
     float3 lit = light(albedo * (1.0 - metal), n, in.world, f, 0.0, sun, sky);
 
@@ -1007,7 +1015,7 @@ kernel void fogInject(uint3 id [[thread_position_in_grid]],
     float density = p.y < 0.0 ? 0.0 : f.fog.x * exp(-p.y * f.fog.y);
     float sun = 1.0;
     if (f.params.z != 0.0 && density > 0.0) {
-        sun = occluded(ray(p, f.sunDir.xyz, 0.0, 1000.0), TRACE) ? 0.0 : 1.0;
+        sun = occluded(ray(p, f.sunDir.xyz, 0.0, 1000.0), f, TRACE) ? 0.0 : 1.0;
     }
     float g = f.fog.z, c = dot(normalize(dir), f.sunDir.xyz);
     float phase = (1.0 - g * g) / (4.0 * M_PI_F * pow(1.0 + g * g - 2.0 * g * c, 1.5));

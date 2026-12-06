@@ -51,6 +51,8 @@ struct FrameUniforms {
     var lampPos: SIMD4<Float>
     var lampDir: SIMD4<Float>
     var lampColor: SIMD4<Float>
+    var cardMin: SIMD4<Float>
+    var cardMax: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -239,6 +241,19 @@ public final class ForestRenderer {
     private var rocks: Litter?
     private var cards: MTLBuffer?
     private var cardCount = 0
+    /// The box round the needle cards, as the rays meet them; with none, a far point.
+    private lazy var cardBox: (SIMD3<Float>, SIMD3<Float>) = {
+        guard let p = export.cardMesh?.pos, !export.redwoodCards.isEmpty else { return (SIMD3(repeating: 1e6), SIMD3(repeating: 1e6)) }
+        let corners = stride(from: 0, to: p.count, by: 3).map { SIMD3(p[$0], p[$0 + 1], p[$0 + 2]) }
+        var lo = SIMD3<Float>(repeating: 1e6), hi = SIMD3<Float>(repeating: -1e6)
+        for c in export.redwoodCards {
+            for p in corners {
+                let w = c.pos + c.quat.act(p * c.scale)
+                (lo, hi) = (simd_min(lo, w), simd_max(hi, w))
+            }
+        }
+        return (lo - 0.01, hi + 0.01)
+    }()
     private var cardPos: MTLBuffer?
     private var cardUVs: MTLBuffer?
     private var cardIndex: MTLBuffer?
@@ -714,7 +729,8 @@ public final class ForestRenderer {
             // Cart.tsx's spot light, hung under the lantern and aimed down and a little ahead.
             lampPos: cart.map { $0.matrix * SIMD4(-0.2, 1.1, 0.84, 1) } ?? .zero,
             lampDir: cart.map { simd_normalize($0.matrix * SIMD4(0, -1, 0.5, 0)) } ?? .zero,
-            lampColor: SIMD4(ForestExport.hexColor("#f6e7c2") * 2.6, 18))
+            lampColor: SIMD4(ForestExport.hexColor("#f6e7c2") * 2.6, 18),
+            cardMin: SIMD4(cardBox.0, 0), cardMax: SIMD4(cardBox.1, 0))
     }
 
     /// Moves the meteors on and lights new ones.
