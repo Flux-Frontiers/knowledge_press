@@ -9,6 +9,7 @@
 //   U         render scale: 50, 67, 75, 100% (MetalFX upscales the rest)
 //   Y         upscaler: native, spatial, temporal (default temporal)
 //   O         sun shadows on / off     B  ambient occlusion rays: 1, 2, 4, off
+//   G         wind on / off (the clock stops while it is off)
 //   H         back to home  P  print the camera as --eye / --target arguments
 
 import AppKit
@@ -82,6 +83,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         case "0": renderer.lodDistance = 0
         case "v": renderer.drawSprays.toggle()
         case "o": renderer.shadows.toggle()
+        case "g": renderer.wind.toggle()
         case "b":
             let steps = [1, 2, 4, 0]
             renderer.aoRays = steps[((steps.firstIndex(of: renderer.aoRays) ?? -1) + 1) % steps.count]
@@ -114,6 +116,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         frameMs = frameMs * 0.9 + (now - last) * 1000 * 0.1
         last = now
         move(dt)
+        if renderer.wind { renderer.windTime += dt }
 
         guard let drawable = view.currentDrawable, let cb = queue.makeCommandBuffer() else { return }
         let size = view.drawableSize
@@ -134,8 +137,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
         if now - titleAt > 0.25 {
             titleAt = now
-            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  shadows %@  AO %d  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
-                                   1000 / max(frameMs, 0.01), gpuMs, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays,
+            window?.title = String(format: "Forest  %.0f fps  GPU %.1f ms  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
+                                   1000 / max(frameMs, 0.01), gpuMs, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
                                    size.width, size.height, shownScale * 100, upscaler?.mode.rawValue ?? "")
         }

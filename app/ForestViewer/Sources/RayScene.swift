@@ -4,7 +4,9 @@
 // (species x variant, all N leaves in the passage leaf's frame) and one per bark mesh;
 // one instance per passage leaf with its position plus lift, quaternion and uniform
 // scale. Shadows always use the full spray, whatever tier the camera draws it at, so
-// a spray's shadow does not change as you walk toward it. Built once at load.
+// a spray's shadow does not change as you walk toward it. Built once at load; with wind,
+// the renderer moves the spray instances each frame and refits the instance structure.
+// The sprays are instances 0..<sprays.count.
 
 import Metal
 import simd
@@ -14,6 +16,10 @@ final class RayScene {
     /// Every primitive structure the instances use; the render encoder must declare them.
     let blas: [MTLAccelerationStructure]
     let triangles: Int
+    /// The instance descriptors (MTLAccelerationStructureInstanceDescriptor), which the wind rewrites.
+    let instances: MTLBuffer
+    private let top: MTLInstanceAccelerationStructureDescriptor
+    private let refitScratch: MTLBuffer
 
     init(device: MTLDevice, queue: MTLCommandQueue, export: ForestExport) throws {
         guard device.supportsRaytracing else { throw ExportError(description: "this GPU has no ray tracing") }
@@ -110,6 +116,7 @@ final class RayScene {
         top.instanceCount = descriptors.count
         top.instanceDescriptorBuffer = buffer(descriptors)
         top.instanceDescriptorType = .default
+        top.usage = .refit
         let topSizes = device.accelerationStructureSizes(descriptor: top)
         tlas = device.makeAccelerationStructure(size: topSizes.accelerationStructureSize)!
 
@@ -131,5 +138,16 @@ final class RayScene {
         if let err = cb.error { throw err }
         blas = structures
         self.triangles = triangles
+        instances = top.instanceDescriptorBuffer!
+        self.top = top
+        refitScratch = device.makeBuffer(length: max(topSizes.refitScratchBufferSize, 16), options: .storageModePrivate)!
+    }
+
+    /// Refits the instance structure, in place, to the descriptors as they stand.
+    func encodeRefit(_ cb: MTLCommandBuffer) {
+        let e = cb.makeAccelerationStructureCommandEncoder()!
+        e.refit(sourceAccelerationStructure: tlas, descriptor: top, destinationAccelerationStructure: tlas,
+                scratchBuffer: refitScratch, scratchBufferOffset: 0)
+        e.endEncoding()
     }
 }
