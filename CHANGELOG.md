@@ -99,6 +99,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Forest Viewer: keys no longer stick.** A key let go while the window
+  was not in front, or while Command was down, kept the camera moving.
+  The viewer now lets go of every key when the window loses focus or
+  Command is pressed, as the game does on blur, and Esc stops everything.
+
 - **Forest Viewer: controls.** W A S D walk level, so looking up or down no
   longer slows you across the ground. A trackpad's two-finger scroll turns
   the camera instead of quietly changing speed; `-` and `=` or a mouse wheel

@@ -62,6 +62,7 @@ In the window:
 | W A S D | Walk level; looking up or down does not change ground speed |
 | Arrow keys | Look around |
 | M | Mouse-look: the cursor hides and the mouse turns the camera; M or Esc leaves it |
+| Esc | Stop: let go of every key and leave mouse-look. Keys also let go when the window loses focus or Command is pressed |
 | E or Space / Q or C | Up / down |
 | Shift | Move 4x faster |
 | Drag or two-finger scroll | Look |
