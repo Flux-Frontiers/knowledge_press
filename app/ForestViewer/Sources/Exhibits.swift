@@ -39,7 +39,8 @@ struct ExhibitMaterial {
 }
 
 struct ExhibitNode {
-    enum Kind { case spin, vane, swivel, hinge }
+    /// `cart` is the cart's body, which Cart.swift places.
+    enum Kind { case spin, vane, swivel, hinge, cart }
     let parent: Int
     /// The parent's frame: the world's, or the moving parent's.
     let frame: simd_float4x4
@@ -80,6 +81,9 @@ struct Exhibit {
     /// and the Savonius (2026-12-06).
     static let uplightScale: [String: Float] = ["helix": 0.6, "darrieus": 0.4, "savonius": 0.4]
 
+    /// The lantern cart: its nodes are in its own frame, and turn by the meter, not the second.
+    var isCart: Bool { id == "cart" }
+
     /// The bounding sphere of every part at rest, for the frustum test.
     let center: SIMD3<Float>
     let radius: Float
@@ -112,6 +116,8 @@ struct Exhibit {
             return SIMD3(0, yaw + 0.04 * sinf(t * 1.7), 0)
         case .swivel:
             return SIMD3(0, yaw + 0.05 * Self.sockFill(g) * sinf(t * 5.3), 0)
+        case .cart:
+            return .zero
         case .hinge:
             let fill = Self.sockFill(g)
             let droop = n.sock.x + (n.sock.y - n.sock.x) * fill
@@ -155,6 +161,7 @@ extension ForestExport {
                 case "vane": .vane
                 case "swivel": .swivel
                 case "hinge": .hinge
+                case "cart": .cart
                 default: .spin
                 }
                 let sock = (n["sock"] as? [Double]) ?? [0, 0]

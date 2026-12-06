@@ -127,7 +127,8 @@ final class RayScene {
         // The exhibits, as the game's castShadow would have them: everything but added light.
         var exhibitInstances: [[Int]] = []
         for e in exhibits {
-            let rest = e.poses(0)
+            // The cart waits under the ground until it is driven.
+            let rest = e.isCart ? e.poses(0).map { ForestRenderer.cartAway * $0 } : e.poses(0)
             var nodeIndex = Array(repeating: -1, count: e.nodes.count)
             for node in -1..<e.nodes.count {
                 var pos: [Float] = [], index: [UInt32] = []

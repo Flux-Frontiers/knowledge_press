@@ -162,6 +162,9 @@ final class ForestExport {
     var rose: (y: Float, radius: Float, drawing: CanvasDrawing)?
     /// The stars' linear colors, in the order of SkyLook.stars; w is 1 for a planet.
     var starColors: [SIMD4<Float>] = []
+    /// Each tree's trunk, and the redwood and plinths, as the cart meets them: x, z, radius.
+    var trunks: [SIMD3<Float>] = []
+    var obstacles: [SIMD3<Float>] = []
     /// The annual meteor showers; none in exports from before them.
     var showers: [Shower] = []
     let worldRadius: Float
@@ -245,6 +248,8 @@ final class ForestExport {
         for d in m["plaques"] as? [[String: Any]] ?? [] {
             plaques.append(Plaque(x: f(d, "x"), z: f(d, "z"), yaw: f(d, "yaw"), title: t(d, "title"), byline: t(d, "byline"), body: t(d, "body")))
         }
+        trunks = (m["trees"] as? [[String: Any]] ?? []).map { SIMD3(f($0, "x"), f($0, "z"), f($0, "trunk")) }
+        obstacles = (m["obstacles"] as? [[String: Any]] ?? []).map { SIMD3(f($0, "x"), f($0, "z"), f($0, "r")) }
         trees = (m["trees"] as? [[String: Any]] ?? []).compactMap { d in
             (d["light"] as? [Double]).map { SIMD4(f(d, "x"), f(d, "z"), Float($0[0]), Float($0[1])) }
         }

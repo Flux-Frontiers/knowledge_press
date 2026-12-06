@@ -86,6 +86,11 @@ final class ViewerController: NSObject, MTKViewDelegate {
     let home: FlyCamera
     var camera: FlyCamera
     var speed: Float = 8
+    /// The view from the cart; nil while flying.
+    private var ride: Cart.View?
+    private var rideView = Cart.View.behind
+    /// Radians dragged since the last frame, for the cart's view.
+    private var dragged = SIMD2<Float>.zero
     /// Render resolution over the window's; below 1, MetalFX upscales.
     var renderScale: Float = 0.5
     var upscaler: Upscaler?
@@ -137,10 +142,18 @@ final class ViewerController: NSObject, MTKViewDelegate {
             // Tonight's real rates, ten times them, then each shower that is up at 20 times its peak.
             let pins = [MeteorPin(), MeteorPin(boost: 10)] + renderer.showersUp.map { MeteorPin(shower: $0, boost: 20) }
             renderer.meteorPin = pins[((pins.firstIndex(of: renderer.meteorPin) ?? -1) + 1) % pins.count]
+        case "r": toggleRide()
+        case "x":
+            guard ride != nil else { break }
+            let all = Cart.View.allCases
+            rideView = all[(all.firstIndex(of: rideView)! + 1) % all.count]
+            ride = rideView
         case "b":
             let steps = [1, 2, 4, 0]
             renderer.aoRays = steps[((steps.firstIndex(of: renderer.aoRays) ?? -1) + 1) % steps.count]
         case "m": view?.mouseLook.toggle()
+        case "-" where ride != nil: renderer.cart?.brisk = false
+        case "=" where ride != nil: renderer.cart?.brisk = true
         case "-": speed = max(0.5, speed / 1.5)
         case "=": speed = min(400, speed * 1.5)
         case "u":
@@ -151,6 +164,11 @@ final class ViewerController: NSObject, MTKViewDelegate {
             renderer.fogDensity = steps[((steps.firstIndex(of: renderer.fogDensity) ?? 0) + 1) % steps.count]
         case "h":
             camera = home
+            if let ride {
+                let h = renderer.export.home
+                renderer.placeCart(h.x, h.z, h.yaw)
+                renderer.cart?.carry(&camera, ride, dt: .infinity)
+            }
             renderer.forgetHistory()
             upscaler?.reset = true
         case "y":
@@ -161,6 +179,44 @@ final class ViewerController: NSObject, MTKViewDelegate {
             print(String(format: "--eye %.2f %.2f %.2f --target %.2f %.2f %.2f --fov %.0f", p.x, p.y, p.z, t.x, t.y, t.z, camera.fov))
         default: break
         }
+    }
+
+    /// Opens in the cart (`--ride`).
+    func start(_ view: Cart.View) {
+        rideView = view
+        toggleRide()
+    }
+
+    /// Into the cart or out of it. It stands where it was left; over 15 m away, it comes to the
+    /// camera. Out of it, the camera flies on from where it is.
+    private func toggleRide() {
+        if ride != nil {
+            ride = nil
+            renderer.rider = nil
+            camera.fov = home.fov
+            return
+        }
+        guard renderer.hasCart else { return print("no cart in this export; make it again") }
+        let p = camera.position
+        if renderer.cart.map({ hypotf($0.x - p.x, $0.z - p.z) > 15 }) ?? true { renderer.placeCart(p.x, p.z, camera.yaw) }
+        ride = rideView
+        dragged = .zero
+        renderer.cart?.look = 0
+        renderer.cart?.pitch = 0
+        renderer.cart?.carry(&camera, rideView, dt: .infinity)
+        renderer.forgetHistory()
+        upscaler?.reset = true
+    }
+
+    /// The held keys as the game reads them (input.ts): W/S drive, A/D steer, Shift boosts, Space
+    /// brakes, the arrows look around.
+    private func cartInput() -> CartInput {
+        let keys = view?.keys ?? []
+        func axis(_ plus: UInt16, _ minus: UInt16) -> Float { (keys.contains(plus) ? 1 : 0) - (keys.contains(minus) ? 1 : 0) }
+        defer { dragged = .zero }
+        return CartInput(throttle: axis(13, 1), steer: axis(0, 2), boost: keys.contains(56), brake: keys.contains(49),
+                         look: axis(123, 124), pitch: axis(126, 125), dragLook: dragged.x, dragPitch: dragged.y,
+                         dragging: view?.mouseLook == true || NSEvent.pressedMouseButtons & 1 != 0)
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { wake() }
@@ -197,8 +253,15 @@ final class ViewerController: NSObject, MTKViewDelegate {
         let dt = Float(min(now - last, 0.1))
         frameMs = frameMs * 0.9 + (now - last) * 1000 * 0.1
         last = now
-        move(dt)
-        renderer.lightTree(near: SIMD2(camera.position.x, camera.position.z), dt: dt)
+        if let ride {
+            let before = camera.position, yaw = camera.yaw
+            renderer.ride(ride, cartInput(), &camera, dt: dt)
+            // Coasting, or the view still gliding: not idle yet.
+            if simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }
+        } else {
+            move(dt)
+        }
+        renderer.lightTree(near: renderer.rider ?? SIMD2(camera.position.x, camera.position.z), dt: dt)
         renderer.stepMeteors(dt)
         if renderer.wind { renderer.windTime += dt }
         pace(view, now)
@@ -223,7 +286,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         if now - titleAt > 0.25 {
             titleAt = now
             window?.title = String(format: "Forest  %@  %@%@%@  %.0f fps  GPU %.1f ms  %.1f m/s  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
-                                   renderer.season, renderer.time, renderer.trailGrove.map { "  to \($0)" } ?? "", renderer.meteorPin == MeteorPin() ? "" : "  meteors \(renderer.meteorPin.label)", 1000 / max(frameMs, 0.01), gpuMs, speed, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
+                                   renderer.season, renderer.time, renderer.trailGrove.map { "  to \($0)" } ?? "", renderer.meteorPin == MeteorPin() ? "" : "  meteors \(renderer.meteorPin.label)", 1000 / max(frameMs, 0.01), gpuMs, ride == nil ? speed : abs(renderer.cart?.speed ?? 0), renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
                                    size.width, size.height, shownScale * 100, upscaler?.mode.rawValue ?? "")
         }
@@ -254,6 +317,10 @@ final class ViewerController: NSObject, MTKViewDelegate {
     }
 
     func drag(_ dx: CGFloat, _ dy: CGFloat) {
+        if ride != nil {
+            dragged -= SIMD2(Float(dx), Float(dy)) * 0.0042
+            return
+        }
         camera.yaw -= Float(dx) * 0.004
         camera.pitch = max(-1.5, min(1.5, camera.pitch - Float(dy) * 0.004))
     }
@@ -301,6 +368,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             controller.upscaler = try Upscaler(device: device, presentFormat: view.colorPixelFormat)
         } catch { fail("upscaler: \(error)") }
         if let m = options.upscale { controller.upscaleMode = m }
+        if let ride = options.ride { controller.start(ride) }
         view.delegate = controller
         view.onKey = { [weak self] in self?.controller.key($0) }
         view.onDrag = { [weak self] in self?.controller.drag($0, $1) }

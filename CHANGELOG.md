@@ -13,6 +13,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: the cart.** R gets into the lantern cart and out again,
+  and X changes the view: behind, seat or high. It drives, collides and
+  lights the road as in the game. `--ride` starts in it. Make exports again
+  to get it.
 - **Forest Viewer: planets and meteors.** The five naked-eye planets stand
   among the stars, and meteors fall at the real rates, sporadic and from
   each shower in season, as in the game. The viewer's K key and `--meteors`

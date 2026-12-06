@@ -110,6 +110,7 @@ const server = await createServer({ root: web, configFile: false, logLevel: "err
   server: { middlewareMode: true, hmr: false }, esbuild: { jsx: "automatic" } });
 const load = (p) => server.ssrLoadModule(p);
 const React = await import("react");
+const { useFrame } = await import("@react-three/fiber");
 const { default: TestRenderer } = await import("@react-three/test-renderer");
 
 const { getForest } = await load("/src/game/forest.ts");
@@ -117,7 +118,23 @@ const forest = getForest();
 console.log(`forest: ${forest.exhibits.length} exhibits`);
 const wind = await load("/src/game/WindSculptures.tsx");
 const { UplightFixtures: Uplights } = await load("/src/game/Uplights.tsx");
+const { Cart, WHEEL_R, FRONT_WHEEL_R } = await load("/src/game/Cart.tsx");
+/**
+ * The cart as the game parks it in the book gallery, with that cart's books. Its three moving
+ * groups turn here only so they export as nodes: the body, which the viewer drives, and the
+ * axles, a meter of road a second, so their rates are radians a meter.
+ */
+function CartView() {
+  const body = React.useRef(null), rear = React.useRef(null), front = React.useRef(null);
+  useFrame((_, dt) => {
+    body.current.rotation.y += dt;
+    rear.current.rotation.x += dt / WHEEL_R;
+    front.current.rotation.x += dt / FRONT_WHEEL_R;
+  });
+  return React.createElement("group", { ref: body }, React.createElement(Cart, { light: false, rearAxle: rear, frontAxle: front }));
+}
 const VIEW = {
+  cart: CartView,
   mysterium: (await load("/src/game/Mysterium.tsx")).Mysterium,
   flame: (await load("/src/game/FlameOfKnowledge.tsx")).FlameOfKnowledge,
   helix: wind.HelixSculpture, darrieus: wind.DarrieusSculpture, savonius: wind.SavoniusSculpture,
@@ -228,9 +245,9 @@ const exhibits = [];
 const exhibitPlaques = [];
 // The Wayfarer's Wheel joins the exhibits here. It is drawn as a fresh player sees it: no ride
 // yet, so its studs and pin unlit and its rim plain bronze.
-for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: forest.wayfarer.z }, { id: "redwood", x: 0, z: 0 }]) {
+for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: forest.wayfarer.z }, { id: "redwood", x: 0, z: 0 }, { id: "cart", x: 0, z: 0 }]) {
   if (only && !only.has(e.id)) continue;
-  if (region && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;
+  if (region && e.id !== "cart" && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;
   const View = VIEW[e.id];
   if (!View) throw new Error(`no view for exhibit ${e.id}`);
   const loadedBefore = loaded;
@@ -304,7 +321,7 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
     if (parent >= 0) pm.premultiply(moving[parent].o.matrixWorld.clone().invert());
     const node = { parent, frame: pm.elements.slice(), position: o.position.toArray(), euler: [o.rotation.x, o.rotation.y, o.rotation.z],
       scale: o.scale.toArray() };
-    node.kind = e.id === "mast" ? MAST_PARTS[i] : "spin";
+    node.kind = e.id === "mast" ? MAST_PARTS[i] : e.id === "cart" && i === 0 ? "cart" : "spin";
     if (node.kind === "spin") node.rate = d.map((v) => v / ((GUSTED.has(e.id) ? gust(DT, e.x) : 1) * DT));
     if (GUSTED.has(e.id)) node.gustX = e.x;
     // The sock's droop, radians, from slack to full wind.
