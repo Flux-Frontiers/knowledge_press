@@ -909,7 +909,7 @@ final class ForestRenderer {
         enc.setFragmentTexture(moonMap, index: 3)
         enc.setFragmentSamplerState(sampler, index: 0)
         for (i, e) in exhibits.enumerated() where FlyCamera.sphereVisible(planes, e.center, e.radius) {
-            for p in exhibitParts[i] where p.additive == additive && p.draw.color.w > 0 {
+            for p in exhibitParts[i] where p.additive == additive && p.draw.color.w > 0 && p.indexCount > 0 {
                 var d = p.draw
                 if p.node >= 0 { d.model = poses[i].now[p.node]; d.prevModel = poses[i].prev[p.node] }
                 if let b = p.material.beacon, beaconOn { d.emissive = SIMD4(b * 3, 0) }
