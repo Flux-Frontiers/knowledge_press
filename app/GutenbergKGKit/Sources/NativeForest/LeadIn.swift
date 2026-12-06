@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // The way out of a grove to the road, for a tour that sets off among the trees (leadIn.ts): A*
 // over a grid round the cart, then pulled taut and resampled. The single-precision stores, the
 // heap and the order of the neighbors are the game's, so equal costs settle on the same path.

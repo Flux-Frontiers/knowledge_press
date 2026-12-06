@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // The grove signposts, the genre marks on the stop plazas and the redwood's plaque, as the
 // game builds them (web/src/game/Signposts.tsx, GroveMarks.tsx, CorpusRedwood.tsx). The
 // export gives places and finished strings; this file builds the geometry and paints the

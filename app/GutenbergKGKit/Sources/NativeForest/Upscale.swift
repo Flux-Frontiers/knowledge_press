@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // The frame's offscreen targets, MetalFX upscaling, and the pass that puts the result on screen.
 //
 // The forest always renders offscreen at a fraction of the output size: tone-mapped color in
@@ -13,18 +16,18 @@
 import Metal
 import MetalFX
 
-enum UpscaleMode: String, CaseIterable {
+public enum UpscaleMode: String, CaseIterable {
     case native, spatial, temporal
 }
 
-final class Upscaler {
+public final class Upscaler {
     let device: MTLDevice
     static let colorFormat = MTLPixelFormat.rgba16Float
     static let motionFormat = MTLPixelFormat.rg16Float
 
-    private(set) var mode: UpscaleMode = .native
-    private(set) var inputSize = (0, 0)
-    private(set) var outputSize = (0, 0)
+    public private(set) var mode: UpscaleMode = .native
+    public private(set) var inputSize = (0, 0)
+    public private(set) var outputSize = (0, 0)
     private var spatial: MTLFXSpatialScaler?
     private var temporal: MTLFXTemporalScaler?
     private var color: MTLTexture?
@@ -36,13 +39,13 @@ final class Upscaler {
     /// Frames since the last reset, for the jitter sequence.
     private var frame = 0
     /// The next temporal frame drops its history (a jump, or new targets).
-    var reset = true
+    public var reset = true
     /// Sign of the jitter handed to MetalFX relative to the projection's offset (checked by eye).
-    var jitterSign: Float = 1
+    public var jitterSign: Float = 1
 
-    init(device: MTLDevice, presentFormat: MTLPixelFormat) throws {
+    public init(device: MTLDevice, presentFormat: MTLPixelFormat) throws {
         self.device = device
-        let lib = device.makeDefaultLibrary()!
+        let lib = try device.makeDefaultLibrary(bundle: .module)
         let d = MTLRenderPipelineDescriptor()
         d.vertexFunction = lib.makeFunction(name: "presentVertex")
         d.fragmentFunction = lib.makeFunction(name: "presentFragment")
@@ -52,7 +55,7 @@ final class Upscaler {
 
     /// Makes the targets and scaler for this output size, scale and mode, if they changed.
     /// Falls back to spatial, then native, when MetalFX refuses; `mode` says what is in use.
-    func prepare(output w: Int, _ h: Int, scale: Float, mode wanted: UpscaleMode) {
+    public func prepare(output w: Int, _ h: Int, scale: Float, mode wanted: UpscaleMode) {
         let s = wanted == .native ? 1 : min(scale, 1)
         let iw = max(1, Int(Float(w) * s)), ih = max(1, Int(Float(h) * s))
         let want = s >= 1 ? UpscaleMode.native : wanted
@@ -119,7 +122,7 @@ final class Upscaler {
 
     /// This frame's sub-pixel camera offset, in input pixels (x right, y down), each in -0.5...0.5:
     /// the Halton (2, 3) sequence, 16 long. Zero unless temporal.
-    func nextJitter() -> SIMD2<Float> {
+    public func nextJitter() -> SIMD2<Float> {
         guard mode == .temporal else { return .zero }
         func halton(_ i: Int, _ b: Int) -> Float {
             var f: Float = 1, r: Float = 0, i = i
@@ -132,7 +135,7 @@ final class Upscaler {
     }
 
     /// The render pass into the offscreen color, motion and depth.
-    func pass() -> MTLRenderPassDescriptor {
+    public func pass() -> MTLRenderPassDescriptor {
         let p = MTLRenderPassDescriptor()
         p.colorAttachments[0].texture = color
         p.colorAttachments[0].loadAction = .clear
@@ -148,7 +151,7 @@ final class Upscaler {
     }
 
     /// Upscales (if scaling) and draws the result into `target`, which is the output size.
-    func encode(_ cb: MTLCommandBuffer, jitter: SIMD2<Float>, to target: MTLTexture) {
+    public func encode(_ cb: MTLCommandBuffer, jitter: SIMD2<Float>, to target: MTLTexture) {
         guard let color else { return }
         var result = color
         if let t = temporal, let output {

@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // Shaders for the Metal forest viewer. Game coordinates: Y-up, meters.
 // Lighting is deliberately simple at this step: sun, sky/ground ambient, a little
 // leaf translucency, optional exponential fog. Shadows and bounce light are step 4.

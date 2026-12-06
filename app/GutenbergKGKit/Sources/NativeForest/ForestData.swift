@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // Reads a forest3d export: manifest.json plus one raw little-endian array per .bin file.
 // The format is web/scripts/forest3d/README.md; the sprays section is the input contract.
 // Coordinates are the game's: three.js, Y-up, meters.
@@ -5,12 +8,14 @@
 import Foundation
 import simd
 
-struct ExportError: Error, CustomStringConvertible {
-    let description: String
+public struct ExportError: Error, CustomStringConvertible {
+    public let description: String
+
+    public init(description: String) { self.description = description }
 }
 
 /// One passage leaf's spray, as the GPU reads it (Shaders.metal `Spray`).
-struct GPUSpray {
+public struct GPUSpray {
     /// Position with the lift added, and the spray's uniform scale (leaf scale y times reach).
     var posScale: SIMD4<Float>
     /// The passage leaf's rotation, x, y, z, w.
@@ -44,21 +49,21 @@ struct MeshArrays {
     var index: [UInt32]
 }
 
-struct Grove {
-    let id: Int
-    let species: String
+public struct Grove {
+    public let id: Int
+    public let species: String
     let center: SIMD3<Float>
     /// Bounding sphere radius of every spray in the grove.
     let radius: Float
     /// First spray of the grove in the spray buffer, and how many.
-    let sprayStart: Int
-    let sprayCount: Int
+    public let sprayStart: Int
+    public let sprayCount: Int
     var bark: MeshArrays?
 }
 
 /// One season's look (seasons.ts, as Trees.tsx, World.tsx and forestFloor.ts apply it), as
 /// export.mjs bakes every season: what the viewer swaps when the season changes.
-struct SeasonLook {
+public struct SeasonLook {
     /// Share of the broadleaf leaves the season shows; a spray shows when its keep is under it.
     var density: Float
     var ground: SIMD3<Float>
@@ -73,7 +78,7 @@ struct SeasonLook {
 
 /// The sky at one time of day (sky.ts skyState); export.mjs bakes every one the game's HUD steps
 /// through, and the viewer swaps them.
-struct SkyLook {
+public struct SkyLook {
     /// The one light: the sun by day, the moon by night, or faint starlight with neither up.
     let lightDir: SIMD3<Float>
     let lightColor: SIMD3<Float>
@@ -99,17 +104,17 @@ struct SkyLook {
     var isNight: Bool { daylight < 0.3 }
 }
 
-final class ForestExport {
-    let dir: URL
+public final class ForestExport {
+    public let dir: URL
     let manifest: [String: Any]
     let files: [String: [String: Any]]
 
-    let perLeaf: Int
+    public let perLeaf: Int
     /// Leaves each species draws of a spray's perLeaf, in `species` order: the first that many
     /// (export.mjs --leaf-area); perLeaf for every species in an export without it.
     let drawn: [Int]
     let variants: Int
-    let reach: Float
+    public let reach: Float
     /// Species in prototype-slot order.
     let species: [String]
     /// Leaf outline per species: x, y pairs (z is 0) and triangle indices.
@@ -118,8 +123,8 @@ final class ForestExport {
     /// Each prototype's twig segments, in prototype-slot order: 8 floats a segment (start x, y,
     /// z, radius, end x, y, z, radius) in the passage leaf's frame.
     var twigs: [[Float]] = []
-    var sprays: [GPUSpray] = []
-    var groves: [Grove] = []
+    public var sprays: [GPUSpray] = []
+    public var groves: [Grove] = []
     var redwoodBark: MeshArrays?
     /// The redwood's needle sprays: textured cards, one per spray.
     struct Card { var pos: SIMD3<Float>; var quat: simd_quatf; var scale: SIMD3<Float>; var color: SIMD3<Float> }
@@ -144,10 +149,10 @@ final class ForestExport {
     let barkTint: SIMD3<Float>
     /// The export's own time of day; `skies` has every one it baked, in the game's order.
     let time: String
-    var skies: [(name: String, sky: SkyLook)] = []
+    public var skies: [(name: String, sky: SkyLook)] = []
     /// The export's own season; `looks` has every season the export baked, in the game's order.
     let season: String
-    var looks: [(name: String, look: SeasonLook)] = []
+    public var looks: [(name: String, look: SeasonLook)] = []
     private var sprayColorsBySeason: [String: [SIMD3<Float>]] = [:]
     /// Signposts, genre marks and lectern plaques (Signs.swift); empty in older exports.
     var signs: [Signpost] = []
@@ -157,9 +162,9 @@ final class ForestExport {
     var trees: [SIMD4<Float>] = []
     let redwoodHeight: Float
     /// Where the lantern trail leads for each grove, in the tour's order.
-    var trails: [(genre: String, at: SIMD2<Float>)] = []
+    public var trails: [(genre: String, at: SIMD2<Float>)] = []
     /// What the guided tour is planned from; nil in exports from before it.
-    var tour: TourMap?
+    public var tour: TourMap?
     /// Each grove's center and color, for its ring.
     var rings: [(genre: String, x: Float, z: Float, color: String)] = []
     /// The hub's compass rose: its disc on the paving, top to north, and the game's drawing of it.
@@ -170,12 +175,12 @@ final class ForestExport {
     var trunks: [SIMD3<Float>] = []
     var obstacles: [SIMD3<Float>] = []
     /// The annual meteor showers; none in exports from before them.
-    var showers: [Shower] = []
+    public var showers: [Shower] = []
     let worldRadius: Float
     let texturesDir: URL
-    let home: (x: Float, z: Float, yaw: Float)
+    public let home: (x: Float, z: Float, yaw: Float)
 
-    init(dir: URL) throws {
+    public init(dir: URL) throws {
         self.dir = dir
         let data = try Data(contentsOf: dir.appendingPathComponent("manifest.json"))
         guard let m = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -348,7 +353,7 @@ final class ForestExport {
     func sky(_ name: String) -> SkyLook? { skies.first { $0.name == name }?.sky }
 
     /// Total spray leaves at full density.
-    var fullLeaves: Int { sprays.count * perLeaf }
+    public var fullLeaves: Int { sprays.count * perLeaf }
 
     private func loadProtos() throws {
         protos.reserveCapacity(species.count * variants * perLeaf)
@@ -505,7 +510,7 @@ final class ForestExport {
 
     /// One spray leaf in world space, composed on the CPU as the vertex shader does:
     /// for checking against twigSpray.ts flattenSprays.
-    func worldLeaf(spray: Int, rank r: Int) -> (pos: SIMD3<Float>, quat: simd_quatf, scale: SIMD3<Float>) {
+    public func worldLeaf(spray: Int, rank r: Int) -> (pos: SIMD3<Float>, quat: simd_quatf, scale: SIMD3<Float>) {
         let s = sprays[spray]
         let p = protos[Int(s.proto) * perLeaf + r]
         let q = simd_quatf(ix: s.quat.x, iy: s.quat.y, iz: s.quat.z, r: s.quat.w)

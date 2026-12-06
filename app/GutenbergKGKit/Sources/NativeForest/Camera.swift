@@ -1,20 +1,23 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // A fly camera in game coordinates (Y-up, meters), with three.js's yaw: yaw 0 looks down -z.
 
 import simd
 
-struct FlyCamera {
+public struct FlyCamera {
     /// The lowest the eye may go, meters above the ground: about a crouch.
-    static let minHeight: Float = 0.3
-    var position = SIMD3<Float>(0, 2, 10)
-    var yaw: Float = 0
-    var pitch: Float = 0
+    public static let minHeight: Float = 0.3
+    public var position = SIMD3<Float>(0, 2, 10)
+    public var yaw: Float = 0
+    public var pitch: Float = 0
     /// Vertical field of view, degrees.
-    var fov: Float = 55
+    public var fov: Float = 55
     var near: Float = 0.05
 
-    init() {}
+    public init() {}
 
-    init(eye: SIMD3<Float>, target: SIMD3<Float>, fov: Float) {
+    public init(eye: SIMD3<Float>, target: SIMD3<Float>, fov: Float) {
         position = eye
         let d = simd_normalize(target - eye)
         yaw = atan2f(-d.x, -d.z)
@@ -22,11 +25,11 @@ struct FlyCamera {
         self.fov = fov
     }
 
-    var forward: SIMD3<Float> {
+    public var forward: SIMD3<Float> {
         SIMD3(-sinf(yaw) * cosf(pitch), sinf(pitch), -cosf(yaw) * cosf(pitch))
     }
 
-    var right: SIMD3<Float> { SIMD3(cosf(yaw), 0, -sinf(yaw)) }
+    public var right: SIMD3<Float> { SIMD3(cosf(yaw), 0, -sinf(yaw)) }
 
     func view() -> simd_float4x4 {
         let f = forward

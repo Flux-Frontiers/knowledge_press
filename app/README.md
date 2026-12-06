@@ -28,8 +28,11 @@ app/
 │   │                                 from the packs), ForestBridge messages
 │   ├── Sources/KnowledgePressUI/   shared SwiftUI — chat, browse, forest,
 │   │                               settings, and one root view per platform
+│   ├── Sources/NativeForest/       the forest drawn with Metal, macOS only; not in
+│   │                               the app yet (ForestViewer is its shell)
 │   ├── Sources/KnowledgePress/     macOS shell (`swift run KnowledgePress`)
 │   └── Tests/                      Swift Testing suites
+├── ForestViewer/                   developer window and snapshots for NativeForest
 └── ios/                            iPhone shell + XcodeGen spec — see its README
 ```
 

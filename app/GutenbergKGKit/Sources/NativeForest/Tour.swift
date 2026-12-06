@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // The guided tour (tour.ts): a route along the roads from wherever the cart is, through every
 // grove and back to the redwood, and the controls that hold the cart to it by pure pursuit. At
 // each grove it pulls up, faces the signpost, holds, turns back to the road and carries on.
@@ -6,7 +9,7 @@ import Foundation
 import simd
 
 /// What the tour is planned from, and what it says: the manifest's `tour`.
-struct TourMap {
+public struct TourMap {
     struct Grove: Equatable { let genre, label, color, narration: String }
 
     /// The tour's loop, about 2 m a point.
@@ -51,7 +54,7 @@ struct TourMap {
     }
 }
 
-struct Tour {
+public struct Tour {
     enum Phase { case brake, face, hold, back }
     struct Controls { var steer = 0.0, throttle = 0.0, brake = true, genre = "" }
 

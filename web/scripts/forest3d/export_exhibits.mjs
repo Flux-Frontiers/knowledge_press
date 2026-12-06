@@ -4,7 +4,7 @@
 // builds the three.js scene with no window or WebGL. Meshes are grouped by material, the still
 // ones in world space and the ones that turn in their group's frame, with the rule each group
 // turns by. Each exhibit's plaque joins the manifest's plaques. The Forest Viewer reads them
-// (app/ForestViewer/Sources/Exhibits.swift).
+// (app/GutenbergKGKit/Sources/NativeForest/Exhibits.swift).
 //
 //   node scripts/forest3d/export_exhibits.mjs EXPORT_DIR [--only ID[,ID...]]
 //

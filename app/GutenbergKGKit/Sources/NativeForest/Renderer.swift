@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // Draws a forest3d export with Metal: sky, ground, roads, bark, and the twig sprays as
 // two-level instances (prototype leaf inside passage leaf), never flattened on the CPU.
 //
@@ -144,44 +147,46 @@ struct TwigDraw {
 }
 
 /// What a frame drew.
-struct FrameStats {
-    var groves = 0
-    var sprays = 0
-    var leaves = 0
-    var triangles = 0
+public struct FrameStats {
+    public var groves = 0
+    public var sprays = 0
+    public var leaves = 0
+    public var triangles = 0
+
+    public init() {}
 }
 
-final class ForestRenderer {
+public final class ForestRenderer {
     let device: MTLDevice
-    let export: ForestExport
+    public let export: ForestExport
     let depthFormat = MTLPixelFormat.depth32Float
 
     /// Leaves drawn per spray, 1 to perLeaf.
-    var k: Int
+    public var k: Int
     /// Grow leaves by sqrt(perLeaf / k) when k < perLeaf, so a thinner spray keeps its cover.
-    var keepCover = true
-    var fogDensity: Float = 0
+    public var keepCover = true
+    public var fogDensity: Float = 0
     /// Overrides the exposure, which is 1 by day. The night needs the eye's adaptation: up to 1.5x
     /// as the light goes. Higher, the fog lit by a full moon washes the night out to dusk.
-    var exposure: Float?
-    var drawSprays = true
+    public var exposure: Float?
+    public var drawSprays = true
     /// Ray-traced sun shadows, when the GPU has ray tracing.
-    var shadows = true
+    public var shadows = true
     /// Ray-traced ambient occlusion: rays per pixel (0 off), reach in meters, strength 0...1.
-    var aoRays = 0
-    var aoRange: Float = 100
+    public var aoRays = 0
+    public var aoRange: Float = 100
     var aoStrength: Float = 1
     /// The Forest's leaf wind: crowns sway, leaves flap, and the shadows follow the sway.
-    var wind = true
+    public var wind = true
     /// The leaf wind's strength against the game's: its sway, flap and grass. The game's full
     /// gusts read too strong here (Eric, 2026-12-05).
-    var windStrength: Float = 0.6
+    public var windStrength: Float = 0.6
     /// The wind's clock in seconds; the caller advances it while the wind blows.
-    var windTime: Float = 0
+    public var windTime: Float = 0
     let rayScene: RayScene?
     /// The grove the lantern trail leads to, one of export.trails; nil draws no trail, as the game
     /// with no grove picked.
-    var trailGrove: String? { didSet { prevTrail = nil } }
+    public var trailGrove: String? { didSet { prevTrail = nil } }
     /// World.tsx LanternTrail: TRAIL_N lanterns from the camera, which stands in for the cart.
     private static let trailCount = 20
     private let trailPipeline: MTLRenderPipelineState
@@ -190,7 +195,7 @@ final class ForestRenderer {
     private var prevTrail: SIMD2<Float>?
     /// Meters out to which sprays keep the k dial's density; past it leaves halve with each
     /// sqrt 2 of distance. 0 turns distance tiers off.
-    var lodDistance: Float = 30
+    public var lodDistance: Float = 30
     /// Meters within which sprays draw their twigs; 0 draws none.
     var twigDistance: Float = 20
     /// The fewest leaves a far spray keeps.
@@ -244,10 +249,10 @@ final class ForestRenderer {
     /// Fog: density per meter at the ground (fogDensity, 0 is off), how fast it thins with
     /// height, how strongly the sun scatters forward (Henyey-Greenstein g), how far the volume
     /// reaches, and how much sky light it scatters.
-    var fogFalloff: Float = 0.08
-    var fogAnisotropy: Float = 0.75
+    public var fogFalloff: Float = 0.08
+    public var fogAnisotropy: Float = 0.75
     var fogFar: Float = 300
-    var fogAmbient: Float = 0.2
+    public var fogAmbient: Float = 0.2
     /// Froxels: one per 8 x 8 render pixels, 64 slices deep.
     static let fogPixels = 8, fogSlices = 64
     private let fogInject: MTLComputePipelineState
@@ -282,7 +287,7 @@ final class ForestRenderer {
     private let exhibitAddPipeline: MTLRenderPipelineState
     private let started = Date()
     /// True when a beacon blinks: at night, with a mast in the export. The window keeps drawing for it.
-    var blinking: Bool { sky.isNight && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
+    public var blinking: Bool { sky.isNight && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
     /// The exhibits' point lights, the first four, packed for FrameUniforms; unused slots are off.
     private lazy var pointLights: (pos: [SIMD4<Float>], color: [SIMD4<Float>]) = {
         let l = Array(exhibits.flatMap(\.lights).prefix(4))
@@ -311,23 +316,23 @@ final class ForestRenderer {
     /// How strongly the stars show: 0.9 at night, gone by full day.
     var starOpacity: Float { 0.9 * powf(1 - sky.daylight, 2) }
     /// Where the cart is while it is ridden; the trail starts there, not at the camera.
-    var rider: SIMD2<Float>?
+    public var rider: SIMD2<Float>?
     private var meteors = MeteorSky()
     /// A shower pinned to its peak, or a multiple of the real rates; the game's `?meteors=`.
-    var meteorPin = MeteorPin()
+    public var meteorPin = MeteorPin()
     /// How strongly the meteors show; they need no limiting magnitude.
     private var meteorOpacity: Float { powf(1 - sky.daylight, 2) }
     /// True when the sky is dark enough for meteors. The window keeps drawing for them.
-    var meteorsFall: Bool { meteorOpacity > 0.01 && !export.showers.isEmpty }
+    public var meteorsFall: Bool { meteorOpacity > 0.01 && !export.showers.isEmpty }
     /// The showers whose radiants are up at the time of day shown.
-    var showersUp: [String] { zip(export.showers, sky.radiants).filter { $0.1.y > 0 }.map(\.0.key) }
+    public var showersUp: [String] { zip(export.showers, sky.radiants).filter { $0.1.y > 0 }.map(\.0.key) }
     /// The time of day shown, one of the export's skies, and its sky; applyTime changes them.
-    private(set) var time: String
+    public private(set) var time: String
     private var sky: SkyLook
     /// The game's sky dome colors (Environment.tsx Sky) for the daylight and the season.
     private(set) var zenith: SIMD3<Float>, horizon: SIMD3<Float>
     /// The season shown, one of the export's looks, and its look; applySeason changes them.
-    private(set) var season: String
+    public private(set) var season: String
     private var look: SeasonLook
     /// The forest floor's photo per season (autumn's is the leaf litter), loaded on first use.
     private struct FloorLook { let floor: MTLTexture?; let normal: MTLTexture?; let tile: Float; let gain: Float; let photo: Bool }
@@ -356,12 +361,12 @@ final class ForestRenderer {
     /// The cart moved this frame, so its ray instances did, wind or no wind.
     private var cartMoved = false
 
-    init(device: MTLDevice, export: ForestExport, k: Int) throws {
+    public init(device: MTLDevice, export: ForestExport, k: Int) throws {
         self.device = device
         self.export = export
         self.k = max(1, min(k, export.perLeaf))
 
-        guard let lib = device.makeDefaultLibrary() else { throw ExportError(description: "no default Metal library") }
+        let lib = try device.makeDefaultLibrary(bundle: .module)
         func pipeline(_ v: String, _ f: String, blend: Bool) throws -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
             d.vertexFunction = lib.makeFunction(name: v)
@@ -713,23 +718,23 @@ final class ForestRenderer {
     }
 
     /// Moves the meteors on and lights new ones.
-    func stepMeteors(_ dt: Float) {
+    public func stepMeteors(_ dt: Float) {
         let pinned = export.showers.first { $0.key == meteorPin.shower }
         meteors.step(dt, showers: export.showers, lon: pinned?.peak ?? sky.solarLon, radiants: sky.radiants,
                      boost: meteorsFall ? meteorPin.boost : 0)
     }
 
     /// The lantern cart; nil until it is first driven.
-    var cart: Cart?
+    public var cart: Cart?
     /// Where the cart's ray instances wait until then.
     static let cartAway = Builder.translate(SIMD3(0, -100, 0))
     /// The cart's nodes last frame, for motion vectors.
     private var prevCart: [simd_float4x4]?
     /// Exports from before the cart have none.
-    var hasCart: Bool { exhibits.contains(where: \.isCart) }
+    public var hasCart: Bool { exhibits.contains(where: \.isCart) }
 
     /// Puts the cart down, at rest, clear of any trunk.
-    func placeCart(_ x: Float, _ z: Float, _ yaw: Float) {
+    public func placeCart(_ x: Float, _ z: Float, _ yaw: Float) {
         let brisk = cart?.brisk ?? false
         cart = Cart(x: x, z: z, yaw: yaw, world: cartWorld)
         cart!.brisk = brisk
@@ -737,17 +742,17 @@ final class ForestRenderer {
     }
 
     /// The guided tour driving the cart; nil while the rider does.
-    private(set) var tour: Tour?
+    public private(set) var tour: Tour?
     /// The groves stopped at on the lap under way: a tour broken off picks up where it left off.
-    private(set) var visited: [String] = []
+    public private(set) var visited: [String] = []
 
     /// Sets off on the tour from where the cart stands.
-    func startTour() {
+    public func startTour() {
         guard let c = cart, let map = export.tour else { return }
         tour = Tour(map, x: Double(c.x), z: Double(c.z), yaw: Double(c.yaw), visited: visited)
     }
 
-    func endTour() { tour = nil }
+    public func endTour() { tour = nil }
 
     /// The tour's hands on the cart (Player.tsx). The rider may add throttle; steering, braking or
     /// reversing takes the cart back.
@@ -769,7 +774,7 @@ final class ForestRenderer {
     /// Drives the cart a frame and takes the camera along.
     ///
     /// :param busy: The tour is still reading a grove aloud, and waits at its sign.
-    func ride(_ view: Cart.View, _ input: CartInput, _ camera: inout FlyCamera, dt: Float, busy: Bool = false) {
+    public func ride(_ view: Cart.View, _ input: CartInput, _ camera: inout FlyCamera, dt: Float, busy: Bool = false) {
         guard cart != nil else { return }
         var input = input
         steerTour(&input, dt: dt, busy: busy)
@@ -795,7 +800,7 @@ final class ForestRenderer {
     ///
     /// :param rider: The rider's x and z; the camera stands in for the cart.
     /// :param dt: Seconds since the last call; infinity skips the fade.
-    func lightTree(near rider: SIMD2<Float>, dt: Float) {
+    public func lightTree(near rider: SIMD2<Float>, dt: Float) {
         func distance(_ i: Int) -> Float { simd_distance(SIMD2(export.trees[i].x, export.trees[i].y), rider) }
         let reach: Float = 32, full: Float = 16
         var want: Int?, best = Float.infinity
@@ -1102,7 +1107,7 @@ final class ForestRenderer {
     /// The sun stays where it is, as the game's does. Returns false for a season the
     /// export did not bake.
     @discardableResult
-    func applySeason(_ name: String) -> Bool {
+    public func applySeason(_ name: String) -> Bool {
         guard let l = export.look(name) else { return false }
         season = name
         look = l
@@ -1143,7 +1148,7 @@ final class ForestRenderer {
     /// dome, moon and stars, the exposure, and the sign lamps, floodlights, beacons and point
     /// lights. Returns false for a time the export did not bake.
     @discardableResult
-    func applyTime(_ name: String) -> Bool {
+    public func applyTime(_ name: String) -> Bool {
         guard let s = export.sky(name) else { return false }
         time = name
         sky = s
@@ -1170,7 +1175,7 @@ final class ForestRenderer {
     }
 
     /// Drops the motion history: the next frame's motion vectors are zero.
-    func forgetHistory() {
+    public func forgetHistory() {
         prevViewProj = nil
         prevCam = nil
         prevWind = nil
@@ -1192,7 +1197,7 @@ final class ForestRenderer {
     /// Returns the ring slot used. `onStats` gets what the frame drew when it completes, read
     /// before the slot is released for reuse.
     @discardableResult
-    func encode(_ cb: MTLCommandBuffer, pass: MTLRenderPassDescriptor, camera: FlyCamera, aspect: Float,
+    public func encode(_ cb: MTLCommandBuffer, pass: MTLRenderPassDescriptor, camera: FlyCamera, aspect: Float,
                 jitter: SIMD2<Float> = .zero, size: (Int, Int) = (1, 1),
                 onStats: ((FrameStats) -> Void)? = nil) -> Int {
         inFlight.wait()

@@ -12,12 +12,19 @@ options:
     macOS: "15.0"
   createIntermediateGroups: true
 
+packages:
+  GutenbergKGKit:
+    path: ../GutenbergKGKit
+
 targets:
   ForestViewer:
     type: application
     platform: macOS
     sources:
       - Sources
+    dependencies:
+      - package: GutenbergKGKit
+        product: NativeForest
     info:
       path: Info.plist
       properties:

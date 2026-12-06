@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // The Forest's ten exhibits, as export_exhibits.mjs writes them from the game's own components:
 // meshes grouped by material, the still ones in world space, the moving ones in their group's
 // frame, and the rule each moving group turns by. The rules are the game's (WindSculptures.tsx,
