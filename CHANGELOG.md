@@ -59,6 +59,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Forest Viewer: spray twigs.** Each spray within 20 m draws its main
   twig and side shoots as thin bark tubes that sway with it, as the
   species preview page draws them.
+- **Forest Viewer: textured forest floor and brick.** The ground is a
+  photographed forest floor at its true size with its normal map (Poly
+  Haven, from the local cache, or the game's own copy), and the roads,
+  rings and plazas are the game's brick.
 - **Forest Viewer: sky, moon and stars.** The game's sky dome, sun disc
   and moon (its map, phase and earthshine) and the Yale Bright Star
   catalog's stars, for the export's time. At night the moon lights the
