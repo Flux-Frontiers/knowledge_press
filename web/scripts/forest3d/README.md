@@ -46,7 +46,7 @@ hub is at the origin.
 | Game piece | Source | In Blender |
 |---|---|---|
 | Book trees (bark) | `forest.chunks[].bark` | One mesh per grove. The game's normals, its photo bark (`public/textures/bark`), tinted by the season's wood color |
-| Leaves | `forest.leaves` | One point per leaf, instanced by geometry nodes with the game's quaternion, scale and season color. The season's density is applied; wind is not |
+| Leaves | `forest.leaves` | One point per leaf, instanced by geometry nodes with the game's quaternion, scale and season color. The season's density is applied (`leaf_<id>_keep`); wind is not |
 | Corpus redwood | `forest.corpusTree`, `redwoodTextures.ts` | Poly Haven's metasequoia (dawn redwood) bark photo at its true 1.94 m size when fetched, else the game's own bark (`--redwood-bark game`); the game's needle-spray texture on spray cards instanced like the leaves |
 | Roads, plazas | `roads.ts` `ribbon` / `fillets` / `disc` | The game's meshes and UVs, herringbone brick |
 | Grove grounds | `forest.groves` | Tinted discs with the game's radial fade, casting no shadow |
@@ -89,6 +89,27 @@ an even, thinner spray, so density is the number of instances drawn.
 The whole forest is 408,343 passage leaves. At N = 128 that is 52 million
 leaves about 10 cm long, from 11 species x 8 prototypes of 128 leaves.
 `build_blend.py` does not read the sprays yet.
+
+## Seasons
+
+The export bakes all four seasons, so a viewer can switch them live as the
+game's HUD does; `--season` only picks which one the unsuffixed files show.
+Every leaf is written, whatever the season:
+
+- `leaf_<id>_keep`: the leaf's `leafHash`, or -1 for a conifer's needles. A
+  season shows the leaves whose keep is under its density (`Trees.tsx`
+  `keepLeaf`).
+- `leaf_<id>_color_<season>`: the leaf's linear color in each season, as
+  `Trees.tsx` picks it: a conifer's evergreen palette, a species' own season
+  colors (the maple's autumn), or the season's palette shifted by species.
+  `leaf_<id>_color` is the `--season` one.
+- `grass_color_<season>`, `rocks_color_<season>`,
+  `redwood_spray_color_<season>`: the litter's and the redwood's colors.
+  The litter stands in the same places every season.
+- The manifest's `seasons`: each season's `density`, `ground` and
+  `barkTint`, and each grove's `seasons` patch colors.
+
+`build_blend.py` draws the `--season` leaves only.
 
 ## Time of day and stars
 

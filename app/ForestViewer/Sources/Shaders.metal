@@ -392,7 +392,7 @@ struct CullParams {
     float lodDistance;  // meters at full (dial) density; 0 keeps every spray at firstTier
     float wind;         // the wind's strength, this frame or last, whichever is more
     float twigDistance; // meters within which a spray draws its twigs
-    uint pad2;
+    float density;      // the season's: a spray shows when its keep value (color.w) is under it
 };
 
 kernel void cullSprays(uint i [[thread_position_in_grid]],
@@ -407,6 +407,7 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
                        const device uint *twigBase [[buffer(8)]]) {
     if (i >= c.sprayCount) return;
     Spray s = sprays[i];
+    if (s.color.w >= c.density) return;   // a leaf the season has dropped
     float3 p = s.posScale.xyz;
     // The wind moves a spray up to 0.0126 m per meter of height, and flaps its leaves a little.
     float r = s.radius + c.wind * (0.0126 * max(p.y, 0.0) + 0.1);
@@ -512,14 +513,24 @@ kernel void swaySprays(uint i [[thread_position_in_grid]],
                        device InstanceDescriptor *instances [[buffer(1)]],
                        constant Frame &f [[buffer(2)]],
                        constant uint2 &countRays [[buffer(3)]],
-                       device SprayWind *wind [[buffer(4)]]) {
+                       device SprayWind *wind [[buffer(4)]],
+                       constant float2 &season [[buffer(5)]]) {
     if (i >= countRays.x) return;
     Spray s = sprays[i];
     float3 passage = s.posScale.xyz - float3(0, s.lift, 0);
     float3 now = swayAt(passage, f.wind.x, f.wind.z), prev = swayAt(passage, f.wind.y, f.wind.w);
     wind[i].sway = float4(now.x, now.z, prev.x, prev.z);
     wind[i].gust = float4(gustAt(passage, f.wind.x) * f.wind.z, gustAt(passage, f.wind.y) * f.wind.w, 0, 0);
-    if (countRays.y != 0) instances[i].columns[3] = packed_float3(s.posScale.xyz + now);
+    if (countRays.y == 0) return;
+    instances[i].columns[3] = packed_float3(s.posScale.xyz + now);
+    // After a season change: a leaf the season drops shrinks to nothing, so it casts no shadow,
+    // and one it keeps gets back its rotation and scale (RayScene builds the same matrix).
+    if (season.y != 0) {
+        float k = s.color.w >= season.x ? 0.0 : s.posScale.w;
+        instances[i].columns[0] = packed_float3(qrot(s.quat, float3(1, 0, 0)) * k);
+        instances[i].columns[1] = packed_float3(qrot(s.quat, float3(0, 1, 0)) * k);
+        instances[i].columns[2] = packed_float3(qrot(s.quat, float3(0, 0, 1)) * k);
+    }
 }
 
 // --- the redwood's needle cards -------------------------------------------

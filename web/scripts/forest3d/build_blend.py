@@ -384,20 +384,28 @@ def instancer(name, shape):
     return g
 
 
-def points(name, prefix, color_attr):
-    """A point cloud carrying rot, scl and a color attribute, one point per instance."""
-    pos = arr(f"{prefix}_pos")
+def points(name, prefix, color_attr, keep=None):
+    """A point cloud carrying rot, scl and a color attribute, one point per instance.
+
+    :param keep: Optional boolean mask of the instances to keep.
+    """
+
+    def rows(a, k):
+        a = a.reshape(-1, k)
+        return (a if keep is None else a[keep]).ravel()
+
+    pos = rows(arr(f"{prefix}_pos"), 3)
     n = len(pos) // 3
     pm = bpy.data.meshes.new(name)
     pm.vertices.add(n)
     pm.vertices.foreach_set("co", pos)
     pm.attributes.new("rot", "QUATERNION", "POINT").data.foreach_set(
-        "value", arr(f"{prefix}_quat")
+        "value", rows(arr(f"{prefix}_quat"), 4)
     )
     pm.attributes.new("scl", "FLOAT_VECTOR", "POINT").data.foreach_set(
-        "vector", arr(f"{prefix}_scale")
+        "vector", rows(arr(f"{prefix}_scale"), 3)
     )
-    col = arr(f"{prefix}_color").reshape(-1, 3)
+    col = rows(arr(f"{prefix}_color"), 3).reshape(-1, 3)
     rgba = np.concatenate([col, np.ones((n, 1), np.float32)], axis=1).ravel()
     pm.attributes.new(color_attr, "FLOAT_COLOR", "POINT").data.foreach_set(
         "color", rgba
@@ -433,7 +441,11 @@ for c in man["chunks"]:
         )
     me.materials.append(bark_mats[sp])
     link(bpy.data.objects.new(f"bark_{ci}_{c['genre']}", me))
-    pm, n = points(f"leafpts_{ci}", f"leaf_{ci}", "leafcol")
+    # An export with every season holds every leaf; draw the ones its season keeps.
+    keep = None
+    if f"leaf_{ci}_keep" in man["files"]:
+        keep = arr(f"leaf_{ci}_keep") < man["seasons"][man["season"]]["density"]
+    pm, n = points(f"leafpts_{ci}", f"leaf_{ci}", "leafcol", keep)
     if n == 0:
         continue
     ob = link(bpy.data.objects.new(f"leaves_{ci}_{c['genre']}", pm))

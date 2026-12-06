@@ -44,6 +44,7 @@ $V /tmp/forest-sprays --k 128
 | `--thin` | Keep the leaf size when `k` is small, so thinner sprays show gaps. By default leaves grow by sqrt(N / k) to keep the canopy's cover |
 | `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
 | `--no-shadows` | Turn the ray-traced sun shadows off |
+| `--season NAME` | Start in spring, summer, autumn or winter (default: the export's `--season`) |
 | `--wind S` | The Forest's leaf wind at S times the game's strength (default 0.6; 1 is the game's; 0 is off). Snapshots run its clock at 60 frames a second |
 | `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
@@ -72,6 +73,7 @@ In the window:
 | T / F / V / O | Keep cover on or off; fog 0.01, 0.02, 0.04, off; sprays on or off; shadows on or off |
 | B | Ambient occlusion: 1, 2, 4 rays a pixel, off |
 | G | Wind on or off; its clock stops while it is off |
+| N | Next season: spring, summer, autumn, winter, as the game's HUD season button does |
 | U | Render scale: 50, 67, 75, 100% |
 | Y | Upscaler: native, spatial, temporal |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
@@ -268,6 +270,21 @@ The input contract is the "Twig sprays" section of
   a little translucency, ACES tone mapping. Bounce light comes later.
 
 Not drawn yet: the lantern trail, the compass rose and the Wayfarer's Wheel.
+
+## Seasons
+
+Every export holds all four seasons, and N switches them live, as the
+game's HUD season button does. A season changes the leaf colors (conifers'
+evergreen needles, the maple's own autumn reds, the season's palette shifted
+per species for the rest), which broadleaf leaves show (half in spring, 70%
+in autumn, a tenth in winter, as `Trees.tsx` `keepLeaf` keeps them), the
+grass and rock colors, the bark tint, the ground and grove patches (autumn's
+floor is the leaf-litter photo), the redwood's needles and the sky dome. The
+sun stays where the export put it; the game's season button does not move
+it either. The cull pass skips a dropped leaf's spray, and the sway pass
+shrinks its ray instance to nothing, so bare winter crowns cast only their
+branches' shadows. An export from before seasons were baked does not load;
+export it again.
 
 ## Checks and measurements
 
