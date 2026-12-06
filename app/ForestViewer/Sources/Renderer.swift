@@ -172,6 +172,15 @@ final class ForestRenderer {
     /// The wind's clock in seconds; the caller advances it while the wind blows.
     var windTime: Float = 0
     let rayScene: RayScene?
+    /// The grove the lantern trail leads to, one of export.trails; nil draws no trail, as the game
+    /// with no grove picked.
+    var trailGrove: String? { didSet { prevTrail = nil } }
+    /// World.tsx LanternTrail: TRAIL_N lanterns from the camera, which stands in for the cart.
+    private static let trailCount = 20
+    private let trailPipeline: MTLRenderPipelineState
+    private let lantern: (pos: MTLBuffer, index: MTLBuffer, indexCount: Int)
+    /// Where the trail started last frame, for motion vectors.
+    private var prevTrail: SIMD2<Float>?
     /// Meters out to which sprays keep the k dial's density; past it leaves halve with each
     /// sqrt 2 of distance. 0 turns distance tiers off.
     var lodDistance: Float = 30
@@ -366,6 +375,7 @@ final class ForestRenderer {
         }
         skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
         exhibitPipeline = try pipeline("exhibitVertex", "exhibitFragment", blend: false)
+        trailPipeline = try pipeline("exhibitVertex", "exhibitFragment", blend: true)
         do {
             // Added light (the uplights' pools): no depth, no motion.
             let d = MTLRenderPipelineDescriptor()
@@ -435,6 +445,9 @@ final class ForestRenderer {
         func buffer<T>(_ a: [T]) -> MTLBuffer {
             a.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: max($0.count, 16), options: .storageModeShared)! }
         }
+        var ball = Builder()
+        ball.sphere(1, around: 8, down: 6)
+        lantern = (buffer(ball.pos), buffer(ball.index), ball.index.count)
         starDirs = buffer(sky.stars)
         starColors = buffer(export.starColors)
         sprays = buffer(export.sprays)
@@ -745,6 +758,14 @@ final class ForestRenderer {
             save(px, 512, 512)
             flats.append(mesh(disc.mesh, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 6, uvScale: 1), Faces.texture(device, queue, px, 512, 512), nil))
         }
+        if let r = export.rose {
+            var disc = Builder()
+            disc.markDisc(GenreMark(x: 0, y: r.y, z: 0, turn: 0, radius: r.radius, svg: ""), segments: 64)
+            let px = r.drawing.paint()
+            save(px, r.drawing.width, r.drawing.height)
+            flats.append(mesh(disc.mesh, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 6, uvScale: 1),
+                              Faces.texture(device, queue, px, r.drawing.width, r.drawing.height), nil))
+        }
         print("signs \(export.signs.count), marks \(export.marks.count), plaques \(export.plaques.count)")
     }
 
@@ -991,6 +1012,7 @@ final class ForestRenderer {
         prevViewProj = nil
         prevCam = nil
         prevWind = nil
+        prevTrail = nil
     }
 
     /// Leaves species `si` draws a spray at tier t: its own count halved t times.
@@ -1165,6 +1187,7 @@ final class ForestRenderer {
                                       indexBufferOffset: 0, instanceCount: cardCount)
         }
 
+        defer { drawTrail(enc, SIMD2(camera.position.x, camera.position.z), &f) }
         guard drawSprays else { return s }
         if let twigPos, let twigNormal, let twigUV, let twigIndex {
             enc.setCullMode(.back)
@@ -1244,6 +1267,38 @@ final class ForestRenderer {
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.drawIndexedPrimitives(type: .triangle, indexCount: l.mesh.indexCount, indexType: .uint32,
                                   indexBuffer: l.mesh.index, indexBufferOffset: 0, instanceCount: l.count)
+    }
+
+    /// The lantern trail (World.tsx LanternTrail): unlit, see-through lanterns on a straight line
+    /// from `from` to the picked grove's approach, every third one bigger.
+    private func drawTrail(_ enc: MTLRenderCommandEncoder, _ from: SIMD2<Float>, _ f: inout FrameUniforms) {
+        guard let to = export.trails.first(where: { $0.genre == trailGrove })?.at else { return }
+        let before = prevTrail ?? from
+        prevTrail = from
+        enc.setRenderPipelineState(trailPipeline)
+        enc.setCullMode(.back)
+        enc.setVertexBuffer(lantern.pos, offset: 0, index: 0)
+        // A unit sphere's normals are its positions.
+        enc.setVertexBuffer(lantern.pos, offset: 0, index: 1)
+        enc.setVertexBuffer(dummy, offset: 0, index: 2)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
+        enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+        enc.setFragmentSamplerState(sampler, index: 0)
+        enc.setFragmentTexture(moonMap, index: 3)
+        for i in 0..<Self.trailCount {
+            let t = Float(i + 1) / Float(Self.trailCount + 1)
+            func at(_ start: SIMD2<Float>) -> simd_float4x4 {
+                let p = start + (to - start) * t, r: Float = i % 3 == 0 ? 0.22 : 0.16
+                return simd_float4x4(columns: (SIMD4(r, 0, 0, 0), SIMD4(0, r, 0, 0), SIMD4(0, 0, r, 0), SIMD4(p.x, 0.28, p.y, 1)))
+            }
+            // Flag 8: unlit.
+            var d = ExhibitDraw(model: at(from), prevModel: at(before), color: SIMD4(ForestExport.hexColor("#f3e6c2"), 0.72),
+                                metalness: 0, roughness: 1, flags: 8)
+            enc.setVertexBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 5)
+            enc.setFragmentBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 1)
+            enc.drawIndexedPrimitives(type: .triangle, indexCount: lantern.indexCount, indexType: .uint32,
+                                      indexBuffer: lantern.index, indexBufferOffset: 0)
+        }
     }
 
     private func drawMesh(_ enc: MTLRenderCommandEncoder, _ m: GPUMesh, _ f: inout FrameUniforms) {

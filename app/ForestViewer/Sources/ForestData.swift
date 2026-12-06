@@ -150,6 +150,10 @@ final class ForestExport {
     var signs: [Signpost] = []
     var marks: [GenreMark] = []
     var plaques: [Plaque] = []
+    /// Where the lantern trail leads for each grove, in the tour's order.
+    var trails: [(genre: String, at: SIMD2<Float>)] = []
+    /// The hub's compass rose: its disc on the paving, top to north, and the game's drawing of it.
+    var rose: (y: Float, radius: Float, drawing: CanvasDrawing)?
     /// The stars' linear colors, in the order of SkyLook.stars.
     var starColors: [SIMD4<Float>] = []
     let worldRadius: Float
@@ -221,6 +225,10 @@ final class ForestExport {
         }
         for d in m["plaques"] as? [[String: Any]] ?? [] {
             plaques.append(Plaque(x: f(d, "x"), z: f(d, "z"), yaw: f(d, "yaw"), title: t(d, "title"), byline: t(d, "byline"), body: t(d, "body")))
+        }
+        trails = (m["trails"] as? [[String: Any]] ?? []).map { (t($0, "genre"), SIMD2(f($0, "x"), f($0, "z"))) }
+        if let r = m["rose"] as? [String: Any], let drawing = CanvasDrawing(r["drawing"] as? [String: Any]) {
+            rose = (f(r, "y"), f(r, "radius"), drawing)
         }
         try loadProtos()
         try loadGroves()

@@ -13,6 +13,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: the compass rose and the lantern trail.** The rose is
+  inlaid round the redwood from the game's own drawing. The viewer's J key
+  leads the lantern trail to each grove in turn, then puts it out, and
+  `--grove` starts with one. Make exports again to get both.
 - **Forest Viewer: the time of day, switched live.** `export.mjs` bakes the
   sky at every time the game's HUD clock steps through, and
   `export_exhibits.mjs` writes each exhibit's day and night looks. The

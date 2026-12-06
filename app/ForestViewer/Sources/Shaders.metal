@@ -778,7 +778,12 @@ fragment FragOut exhibitFragment(ExhibitOut in [[stage_in]], bool front [[front_
         o.motion = float2(0.0);
         return o;
     }
-    if (d.flags & 8) return out(finish(albedo, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
+    if (d.flags & 8) {
+        // Its opacity counts only where the pipeline blends (the lantern trail).
+        FragOut o = out(finish(albedo, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
+        o.color.a = d.color.a;
+        return o;
+    }
     float3 n = normalize(in.normal);
     if (!front) n = -n;
     if (d.flags & 2) {

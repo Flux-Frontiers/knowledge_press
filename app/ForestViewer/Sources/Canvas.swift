@@ -1,5 +1,5 @@
 // Replays what the game draws on a 2D canvas at runtime (the sundial's engraving, the floodlights'
-// pools), as export_exhibits.mjs records it: each call or property set as [name, ...args], and
+// pools, the compass rose), as export_exhibits.mjs and export.mjs record it: each call or property set as [name, ...args], and
 // gradients by index. Painted with CoreGraphics into premultiplied sRGB RGBA, top row first, for
 // Faces.texture.
 
@@ -96,15 +96,20 @@ struct CanvasDrawing {
             case "textAlign": align = op[1] as? String ?? "start"
             case "textBaseline": baseline = op[1] as? String ?? "alphabetic"
             case "fillRect": paintFill(rect: CGRect(x: n(op, 1), y: n(op, 2), width: n(op, 3), height: n(op, 4)))
+            case "clearRect": ctx.clear(CGRect(x: n(op, 1), y: n(op, 2), width: n(op, 3), height: n(op, 4)))
+            case "lineJoin": ctx.setLineJoin(op[1] as? String == "round" ? .round : op[1] as? String == "bevel" ? .bevel : .miter)
             case "beginPath": ctx.beginPath()
             case "closePath": ctx.closePath()
             case "moveTo": ctx.move(to: CGPoint(x: n(op, 1), y: n(op, 2)))
             case "lineTo": ctx.addLine(to: CGPoint(x: n(op, 1), y: n(op, 2)))
             case "arc":
                 // In a y-down space a canvas arc's increasing angle is CoreGraphics' too: its
-                // `clockwise` is the canvas's `anticlockwise`.
-                ctx.addArc(center: CGPoint(x: n(op, 1), y: n(op, 2)), radius: n(op, 3), startAngle: n(op, 4), endAngle: n(op, 5),
-                           clockwise: op.count > 6 && (op[6] as? Bool ?? false))
+                // `clockwise` is the canvas's `anticlockwise`. A full turn written 0 to 2 pi is a full
+                // turn either way on a canvas; CoreGraphics wants the end a turn behind the start.
+                let back = op.count > 6 && (op[6] as? Bool ?? false)
+                let full = back && abs(n(op, 5) - n(op, 4) - 2 * .pi) < 1e-6
+                ctx.addArc(center: CGPoint(x: n(op, 1), y: n(op, 2)), radius: n(op, 3), startAngle: n(op, 4),
+                           endAngle: full ? n(op, 4) - 2 * .pi : n(op, 5), clockwise: back)
             case "fill":
                 // fill() leaves the path for a stroke after it.
                 let path = ctx.path
