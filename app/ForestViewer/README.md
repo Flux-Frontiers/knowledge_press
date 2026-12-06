@@ -44,7 +44,7 @@ $V /tmp/forest-sprays --k 128
 | `--thin` | Keep the leaf size when `k` is small, so thinner sprays show gaps. By default leaves grow by sqrt(N / k) to keep the canopy's cover |
 | `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
 | `--no-shadows` | Turn the ray-traced sun shadows off |
-| `--wind 0\|1` | The Forest's leaf wind, on by default. Snapshots run its clock at 60 frames a second |
+| `--wind S` | The Forest's leaf wind at S times the game's strength (default 0.6; 1 is the game's; 0 is off). Snapshots run its clock at 60 frames a second |
 | `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
 | `--dolly M --pan DEG` | Snapshot: move and turn the camera each frame, to check motion vectors |

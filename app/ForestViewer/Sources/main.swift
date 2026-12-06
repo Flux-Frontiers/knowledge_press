@@ -1,6 +1,6 @@
 // Forest Viewer: a Metal viewer for a forest3d export with twig sprays.
 //
-//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind 0|1] [--exposure E]
+//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--exposure E]
 //   ForestViewer EXPORT_DIR --snapshot OUT.png [--size W H] [--frames N] ...
 //   ForestViewer EXPORT_DIR --check REF.json
 //
@@ -39,8 +39,9 @@ struct Options {
     var dolly: Float = 0
     var fogAmbient: Float?, fogG: Float?, fogFalloff: Float?
     var pan: Float = 0
-    /// The Forest's leaf wind, on by default as in the game.
+    /// The Forest's leaf wind, on by default as in the game, at this strength (nil: the renderer's).
     var wind = true
+    var windStrength: Float?
     /// Overrides the renderer's exposure (1 by day, up to 1.5 at night).
     var exposure: Float?
 
@@ -72,7 +73,11 @@ struct Options {
             case "--fog-g": fogG = f()
             case "--fog-falloff": fogFalloff = f()
             case "--pan": pan = f()
-            case "--wind": wind = next() != "0"
+            case "--wind":
+                // 0 is off; any other number is the strength against the game's.
+                let s = Float(next()) ?? 1
+                wind = s > 0
+                if s > 0 { windStrength = s }
             case "--exposure": exposure = f()
             case let a where !a.hasPrefix("-") && dir == nil: dir = URL(fileURLWithPath: a)
             default: break   // AppKit passes its own -NS... arguments
@@ -84,6 +89,7 @@ struct Options {
     func apply(_ r: ForestRenderer) {
         r.fogDensity = fog
         r.wind = wind
+        if let windStrength { r.windStrength = windStrength }
         if let exposure { r.exposure = exposure }
         if let fogAmbient { r.fogAmbient = fogAmbient }
         if let fogG { r.fogAnisotropy = fogG }
@@ -107,7 +113,7 @@ func fail(_ message: String) -> Never {
 
 let options = Options(Array(CommandLine.arguments.dropFirst()))
 guard let dir = options.dir else {
-    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind 0|1] [--exposure E] [--snapshot OUT.png] [--check REF.json]")
+    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--exposure E] [--snapshot OUT.png] [--check REF.json]")
 }
 guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
 

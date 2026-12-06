@@ -103,6 +103,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   was not in front, or while Command was down, kept the camera moving.
   The viewer now lets go of every key when the window loses focus or
   Command is pressed, as the game does on blur, and Esc stops everything.
+- **Forest Viewer: gentler wind.** The leaf wind blows at 0.6 of the game's
+  strength by default; `--wind S` sets it, 1 for the game's.
 
 - **Forest Viewer: controls.** W A S D walk level, so looking up or down no
   longer slows you across the ground. A trackpad's two-finger scroll turns
