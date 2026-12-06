@@ -37,6 +37,10 @@ struct FrameUniforms {
     var skyLook: SIMD4<Float>
     var zenith: SIMD4<Float>
     var horizon: SIMD4<Float>
+    /// One point light (Mysterium's sun at night): xyz position, w its range in meters; rgb color
+    /// times intensity (candela), w 1 when it is on.
+    var pointPos: SIMD4<Float>
+    var pointColor: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -250,6 +254,8 @@ final class ForestRenderer {
     private let started = Date()
     /// True when a beacon blinks: at night, with a mast in the export. The window keeps drawing for it.
     var blinking: Bool { export.daylight < 0.3 && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
+    /// The exhibits' one point light, if the export has one (Mysterium's, at night).
+    private var pointLight: ExhibitLight? { exhibits.lazy.flatMap(\.lights).first }
     private var ground: GPUMesh
 
     private let cullPipeline: MTLComputePipelineState
@@ -622,7 +628,9 @@ final class ForestRenderer {
             moon: SIMD4(export.moonDir, export.moonFraction),
             // Stars come out as the sky darkens, the brightest first (Environment.tsx).
             skyLook: SIMD4(export.warmth, starOpacity, 6 - 12 * export.daylight, 0),
-            zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0))
+            zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0),
+            pointPos: pointLight.map { SIMD4($0.pos, $0.distance) } ?? .zero,
+            pointColor: pointLight.map { SIMD4($0.color * $0.intensity, 1) } ?? .zero)
     }
 
     /// The signposts, the genre marks and the redwood's plaque (Signs.swift), as the game builds
@@ -720,8 +728,8 @@ final class ForestRenderer {
         print("signs \(export.signs.count), marks \(export.marks.count), plaques \(export.plaques.count)")
     }
 
-    /// The exhibits' parts on the GPU. The game paints some textures on canvases at runtime (the
-    /// sundial's engraving, the uplights' pools); those parts are drawn in their plain colors for now.
+    /// The exhibits' parts on the GPU. Textures the game paints on canvases at runtime (the
+    /// sundial's engraving, the uplights' pools) are replayed from the export's recording.
     private func buildExhibits(_ loader: MTKTextureLoader) {
         func buffer<T>(_ a: [T]) -> MTLBuffer {
             a.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: max($0.count, 16), options: .storageModeShared)! }
@@ -736,13 +744,30 @@ final class ForestRenderer {
             cache[key] = t
             return t
         }
+        let queue = device.makeCommandQueue()!
+        var painted: [String: MTLTexture] = [:]
+        func paint(_ d: CanvasDrawing) -> MTLTexture {
+            let key = "\(d.width)x\(d.height):\(d.ops.count):\(d.gradients.count)"
+            if let t = painted[key] { return t }
+            var px = d.paint()
+            let t = Faces.texture(device, queue, px, d.width, d.height)
+            painted[key] = t
+            // FOREST_FACES=DIR writes these too, as the signs' faces.
+            if let dir = ProcessInfo.processInfo.environment["FOREST_FACES"],
+               let cg = CGContext(data: &px, width: d.width, height: d.height, bitsPerComponent: 8, bytesPerRow: d.width * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage() {
+                try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: dir).appendingPathComponent("canvas-\(painted.count).png"))
+            }
+            return t
+        }
         var triangles = 0, skipped = 0
         exhibitParts = exhibits.map { e in
             e.parts.compactMap { p -> ExhibitGPU? in
                 let m = e.materials[p.material]
                 // A canvas texture the export could not carry, on added light: nothing to add.
-                if m.additive && m.canvas { skipped += 1; return nil }
-                let map = image(m.map, srgb: true), nmap = image(m.normalMap, srgb: false), mr = image(m.metalRoughMap, srgb: false)
+                if m.additive && m.canvas && m.drawing == nil { skipped += 1; return nil }
+                let map = m.drawing.map(paint) ?? image(m.map, srgb: true), nmap = image(m.normalMap, srgb: false), mr = image(m.metalRoughMap, srgb: false)
                 var flags: UInt32 = 0
                 if map != nil { flags |= 1 }
                 if nmap != nil { flags |= 2 }

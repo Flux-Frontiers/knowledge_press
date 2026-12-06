@@ -37,19 +37,30 @@ globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
 // field is exported as it is on most days, whatever today's date.
 globalThis.location ??= { search: "?event=none", hash: "", href: "http://localhost/?event=none" };
 /**
- * A canvas that draws nothing: the game paints some textures at runtime. It keeps the first
- * solid color filled on it, the texture's background, for the viewer to draw instead.
+ * A canvas that records what the game draws on it, for the viewer to replay (Canvas.swift):
+ * each call and property set as [name, ...args], gradients by index. It also keeps the first
+ * solid color filled on it, the texture's background.
  */
 function stubCanvas() {
   let style;
+  const ops = [], gradients = [];
   const filled = () => { if (c.fill === undefined && typeof style === "string") c.fill = style; };
+  const gradient = (kind) => (...args) => {
+    const g = { kind, args, stops: [] };
+    gradients.push(g);
+    return { addColorStop: (at, color) => g.stops.push([at, color]), index: gradients.length - 1 };
+  };
+  const value = (v) => (v && typeof v === "object" && "index" in v ? { gradient: v.index } : v);
   const ctx = new Proxy({}, {
-    get: (_, k) => (k === "measureText" ? () => ({ width: 0 })
-      : k === "createLinearGradient" || k === "createRadialGradient" ? () => ({ addColorStop() {} })
-      : k === "fillRect" || k === "fill" ? filled : () => {}),
-    set: (_, k, v) => { if (k === "fillStyle") style = v; return true; },
+    get: (_, k) => {
+      if (k === "createLinearGradient") return gradient("linear");
+      if (k === "createRadialGradient") return gradient("radial");
+      if (k === "measureText") return () => ({ width: 0 });
+      return (...args) => { ops.push([k, ...args]); if (k === "fillRect" || k === "fill") filled(); };
+    },
+    set: (_, k, v) => { if (k === "fillStyle") style = v; ops.push([k, value(v)]); return true; },
   });
-  const c = { width: 1, height: 1, style: {}, clientWidth: 1280, clientHeight: 800, toDataURL: () => "",
+  const c = { width: 1, height: 1, style: {}, clientWidth: 1280, clientHeight: 800, toDataURL: () => "", ops, gradients,
     addEventListener() {}, removeEventListener() {},
     // test-renderer installs its WebGL mock as a global before three asks for a context.
     getContext: (id) => (id.startsWith("webgl") ? new globalThis.WebGL2RenderingContext(c) : ctx) };
@@ -184,8 +195,10 @@ function uplightOf(mat) {
 function textureOut(t) {
   if (!t) return null;
   const file = imageFiles.get(t.image?.src);
-  const fill = typeof t.image?.fill === "string" ? `#${new THREE.Color(t.image.fill).getHexString()}` : undefined;
-  return { ...(file ? { image: file } : { canvas: true, fill }), repeat: t.wrapS === THREE.RepeatWrapping };
+  const img = t.image;
+  const fill = typeof img?.fill === "string" ? `#${new THREE.Color(img.fill).getHexString()}` : undefined;
+  const canvas = img?.ops ? { width: img.width, height: img.height, ops: img.ops, gradients: img.gradients } : undefined;
+  return { ...(file ? { image: file } : { canvas: true, fill, drawing: canvas }), repeat: t.wrapS === THREE.RepeatWrapping };
 }
 /**
  * The uv transform a material's textures share: their matrix (KHR_texture_transform), then
