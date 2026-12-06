@@ -13,6 +13,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: planets and meteors.** The five naked-eye planets stand
+  among the stars, and meteors fall at the real rates, sporadic and from
+  each shower in season, as in the game. The viewer's K key and `--meteors`
+  raise the rate or pin a shower to its peak. Make exports again to get
+  both.
 - **Forest Viewer: the redwood's floodlights and the night tree light.**
   At night the redwood is lit from its ring of lamps and shows through the
   fog, and the book tree nearest the camera glows, as in the game. Make

@@ -383,7 +383,7 @@ enum Faces {
         px.withUnsafeBytes { t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: w * 4) }
         let cb = queue.makeCommandBuffer()!
         let blit = cb.makeBlitCommandEncoder()!
-        blit.generateMipmaps(for: t)
+        if t.mipmapLevelCount > 1 { blit.generateMipmaps(for: t) }
         blit.endEncoding()
         cb.commit()
         cb.waitUntilCompleted()

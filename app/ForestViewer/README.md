@@ -47,6 +47,7 @@ $V /tmp/forest-sprays --k 128
 | `--season NAME` | Start in spring, summer, autumn or winter (default: the export's `--season`) |
 | `--time NAME` | Start at dawn, day, noon, dusk, twilight or night, or the export's own sunrise or sunset (default: the export's `--time`) |
 | `--grove GENRE` | Lead the lantern trail to this grove, such as `diaries` (default: no trail) |
+| `--meteors RATE` | The game's `?meteors=`: `10` for ten times the real rates, `perseids` for a shower at its peak, `perseids:20` for twenty times that (default: the real rates) |
 | `--wind S` | The Forest's leaf wind at S times the game's strength (default 0.6; 1 is the game's; 0 is off). Snapshots run its clock at 60 frames a second |
 | `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
@@ -78,6 +79,7 @@ In the window:
 | N | Next season: spring, summer, autumn, winter, as the game's HUD season button does |
 | L | Next time of day: dawn, day, noon, dusk, twilight, night, as the game's HUD clock does |
 | J | Lantern trail: to each grove in the tour's order, then off; the title names the grove |
+| K | Meteors: the real rates, ten times them, then each shower whose radiant is up at 20 times its peak; the title names it |
 | U | Render scale: 50, 67, 75, 100% |
 | Y | Upscaler: native, spatial, temporal |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
@@ -89,7 +91,7 @@ triangles drawn.
 The window idles so it does not hold the GPU at full load while you look. It
 draws at 120 frames a second while you move. Half a second after the last
 key, mouse or scroll event it drops to 30 frames a second, as the game's
-start screen does, if the wind blows or a beacon blinks; with nothing moving
+start screen does, if the wind blows, a beacon blinks or the sky is dark enough for meteors; with nothing moving
 it stops drawing a second later and the title says so. A minimized or
 covered window draws nothing. Any input brings back the full rate. Time
 frames with `--snapshot`, which does not idle, and close the window first.
@@ -205,10 +207,24 @@ The input contract is the "Twig sprays" section of
   shadows; the game's moon casts none), or faint starlight, which casts
   none. Night exposure rises to 1.5; higher, the fog lit by a full moon
   washes the night out. For a full-moon night, export with
-  `--date 2026-06-29`. Planets and meteors are not drawn. The
+  `--date 2026-06-29`. The
   sky adds nothing measurable: the oak grove at sunset is 36.3 ms before
   and 36.5 ms after (M5 Max, 3200x1800 at full resolution, k 1024, shadows,
   AO 1, fog 0.01, wind on, `conifer-sunset`).
+- **Planets and meteors** (`planets.ts`, `meteors.ts`, `MeteorSky.tsx`). The
+  five naked-eye planets are points among the stars, a little larger and
+  stronger, where they stood at the export's moment. On 2026-06-29, Mars and
+  Saturn are up at twilight, and at night only Saturn, too low to see.
+  Meteors fall at the real rates: 10 sporadic an hour, and each shower in
+  season from its radiant. Every export holds all ten showers, so any can be
+  pinned to its peak without a new export. A shower shows only while its
+  radiant is up. The trails write motion vectors; without them the temporal
+  upscaler stretches the tails and dims the heads more. At 50% a faint
+  meteor's head still peaks about a fifth under native. Snapshots repeat the same
+  meteors; the window does not. An event's meteor swarm is not drawn. They
+  cost nothing measurable: the start spot at night is 9.8 ms before and
+  9.9 ms after, the best of three runs each (M5 Max, 3200x1800 from 50%, k 1024, shadows,
+  AO 1, fog 0.01, wind on, no viewer window open).
 - **Forest floor and brick.** The ground is Poly Haven's
   `forrest_ground_01` photo (autumn: `leaves_forest_ground`) at its true
   size with its normal map, read from the cache
@@ -321,7 +337,7 @@ export's date, and L switches them live: dawn and dusk (the sun 4 degrees
 up), day (the place's solar noon), noon (the sun overhead), twilight and
 night. An export made with `--time sunrise`, `--time sunset` or an ISO time
 has that one too, and starts on it. The time changes the light, sky dome,
-moon, stars and exposure. It also changes the sign lamps and floodlights
+moon, stars, planets, meteors and exposure. It also changes the sign lamps and floodlights
 (`Uplights.tsx` `nightLamps`), and the point lights, beacons and glowing
 brass, which come on when the sky's daylight is under 0.3, as in the game.
 `export_exhibits.mjs` writes each exhibit as it is at night, with what the

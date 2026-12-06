@@ -133,6 +133,10 @@ final class ViewerController: NSObject, MTKViewDelegate {
             let genres = renderer.export.trails.map(\.genre)
             let next = (genres.firstIndex { $0 == renderer.trailGrove } ?? -1) + 1
             renderer.trailGrove = next < genres.count ? genres[next] : nil
+        case "k":
+            // Tonight's real rates, ten times them, then each shower that is up at 20 times its peak.
+            let pins = [MeteorPin(), MeteorPin(boost: 10)] + renderer.showersUp.map { MeteorPin(shower: $0, boost: 20) }
+            renderer.meteorPin = pins[((pins.firstIndex(of: renderer.meteorPin) ?? -1) + 1) % pins.count]
         case "b":
             let steps = [1, 2, 4, 0]
             renderer.aoRays = steps[((steps.firstIndex(of: renderer.aoRays) ?? -1) + 1) % steps.count]
@@ -174,7 +178,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
     private func pace(_ view: MTKView, _ now: Double) {
         let quiet = now - lastInput
         guard self.view?.keys.isEmpty ?? true, quiet > 0.5 else { return }
-        if !renderer.wind && !renderer.blinking && quiet > 1.5 {
+        if !renderer.wind && !renderer.blinking && !renderer.meteorsFall && quiet > 1.5 {
             view.isPaused = true
             window?.title += "  (paused until input)"
         } else if view.preferredFramesPerSecond != Self.idleRate {
@@ -195,6 +199,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         last = now
         move(dt)
         renderer.lightTree(near: SIMD2(camera.position.x, camera.position.z), dt: dt)
+        renderer.stepMeteors(dt)
         if renderer.wind { renderer.windTime += dt }
         pace(view, now)
 
@@ -217,8 +222,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
         if now - titleAt > 0.25 {
             titleAt = now
-            window?.title = String(format: "Forest  %@  %@%@  %.0f fps  GPU %.1f ms  %.1f m/s  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
-                                   renderer.season, renderer.time, renderer.trailGrove.map { "  to \($0)" } ?? "", 1000 / max(frameMs, 0.01), gpuMs, speed, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
+            window?.title = String(format: "Forest  %@  %@%@%@  %.0f fps  GPU %.1f ms  %.1f m/s  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
+                                   renderer.season, renderer.time, renderer.trailGrove.map { "  to \($0)" } ?? "", renderer.meteorPin == MeteorPin() ? "" : "  meteors \(renderer.meteorPin.label)", 1000 / max(frameMs, 0.01), gpuMs, speed, renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
                                    size.width, size.height, shownScale * 100, upscaler?.mode.rawValue ?? "")
         }
@@ -321,6 +326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 func runWindow(_ device: MTLDevice, _ export: ForestExport, _ options: Options) {
+    srand48(Int(Date().timeIntervalSince1970))   // other meteors every run
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
     // A main menu with Quit, so Cmd-Q works.
