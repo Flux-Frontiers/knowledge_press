@@ -69,6 +69,7 @@ struct GPUMesh {
     let indexCount: Int
     var texture: MTLTexture?
     var draw: MeshDraw
+    var normalMap: MTLTexture? = nil
 }
 
 struct CullParams {
@@ -393,9 +394,13 @@ final class ForestRenderer {
             let url = export.texturesDir.appendingPathComponent(file)
             return try? loader.newTexture(URL: url, options: [.SRGB: true, .generateMipmaps: true])
         }
-        func mesh(_ m: MeshArrays, _ draw: MeshDraw, texture tex: MTLTexture? = nil) -> GPUMesh {
+        func mesh(_ m: MeshArrays, _ draw: MeshDraw, texture tex: MTLTexture? = nil, normalMap: MTLTexture? = nil) -> GPUMesh {
             GPUMesh(pos: buffer(m.pos), normal: m.normal.map(buffer), uv: m.uv.map(buffer), alpha: m.alpha.map(buffer),
-                    index: buffer(m.index), indexCount: m.index.count, texture: tex, draw: draw)
+                    index: buffer(m.index), indexCount: m.index.count, texture: tex, draw: draw, normalMap: normalMap)
+        }
+        /// A normal map: its values are directions, not colors, so no sRGB decoding.
+        func normals(_ file: String) -> MTLTexture? {
+            try? loader.newTexture(URL: export.texturesDir.appendingPathComponent(file), options: [.SRGB: false, .generateMipmaps: true])
         }
         speciesBark = export.species.map { texture("bark/\($0)_color.jpg") }
         let tint = SIMD4(export.barkTint, 1)
@@ -406,11 +411,34 @@ final class ForestRenderer {
         if let r = export.redwoodBark {
             redwood = mesh(r, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1), texture: texture("bark/redwood_color.jpg"))
         }
+        // The forest floor: Poly Haven's full-color photo and its normal map when the cache that
+        // fetch_polyhaven.py fills (and build_blend.py reads) has them; else the game's own
+        // gray-normalized copy, with a bump from its brightness.
+        let haven = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/knowledge_press/polyhaven")
+        let floorAsset = export.season == "autumn" ? ("leaves_forest_ground", Float(1.26)) : ("forrest_ground_01", Float(2))
+        let floorDir = haven.appendingPathComponent(floorAsset.0)
+        let havenFloor = try? loader.newTexture(URL: floorDir.appendingPathComponent("diff_2k.jpg"), options: [.SRGB: true, .generateMipmaps: true])
+        let havenNormal = try? loader.newTexture(URL: floorDir.appendingPathComponent("nor_gl_2k.jpg"), options: [.SRGB: false, .generateMipmaps: true])
+        let photo = havenFloor != nil && havenNormal != nil
+        let floor = photo ? havenFloor : texture("ground/forest_floor.jpg")
+        let floorNormal = photo ? havenNormal : nil
+        let floorTile: Float = photo ? floorAsset.1 : 2
+        /// The game's copy is normalized to a mean of sRGB (170, 173, 153); scaled to a real floor's.
+        let floorGain: Float = photo ? 1 : 0.36
+        if photo { print("forest floor: Poly Haven \(floorAsset.0), \(floorTile) m") }
         for gg in export.groveGrounds {
-            flats.append(mesh(gg.mesh, MeshDraw(color: SIMD4(gg.color, 1), mode: 2, uvScale: 1)))
+            // The game's grove patch is a flat tint over the ground. Here it is the floor photo,
+            // half tinted toward the grove's hue, so the grove's extent shows and the litter stays.
+            let luma = simd_dot(gg.color, SIMD3(0.2126, 0.7152, 0.0722))
+            let hue = gg.color / max(luma, 1e-3)
+            let tint = export.season == "winter" ? gg.color : floorGain * (SIMD3<Float>(repeating: 1) + (hue - 1) * 0.5)
+            flats.append(mesh(gg.mesh, MeshDraw(color: SIMD4(tint, 1), mode: 5, uvScale: floorTile, pad0: photo ? 1 : 0),
+                              texture: floor, normalMap: floorNormal))
         }
         for r in export.roads {
-            flats.append(mesh(r, MeshDraw(color: SIMD4(0.30, 0.20, 0.15, 1), mode: 1, uvScale: 1)))
+            // The game's brick, untinted; the export's uvs are world x, z over its 2.4 m tile.
+            flats.append(mesh(r, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 4, uvScale: 1),
+                              texture: texture("road/brick_color.jpg"), normalMap: normals("road/brick_normal.jpg")))
         }
         func items(_ l: [ForestExport.Litter]) -> MTLBuffer {
             buffer(l.map { GPUCard(pos: SIMD4($0.pos, 1), quat: $0.quat.vector, scale: SIMD4($0.scale, 0), color: SIMD4($0.color, 1)) })
@@ -432,7 +460,11 @@ final class ForestRenderer {
             gu += [0, 0]
             if i > 0 { gi += [0, UInt32(i + 1), UInt32(i)] }
         }
-        ground = mesh(MeshArrays(pos: gp, uv: gu, index: gi), MeshDraw(color: SIMD4(export.groundColor, 1), mode: 1, uvScale: 1))
+        // The game multiplies its floor photo by the season's green, which turns the brown litter
+        // green; here the photo keeps its own colors. Winter keeps the game's snowy gray.
+        let groundTint = export.season == "winter" ? ForestExport.hexColor("#c8d1ce") : SIMD3<Float>(repeating: floorGain)
+        ground = mesh(MeshArrays(pos: gp, uv: gu, index: gi), MeshDraw(color: SIMD4(groundTint, 1), mode: 3, uvScale: floorTile, pad0: photo ? 1 : 0),
+                      texture: floor, normalMap: floorNormal)
 
         cardCornerUV = device.makeBuffer(length: 64)!
         if let card = export.cardMesh, !export.redwoodCards.isEmpty {
@@ -784,6 +816,7 @@ final class ForestRenderer {
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
         enc.setFragmentBytes(&d, length: MemoryLayout<MeshDraw>.stride, index: 1)
         enc.setFragmentTexture(m.texture, index: 0)
+        enc.setFragmentTexture(m.normalMap, index: 4)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32,
                                   indexBuffer: m.index, indexBufferOffset: 0)

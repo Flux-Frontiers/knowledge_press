@@ -77,9 +77,11 @@ struct SprayDraw {
 
 struct MeshDraw {
     float4 color;
-    uint mode;          // 0 textured bark, 1 flat color, 2 flat color with vertex alpha
+    uint mode;          // 0 textured bark, 1 flat color, 2 flat color with vertex alpha,
+                        // 3 the forest floor (texture by world x, z), 4 brick (texture and normal map),
+                        // 5 the forest floor with vertex alpha (a grove's ground patch)
     float uvScale;
-    uint pad0, pad1;
+    uint pad0, pad1;    // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map
 };
 
 static float3 qrot(float4 q, float3 v) {
@@ -626,7 +628,7 @@ vertex MeshOut meshVertex(uint vid [[vertex_id]],
     o.world = w;
     o.normal = d.mode == 0 ? float3(normal[vid]) : float3(0, 1, 0);
     o.uv = uv[vid] * d.uvScale;
-    o.alpha = d.mode == 2 ? alpha[vid] : 1.0;
+    o.alpha = d.mode == 2 || d.mode == 5 ? alpha[vid] : 1.0;
     return o;
 }
 
@@ -635,10 +637,38 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
                              constant MeshDraw &d [[buffer(1)]],
                              TRACE_ARGS, FOG_ARG,
                              texture2d<float> tex [[texture(0)]],
+                             texture2d<float> normalMap [[texture(4)]],
                              sampler smp [[sampler(0)]]) {
     float3 albedo = d.color.rgb;
-    if (d.mode == 0) albedo *= tex.sample(smp, in.uv).rgb;
     float3 n = normalize(in.normal);
+    if (d.mode == 0) albedo *= tex.sample(smp, in.uv).rgb;
+    if (d.mode == 3 || d.mode == 5) {
+        // The game's ground (Environment.tsx useGroundTexture): a photographed 2 m square of
+        // litter at its true size, times the season's ground color. v runs as three.js's flipped
+        // image does. Its bump comes from the photo's brightness, as the game's bumpMap.
+        float2 uv = float2(in.world.x, -in.world.z) / d.uvScale;
+        albedo *= tex.sample(smp, uv).rgb;
+        if (d.pad0 == 1) {
+            float3 m = normalMap.sample(smp, uv).xyz * 2.0 - 1.0;
+            n = normalize(float3(m.x, m.z, m.y));
+        } else {
+        const float3 luma = float3(0.2126, 0.7152, 0.0722);
+        float texel = 1.0 / float(tex.get_width());
+        float hx = dot(tex.sample(smp, uv + float2(texel, 0.0)).rgb - tex.sample(smp, uv - float2(texel, 0.0)).rgb, luma);
+        float hz = dot(tex.sample(smp, uv - float2(0.0, texel)).rgb - tex.sample(smp, uv + float2(0.0, texel)).rgb, luma);
+        // Rise over run in meters, for a litter layer about 5 mm deep.
+        float run = 2.0 * texel * d.uvScale;
+        n = normalize(float3(-hx * 0.005 / run, 1.0, -hz * 0.005 / run));
+        }
+    }
+    if (d.mode == 4) {
+        // The game's brick (World.tsx brickMaterial): planar uvs on flat ground, so the tangent
+        // is +x and the image's up is +z. OpenGL normal map: green points up the image.
+        float2 uv = float2(in.uv.x, -in.uv.y);
+        albedo *= tex.sample(smp, uv).rgb;
+        float3 m = normalMap.sample(smp, uv).xyz * 2.0 - 1.0;
+        n = normalize(float3(m.x, m.z, m.y));
+    }
     float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
     return out(finish(lit, in.world, in.position.xy, f, fogVol), in.alpha * d.color.a, in.world, f);

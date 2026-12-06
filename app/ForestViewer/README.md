@@ -178,8 +178,21 @@ The input contract is the "Twig sprays" section of
   washes the night out. A full-moon night:
   `--time night --date 2026-06-29`. Planets and meteors are not drawn. The
   sky adds nothing measurable: the oak grove at sunset is 36.3 ms before
-  and 36.5 ms after (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1,
-  fog 0.01, wind on, `conifer-sunset`).
+  and 36.5 ms after (M5 Max, 3200x1800 at full resolution, k 1024, shadows,
+  AO 1, fog 0.01, wind on, `conifer-sunset`).
+- **Forest floor and brick.** The ground is Poly Haven's
+  `forrest_ground_01` photo (autumn: `leaves_forest_ground`) at its true
+  size with its normal map, read from the cache
+  `web/scripts/forest3d/fetch_polyhaven.py` fills
+  (`~/Library/Caches/knowledge_press/polyhaven`, 2K maps). Without the
+  cache it falls back to the game's own copy, scaled to a forest floor's
+  brightness, with a bump from its brightness. Unlike the game it is not
+  multiplied by the season's green, which turns the brown litter green.
+  The grove patches are the same floor, half tinted toward the grove's
+  color. Roads, rings and plazas are the game's brick with its normal map.
+  The oak grove at sunset is 21.2 ms (M5 Max, 3200x1800 from 50%, k 1024,
+  shadows, AO 1, fog 0.01, wind on, `conifer-sunset`, a viewer window
+  open), against about 20.7 ms before.
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 
