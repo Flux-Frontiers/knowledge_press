@@ -76,7 +76,14 @@ struct CullParams {
     var lodDistance: Float
     /// The wind's strength, this frame or last, whichever is more: it pads the frustum test.
     var wind: Float
-    var pad1: UInt32 = 0, pad2: UInt32 = 0
+    var twigDistance: Float
+    var pad2: UInt32 = 0
+}
+
+struct TwigDraw {
+    var listBase: UInt32
+    var protoVerts: UInt32
+    var pad0: UInt32 = 0, pad1: UInt32 = 0
 }
 
 /// What a frame drew.
@@ -113,6 +120,8 @@ final class ForestRenderer {
     /// Meters out to which sprays keep the k dial's density; past it leaves halve with each
     /// sqrt 2 of distance. 0 turns distance tiers off.
     var lodDistance: Float = 30
+    /// Meters within which sprays draw their twigs; 0 draws none.
+    var twigDistance: Float = 20
     /// The fewest leaves a far spray keeps.
     let minK = 4
     /// Frames in flight, each with its own indirect arguments and visible list.
@@ -124,6 +133,19 @@ final class ForestRenderer {
     private let skyPipeline: MTLRenderPipelineState
     private let cardPipeline: MTLRenderPipelineState
     private let litterPipeline: MTLRenderPipelineState
+    private let twigPipeline: MTLRenderPipelineState
+    /// Every prototype's twig tubes, each padded to `twigProtoVerts` vertices; one index buffer
+    /// (local to a prototype) for all.
+    private var twigPos: MTLBuffer?, twigNormal: MTLBuffer?, twigUV: MTLBuffer?, twigIndex: MTLBuffer?
+    private var twigProtoVerts = 0
+    /// Per species: where its twig list starts, and its bark.
+    private let twigBase: MTLBuffer
+    private var twigBases: [UInt32] = []
+    private var speciesBark: [MTLTexture?] = []
+    /// Indirect arguments a species as each frame starts, and each ring slot's own copy and list.
+    private var twigArgsTemplate: MTLBuffer
+    private var twigArgs: [MTLBuffer] = []
+    private var twigVisible: [MTLBuffer] = []
     /// The floor litter: one mesh and its instances (GPUCard layout) for grass, one for rocks.
     private struct Litter { let mesh: GPUMesh; let shade: MTLBuffer?; let items: MTLBuffer; let count: Int }
     private var grass: Litter?
@@ -225,6 +247,7 @@ final class ForestRenderer {
         skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
         cardPipeline = try pipeline("cardVertex", "cardFragment", blend: false)
         litterPipeline = try pipeline("litterVertex", "litterFragment", blend: false)
+        twigPipeline = try pipeline("twigVertex", "twigFragment", blend: false)
         cullPipeline = try device.makeComputePipelineState(function: lib.makeFunction(name: "cullSprays")!)
         swayPipeline = try device.makeComputePipelineState(function: lib.makeFunction(name: "swaySprays")!)
         fogInject = try device.makeComputePipelineState(function: lib.makeFunction(name: "fogInject")!)
@@ -278,11 +301,39 @@ final class ForestRenderer {
         }
         listBases = bases
         listBase = buffer(bases)
+        // Twigs: one list a species, room for all its sprays.
+        var tb: [UInt32] = [], twigTotal = 0
+        for si in 0..<export.species.count { tb.append(UInt32(twigTotal)); twigTotal += perSpecies[si] }
+        twigBases = tb
+        twigBase = buffer(tb)
+        let meshes = export.twigs.map { ForestExport.twigMesh($0) }
+        let maxVerts = meshes.map { $0.pos.count / 3 }.max() ?? 0
+        let maxIndex = meshes.map { $0.index.count }.max() ?? 0
+        if maxVerts > 0 {
+            // Pad every prototype to the same size: padding vertices sit at the origin and padding
+            // indices repeat vertex 0, so the extra triangles have no area and draw nothing.
+            var p = [Float](), n = [Float](), u = [Float]()
+            for m in meshes {
+                let pad = maxVerts - m.pos.count / 3
+                p += m.pos + [Float](repeating: 0, count: pad * 3)
+                n += m.normal + [Float](repeating: 0, count: pad * 3)
+                u += m.uv + [Float](repeating: 0, count: pad * 2)
+            }
+            // Prototypes of one export share a twig count; if not, the longest index list draws
+            // zero-area triangles past a shorter prototype's end.
+            let longest = meshes.first { $0.index.count == maxIndex }!.index
+            twigPos = buffer(p); twigNormal = buffer(n); twigUV = buffer(u); twigIndex = buffer(longest)
+            twigProtoVerts = maxVerts
+        }
+        let twigTemplate: [UInt32] = export.species.flatMap { _ -> [UInt32] in [UInt32(maxIndex), 0, 0, 0, 0] }
+        twigArgsTemplate = buffer(twigTemplate)
         drawnBuffer = buffer(export.drawn.map { UInt32($0) })
         argsTemplate = buffer(template)
         for _ in 0..<ForestRenderer.ring {
             args.append(device.makeBuffer(length: template.count * 4, options: .storageModeShared)!)
             visible.append(device.makeBuffer(length: max(total, 1) * 4, options: .storageModePrivate)!)
+            twigArgs.append(device.makeBuffer(length: twigArgsTemplate.length, options: .storageModeShared)!)
+            twigVisible.append(device.makeBuffer(length: max(twigTotal, 1) * 4, options: .storageModePrivate)!)
         }
 
         let loader = MTKTextureLoader(device: device)
@@ -294,6 +345,7 @@ final class ForestRenderer {
             GPUMesh(pos: buffer(m.pos), normal: m.normal.map(buffer), uv: m.uv.map(buffer), alpha: m.alpha.map(buffer),
                     index: buffer(m.index), indexCount: m.index.count, texture: tex, draw: draw)
         }
+        speciesBark = export.species.map { texture("bark/\($0)_color.jpg") }
         let tint = SIMD4(export.barkTint, 1)
         for g in export.groves {
             guard let b = g.bark else { continue }
@@ -464,11 +516,13 @@ final class ForestRenderer {
         if drawSprays {
             let blit = cb.makeBlitCommandEncoder()!
             blit.copy(from: argsTemplate, sourceOffset: 0, to: args[s], destinationOffset: 0, size: argsTemplate.length)
+            blit.copy(from: twigArgsTemplate, sourceOffset: 0, to: twigArgs[s], destinationOffset: 0, size: twigArgsTemplate.length)
             blit.endEncoding()
             var c = CullParams(planes: (planes[0], planes[1], planes[2], planes[3], planes[4]),
                                camPos: SIMD4(camera.position, 1), sprayCount: UInt32(export.sprays.count),
                                tiers: UInt32(tiers), firstTier: UInt32(firstTier), protoN: UInt32(export.perLeaf),
-                               lodDistance: lodDistance, wind: max(f.wind.z, f.wind.w))
+                               lodDistance: lodDistance, wind: max(f.wind.z, f.wind.w),
+                               twigDistance: twigPos != nil ? twigDistance : 0)
             let ce = cb.makeComputeCommandEncoder()!
             ce.setComputePipelineState(cullPipeline)
             ce.setBuffer(sprays, offset: 0, index: 0)
@@ -477,6 +531,9 @@ final class ForestRenderer {
             ce.setBuffer(visible[s], offset: 0, index: 3)
             ce.setBuffer(listBase, offset: 0, index: 4)
             ce.setBuffer(drawnBuffer, offset: 0, index: 5)
+            ce.setBuffer(twigArgs[s], offset: 0, index: 6)
+            ce.setBuffer(twigVisible[s], offset: 0, index: 7)
+            ce.setBuffer(twigBase, offset: 0, index: 8)
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
                                threadsPerThreadgroup: MTLSize(width: cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
@@ -571,6 +628,29 @@ final class ForestRenderer {
         }
 
         guard drawSprays else { return s }
+        if let twigPos, let twigNormal, let twigUV, let twigIndex {
+            enc.setCullMode(.back)
+            enc.setRenderPipelineState(twigPipeline)
+            enc.setVertexBuffer(twigPos, offset: 0, index: 0)
+            enc.setVertexBuffer(twigNormal, offset: 0, index: 1)
+            enc.setVertexBuffer(twigUV, offset: 0, index: 2)
+            enc.setVertexBuffer(sprays, offset: 0, index: 3)
+            enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
+            enc.setVertexBuffer(twigVisible[s], offset: 0, index: 5)
+            enc.setVertexBuffer(sprayWind, offset: 0, index: 6)
+            enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+            var md = MeshDraw(color: SIMD4(export.barkTint, 1), mode: 0, uvScale: 1)
+            enc.setFragmentBytes(&md, length: MemoryLayout<MeshDraw>.stride, index: 1)
+            enc.setFragmentSamplerState(sampler, index: 0)
+            for si in 0..<export.species.count {
+                var d = TwigDraw(listBase: twigBases[si], protoVerts: UInt32(twigProtoVerts))
+                enc.setVertexBytes(&d, length: MemoryLayout<TwigDraw>.stride, index: 7)
+                enc.setFragmentTexture(speciesBark[si], index: 0)
+                enc.drawIndexedPrimitives(type: .triangle, indexType: .uint32, indexBuffer: twigIndex,
+                                          indexBufferOffset: 0, indirectBuffer: twigArgs[s], indirectBufferOffset: si * 20)
+            }
+            enc.setCullMode(.none)
+        }
         enc.setRenderPipelineState(sprayPipeline)
         enc.setVertexBuffer(sprays, offset: 0, index: 1)
         enc.setVertexBuffer(protos, offset: 0, index: 2)

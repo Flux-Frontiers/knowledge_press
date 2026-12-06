@@ -332,7 +332,8 @@ struct CullParams {
     uint protoN;
     float lodDistance;  // meters at full (dial) density; 0 keeps every spray at firstTier
     float wind;         // the wind's strength, this frame or last, whichever is more
-    uint pad1, pad2;
+    float twigDistance; // meters within which a spray draws its twigs
+    uint pad2;
 };
 
 kernel void cullSprays(uint i [[thread_position_in_grid]],
@@ -341,7 +342,10 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
                        device atomic_uint *args [[buffer(2)]],
                        device uint *visible [[buffer(3)]],
                        const device uint *listBase [[buffer(4)]],
-                       const device uint *drawn [[buffer(5)]]) {
+                       const device uint *drawn [[buffer(5)]],
+                       device atomic_uint *twigArgs [[buffer(6)]],
+                       device uint *twigVisible [[buffer(7)]],
+                       const device uint *twigBase [[buffer(8)]]) {
     if (i >= c.sprayCount) return;
     Spray s = sprays[i];
     float3 p = s.posScale.xyz;
@@ -350,9 +354,14 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
     for (uint k = 0; k < 5; k++) {
         if (dot(c.planes[k].xyz, p) + c.planes[k].w < -r) return;
     }
+    float d = max(distance(p, c.camPos.xyz) - s.radius, 0.0);
+    // Twigs are a centimeter or two thick: past a few tens of meters they are under a pixel.
+    if (d < c.twigDistance) {
+        uint ts = atomic_fetch_add_explicit(&twigArgs[s.species * 5 + 1], 1, memory_order_relaxed);
+        twigVisible[twigBase[s.species] + ts] = i;
+    }
     uint t = c.firstTier;
     if (c.lodDistance > 0.0) {
-        float d = max(distance(p, c.camPos.xyz) - s.radius, 0.0);
         float ratio = d * d / (c.lodDistance * c.lodDistance);
         if (ratio > 1.0) t += uint(floor(log2(ratio)));
     }
@@ -362,6 +371,67 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
     // MTLDrawIndexedPrimitivesIndirectArguments: instanceCount is the second of five words.
     uint slot = atomic_fetch_add_explicit(&args[bucket * 5 + 1], k, memory_order_relaxed) / k;
     visible[listBase[bucket] + slot] = i;
+}
+
+// --- spray twigs --------------------------------------------------------------
+//
+// Each prototype's twigs are one tube mesh in the passage leaf's frame (twigSpray.ts
+// sprayTwigMesh), every prototype padded to the same vertex count; one indexed draw a species
+// covers the near sprays the cull pass listed. They sway with their spray and carry the
+// species' bark. They are not in the ray scene.
+
+struct TwigDraw {
+    uint listBase;      // this species' first entry in the twig list
+    uint protoVerts;    // vertices per prototype in the buffers
+    uint pad0, pad1;
+};
+
+struct TwigOut {
+    float4 position [[position]];
+    float3 world;
+    float3 prev;
+    float3 normal;
+    float2 uv;
+};
+
+vertex TwigOut twigVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                          const device packed_float3 *pos [[buffer(0)]],
+                          const device packed_float3 *normal [[buffer(1)]],
+                          const device float2 *uv [[buffer(2)]],
+                          const device Spray *sprays [[buffer(3)]],
+                          constant Frame &f [[buffer(4)]],
+                          const device uint *visible [[buffer(5)]],
+                          const device SprayWind *wind [[buffer(6)]],
+                          constant TwigDraw &d [[buffer(7)]]) {
+    uint si = visible[d.listBase + iid];
+    Spray s = sprays[si];
+    uint v = s.proto * d.protoVerts + vid;
+    float3 rest = s.posScale.xyz + s.posScale.w * qrot(s.quat, float3(pos[v]));
+    TwigOut o;
+    o.world = rest;
+    o.prev = rest;
+    if (f.wind.z + f.wind.w > 0.0) {
+        SprayWind w = wind[si];
+        o.world += float3(w.sway.x, 0.0, w.sway.y);
+        o.prev += float3(w.sway.z, 0.0, w.sway.w);
+    }
+    o.position = f.viewProj * float4(o.world, 1.0);
+    o.normal = qrot(s.quat, float3(normal[v]));
+    o.uv = uv[v];
+    return o;
+}
+
+fragment FragOut twigFragment(TwigOut in [[stage_in]],
+                             constant Frame &f [[buffer(0)]],
+                             constant MeshDraw &d [[buffer(1)]],
+                             TRACE_ARGS, FOG_ARG,
+                             texture2d<float> tex [[texture(0)]],
+                             sampler smp [[sampler(0)]]) {
+    float3 albedo = d.color.rgb * tex.sample(smp, in.uv).rgb;
+    float3 n = normalize(in.normal);
+    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
+                       skyOpen(in.world, n, in.position.xy, f, TRACE));
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
 }
 
 // --- wind in the ray scene ---------------------------------------------------
