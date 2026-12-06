@@ -125,7 +125,20 @@ function presetTime(name) {
 const at = ["noon", "sunrise", "sunset", "night"].includes(timeArg) ? presetTime(timeArg) : new Date(timeArg);
 const state = sky.skyState(at, place);
 const forest = getForest();
-const pal = SEASONS[season];
+// Every season is baked into the export, so a viewer can switch them live as the game's HUD does;
+// the files without a season suffix are the export's own season, as before.
+const SEASON_NAMES = ["spring", "summer", "autumn", "winter"];
+/** A grove's leaf colors in one season, linear, as Trees.tsx picks them. */
+function seasonFoliage(sp, name) {
+  const p = SEASONS[name];
+  // Conifers keep their needles: the evergreen palette, unshifted. A species' own season colors
+  // (the maple's autumn) are used as they are. Everything else: the season's, shifted.
+  const own = sp.seasonFoliage?.[name];
+  if (sp.evergreen) return p.evergreen.map((h) => new THREE.Color(h));
+  if (own) return own.map((h) => new THREE.Color(h));
+  const [dh, ds, dl] = sp.foliageShift;
+  return p.foliage.map((h) => new THREE.Color(h).offsetHSL(dh, ds, dl));
+}
 const files = {};
 function dump(name, arr) {
   writeFileSync(join(out, `${name}.bin`), Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength));
@@ -255,13 +268,14 @@ forest.chunks.forEach((c, ci) => {
   dump(`bark_${ci}_normal`, c.bark.normal);
   dump(`bark_${ci}_uv`, c.bark.uv);
   dump(`bark_${ci}_index`, new Uint32Array(idx));
-  // Leaves kept and tinted as Trees.tsx does.
-  const [dh, ds, dl] = SPECIES[c.species].foliageShift;
-  const foliage = pal.foliage.map((h) => new THREE.Color(h).offsetHSL(dh, ds, dl));
+  // Every leaf, tinted as Trees.tsx does in each season. A season keeps the leaves whose keep
+  // value is under its density (Trees.tsx keepLeaf); a conifer's are -1, kept all year.
+  const sp = SPECIES[c.species];
+  const foliage = Object.fromEntries(SEASON_NAMES.map((n) => [n, seasonFoliage(sp, n)]));
   const { pos, scale, quat, tint, treeIndex } = forest.leaves;
-  const P = [], Q = [], S = [], C = [], V = [], I = [];
+  const P = [], Q = [], S = [], V = [], I = [], K = [];
+  const C = Object.fromEntries(SEASON_NAMES.map((n) => [n, []]));
   for (let i = c.leafStart; i < c.leafStart + c.leafCount; i++) {
-    if (pal.density < 0.999 && leafHash(i) >= pal.density) continue;
     const t = forest.trees[treeIndex[i]];
     if (!within(t.x, t.z)) continue;
     V.push(sprayVariant(i, sprayV));
@@ -269,13 +283,18 @@ forest.chunks.forEach((c, ci) => {
     P.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
     Q.push(quat[i * 4 + 3], quat[i * 4], quat[i * 4 + 1], quat[i * 4 + 2]); // w, x, y, z for Blender
     S.push(scale[i * 3], scale[i * 3 + 1], scale[i * 3 + 2]);
-    const col = foliage[tint[i] % foliage.length];
-    C.push(col.r, col.g, col.b); // linear
+    K.push(sp.evergreen ? -1 : leafHash(i));
+    for (const n of SEASON_NAMES) {
+      const col = foliage[n][tint[i] % foliage[n].length];
+      C[n].push(col.r, col.g, col.b); // linear
+    }
   }
   dump(`leaf_${ci}_pos`, new Float32Array(P));
   dump(`leaf_${ci}_quat`, new Float32Array(Q));
   dump(`leaf_${ci}_scale`, new Float32Array(S));
-  dump(`leaf_${ci}_color`, new Float32Array(C));
+  dump(`leaf_${ci}_color`, new Float32Array(C[season]));
+  dump(`leaf_${ci}_keep`, new Float32Array(K));
+  for (const n of SEASON_NAMES) dump(`leaf_${ci}_color_${n}`, new Float32Array(C[n]));
   if (sprayN) {
     // Which prototype each leaf wears, and the leaf's index in the game's forest: the passage it stands for.
     dump(`leaf_${ci}_variant`, Uint8Array.from(V));
@@ -339,12 +358,18 @@ if (within(0, 0, forest.corpusTree.baseRadius)) {
   dump("redwood_bark_index", ct.bark.index);
   const { pos, scale, quat, shade, count } = ct.foliage;
   const Q = new Float32Array(count * 4), C = new Float32Array(count * 3);
-  const base = new THREE.Color(REDWOOD_FOLIAGE[season]), col = new THREE.Color();
-  for (let i = 0; i < count; i++) {
-    Q.set([quat[i * 4 + 3], quat[i * 4], quat[i * 4 + 1], quat[i * 4 + 2]], i * 4);
-    col.copy(base).offsetHSL(0, 0, (shade[i] - 3.5) * 0.012);
-    C.set([col.r, col.g, col.b], i * 3);
-  }
+  const col = new THREE.Color();
+  const tinted = (name) => {
+    const base = new THREE.Color(REDWOOD_FOLIAGE[name]), out = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      col.copy(base).offsetHSL(0, 0, (shade[i] - 3.5) * 0.012);
+      out.set([col.r, col.g, col.b], i * 3);
+    }
+    return out;
+  };
+  for (let i = 0; i < count; i++) Q.set([quat[i * 4 + 3], quat[i * 4], quat[i * 4 + 1], quat[i * 4 + 2]], i * 4);
+  C.set(tinted(season));
+  for (const n of SEASON_NAMES) dump(`redwood_spray_color_${n}`, tinted(n));
   dump("redwood_spray_pos", pos.slice(0, count * 3));
   dump("redwood_spray_quat", Q);
   dump("redwood_spray_scale", scale.slice(0, count * 3));
@@ -368,10 +393,19 @@ if (within(0, 0, forest.corpusTree.baseRadius)) {
 // --- the floor litter (forestFloor.ts): the game's own grass tufts and rocks ----------
 const litter = floorLitter(forest, season);
 const litterOut = {};
+// The litter's places are the same every season; only its colors change.
+const litterBySeason = Object.fromEntries(SEASON_NAMES.map((n) => [n, floorLitter(forest, n)]));
+for (const n of SEASON_NAMES) {
+  for (const k of ["grass", "rocks"]) {
+    const a = litterBySeason[n][k].matrix, b = litter[k].matrix;
+    if (a.length !== b.length || a.some((v, i) => v !== b[i])) throw new Error(`floorLitter ${k} moves in ${n}`);
+  }
+}
 {
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
   for (const [name, set] of [["grass", litter.grass], ["rocks", litter.rocks]]) {
     const P = [], Q = [], S = [], C = [];
+    const CS = Object.fromEntries(SEASON_NAMES.map((n) => [n, []]));
     for (let i = 0; i < set.count; i++) {
       m.fromArray(set.matrix, i * 16).decompose(p, q, sc);
       if (!within(p.x, p.z)) continue;
@@ -379,7 +413,12 @@ const litterOut = {};
       Q.push(q.w, q.x, q.y, q.z);
       S.push(sc.x, sc.y, sc.z);
       C.push(set.color[i * 3], set.color[i * 3 + 1], set.color[i * 3 + 2]);
+      for (const n of SEASON_NAMES) {
+        const c = litterBySeason[n][name].color;
+        CS[n].push(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]);
+      }
     }
+    for (const n of SEASON_NAMES) dump(`${name}_color_${n}`, new Float32Array(CS[n]));
     dump(`${name}_pos`, new Float32Array(P));
     dump(`${name}_quat`, new Float32Array(Q));
     dump(`${name}_scale`, new Float32Array(S));
@@ -409,9 +448,15 @@ for (const p of forest.plazas) disc(p.x, p.z, p.r, 0.055, ring);
 const roads = ["road_spokes", "road_ring"].filter((n, i) => dumpFlat(n, [spokes, ring][i]));
 
 // --- the ground and each grove's tinted patch (World.tsx GroveGrounds) --------------
-const night = new THREE.Color(pal.ground);
-const ground = night.clone().lerp(night.clone().offsetHSL(0, -0.08, DAY_OVERRIDE.groundLightness), 1);
-if (season === "winter") ground.set("#c8d1ce");
+/** The ground's color in a season, as World.tsx lights it by day. */
+function groundOf(name) {
+  if (name === "winter") return new THREE.Color("#c8d1ce");
+  const night = new THREE.Color(SEASONS[name].ground);
+  return night.clone().lerp(night.clone().offsetHSL(0, -0.08, DAY_OVERRIDE.groundLightness), 1);
+}
+const ground = groundOf(season);
+/** A grove's patch color in a season (World.tsx GroveGrounds). */
+const groveTint = (name, g) => groundOf(name).lerp(new THREE.Color(g.color), name === "winter" ? 0.25 : 0.4);
 const groves = [];
 for (const g of forest.groves) {
   const m = { pos: [], uv: [], index: [] };
@@ -429,8 +474,11 @@ for (const g of forest.groves) {
   }
   const name = `grove_ground_${groves.length}`;
   if (!dumpFlat(name, m)) continue;
-  const tint = new THREE.Color(season === "winter" ? "#c8d1ce" : ground).lerp(new THREE.Color(g.color), season === "winter" ? 0.25 : 0.4);
-  groves.push({ name, genre: g.genre, color: [tint.r, tint.g, tint.b] });
+  const tint = groveTint(season, g);
+  groves.push({
+    name, genre: g.genre, color: [tint.r, tint.g, tint.b],
+    seasons: Object.fromEntries(SEASON_NAMES.map((n) => { const t = groveTint(n, g); return [n, [t.r, t.g, t.b]]; })),
+  });
 }
 
 // The fixed stars, turned to this moment: world directions (three.js axes), magnitude, color.
@@ -512,10 +560,21 @@ if (flyArg) {
   flyin = { fps, t0, t1, duration: flight.duration, frames };
 }
 
+/** The season's wood color over the photo bark (Trees.tsx), linear. */
+function barkTintOf(name) {
+  const w = new THREE.Color(SEASONS[name].wood).lerp(new THREE.Color("#ffffff"), 0.55);
+  return [w.r, w.g, w.b];
+}
+
 const manifest = {
   season, region, files, chunks, leafShapes, sprays, redwood, roads, groves,
   ground: [ground.r, ground.g, ground.b],
-  barkTint: (() => { const w = new THREE.Color(pal.wood).lerp(new THREE.Color("#ffffff"), 0.55); return [w.r, w.g, w.b]; })(),
+  barkTint: barkTintOf(season),
+  // Each season's look, for a viewer that switches them: the files with that suffix, and these.
+  seasons: Object.fromEntries(SEASON_NAMES.map((n) => {
+    const gr = groundOf(n);
+    return [n, { density: SEASONS[n].density, ground: [gr.r, gr.g, gr.b], barkTint: barkTintOf(n) }];
+  })),
   textures: join(web, "public/textures"),
   worldRadius: forest.worldRadius,
   home: forest.home,

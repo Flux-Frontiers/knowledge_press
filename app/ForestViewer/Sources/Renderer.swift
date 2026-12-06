@@ -123,7 +123,8 @@ struct CullParams {
     /// The wind's strength, this frame or last, whichever is more: it pads the frustum test.
     var wind: Float
     var twigDistance: Float
-    var pad2: UInt32 = 0
+    /// The season's density: a spray shows when its keep value is under it.
+    var density: Float = 1
 }
 
 struct TwigDraw {
@@ -280,8 +281,19 @@ final class ForestRenderer {
     let skyColor = SIMD3<Float>(0.32, 0.50, 0.80)
     /// How strongly the stars show: 0.9 at night, gone by full day.
     var starOpacity: Float { 0.9 * powf(1 - export.daylight, 2) }
-    /// The game's sky dome colors (Environment.tsx Sky) for the export's daylight and season.
-    let zenith: SIMD3<Float>, horizon: SIMD3<Float>
+    /// The game's sky dome colors (Environment.tsx Sky) for the export's daylight and the season.
+    private(set) var zenith: SIMD3<Float>, horizon: SIMD3<Float>
+    /// The season shown, one of the export's looks, and its look; applySeason changes them.
+    private(set) var season: String
+    private var look: SeasonLook
+    /// The forest floor's photo per season (autumn's is the leaf litter), loaded on first use.
+    private struct FloorLook { let floor: MTLTexture?; let normal: MTLTexture?; let tile: Float; let gain: Float; let photo: Bool }
+    private var floorLooks: [String: FloorLook] = [:]
+    private let textureLoader: MTKTextureLoader
+    /// Where the grove patches start in `flats`.
+    private var groveFlatStart = 0
+    /// The next sway pass rewrites every spray instance's rotation and scale: a season changed.
+    private var reshapeRays = true
     /// The ambient sky light for the export's daylight.
     let skyLight: SIMD3<Float>
 
@@ -294,7 +306,7 @@ final class ForestRenderer {
     /// Each spray's wind this frame (Shaders.metal SprayWind), from swaySprays.
     private let sprayWind: MTLBuffer
     /// The ray scene holds every spray at rest, so a still frame need not refit it.
-    private var raysAtRest = true
+    private var raysAtRest = false
 
     init(device: MTLDevice, export: ForestExport, k: Int) throws {
         self.device = device
@@ -372,8 +384,9 @@ final class ForestRenderer {
         let lin = ForestExport.hexColor
         let day = export.daylight
         func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> { a + (b - a) * t }
-        zenith = mix(lin("#071224"), lin(export.season == "winter" ? "#7496af" : "#3563b1"), day)
-        horizon = mix(lin("#263c51"), lin(export.season == "autumn" ? "#e8c8a1" : "#7dadec"), day)
+        (zenith, horizon) = Self.skyDome(export.season, day)
+        season = export.season
+        look = export.look(export.season) ?? export.looks[0].look
         skyLight = mix((lin("#071224") + lin("#263c51")) * 0.5, skyColor, day)
         // The night needs the eye's adaptation: up to 1.5x as the light goes. Higher, the fog lit
         // by a full moon washes the night out to dusk; --exposure overrides.
@@ -470,6 +483,7 @@ final class ForestRenderer {
         }
 
         let loader = MTKTextureLoader(device: device)
+        textureLoader = loader
         if let m = try? loader.newTexture(URL: export.texturesDir.appendingPathComponent("moon/moon_color.jpg"),
                                           options: [.SRGB: true, .generateMipmaps: true]) {
             moonMap = m
@@ -504,25 +518,13 @@ final class ForestRenderer {
         // The forest floor: Poly Haven's full-color photo and its normal map when the cache that
         // fetch_polyhaven.py fills (and build_blend.py reads) has them; else the game's own
         // gray-normalized copy, with a bump from its brightness.
-        let haven = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/knowledge_press/polyhaven")
-        let floorAsset = export.season == "autumn" ? ("leaves_forest_ground", Float(1.26)) : ("forrest_ground_01", Float(2))
-        let floorDir = haven.appendingPathComponent(floorAsset.0)
-        let havenFloor = try? loader.newTexture(URL: floorDir.appendingPathComponent("diff_2k.jpg"), options: [.SRGB: true, .generateMipmaps: true])
-        let havenNormal = try? loader.newTexture(URL: floorDir.appendingPathComponent("nor_gl_2k.jpg"), options: [.SRGB: false, .generateMipmaps: true])
-        let photo = havenFloor != nil && havenNormal != nil
-        let floor = photo ? havenFloor : texture("ground/forest_floor.jpg")
-        let floorNormal = photo ? havenNormal : nil
-        let floorTile: Float = photo ? floorAsset.1 : 2
-        /// The game's copy is normalized to a mean of sRGB (170, 173, 153); scaled to a real floor's.
-        let floorGain: Float = photo ? 1 : 0.36
-        if photo { print("forest floor: Poly Haven \(floorAsset.0), \(floorTile) m") }
+        let fl = Self.floorLook(export.season, loader, export.texturesDir)
+        floorLooks[export.season] = fl
+        let floor = fl.floor, floorNormal = fl.normal, floorTile = fl.tile, photo = fl.photo
+        groveFlatStart = flats.count
         for gg in export.groveGrounds {
-            // The game's grove patch is a flat tint over the ground. Here it is the floor photo,
-            // half tinted toward the grove's hue, so the grove's extent shows and the litter stays.
-            let luma = simd_dot(gg.color, SIMD3(0.2126, 0.7152, 0.0722))
-            let hue = gg.color / max(luma, 1e-3)
-            let tint = export.season == "winter" ? gg.color : floorGain * (SIMD3<Float>(repeating: 1) + (hue - 1) * 0.5)
-            flats.append(mesh(gg.mesh, MeshDraw(color: SIMD4(tint, 1), mode: 5, uvScale: floorTile, pad0: photo ? 1 : 0),
+            flats.append(mesh(gg.mesh, MeshDraw(color: SIMD4(Self.groveTint(gg.color, export.season, fl.gain), 1), mode: 5,
+                                                uvScale: floorTile, pad0: photo ? 1 : 0),
                               texture: floor, normalMap: floorNormal))
         }
         for r in export.roads {
@@ -550,9 +552,7 @@ final class ForestRenderer {
             gu += [0, 0]
             if i > 0 { gi += [0, UInt32(i + 1), UInt32(i)] }
         }
-        // The game multiplies its floor photo by the season's green, which turns the brown litter
-        // green; here the photo keeps its own colors. Winter keeps the game's snowy gray.
-        let groundTint = export.season == "winter" ? ForestExport.hexColor("#c8d1ce") : SIMD3<Float>(repeating: floorGain)
+        let groundTint = Self.groundTint(export.season, fl.gain)
         ground = mesh(MeshArrays(pos: gp, uv: gu, index: gi), MeshDraw(color: SIMD4(groundTint, 1), mode: 3, uvScale: floorTile, pad0: photo ? 1 : 0),
                       texture: floor, normalMap: floorNormal)
 
@@ -617,7 +617,7 @@ final class ForestRenderer {
             sunDir: SIMD4(export.sunDir, 0),
             sunColor: SIMD4(export.sunColor * export.sunIntensity, 0),
             skyColor: SIMD4(skyLight, 1),
-            groundColor: SIMD4(export.groundColor, 1),
+            groundColor: SIMD4(look.ground, 1),
             params: SIMD4(fogDensity, exposure, shadows && rayScene != nil && export.lightCasts ? 1 : 0, 0),
             ao: SIMD4(rayScene != nil ? Float(aoRays) : 0, aoRange, aoStrength, frameNumber),
             camRight: SIMD4(right, tanY * aspect), camUp: SIMD4(up, tanY), camFwd: SIMD4(fwd, 0),
@@ -856,6 +856,89 @@ final class ForestRenderer {
     }
 
     /// Drops the motion history: the next frame's motion vectors are zero.
+    /// The game's sky dome colors (Environment.tsx Sky) for a season at this daylight.
+    private static func skyDome(_ season: String, _ day: Float) -> (SIMD3<Float>, SIMD3<Float>) {
+        let lin = ForestExport.hexColor
+        func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> { a + (b - a) * t }
+        return (mix(lin("#071224"), lin(season == "winter" ? "#7496af" : "#3563b1"), day),
+                mix(lin("#263c51"), lin(season == "autumn" ? "#e8c8a1" : "#7dadec"), day))
+    }
+
+    /// The forest floor for a season: Poly Haven's full-color photo and its normal map when the
+    /// cache that fetch_polyhaven.py fills (and build_blend.py reads) has them, autumn's leaf
+    /// litter or the summer floor; else the game's own gray-normalized copy.
+    private static func floorLook(_ season: String, _ loader: MTKTextureLoader, _ texturesDir: URL) -> FloorLook {
+        let haven = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/knowledge_press/polyhaven")
+        let asset = season == "autumn" ? ("leaves_forest_ground", Float(1.26)) : ("forrest_ground_01", Float(2))
+        let dir = haven.appendingPathComponent(asset.0)
+        let floor = try? loader.newTexture(URL: dir.appendingPathComponent("diff_2k.jpg"), options: [.SRGB: true, .generateMipmaps: true])
+        let normal = try? loader.newTexture(URL: dir.appendingPathComponent("nor_gl_2k.jpg"), options: [.SRGB: false, .generateMipmaps: true])
+        if let floor, let normal {
+            print("forest floor: Poly Haven \(asset.0), \(asset.1) m")
+            return FloorLook(floor: floor, normal: normal, tile: asset.1, gain: 1, photo: true)
+        }
+        // The game's copy is normalized to a mean of sRGB (170, 173, 153); scaled to a real floor's.
+        let game = try? loader.newTexture(URL: texturesDir.appendingPathComponent("ground/forest_floor.jpg"),
+                                          options: [.SRGB: true, .generateMipmaps: true])
+        return FloorLook(floor: game, normal: nil, tile: 2, gain: 0.36, photo: false)
+    }
+
+    /// A grove's patch: the game's is a flat tint over the ground. Here it is the floor photo, half
+    /// tinted toward the grove's hue, so the grove's extent shows and the litter stays; winter
+    /// keeps the game's snowy tint.
+    private static func groveTint(_ color: SIMD3<Float>, _ season: String, _ gain: Float) -> SIMD3<Float> {
+        if season == "winter" { return color }
+        let hue = color / max(simd_dot(color, SIMD3(0.2126, 0.7152, 0.0722)), 1e-3)
+        return gain * (SIMD3<Float>(repeating: 1) + (hue - 1) * 0.5)
+    }
+
+    /// The game multiplies its floor photo by the season's green, which turns the brown litter
+    /// green; here the photo keeps its own colors. Winter keeps the game's snowy gray.
+    private static func groundTint(_ season: String, _ gain: Float) -> SIMD3<Float> {
+        season == "winter" ? ForestExport.hexColor("#c8d1ce") : SIMD3<Float>(repeating: gain)
+    }
+
+    /// Shows another of the export's seasons, as the game's HUD season button does: leaf colors
+    /// and which broadleaf leaves show, the litter, bark, ground, grove patches and sky dome.
+    /// The sun stays where the export put it, as the game's does. Returns false for a season the
+    /// export did not bake.
+    @discardableResult
+    func applySeason(_ name: String) -> Bool {
+        guard let l = export.look(name) else { return false }
+        season = name
+        look = l
+        (zenith, horizon) = Self.skyDome(name, export.daylight)
+        let sp = sprays.contents().bindMemory(to: GPUSpray.self, capacity: export.sprays.count)
+        for i in 0..<min(l.sprays.count, export.sprays.count) { sp[i].color = SIMD4(l.sprays[i], sp[i].color.w) }
+        func recolor(_ b: MTLBuffer?, _ c: [SIMD3<Float>]) {
+            guard let b, b.length >= c.count * MemoryLayout<GPUCard>.stride else { return }
+            let p = b.contents().bindMemory(to: GPUCard.self, capacity: c.count)
+            for i in c.indices { p[i].color = SIMD4(c[i], 1) }
+        }
+        recolor(grass?.items, l.grass)
+        recolor(rocks?.items, l.rocks)
+        recolor(cards, l.cards)
+        for k in bark.keys { bark[k]!.draw.color = SIMD4(l.barkTint, 1) }
+        let fl = floorLooks[name] ?? Self.floorLook(name, textureLoader, export.texturesDir)
+        floorLooks[name] = fl
+        func floored(_ m: inout GPUMesh, _ tint: SIMD3<Float>) {
+            m.draw.color = SIMD4(tint, 1)
+            m.draw.uvScale = fl.tile
+            m.draw.pad0 = fl.photo ? 1 : 0
+            m.texture = fl.floor
+            m.normalMap = fl.normal
+        }
+        for (i, c) in l.groves.enumerated() where groveFlatStart + i < flats.count {
+            floored(&flats[groveFlatStart + i], Self.groveTint(c, name, fl.gain))
+        }
+        floored(&ground, Self.groundTint(name, fl.gain))
+        // The sway pass puts the dropped leaves' shadows away and brings the kept ones' back.
+        reshapeRays = true
+        raysAtRest = false
+        forgetHistory()
+        return true
+    }
+
     func forgetHistory() {
         prevViewProj = nil
         prevCam = nil
@@ -905,7 +988,7 @@ final class ForestRenderer {
                                camPos: SIMD4(camera.position, 1), sprayCount: UInt32(export.sprays.count),
                                tiers: UInt32(tiers), firstTier: UInt32(firstTier), protoN: UInt32(export.perLeaf),
                                lodDistance: lodDistance, wind: max(f.wind.z, f.wind.w),
-                               twigDistance: twigPos != nil ? twigDistance : 0)
+                               twigDistance: twigPos != nil ? twigDistance : 0, density: look.density)
             let ce = cb.makeComputeCommandEncoder()!
             ce.setComputePipelineState(cullPipeline)
             ce.setBuffer(sprays, offset: 0, index: 0)
@@ -937,6 +1020,9 @@ final class ForestRenderer {
             ce.setBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
             ce.setBytes(&countRays, length: 8, index: 3)
             ce.setBuffer(sprayWind, offset: 0, index: 4)
+            var seasonArgs = SIMD2<Float>(look.density, reshapeRays ? 1 : 0)
+            ce.setBytes(&seasonArgs, length: 8, index: 5)
+            reshapeRays = false
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
                                threadsPerThreadgroup: MTLSize(width: swayPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
@@ -1043,7 +1129,7 @@ final class ForestRenderer {
             enc.setVertexBuffer(twigVisible[s], offset: 0, index: 5)
             enc.setVertexBuffer(sprayWind, offset: 0, index: 6)
             enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
-            var md = MeshDraw(color: SIMD4(export.barkTint, 1), mode: 0, uvScale: 1)
+            var md = MeshDraw(color: SIMD4(look.barkTint, 1), mode: 0, uvScale: 1)
             enc.setFragmentBytes(&md, length: MemoryLayout<MeshDraw>.stride, index: 1)
             enc.setFragmentSamplerState(sampler, index: 0)
             for si in 0..<export.species.count {

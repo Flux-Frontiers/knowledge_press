@@ -13,6 +13,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: the four seasons, switched live.** `export.mjs` bakes
+  every season into one export: every leaf with its keep value, each
+  season's leaf, grass, rock and redwood colors, and the ground, bark and
+  grove tints. The viewer's N key cycles spring, summer, autumn and winter
+  as the game's HUD button does, and `--season` starts in one. Bare winter
+  crowns cast only branch shadows.
 - **Twig sprays: dense foliage for renderers that can afford it.**
   `web/src/game/twigSpray.ts` grows a branchlet of real leaves in each
   passage leaf's place: a main twig, side shoots, and up to 1,024 leaves
@@ -99,6 +105,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Forest export: conifer and maple colors.** The export gave every
+  species the season's broadleaf palette and dropped conifer needles with
+  the season's density. It now picks colors as `Trees.tsx` does: evergreen
+  needles all year, a species' own season colors, the shifted palette for
+  the rest.
 - **Forest Viewer: keys no longer stick.** A key let go while the window
   was not in front, or while Command was down, kept the camera moving.
   The viewer now lets go of every key when the window loses focus or

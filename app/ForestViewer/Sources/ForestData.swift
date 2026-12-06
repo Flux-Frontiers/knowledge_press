@@ -15,7 +15,8 @@ struct GPUSpray {
     var posScale: SIMD4<Float>
     /// The passage leaf's rotation, x, y, z, w.
     var quat: SIMD4<Float>
-    /// Linear season color; w unused.
+    /// Linear season color; w the leaf's keep value: the seasons whose density is above it show
+    /// it (Trees.tsx keepLeaf), and an evergreen's is -1.
     var color: SIMD4<Float>
     /// Prototype slot: species slot times variants plus variant.
     var proto: UInt32
@@ -53,6 +54,21 @@ struct Grove {
     let sprayStart: Int
     let sprayCount: Int
     var bark: MeshArrays?
+}
+
+/// One season's look (seasons.ts, as Trees.tsx, World.tsx and forestFloor.ts apply it), as
+/// export.mjs bakes every season: what the viewer swaps when the season changes.
+struct SeasonLook {
+    /// Share of the broadleaf leaves the season shows; a spray shows when its keep is under it.
+    var density: Float
+    var ground: SIMD3<Float>
+    var barkTint: SIMD3<Float>
+    /// Linear colors, one per spray, grass tuft, rock, redwood card and grove patch, in load order.
+    var sprays: [SIMD3<Float>]
+    var grass: [SIMD3<Float>]
+    var rocks: [SIMD3<Float>]
+    var cards: [SIMD3<Float>]
+    var groves: [SIMD3<Float>]
 }
 
 final class ForestExport {
@@ -111,7 +127,10 @@ final class ForestExport {
     let warmth: Float
     /// Whether the light casts shadows: the sun and the moon do; made-up starlight does not.
     let lightCasts: Bool
+    /// The export's own season; `looks` has every season the export baked, in the game's order.
     let season: String
+    var looks: [(name: String, look: SeasonLook)] = []
+    private var sprayColorsBySeason: [String: [SIMD3<Float>]] = [:]
     /// The Yale Bright Star catalog turned to the export's moment: world direction and
     /// magnitude, then linear color, four floats each. Empty when the export has none.
     var stars: [SIMD4<Float>] = []
@@ -239,8 +258,37 @@ final class ForestExport {
             let mesh = MeshArrays(pos: try array("\(name)_pos"), uv: try array("\(name)_uv"),
                                   alpha: try array("\(name)_alpha"), index: try array("\(name)_index"))
             groveGrounds.append((mesh, Self.vec3(g["color"])))
+            groveSeasons.append(g["seasons"] as? [String: Any] ?? [:])
         }
+        try loadLooks()
     }
+
+    private var groveSeasons: [[String: Any]] = []
+
+    /// Every baked season's look.
+    private func loadLooks() throws {
+        guard let seasons = manifest["seasons"] as? [String: [String: Any]] else {
+            throw ExportError(description: "this export has no seasons: export it again with export.mjs")
+        }
+        func colors(_ name: String, _ n: Int) throws -> [SIMD3<Float>] {
+            guard files[name] != nil else { return [] }
+            let c: [Float] = try array(name)
+            return (0..<min(n, c.count / 3)).map { SIMD3(c[$0 * 3], c[$0 * 3 + 1], c[$0 * 3 + 2]) }
+        }
+        for name in ["spring", "summer", "autumn", "winter"] {
+            guard let s = seasons[name] else { continue }
+            looks.append((name, SeasonLook(
+                density: Float(s["density"] as? Double ?? 1), ground: Self.vec3(s["ground"]), barkTint: Self.vec3(s["barkTint"]),
+                sprays: sprayColorsBySeason[name] ?? sprays.map { SIMD3($0.color.x, $0.color.y, $0.color.z) },
+                grass: try colors("grass_color_\(name)", grass.count), rocks: try colors("rocks_color_\(name)", rocks.count),
+                cards: try colors("redwood_spray_color_\(name)", redwoodCards.count),
+                groves: groveSeasons.enumerated().map { i, g in g[name].map(Self.vec3) ?? groveGrounds[i].color })))
+        }
+        sprayColorsBySeason = [:]
+    }
+
+    /// A season's look by name.
+    func look(_ name: String) -> SeasonLook? { looks.first { $0.name == name }?.look }
 
     /// Total spray leaves at full density.
     var fullLeaves: Int { sprays.count * perLeaf }
@@ -279,6 +327,11 @@ final class ForestExport {
             let quat: [Float] = try array("leaf_\(id)_quat")
             let scale: [Float] = try array("leaf_\(id)_scale")
             let color: [Float] = try array("leaf_\(id)_color")
+            let keep: [Float] = files["leaf_\(id)_keep"] != nil ? try array("leaf_\(id)_keep") : []
+            for name in ["spring", "summer", "autumn", "winter"] where files["leaf_\(id)_color_\(name)"] != nil {
+                let c: [Float] = try array("leaf_\(id)_color_\(name)")
+                sprayColorsBySeason[name, default: []] += (0..<(c.count / 3)).map { SIMD3(c[$0 * 3], c[$0 * 3 + 1], c[$0 * 3 + 2]) }
+            }
             let variant: [UInt8] = try array("leaf_\(id)_variant")
             let lift: [Float] = try array("leaf_\(id)_lift")
             let n = variant.count
@@ -294,7 +347,7 @@ final class ForestExport {
                 sprays.append(GPUSpray(
                     posScale: SIMD4(p, s),
                     quat: SIMD4(quat[i * 4 + 1], quat[i * 4 + 2], quat[i * 4 + 3], quat[i * 4]),
-                    color: SIMD4(color[i * 3], color[i * 3 + 1], color[i * 3 + 2], 0),
+                    color: SIMD4(color[i * 3], color[i * 3 + 1], color[i * 3 + 2], keep.isEmpty ? 0 : keep[i]),
                     proto: UInt32(slot * variants + Int(variant[i])),
                     radius: s * protoRadius, species: UInt32(slot), lift: lift[i]))
             }
