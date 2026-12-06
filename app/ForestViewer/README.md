@@ -170,7 +170,7 @@ The input contract is the "Twig sprays" section of
 - **Sky, moon and stars,** as the game's (`Environment.tsx` Sky, `sky.ts`)
   at the export's `--time`. The dome runs from horizon to zenith by
   daylight and season, warms toward a low sun, and draws the sun's glow and
-  disc. The moon is the game's: about 2.1 degrees across its radius, NASA's
+  disc. The moon is half the game's size: about 1.1 degrees across its radius, NASA's
   LRO color map, lit from the sun's side, with earthshine at night. The
   5080 stars of the Yale Bright Star catalog are points, turned to the
   moment by the export, brighter ones bigger, the faint ones gone first as
@@ -224,19 +224,22 @@ The input contract is the "Twig sprays" section of
   turns the groups by the game's rules (`WindSculptures.tsx`,
   `windRotors.ts`, `Mysterium.tsx`) as functions of the wind's clock: the
   rotors with the gusts, Kepler's shells steadily, and the weather mast's
-  cups, vane and sock. Its vane points straight into the wind; the game
-  eases it there over about a second. The exhibits are in the ray scene:
+  cups, vane and sock. The vane lags the wind as the game's does: the game
+  eases it at 0.8 a second, and for the wind's two slow sines that lag has
+  a closed form, so the pose is still a function of time. The exhibits are in the ray scene:
   still parts as one instance each, each turning group as its own instance,
   moved before the refit by a copy inside the frame's command buffer. They
   are shaded with the game's metalness and roughness: GGX for the sun, and
   the real sky in the reflection where the game used a painted one. At night
   they take the game's floodlights and the masts' beacons blink. The export
   waits for the two GLB models to load, and pins the landing field to no
-  event, so it is the empty pad whatever the date. Not yet: the textures the
-  game paints on canvases at runtime (the sundial's engraving and horizon
-  ring are drawn in the canvas's background brass, the floodlights' pools on
-  the ground are not drawn), Mysterium's point light at night, and the
-  landing field's visitor event. They cost about 0.3 ms or less: the start spot is
+  event, so it is the empty pad whatever the date. The textures the game
+  paints on canvases at runtime (the sundial's horizon and hour ring, the
+  floodlights' pools) are recorded call by call and replayed with
+  CoreGraphics (`Sources/Canvas.swift`). At night Mysterium's point light
+  lights its frame and plaza. The helical rotor's floodlight is 0.6 of the
+  game's, since its stainless blades read too bright. Not yet: the landing
+  field's visitor event. They cost about 0.3 ms or less: the start spot is
   9.46 ms before and 9.58 ms after, the helical rotor's plaza 13.32 and
   12.76, Mysterium's 9.65 and 9.96 (M5 Max, 3200x1800 from 50%, k 1024,
   shadows, AO 1, fog 0.01, wind on, `conifer-sunset`, no viewer window
