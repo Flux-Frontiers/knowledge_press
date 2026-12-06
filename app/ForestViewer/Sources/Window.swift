@@ -1,7 +1,8 @@
 // The interactive window: an MTKView with a fly camera.
 //
 //   W A S D   walk level    E / Space  up      Q / C  down     Shift  4x faster
-//   arrows    look          drag       look    M  mouse-look on / off (Esc leaves it)
+//   arrows    look          drag       look    M  mouse-look on / off
+//   Esc       stop: let go of every key and leave mouse-look
 //   two-finger scroll  look (trackpad); a mouse wheel changes speed
 //   - =       slower / faster
 //   [ ]       halve / double leaves per spray (k)
@@ -39,16 +40,27 @@ final class ForestView: MTKView {
         }
     }
 
+    /// Lets go of every key and leaves mouse-look, as the game's input.ts does on blur. A key
+    /// released while the window is not key, or while Command is down, sends no keyUp here.
+    func releaseAll() {
+        keys.removeAll()
+        mouseLook = false
+    }
+
     override var acceptsFirstResponder: Bool { true }
     override func keyDown(with e: NSEvent) {
         onInput?()
-        if e.keyCode == 53 { mouseLook = false; return }   // Esc
+        if e.keyCode == 53 { releaseAll(); return }   // Esc: let go of every key, leave mouse-look
+        // Command shortcuts are the menu's, and their keys' keyUp never comes.
+        if e.modifierFlags.contains(.command) { return }
         keys.insert(e.keyCode)
         if !e.isARepeat, let c = e.charactersIgnoringModifiers?.lowercased() { onKey?(c) }
     }
     override func keyUp(with e: NSEvent) { keys.remove(e.keyCode); onInput?() }
     override func flagsChanged(with e: NSEvent) {
         onInput?()
+        // With Command down, keys let go send no keyUp: stop rather than run on.
+        if e.modifierFlags.contains(.command) { keys.removeAll() }
         if e.modifierFlags.contains(.shift) { keys.insert(56) } else { keys.remove(56) }
     }
     override func mouseDragged(with e: NSEvent) { onInput?(); onDrag?(e.deltaX, e.deltaY) }
@@ -284,6 +296,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.window = window
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window,
                                                queue: .main) { [weak self] _ in self?.controller.occlusionChanged() }
+        NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window,
+                                               queue: .main) { _ in view.releaseAll() }
         NSApp.activate(ignoringOtherApps: true)
     }
 

@@ -160,6 +160,9 @@ final class ForestRenderer {
     var aoStrength: Float = 1
     /// The Forest's leaf wind: crowns sway, leaves flap, and the shadows follow the sway.
     var wind = true
+    /// The leaf wind's strength against the game's: its sway, flap and grass. The game's full
+    /// gusts read too strong here (Eric, 2026-12-05).
+    var windStrength: Float = 0.6
     /// The wind's clock in seconds; the caller advances it while the wind blows.
     var windTime: Float = 0
     let rayScene: RayScene?
@@ -606,7 +609,7 @@ final class ForestRenderer {
         jp.columns.2.x -= 2 * jitter.x / Float(size.0)
         jp.columns.2.y += 2 * jitter.y / Float(size.1)
         let jvp = jp * view
-        let strength: Float = wind ? 1 : 0
+        let strength: Float = wind ? windStrength : 0
         return FrameUniforms(
             viewProj: jvp, invViewProj: jvp.inverse,
             curViewProj: vp, prevViewProj: prevViewProj ?? vp,
