@@ -204,6 +204,7 @@ final class ForestRenderer {
     private var spills: [GPUMesh] = []
     private let skyPipeline: MTLRenderPipelineState
     private let starPipeline: MTLRenderPipelineState
+    private let meteorPipeline: MTLRenderPipelineState
     /// The stars where they stand at the time of day shown (SkyLook.stars), and their colors.
     private var starDirs: MTLBuffer
     private let starColors: MTLBuffer
@@ -304,6 +305,15 @@ final class ForestRenderer {
     let skyColor = SIMD3<Float>(0.32, 0.50, 0.80)
     /// How strongly the stars show: 0.9 at night, gone by full day.
     var starOpacity: Float { 0.9 * powf(1 - sky.daylight, 2) }
+    private var meteors = MeteorSky()
+    /// A shower pinned to its peak, or a multiple of the real rates; the game's `?meteors=`.
+    var meteorPin = MeteorPin()
+    /// How strongly the meteors show; they need no limiting magnitude.
+    private var meteorOpacity: Float { powf(1 - sky.daylight, 2) }
+    /// True when the sky is dark enough for meteors. The window keeps drawing for them.
+    var meteorsFall: Bool { meteorOpacity > 0.01 && !export.showers.isEmpty }
+    /// The showers whose radiants are up at the time of day shown.
+    var showersUp: [String] { zip(export.showers, sky.radiants).filter { $0.1.y > 0 }.map(\.0.key) }
     /// The time of day shown, one of the export's skies, and its sky; applyTime changes them.
     private(set) var time: String
     private var sky: SkyLook
@@ -410,6 +420,10 @@ final class ForestRenderer {
             c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one
             c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
             starPipeline = try device.makeRenderPipelineState(descriptor: d)
+            d.vertexFunction = lib.makeFunction(name: "meteorVertex")
+            d.fragmentFunction = lib.makeFunction(name: "meteorFragment")
+            d.colorAttachments[1].writeMask = .all
+            meteorPipeline = try device.makeRenderPipelineState(descriptor: d)
         }
         time = export.time
         sky = export.sky(export.time) ?? export.skies[0].sky
@@ -673,6 +687,13 @@ final class ForestRenderer {
             // 0.4 of the game's strength (0.8), which reads too bright here (Eric, 2026-12-06).
             redwoodGlow: SIMD4(ForestExport.hexColor("#fff0dc") * 0.32 * sky.lamps, export.redwoodHeight * 1.4),
             redwoodFog: SIMD4(0.5 * sky.lamps, 0, 0, 0))
+    }
+
+    /// Moves the meteors on and lights new ones.
+    func stepMeteors(_ dt: Float) {
+        let pinned = export.showers.first { $0.key == meteorPin.shower }
+        meteors.step(dt, showers: export.showers, lon: pinned?.peak ?? sky.solarLon, radiants: sky.radiants,
+                     boost: meteorsFall ? meteorPin.boost : 0)
     }
 
     /// The tree lit at night and how far up its lamps are.
@@ -1184,6 +1205,13 @@ final class ForestRenderer {
             enc.setVertexBuffer(starColors, offset: 0, index: 1)
             enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
             enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: sky.stars.count)
+        }
+        let falling = meteorsFall ? meteors.draws(opacity: meteorOpacity) : []
+        if !falling.isEmpty {
+            enc.setRenderPipelineState(meteorPipeline)
+            enc.setVertexBytes(falling, length: falling.count * MemoryLayout<MeteorDraw>.stride, index: 0)
+            enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
+            enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: 64, instanceCount: falling.count)
         }
 
         enc.setRenderPipelineState(meshPipeline)

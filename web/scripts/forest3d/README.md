@@ -134,8 +134,9 @@ overhead. `build_blend.py` uses the `--time` sky only.
 
 More manifest entries are for the Forest Viewer: `trails`, where the lantern
 trail leads for each grove; `rose`, the hub's compass rose as its recorded
-canvas drawing; and each tree's `light`, the reach and height of its night
-light.
+canvas drawing; each tree's `light`, the reach and height of its night
+light; `showers`, the game's meteor showers; and in each of the `skies`, its
+`planets`, its `solarLon` and the showers' `radiants`.
 
 `build_blend.py` lights each preset with its own sun irradiance, color
 temperature, sky strength and exposure. Measured on the overview, over the

@@ -87,8 +87,11 @@ struct SkyLook {
     /// 0 at night, 1 in full day; and the sunrise or sunset glow, 0 to 1.
     let daylight: Float
     let warmth: Float
-    /// The Yale Bright Star catalog turned to this moment: world direction and magnitude.
+    /// The Yale Bright Star catalog turned to this moment, then the planets: world direction and magnitude.
     let stars: [SIMD4<Float>]
+    /// Degrees, for which meteor showers are on; and each of ForestExport.showers' radiants.
+    let solarLon: Float
+    let radiants: [SIMD3<Float>]
 
     /// How far the lamps are up (Uplights.tsx nightLamps): off by day, full once the sky is dark.
     var lamps: Float { min(1, max(0, (0.6 - daylight) / 0.45)) }
@@ -157,8 +160,10 @@ final class ForestExport {
     var trails: [(genre: String, at: SIMD2<Float>)] = []
     /// The hub's compass rose: its disc on the paving, top to north, and the game's drawing of it.
     var rose: (y: Float, radius: Float, drawing: CanvasDrawing)?
-    /// The stars' linear colors, in the order of SkyLook.stars.
+    /// The stars' linear colors, in the order of SkyLook.stars; w is 1 for a planet.
     var starColors: [SIMD4<Float>] = []
+    /// The annual meteor showers; none in exports from before them.
+    var showers: [Shower] = []
     let worldRadius: Float
     let texturesDir: URL
     let home: (x: Float, z: Float, yaw: Float)
@@ -206,6 +211,13 @@ final class ForestExport {
         }
         let mag: [Float] = try array("star_mag"), starRGB: [Float] = try array("star_color")
         starColors = mag.indices.map { SIMD4(starRGB[$0 * 3], starRGB[$0 * 3 + 1], starRGB[$0 * 3 + 2], 0) }
+        // Exports from before the planets and meteors have neither.
+        func planets(_ s: [String: Any]) -> [[String: Any]] { s["planets"] as? [[String: Any]] ?? [] }
+        starColors += planets(skyList[0]).map { SIMD4(Self.vec3($0["tint"]), 1) }
+        showers = (m["showers"] as? [[String: Any]] ?? []).map { s in
+            func n(_ k: String) -> Float { Float(s[k] as! Double) }
+            return Shower(key: s["key"] as! String, peak: n("peak"), zhr: n("zhr"), b: n("b"), v: n("v"))
+        }
         for s in skyList {
             let name = s["name"] as! String, light = s["light"] as! [String: Any]
             let dir = simd_normalize(Self.vec3(light["dir"]))
@@ -216,7 +228,10 @@ final class ForestExport {
                 lightCasts: simd_distance(dir, sun) < 1e-4 || simd_distance(dir, moon) < 1e-4,
                 sunDir: sun, moonDir: moon, moonFraction: Float(s["moonFraction"] as! Double),
                 daylight: Float(s["daylight"] as! Double), warmth: Float(s["warmth"] as! Double),
-                stars: mag.indices.map { SIMD4(d[$0 * 3], d[$0 * 3 + 1], d[$0 * 3 + 2], mag[$0]) })))
+                stars: mag.indices.map { SIMD4(d[$0 * 3], d[$0 * 3 + 1], d[$0 * 3 + 2], mag[$0]) }
+                    + planets(s).map { SIMD4(Self.vec3($0["dir"]), Float($0["mag"] as! Double)) },
+                solarLon: Float(s["solarLon"] as? Double ?? 0),
+                radiants: (s["radiants"] as? [Any] ?? []).map { Self.vec3($0) })))
         }
         func f(_ d: [String: Any], _ k: String) -> Float { Float(d[k] as? Double ?? 0) }
         func t(_ d: [String: Any], _ k: String) -> String { d[k] as? String ?? "" }

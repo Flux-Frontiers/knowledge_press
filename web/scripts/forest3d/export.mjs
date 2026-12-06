@@ -70,7 +70,9 @@ const { treeExtent } = game("portrait");
 const { floorLitter, rockGeometry, tuftGeometry } = game("forestFloor");
 const { redwoodBarkPixels, sprayStrokes, SPRAY_SIZE } = game("redwoodTextures");
 const sky = game("sky");
-const { starBuffers, applyMatrix } = game("stars");
+const { starBuffers, applyMatrix, equatorialVector } = game("stars");
+const { planetPositions } = game("planets");
+const { SHOWERS } = game("meteors");
 
 // --- arguments ---------------------------------------------------------------
 const args = process.argv.slice(2);
@@ -512,6 +514,11 @@ function skyRecord(time, when, from, st) {
     daylight: st.daylight,
     warmth: st.warmth,
     light: st.light,
+    // World directions, as the stars': the naked-eye planets, and every shower's radiant in the
+    // manifest's `showers` order, up or not, so a viewer can pin any shower to its peak.
+    solarLon: st.solarLon,
+    planets: planetPositions(new Date(st.time)).map((p) => ({ name: p.name, dir: applyMatrix(st.starMatrix, p.dir), mag: p.mag, tint: p.tint })),
+    radiants: SHOWERS.map((s) => applyMatrix(st.starMatrix, equatorialVector(s.ra, s.dec))),
   };
 }
 const skyOut = skyRecord(timeArg, at, place, state);
@@ -625,7 +632,7 @@ const manifest = {
   home: forest.home,
   sky: skyOut,
   // Every time of day, in the order the game steps through them, and which one `sky` is.
-  skies, time: ownTime,
+  skies, time: ownTime, showers: SHOWERS,
   litter: litterOut,
   signs, marks, plaques, trails, rose,
   flyin,

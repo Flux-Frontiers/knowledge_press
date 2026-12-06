@@ -890,13 +890,15 @@ struct StarOut {
 };
 
 /// Brighter stars are bigger and stronger; twilight washes out the faint ones first; the air
-/// dims them near the horizon; the moon's disc hides the ones behind it.
+/// dims them near the horizon; the moon's disc hides the ones behind it. A planet (tint.w 1) is
+/// a little larger and stronger than a star.
 vertex StarOut starVertex(uint vid [[vertex_id]], const device float4 *star [[buffer(0)]],
                           const device float4 *tint [[buffer(1)]], constant Frame &f [[buffer(2)]]) {
     float3 d = star[vid].xyz;
     float mag = star[vid].w;
     float bright = clamp(6.0 - mag, 0.0, 7.5);
-    float level = clamp(0.45 + 0.13 * bright, 0.45, 1.0) * smoothstep(0.0, 0.12, d.y)
+    bool planet = tint[vid].w > 0.5;
+    float level = (planet ? clamp(0.6 + 0.12 * bright, 0.6, 1.15) : clamp(0.45 + 0.13 * bright, 0.45, 1.0)) * smoothstep(0.0, 0.12, d.y)
                 * smoothstep(f.skyLook.z + 0.6, f.skyLook.z - 0.6, mag) * f.skyLook.y;
     if (f.moon.y > -0.03) level *= step(dot(d, f.moon.xyz), cos(MOON_R * 1.15));
     StarOut o;
@@ -904,8 +906,40 @@ vertex StarOut starVertex(uint vid [[vertex_id]], const device float4 *star [[bu
     o.position = level > 0.0 ? f.viewProj * float4(d, 0.0) : float4(0.0, 0.0, -1.0, 1.0);
     // The game's sizes are CSS pixels on a 2x screen; this is a 900-point-high window's worth,
     // never under 1.5 render pixels, so the temporal upscaler's jitter cannot lose a star.
-    o.size = max(clamp(1.3 + 0.7 * bright, 1.3, 6.0) * f.screen.y / 900.0, 1.5);
+    o.size = max((planet ? clamp(2.0 + 0.8 * bright, 2.0, 8.0) : clamp(1.3 + 0.7 * bright, 1.3, 6.0)) * f.screen.y / 900.0, 1.5);
     o.color = tint[vid].rgb * level;
+    return o;
+}
+
+/// Meteors.swift MeteorDraw: the trail runs along a great circle from angle start.w to along.w.
+struct Meteor {
+    float4 start;
+    float4 along;
+    float4 color;   // w: the head's size
+    float4 before;  // the two angles last frame
+};
+
+struct MeteorOut {
+    float4 position [[position]];
+    float size [[point_size]];
+    float3 color;
+    float2 motion;
+};
+
+/// A meteor's trail as 64 points, tail to head (MeteorSky.tsx), dimmed near the horizon like the stars.
+vertex MeteorOut meteorVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                            const device Meteor *meteors [[buffer(0)]], constant Frame &f [[buffer(2)]]) {
+    Meteor m = meteors[iid];
+    float t = float(vid) / 63.0, a = mix(m.start.w, m.along.w, t);
+    float3 d = m.start.xyz * cos(a) + m.along.xyz * sin(a);
+    MeteorOut o;
+    o.position = f.viewProj * float4(d, 0.0);
+    // Without its motion the temporal upscaler dims the head.
+    float b = mix(m.before.x, m.before.y, t);
+    float4 c = f.curViewProj * float4(d, 0.0), p = f.prevViewProj * float4(m.start.xyz * cos(b) + m.along.xyz * sin(b), 0.0);
+    o.motion = c.w > 0.0 && p.w > 0.0 ? (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5) : float2(0.0);
+    o.size = max(m.color.w * (0.5 + 0.5 * t) * f.screen.y / 900.0, 1.5);
+    o.color = m.color.rgb * t * t * smoothstep(0.0, 0.12, d.y);
     return o;
 }
 
@@ -913,15 +947,28 @@ struct StarFrag {
     float4 color [[color(0)]];
 };
 
-fragment StarFrag starFragment(StarOut in [[stage_in]], float2 pc [[point_coord]], constant Frame &f [[buffer(0)]], FOG_ARG) {
+static float3 pointLight(float3 color, float2 pc, float4 position, constant Frame &f, texture3d<float> fogVol) {
     float a = smoothstep(1.0, 0.0, length(pc - 0.5) * 2.0);
-    float3 c = in.color * a * a;
+    float3 c = color * a * a;
     if (f.fog.x > 0.0) {
         // Seen through the fog as the sky is: its transmittance at the sky's depth.
         constexpr sampler s(filter::linear, address::clamp_to_edge);
-        c *= fogVol.sample(s, float3(in.position.xy / f.screen.xy, 1.0 - 0.5 / f.fogGrid.z)).a;
+        c *= fogVol.sample(s, float3(position.xy / f.screen.xy, 1.0 - 0.5 / f.fogGrid.z)).a;
     }
-    return { float4(c, 0.0) };
+    return c;
+}
+
+fragment StarFrag starFragment(StarOut in [[stage_in]], float2 pc [[point_coord]], constant Frame &f [[buffer(0)]], FOG_ARG) {
+    return { float4(pointLight(in.color, pc, in.position, f, fogVol), 0.0) };
+}
+
+struct MeteorFrag {
+    float4 color [[color(0)]];
+    float2 motion [[color(1)]];
+};
+
+fragment MeteorFrag meteorFragment(MeteorOut in [[stage_in]], float2 pc [[point_coord]], constant Frame &f [[buffer(0)]], FOG_ARG) {
+    return { float4(pointLight(in.color, pc, in.position, f, fogVol), 0.0), in.motion };
 }
 
 // --- fog volume passes -------------------------------------------------------
