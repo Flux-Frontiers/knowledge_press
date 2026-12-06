@@ -13,6 +13,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: a snowy winter floor.** Winter's ground and grove
+  patches are the game's pale gray. The floor photo gives them light and
+  dark but no color; before, it turned the snow dark green.
 - **Forest Viewer: the Wayfarer's Wheel.** `export_exhibits.mjs` exports
   the bronze map table beside the redwood (`WayfarersWheel.tsx`) as a
   fresh player sees it, and the viewer draws it with its lamp lighting the
