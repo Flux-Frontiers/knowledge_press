@@ -85,7 +85,8 @@ struct MeshDraw {
                         // 6 a painted decal on the ground (texture with its alpha, premultiplied),
                         // 8 added light: emissive times the texture's red, unlit (a lamp's spill)
     float uvScale;
-    uint pad0, pad1;    // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map
+    uint pad0, pad1;    // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map,
+                        // pad1 is 1 in winter: snow, with the photo's light and dark but not its color
     float4 emissive;    // light given off, linear rgb; w 1 multiplies it by the glow texture
 };
 
@@ -686,12 +687,18 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
         // litter at its true size, times the season's ground color. v runs as three.js's flipped
         // image does. Its bump comes from the photo's brightness, as the game's bumpMap.
         float2 uv = float2(in.world.x, -in.world.z) / d.uvScale;
-        albedo *= tex.sample(smp, uv).rgb;
+        const float3 luma = float3(0.2126, 0.7152, 0.0722);
+        float3 photo = tex.sample(smp, uv).rgb;
+        if (d.pad1 == 1) {
+            // About the photo's mean (its last mip), at a third of the contrast: litter under snow.
+            float mean = dot(tex.sample(smp, uv, level(16.0)).rgb, luma);
+            photo = float3(mix(1.0, min(dot(photo, luma) / max(mean, 1e-3), 2.0), 0.33));
+        }
+        albedo *= photo;
         if (d.pad0 == 1) {
             float3 m = normalMap.sample(smp, uv).xyz * 2.0 - 1.0;
             n = normalize(float3(m.x, m.z, m.y));
         } else {
-        const float3 luma = float3(0.2126, 0.7152, 0.0722);
         float texel = 1.0 / float(tex.get_width());
         float hx = dot(tex.sample(smp, uv + float2(texel, 0.0)).rgb - tex.sample(smp, uv - float2(texel, 0.0)).rgb, luma);
         float hz = dot(tex.sample(smp, uv - float2(0.0, texel)).rgb - tex.sample(smp, uv + float2(0.0, texel)).rgb, luma);

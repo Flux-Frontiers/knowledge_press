@@ -213,6 +213,8 @@ The input contract is the "Twig sprays" section of
   cache it falls back to the game's own copy, scaled to a forest floor's
   brightness, with a bump from its brightness. Unlike the game it is not
   multiplied by the season's green, which turns the brown litter green.
+  Winter is the game's snowy gray: the photo gives it light and dark at a
+  third of the contrast, and none of its color.
   The grove patches are the same floor, half tinted toward the grove's
   color. Roads, rings and plazas are the game's brick with its normal map.
   The oak grove at sunset is 21.2 ms (M5 Max, 3200x1800 from 50%, k 1024,
@@ -272,7 +274,7 @@ The input contract is the "Twig sprays" section of
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 
-Not drawn yet: the lantern trail, the compass rose and the Wayfarer's Wheel.
+Not drawn yet: the lantern trail and the compass rose.
 
 ## Seasons
 

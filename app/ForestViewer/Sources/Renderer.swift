@@ -525,10 +525,11 @@ final class ForestRenderer {
         let fl = Self.floorLook(export.season, loader, export.texturesDir)
         floorLooks[export.season] = fl
         let floor = fl.floor, floorNormal = fl.normal, floorTile = fl.tile, photo = fl.photo
+        let snow: UInt32 = export.season == "winter" ? 1 : 0
         groveFlatStart = flats.count
         for gg in export.groveGrounds {
             flats.append(mesh(gg.mesh, MeshDraw(color: SIMD4(Self.groveTint(gg.color, export.season, fl.gain), 1), mode: 5,
-                                                uvScale: floorTile, pad0: photo ? 1 : 0),
+                                                uvScale: floorTile, pad0: photo ? 1 : 0, pad1: snow),
                               texture: floor, normalMap: floorNormal))
         }
         for r in export.roads {
@@ -557,7 +558,7 @@ final class ForestRenderer {
             if i > 0 { gi += [0, UInt32(i + 1), UInt32(i)] }
         }
         let groundTint = Self.groundTint(export.season, fl.gain)
-        ground = mesh(MeshArrays(pos: gp, uv: gu, index: gi), MeshDraw(color: SIMD4(groundTint, 1), mode: 3, uvScale: floorTile, pad0: photo ? 1 : 0),
+        ground = mesh(MeshArrays(pos: gp, uv: gu, index: gi), MeshDraw(color: SIMD4(groundTint, 1), mode: 3, uvScale: floorTile, pad0: photo ? 1 : 0, pad1: snow),
                       texture: floor, normalMap: floorNormal)
 
         cardCornerUV = device.makeBuffer(length: 64)!
@@ -897,7 +898,8 @@ final class ForestRenderer {
     }
 
     /// The game multiplies its floor photo by the season's green, which turns the brown litter
-    /// green; here the photo keeps its own colors. Winter keeps the game's snowy gray.
+    /// green; here the photo keeps its own colors. Winter is the game's snowy gray, and the shader
+    /// takes only light and dark from the photo (MeshDraw.pad1).
     private static func groundTint(_ season: String, _ gain: Float) -> SIMD3<Float> {
         season == "winter" ? ForestExport.hexColor("#c8d1ce") : SIMD3<Float>(repeating: gain)
     }
@@ -929,6 +931,7 @@ final class ForestRenderer {
             m.draw.color = SIMD4(tint, 1)
             m.draw.uvScale = fl.tile
             m.draw.pad0 = fl.photo ? 1 : 0
+            m.draw.pad1 = name == "winter" ? 1 : 0
             m.texture = fl.floor
             m.normalMap = fl.normal
         }
