@@ -79,7 +79,8 @@ struct MeshDraw {
     float4 color;
     uint mode;          // 0 textured bark, 1 flat color, 2 flat color with vertex alpha,
                         // 3 the forest floor (texture by world x, z), 4 brick (texture and normal map),
-                        // 5 the forest floor with vertex alpha (a grove's ground patch)
+                        // 5 the forest floor with vertex alpha (a grove's ground patch),
+                        // 6 a painted decal on the ground (texture with its alpha, premultiplied)
     float uvScale;
     uint pad0, pad1;    // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map
 };
@@ -642,6 +643,12 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
     float3 albedo = d.color.rgb;
     float3 n = normalize(in.normal);
     if (d.mode == 0) albedo *= tex.sample(smp, in.uv).rgb;
+    float alpha = in.alpha * d.color.a;
+    if (d.mode == 6) {
+        float4 t = tex.sample(smp, in.uv);
+        albedo *= t.rgb / max(t.a, 1e-4);
+        alpha *= t.a;
+    }
     if (d.mode == 3 || d.mode == 5) {
         // The game's ground (Environment.tsx useGroundTexture): a photographed 2 m square of
         // litter at its true size, times the season's ground color. v runs as three.js's flipped
@@ -671,7 +678,7 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
     }
     float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
-    return out(finish(lit, in.world, in.position.xy, f, fogVol), in.alpha * d.color.a, in.world, f);
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
 }
 
 // --- sky: one full-screen triangle at the far plane ------------------------

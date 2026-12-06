@@ -7,6 +7,7 @@
 // indirect indexed draw: instance i is visible spray i / k, rank i % k.
 
 import Metal
+import AppKit
 import MetalKit
 import simd
 
@@ -200,6 +201,8 @@ final class ForestRenderer {
     private var bark: [Int: GPUMesh] = [:]
     private var flats: [GPUMesh] = []
     private var redwood: GPUMesh?
+    /// Signposts and plaques: upright, lit by their own normals, drawn with the bark.
+    private var signMeshes: [GPUMesh] = []
     private var ground: GPUMesh
 
     private let cullPipeline: MTLComputePipelineState
@@ -502,6 +505,7 @@ final class ForestRenderer {
             rayScene = nil
             print("no ray tracing on this GPU: no shadows")
         }
+        buildSigns(mesh: mesh)
     }
 
     /// :param jitter: Sub-pixel camera offset in pixels of `size` (x right, y down).
@@ -540,6 +544,72 @@ final class ForestRenderer {
             // Stars come out as the sky darkens, the brightest first (Environment.tsx).
             skyLook: SIMD4(export.warmth, starOpacity, 6 - 12 * export.daylight, 0),
             zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0))
+    }
+
+    /// The signposts, the genre marks and the redwood's plaque (Signs.swift), as the game builds
+    /// them: plain parts in their colors, faces painted as the game's canvases.
+    private func buildSigns(mesh: (MeshArrays, MeshDraw, MTLTexture?, MTLTexture?) -> GPUMesh) {
+        guard !export.signs.isEmpty || !export.marks.isEmpty || !export.plaques.isEmpty else { return }
+        let queue = device.makeCommandQueue()!
+        let white = Faces.texture(device, queue, [255, 255, 255, 255], 1, 1)
+        func lin(_ hex: String) -> SIMD4<Float> { SIMD4(ForestExport.hexColor(hex), 1) }
+        func solid(_ b: Builder, _ hex: String) {
+            if !b.index.isEmpty { signMeshes.append(mesh(b.mesh, MeshDraw(color: lin(hex), mode: 0, uvScale: 1), white, nil)) }
+        }
+        // FOREST_FACES=DIR writes every painted face as a PNG, to read them.
+        let dump = ProcessInfo.processInfo.environment["FOREST_FACES"].map { URL(fileURLWithPath: $0) }
+        var dumped = 0
+        func save(_ px: [UInt8], _ w: Int, _ h: Int) {
+            guard let dump else { return }
+            var copy = px
+            let ctx = CGContext(data: &copy, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
+            try? rep.representation(using: .png, properties: [:])?.write(to: dump.appendingPathComponent(String(format: "face-%02d.png", dumped)))
+            dumped += 1
+        }
+        func face(_ b: Builder, _ px: [UInt8], _ w: Int, _ h: Int) {
+            save(px, w, h)
+            signMeshes.append(mesh(b.mesh, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1), Faces.texture(device, queue, px, w, h), nil))
+        }
+        var wood = Builder(), rail = Builder(), metal = Builder()
+        for sg in export.signs {
+            let o = SIMD3<Float>(sg.x, 0, sg.z)
+            wood.origin = o; wood.yaw = sg.yaw; rail.origin = o; rail.yaw = sg.yaw; metal.origin = o; metal.yaw = sg.yaw
+            for px: Float in [-1.6, 1.6] { wood.cylinder(SIMD3(px, 1.48, 0.07), top: 0.08, bottom: 0.11, height: 2.96, segments: 6) }
+            for px: Float in [-0.8, 0.8] { metal.cylinder(SIMD3(px, 1.745, 0.07), top: 0.012, bottom: 0.012, height: 0.15, segments: 4) }
+            rail.box(SIMD3(0, 2.92, 0.07), SIMD3(3.4, 0.08, 0.16))
+            var board = Builder(origin: o, yaw: sg.yaw)
+            board.box(SIMD3(0, 2.35, 0.07), SIMD3(3.0, 1.05, 0.08))
+            face(board, Faces.sign(sg), 1024, 360)
+            var plate = Builder(origin: o, yaw: sg.yaw)
+            plate.box(SIMD3(0, 1.5, 0.07), SIMD3(2.2, 0.352, 0.04))
+            face(plate, Faces.speciesPlate(sg), 1024, 164)
+            var gem = Builder(origin: o, yaw: sg.yaw)
+            gem.octahedron(SIMD3(0, 3.05, 0), 0.12)
+            solid(gem, sg.color)
+        }
+        for p in export.plaques {
+            let o = SIMD3<Float>(p.x, 0, p.z)
+            wood.origin = o; wood.yaw = p.yaw; metal.origin = o; metal.yaw = p.yaw
+            for px: Float in [-1.25, 1.25] { wood.cylinder(SIMD3(px, 0.65, 0), top: 0.07, bottom: 0.09, height: 1.3, segments: 6) }
+            metal.cylinder(SIMD3(0, 2.37, -0.21), top: 0.02, bottom: 0.02, height: 0.28, segments: 6)
+            var board = Builder(origin: o, yaw: p.yaw)
+            board.box(SIMD3(0, 1.55, 0.05), SIMD3(3.0, 1.5, 0.06), tilt: -0.35)
+            face(board, Faces.plaque(p), 1536, 768)
+        }
+        solid(wood, "#4a3a2a")
+        solid(rail, "#3a322c")
+        solid(metal, "#2b2d30")
+        for m in export.marks {
+            var disc = Builder()
+            disc.markDisc(m)
+            // Painted on the plaza: drawn with the flats, its texture's alpha clear outside the band.
+            let px = Faces.mark(m)
+            save(px, 512, 512)
+            flats.append(mesh(disc.mesh, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 6, uvScale: 1), Faces.texture(device, queue, px, 512, 512), nil))
+        }
+        print("signs \(export.signs.count), marks \(export.marks.count), plaques \(export.plaques.count)")
     }
 
     /// Makes the fog volume for this render size, if it changed.
@@ -712,6 +782,8 @@ final class ForestRenderer {
         if let r = redwood { drawMesh(enc, r, &f) }
         if let rocks { drawLitter(enc, rocks, grass: false, &f) }
         enc.setCullMode(.none)
+        enc.setRenderPipelineState(meshPipeline)
+        for m in signMeshes { drawMesh(enc, m, &f) }
         if let grass { drawLitter(enc, grass, grass: true, &f) }
         if let cards, let cardPos, let cardUVs, let cardIndex {
             enc.setRenderPipelineState(cardPipeline)

@@ -115,6 +115,10 @@ final class ForestExport {
     /// The Yale Bright Star catalog turned to the export's moment: world direction and
     /// magnitude, then linear color, four floats each. Empty when the export has none.
     var stars: [SIMD4<Float>] = []
+    /// Signposts, genre marks and lectern plaques (Signs.swift); empty in older exports.
+    var signs: [Signpost] = []
+    var marks: [GenreMark] = []
+    var plaques: [Plaque] = []
     var starColors: [SIMD4<Float>] = []
     let worldRadius: Float
     let texturesDir: URL
@@ -173,6 +177,18 @@ final class ForestExport {
                 stars.append(SIMD4(d[i * 3], d[i * 3 + 1], d[i * 3 + 2], mag[i]))
                 starColors.append(SIMD4(c[i * 3], c[i * 3 + 1], c[i * 3 + 2], 0))
             }
+        }
+        func f(_ d: [String: Any], _ k: String) -> Float { Float(d[k] as? Double ?? 0) }
+        func t(_ d: [String: Any], _ k: String) -> String { d[k] as? String ?? "" }
+        for d in m["signs"] as? [[String: Any]] ?? [] {
+            signs.append(Signpost(x: f(d, "x"), z: f(d, "z"), yaw: f(d, "yaw"), label: t(d, "label"), meta: t(d, "meta"),
+                                  color: t(d, "color"), common: t(d, "common"), latin: t(d, "latin")))
+        }
+        for d in m["marks"] as? [[String: Any]] ?? [] {
+            marks.append(GenreMark(x: f(d, "x"), y: f(d, "y"), z: f(d, "z"), turn: f(d, "turn"), radius: f(d, "radius"), svg: t(d, "svg")))
+        }
+        for d in m["plaques"] as? [[String: Any]] ?? [] {
+            plaques.append(Plaque(x: f(d, "x"), z: f(d, "z"), yaw: f(d, "yaw"), title: t(d, "title"), byline: t(d, "byline"), body: t(d, "body")))
         }
         try loadProtos()
         try loadGroves()

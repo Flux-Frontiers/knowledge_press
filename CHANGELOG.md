@@ -59,6 +59,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Forest Viewer: spray twigs.** Each spray within 20 m draws its main
   twig and side shoots as thin bark tubes that sway with it, as the
   species preview page draws them.
+- **Forest Viewer: signposts, genre marks and the redwood's plaque.** Each
+  grove's signpost with its board and species plate, the genre mark on each
+  stop plaza, and the lectern plaque at the redwood, painted as the game
+  paints them. The forest export writes their places and text.
 - **Forest Viewer: textured forest floor and brick.** The ground is a
   photographed forest floor at its true size with its normal map (Poly
   Haven, from the local cache, or the game's own copy), and the roads,

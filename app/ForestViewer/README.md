@@ -193,10 +193,23 @@ The input contract is the "Twig sprays" section of
   The oak grove at sunset is 21.2 ms (M5 Max, 3200x1800 from 50%, k 1024,
   shadows, AO 1, fog 0.01, wind on, `conifer-sunset`, a viewer window
   open), against about 20.7 ms before.
+- **Signposts, genre marks and the redwood's plaque,** as the game builds
+  them (`Signposts.tsx`, `GroveMarks.tsx`, `CorpusRedwood.tsx`). The export
+  writes their places and finished strings; `Sources/Signs.swift` builds the
+  posts, boards and plates and paints the faces the game paints on
+  canvases, with the same layout. The game's fonts, Cormorant Garamond and
+  Source Sans 3, are used when installed; otherwise Georgia and the system
+  sans, the game's own fallbacks. Genre marks are the export's SVG of the
+  game's mark, laid on each stop plaza with its top toward the grove.
+  `FOREST_FACES=DIR` writes every painted face as a PNG. Not yet: the sign
+  lamps and their glow at night, and the exhibits' plaques. They cost
+  nothing measurable: the oak grove at sunset is 20.4 ms and the start spot
+  10.7 ms (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1, fog 0.01,
+  wind on, `conifer-sunset`, a viewer window open).
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 
-Not drawn yet: exhibits and signposts.
+Not drawn yet: exhibits, the lantern trail, the compass rose and the Wayfarer's Wheel.
 
 ## Checks and measurements
 
