@@ -13,6 +13,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: the guided tour.** I sets off in the cart round every
+  grove and back to the redwood, as the game's ring tour does, with its
+  cards, its stops at each sign and lanterns along the road ahead. Z reads
+  it aloud. Steer, brake or reverse to take over. `--tour` starts on it.
+  Make exports again to get it.
 - **Forest Viewer: grove rings.** A ring in the grove's color marks each
   grove's center, wider while the lantern trail leads there, as in the
   game. Make exports again to get them.

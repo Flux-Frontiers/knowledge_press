@@ -736,15 +736,49 @@ final class ForestRenderer {
         prevCart = nil
     }
 
+    /// The guided tour driving the cart; nil while the rider does.
+    private(set) var tour: Tour?
+    /// The groves stopped at on the lap under way: a tour broken off picks up where it left off.
+    private(set) var visited: [String] = []
+
+    /// Sets off on the tour from where the cart stands.
+    func startTour() {
+        guard let c = cart, let map = export.tour else { return }
+        tour = Tour(map, x: Double(c.x), z: Double(c.z), yaw: Double(c.yaw), visited: visited)
+    }
+
+    func endTour() { tour = nil }
+
+    /// The tour's hands on the cart (Player.tsx). The rider may add throttle; steering, braking or
+    /// reversing takes the cart back.
+    private func steerTour(_ input: inout CartInput, dt: Float, busy: Bool) {
+        // The frame it came home was the last.
+        if tour?.done == true || abs(input.steer) > 0.38 || input.brake || input.throttle < 0 { tour = nil }
+        guard tour != nil, let c = cart else { return }
+        let t = tour!.drive(x: Double(c.x), z: Double(c.z), yaw: Double(c.yaw), speed: Double(c.speed), dt: Double(dt), busy: busy)
+        input.steer = Float(t.steer)
+        if input.throttle == 0 { input.throttle = Float(t.throttle) }
+        input.brake = t.brake
+        if let stop = tour!.stop, !visited.contains(stop) { visited.append(stop) }
+        if tour!.done { visited = [] }
+        // The grove it is heading for has its ring drawn wide.
+        let grove = t.genre.isEmpty ? nil : t.genre
+        if trailGrove != grove { trailGrove = grove }
+    }
+
     /// Drives the cart a frame and takes the camera along.
-    func ride(_ view: Cart.View, _ input: CartInput, _ camera: inout FlyCamera, dt: Float) {
+    ///
+    /// :param busy: The tour is still reading a grove aloud, and waits at its sign.
+    func ride(_ view: Cart.View, _ input: CartInput, _ camera: inout FlyCamera, dt: Float, busy: Bool = false) {
         guard cart != nil else { return }
+        var input = input
+        steerTour(&input, dt: dt, busy: busy)
         cart!.step(input, cartWorld, dt: dt)
         cart!.carry(&camera, view, dt: dt)
         let at = SIMD2(cart!.x, cart!.z)
         rider = at
         // At the stop the trail led to, the trail is put away (Player.tsx TRAIL_ARRIVED).
-        if let to = export.trails.first(where: { $0.genre == trailGrove })?.at, simd_distance(to, at) < 9 { trailGrove = nil }
+        if tour == nil, let to = export.trails.first(where: { $0.genre == trailGrove })?.at, simd_distance(to, at) < 9 { trailGrove = nil }
     }
 
     /// What the cart drives among, from the paving's meshes and the rose's disc.
@@ -1409,11 +1443,16 @@ final class ForestRenderer {
     }
 
     /// The lantern trail (World.tsx LanternTrail): unlit, see-through lanterns on a straight line
-    /// from `from` to the picked grove's approach, every third one bigger.
+    /// from `from` to the picked grove's approach, or along the tour's road ahead, every third one
+    /// bigger.
     private func drawTrail(_ enc: MTLRenderCommandEncoder, _ from: SIMD2<Float>, _ f: inout FrameUniforms) {
-        guard let to = export.trails.first(where: { $0.genre == trailGrove })?.at else { return }
+        let road = tour?.ahead(Self.trailCount, spacing: 2.5).map { SIMD2<Float>($0) }
+        guard let to = road?.last ?? export.trails.first(where: { $0.genre == trailGrove })?.at else {
+            prevTrail = nil
+            return
+        }
         let before = prevTrail ?? from
-        prevTrail = from
+        prevTrail = road == nil ? from : nil
         enc.setRenderPipelineState(trailPipeline)
         enc.setCullMode(.back)
         enc.setVertexBuffer(lantern.pos, offset: 0, index: 0)
@@ -1427,7 +1466,8 @@ final class ForestRenderer {
         for i in 0..<Self.trailCount {
             let t = Float(i + 1) / Float(Self.trailCount + 1)
             func at(_ start: SIMD2<Float>) -> simd_float4x4 {
-                let p = start + (to - start) * t, r: Float = i % 3 == 0 ? 0.22 : 0.16
+                // The tour's lanterns stand on the road until the cart reaches its next point.
+                let p = road?[i] ?? start + (to - start) * t, r: Float = i % 3 == 0 ? 0.22 : 0.16
                 return simd_float4x4(columns: (SIMD4(r, 0, 0, 0), SIMD4(0, r, 0, 0), SIMD4(0, 0, r, 0), SIMD4(p.x, 0.28, p.y, 1)))
             }
             // Flag 8: unlit.

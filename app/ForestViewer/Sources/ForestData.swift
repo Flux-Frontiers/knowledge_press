@@ -158,6 +158,8 @@ final class ForestExport {
     let redwoodHeight: Float
     /// Where the lantern trail leads for each grove, in the tour's order.
     var trails: [(genre: String, at: SIMD2<Float>)] = []
+    /// What the guided tour is planned from; nil in exports from before it.
+    var tour: TourMap?
     /// Each grove's center and color, for its ring.
     var rings: [(genre: String, x: Float, z: Float, color: String)] = []
     /// The hub's compass rose: its disc on the paving, top to north, and the game's drawing of it.
@@ -256,6 +258,7 @@ final class ForestExport {
             (d["light"] as? [Double]).map { SIMD4(f(d, "x"), f(d, "z"), Float($0[0]), Float($0[1])) }
         }
         trails = (m["trails"] as? [[String: Any]] ?? []).map { (t($0, "genre"), SIMD2(f($0, "x"), f($0, "z"))) }
+        tour = TourMap(manifest: m)
         rings = (m["rings"] as? [[String: Any]] ?? []).map { (t($0, "genre"), f($0, "x"), f($0, "z"), t($0, "color")) }
         if let r = m["rose"] as? [String: Any], let drawing = CanvasDrawing(r["drawing"] as? [String: Any]) {
             rose = (f(r, "y"), f(r, "radius"), drawing)

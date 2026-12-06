@@ -55,6 +55,18 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
         guard renderer.hasCart else { fail("--ride: no cart in this export; make it again") }
         renderer.placeCart(camera.position.x, camera.position.z, camera.yaw)
         renderer.cart?.carry(&camera, ride, dt: .infinity)
+        if o.tour {
+            guard export.tour != nil else { fail("--tour: no tour in this export; make it again") }
+            renderer.startTour()
+        }
+        let guide = TourGuide(map: export.tour)
+        var frame = 0
+        guide.log = { print(String(format: "%6.1f s  ", Double(frame) / 60) + $0) }
+        while frame < Int(o.after * 60) {
+            renderer.ride(ride, o.drive, &camera, dt: 1.0 / 60)
+            guide.follow(renderer.tour, seen: 0)
+            frame += 1
+        }
     }
 
     let cd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: w, height: h, mipmapped: false)
