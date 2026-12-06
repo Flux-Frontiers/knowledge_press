@@ -50,6 +50,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   the canopy. `--snapshot` renders offscreen with GPU
   timings; `--check` compares its spray math with `flattenSprays`
   (`web/scripts/forest3d/spray_ref.mjs` writes the reference).
+- **Forest Viewer: the Forest's wind.** Sprays sway with their crowns and
+  each leaf flaps about its stalk, with the formulas, gusts and direction
+  of the game's leaf shader. The ray scene's spray instances move with the
+  sway each frame, so shadows, occlusion and sun shafts follow it. On by
+  default; `--wind 0` or the G key turns it off. It costs about 2 ms a
+  frame on an M5 Max.
 
 ## [1.61.0] - 2026-12-01
 
