@@ -57,8 +57,9 @@ for (const f of readdirSync(join(web, "src/game")).filter((f) => f.endsWith(".ts
   writeFileSync(join(build, f.replace(/\.ts$/, ".js")), outputText);
 }
 const game = (m) => require(join(build, `${m}.js`));
-const { getForest } = game("forest");
-const { SPECIES, leafOutline } = game("species");
+const { getForest, groveByGenre, HUB_PLAQUE_DIR, HUB_PLAQUE_DIST } = game("forest");
+const { SPECIES, leafOutline, speciesFor } = game("species");
+const { glyphFor, MARK_INK, MARK_PAPER, MARK_BAND_R } = game("genreMarks");
 const { SEASONS } = game("seasons");
 const { leafHash } = game("leafLod");
 const { growSpray, meanLeafArea, realLeafSize, sprayLeafSize, sprayOutline, needleMesh, sprayLift, sprayVariant, SPRAY_CLEARANCE, SPRAY_HABITS } = game("twigSpray");
@@ -457,6 +458,49 @@ const skyOut = {
   light: state.light,
 };
 
+// --- signposts, genre marks and the redwood's plaque (Signposts.tsx, GroveMarks.tsx, CorpusRedwood.tsx) ---
+// Finished strings and places only; the viewer lays out and paints the faces.
+const signs = forest.signs.filter((sg) => within(sg.x, sg.z)).flatMap((sg) => {
+  const g = groveByGenre(forest, sg.genre);
+  if (!g) return [];
+  const sp = SPECIES[speciesFor(g.genre)];
+  return [{ x: sg.x, z: sg.z, yaw: sg.yaw, genre: g.genre, label: g.label, meta: `${g.bookCount} trees`, color: g.color,
+    common: sp.common, latin: sp.latin }];
+});
+/** drawGenreMark (genreMarks.ts) as an SVG on its 1024 grid: band, paper rule, ink disc, glyph. */
+function markSvg(band, genre) {
+  const gl = glyphFor(genre);
+  const paths = gl.strokes.map((st) =>
+    `<path d="${st.d}" fill="${st.fill ? (st.fill === "ink" ? MARK_INK : MARK_PAPER) : "none"}"/>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">`
+    + `<circle cx="512" cy="512" r="${MARK_BAND_R}" fill="${band}"/>`
+    + `<circle cx="512" cy="512" r="313" fill="none" stroke="${MARK_PAPER}" stroke-width="17"/>`
+    + `<circle cx="512" cy="512" r="273" fill="${MARK_INK}"/>`
+    + `<g transform="translate(312 312) scale(4)" stroke="${MARK_PAPER}" stroke-width="${gl.width}" stroke-linecap="round" stroke-linejoin="round">${paths}</g></svg>`;
+}
+// GroveMarks.tsx: the band at 2.5 m, the canvas's top turned toward the grove.
+const MARK_R = 2.5, MARK_PX = 512;
+const marks = forest.circuit.filter((wp) => within(wp.x, wp.z)).map((wp) => {
+  const g = groveByGenre(forest, wp.genre);
+  const toward = g ? Math.atan2(g.z - wp.z, g.x - wp.x) : 0;
+  return { x: wp.x, z: wp.z, y: 0.07, turn: Math.atan2(-Math.cos(toward), -Math.sin(toward)),
+    radius: MARK_R * (MARK_PX / 2) / (MARK_BAND_R * MARK_PX / 1024), genre: wp.genre, svg: markSvg(g?.color ?? "#888888", wp.genre) };
+});
+// CorpusRedwood.tsx RedwoodPlaque. Its body is REDWOOD_BODY there; keep the two in step.
+const REDWOOD_BODY =
+  "One tree for the whole library. It grows by the same rule as every book tree, doubled: " +
+  "3.4 m of height for each doubling of the corpus's chunks. It carries one limb per book, " +
+  "the biggest books lowest, and each limb reaches toward that book's own tree in the forest. " +
+  "The trunk is as thick as its limbs together: at any height its cross-section is the sum of " +
+  "theirs above it. Click the tree or press B to browse every book and jump to its tree.";
+const plaques = [];
+{
+  const c = forest.corpusTree;
+  const x = Math.cos(HUB_PLAQUE_DIR) * HUB_PLAQUE_DIST, z = Math.sin(HUB_PLAQUE_DIR) * HUB_PLAQUE_DIST;
+  if (within(x, z)) plaques.push({ x, z, yaw: Math.atan2(x, z), title: "The Corpus Redwood",
+    byline: `${c.limbs} books · ${c.totalChunks.toLocaleString("en-US")} chunks · ${Math.round(c.height)} m`, body: REDWOOD_BODY });
+}
+
 // --- the drone's fly-in (droneScript.ts), as the game flies it: one camera pose per frame ---
 let flyin = null;
 if (flyArg) {
@@ -477,6 +521,7 @@ const manifest = {
   home: forest.home,
   sky: skyOut,
   litter: litterOut,
+  signs, marks, plaques,
   flyin,
   trees: forest.trees.map((t) => ({ x: t.x, z: t.z, slug: t.book.slug, chunk: t.chunk })),
 };
@@ -485,4 +530,4 @@ console.log(`sky: ${timeArg} at ${at.toISOString()} (${skyOut.timeZone}), sun ${
   + `moon ${(state.moonFraction * 100).toFixed(0)}% lit`);
 console.log(`${chunks.length} groves, ${chunks.reduce((n, c) => n + c.leaves, 0)} leaves, redwood ${redwood ? "yes" : "no"}, `
   + (sprays ? `sprays ${sprays.variants} x ${sprays.perLeaf} a species (${sprays.leaves} leaves drawn), ` : "")
-  + `roads ${roads.length}, grove grounds ${groves.length}, grass ${litterOut.grass}, rocks ${litterOut.rocks} -> ${out}`);
+  + `roads ${roads.length}, grove grounds ${groves.length}, signs ${signs.length}, marks ${marks.length}, plaques ${plaques.length}, grass ${litterOut.grass}, rocks ${litterOut.rocks} -> ${out}`);

@@ -54,7 +54,8 @@ hub is at the origin.
 
 | Grass tufts, rocks | `forestFloor.ts` `floorLitter` | The game's own tufts and rocks, same places and colors, instanced; the rocks carry the game's rock texture |
 
-Not yet included: exhibits, signposts, compass rose, lantern trail, cart,
+Not yet included: exhibits (`export_exhibits.mjs` adds them to an export for
+the Forest Viewer; `build_blend.py` does not read them yet), signposts, compass rose, lantern trail, cart,
 sundial, sky objects and fog.
 
 ## Twig sprays

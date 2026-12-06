@@ -6,7 +6,8 @@
 // scale. Shadows always use the full spray, whatever tier the camera draws it at, so
 // a spray's shadow does not change as you walk toward it. Built once at load; with wind,
 // the renderer moves the spray instances each frame and refits the instance structure.
-// The sprays are instances 0..<sprays.count.
+// The sprays are instances 0..<sprays.count. The exhibits come last: their still parts in world
+// space, and one instance per moving group, which the renderer moves each frame.
 
 import Metal
 import simd
@@ -18,10 +19,12 @@ final class RayScene {
     let triangles: Int
     /// The instance descriptors (MTLAccelerationStructureInstanceDescriptor), which the wind rewrites.
     let instances: MTLBuffer
+    /// Per exhibit, per moving node: its instance's index, or -1 when it has nothing that casts.
+    let exhibitInstances: [[Int]]
     private let top: MTLInstanceAccelerationStructureDescriptor
     private let refitScratch: MTLBuffer
 
-    init(device: MTLDevice, queue: MTLCommandQueue, export: ForestExport) throws {
+    init(device: MTLDevice, queue: MTLCommandQueue, export: ForestExport, exhibits: [Exhibit]) throws {
         guard device.supportsRaytracing else { throw ExportError(description: "this GPU has no ray tracing") }
         let N = export.perLeaf
         var structures: [MTLAccelerationStructure] = []
@@ -121,6 +124,27 @@ final class RayScene {
             }
         }
 
+        // The exhibits, as the game's castShadow would have them: everything but added light.
+        var exhibitInstances: [[Int]] = []
+        for e in exhibits {
+            let rest = e.poses(0)
+            var nodeIndex = Array(repeating: -1, count: e.nodes.count)
+            for node in -1..<e.nodes.count {
+                var pos: [Float] = [], index: [UInt32] = []
+                for p in e.parts where p.node == node && !e.materials[p.material].additive {
+                    let base = UInt32(pos.count / 3)
+                    pos += p.mesh.pos
+                    index += p.mesh.index.map { $0 + base }
+                }
+                guard !index.isEmpty else { continue }
+                let blas = primitive(pos: pos, index: index)
+                if node >= 0 { nodeIndex[node] = descriptors.count }
+                instance(node >= 0 ? rest[node] : matrix_identity_float4x4, blas)
+            }
+            exhibitInstances.append(nodeIndex)
+        }
+        self.exhibitInstances = exhibitInstances
+
         let top = MTLInstanceAccelerationStructureDescriptor()
         top.instancedAccelerationStructures = structures
         top.instanceCount = descriptors.count
@@ -151,6 +175,35 @@ final class RayScene {
         instances = top.instanceDescriptorBuffer!
         self.top = top
         refitScratch = device.makeBuffer(length: max(topSizes.refitScratchBufferSize, 16), options: .storageModePrivate)!
+    }
+
+    /// The moving exhibit groups' transforms, one buffer per frame in flight: written on the CPU,
+    /// copied into the instance descriptors inside the frame's command buffer, so a refit still
+    /// queued for an earlier frame never sees this frame's poses.
+    private var moveStaging: [MTLBuffer] = []
+
+    /// Encodes copies that move instances to these transforms; call before the refit.
+    func encodeMoves(_ cb: MTLCommandBuffer, _ moves: [(index: Int, m: simd_float4x4)], slot: Int, ring: Int) {
+        guard !moves.isEmpty else { return }
+        let size = MemoryLayout<MTLPackedFloat4x3>.stride
+        if moveStaging.count != ring || moveStaging[0].length < moves.count * size {
+            moveStaging = (0..<ring).map { _ in instances.device.makeBuffer(length: moves.count * size, options: .storageModeShared)! }
+        }
+        let staging = moveStaging[slot]
+        let p = staging.contents().bindMemory(to: MTLPackedFloat4x3.self, capacity: moves.count)
+        for (i, mv) in moves.enumerated() {
+            let c = mv.m.columns
+            p[i] = MTLPackedFloat4x3(columns: (
+                MTLPackedFloat3Make(c.0.x, c.0.y, c.0.z), MTLPackedFloat3Make(c.1.x, c.1.y, c.1.z),
+                MTLPackedFloat3Make(c.2.x, c.2.y, c.2.z), MTLPackedFloat3Make(c.3.x, c.3.y, c.3.z)))
+        }
+        let blit = cb.makeBlitCommandEncoder()!
+        let stride = MemoryLayout<MTLAccelerationStructureInstanceDescriptor>.stride
+        for (i, mv) in moves.enumerated() {
+            // transformationMatrix is the descriptor's first field.
+            blit.copy(from: staging, sourceOffset: i * size, to: instances, destinationOffset: mv.index * stride, size: size)
+        }
+        blit.endEncoding()
     }
 
     /// Refits the instance structure, in place, to the descriptors as they stand.

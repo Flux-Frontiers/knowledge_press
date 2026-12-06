@@ -79,9 +79,12 @@ struct MeshDraw {
     float4 color;
     uint mode;          // 0 textured bark, 1 flat color, 2 flat color with vertex alpha,
                         // 3 the forest floor (texture by world x, z), 4 brick (texture and normal map),
-                        // 5 the forest floor with vertex alpha (a grove's ground patch)
+                        // 5 the forest floor with vertex alpha (a grove's ground patch),
+                        // 6 a painted decal on the ground (texture with its alpha, premultiplied),
+                        // 8 added light: emissive times the texture's red, unlit (a lamp's spill)
     float uvScale;
     uint pad0, pad1;    // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map
+    float4 emissive;    // light given off, linear rgb; w 1 multiplies it by the glow texture
 };
 
 static float3 qrot(float4 q, float3 v) {
@@ -638,10 +641,23 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
                              TRACE_ARGS, FOG_ARG,
                              texture2d<float> tex [[texture(0)]],
                              texture2d<float> normalMap [[texture(4)]],
+                             texture2d<float> glow [[texture(5)]],
                              sampler smp [[sampler(0)]]) {
+    if (d.mode == 8) {
+        FragOut o;
+        o.color = float4(d.emissive.rgb * tex.sample(smp, in.uv).r * f.params.y, 0.0);
+        o.motion = float2(0.0);
+        return o;
+    }
     float3 albedo = d.color.rgb;
     float3 n = normalize(in.normal);
     if (d.mode == 0) albedo *= tex.sample(smp, in.uv).rgb;
+    float alpha = in.alpha * d.color.a;
+    if (d.mode == 6) {
+        float4 t = tex.sample(smp, in.uv);
+        albedo *= t.rgb / max(t.a, 1e-4);
+        alpha *= t.a;
+    }
     if (d.mode == 3 || d.mode == 5) {
         // The game's ground (Environment.tsx useGroundTexture): a photographed 2 m square of
         // litter at its true size, times the season's ground color. v runs as three.js's flipped
@@ -671,7 +687,113 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
     }
     float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, f, TRACE),
                        skyOpen(in.world, n, in.position.xy, f, TRACE));
-    return out(finish(lit, in.world, in.position.xy, f, fogVol), in.alpha * d.color.a, in.world, f);
+    lit += d.emissive.rgb * (d.emissive.w > 0.5 ? glow.sample(smp, in.uv).rgb : float3(1.0));
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
+}
+
+// --- exhibits (export_exhibits.mjs): the game's MeshStandardMaterial, moved by their groups ---
+
+struct ExhibitDraw {
+    float4x4 model;     // this part's group, this frame (identity for still parts)
+    float4x4 prevModel; // and last frame, for motion vectors
+    float4 color;       // linear rgb, opacity
+    float4 emissive;    // linear rgb
+    float4 uplight;     // the game's floodlight: linear rgb times strength, w its 1/e height in meters
+    float2 normalScale;
+    float metalness, roughness;
+    uint flags;         // 1 color map, 2 normal map, 4 metal-rough map (g rough, b metal), 8 unlit, 16 added light
+    uint pad0, pad1, pad2;
+};
+
+struct ExhibitOut {
+    float4 position [[position]];
+    float3 world;
+    float3 prev;
+    float3 normal;
+    float2 uv;
+};
+
+vertex ExhibitOut exhibitVertex(uint vid [[vertex_id]],
+                                const device packed_float3 *pos [[buffer(0)]],
+                                const device packed_float3 *normal [[buffer(1)]],
+                                const device float2 *uv [[buffer(2)]],
+                                constant Frame &f [[buffer(4)]],
+                                constant ExhibitDraw &d [[buffer(5)]]) {
+    float4 p = float4(float3(pos[vid]), 1.0);
+    ExhibitOut o;
+    o.world = (d.model * p).xyz;
+    o.prev = (d.prevModel * p).xyz;
+    o.position = f.viewProj * float4(o.world, 1.0);
+    o.normal = (d.model * float4(float3(normal[vid]), 0.0)).xyz;
+    o.uv = d.flags & 7 ? uv[vid] : float2(0.0);
+    return o;
+}
+
+/// GGX specular for the sun, and the sky in the reflection, blurred toward the hemisphere's
+/// ambient as the surface roughens; the game's envMap was a painted sky, this is the real one.
+fragment FragOut exhibitFragment(ExhibitOut in [[stage_in]], bool front [[front_facing]],
+                                 constant Frame &f [[buffer(0)]],
+                                 constant ExhibitDraw &d [[buffer(1)]],
+                                 TRACE_ARGS, FOG_ARG,
+                                 texture2d<float> tex [[texture(0)]],
+                                 texture2d<float> moonMap [[texture(3)]],
+                                 texture2d<float> normalMap [[texture(4)]],
+                                 texture2d<float> metalRough [[texture(6)]],
+                                 sampler smp [[sampler(0)]]) {
+    float3 albedo = d.color.rgb;
+    if (d.flags & 1) albedo *= tex.sample(smp, in.uv).rgb;
+    if (d.flags & 16) {
+        FragOut o;
+        o.color = float4(albedo * d.color.a * f.params.y, 0.0);
+        o.motion = float2(0.0);
+        return o;
+    }
+    if (d.flags & 8) return out(finish(albedo, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
+    float3 n = normalize(in.normal);
+    if (!front) n = -n;
+    if (d.flags & 2) {
+        // three.js perturbNormal2Arb: the tangent frame from screen derivatives, no tangents needed.
+        // Metal's y runs down the screen and GLSL's up, so dfdy is negated to match.
+        float3 q0 = dfdx(in.world), q1 = -dfdy(in.world);
+        float2 st0 = dfdx(in.uv), st1 = -dfdy(in.uv);
+        float3 q1perp = cross(q1, n), q0perp = cross(n, q0);
+        float3 T = q1perp * st0.x + q0perp * st1.x;
+        float3 B = q1perp * st0.y + q0perp * st1.y;
+        float det = max(dot(T, T), dot(B, B));
+        float scale = det == 0.0 ? 0.0 : rsqrt(det);
+        float3 m = normalMap.sample(smp, in.uv).xyz * 2.0 - 1.0;
+        m.xy *= d.normalScale * (front ? 1.0 : -1.0);
+        n = normalize(T * (m.x * scale) + B * (m.y * scale) + n * m.z);
+    }
+    float metal = d.metalness, rough = d.roughness;
+    if (d.flags & 4) {
+        float4 mr = metalRough.sample(smp, in.uv);
+        rough *= mr.g;
+        metal *= mr.b;
+    }
+    float sun = sunVisible(in.world, n, f, TRACE);
+    float sky = skyOpen(in.world, n, in.position.xy, f, TRACE);
+    float3 lit = light(albedo * (1.0 - metal), n, in.world, f, 0.0, sun, sky);
+
+    float3 V = normalize(f.camPos.xyz - in.world), L = f.sunDir.xyz, H = normalize(V + L);
+    float3 F0 = mix(float3(0.04), albedo, metal);
+    float a = max(rough * rough, 0.002), a2 = a * a;
+    float ndh = max(dot(n, H), 0.0), ndl = max(dot(n, L), 0.0), ndv = max(dot(n, V), 1e-3);
+    float D = a2 / (M_PI_F * pow(ndh * ndh * (a2 - 1.0) + 1.0, 2.0));
+    float k = a * 0.5;
+    float G = ndl / (ndl * (1.0 - k) + k) * ndv / (ndv * (1.0 - k) + k);
+    float3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
+    lit += D * G * F / (4.0 * ndl * ndv + 1e-4) * f.sunColor.rgb * ndl * sun;
+    float3 R = reflect(-V, n);
+    float3 ambient = mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, n.y * 0.5 + 0.5) * 0.35;
+    float3 mirror = R.y >= 0.0 ? skyAt(R, f, moonMap) * 0.35 : f.groundColor.rgb * 0.6 * 0.35;
+    float3 Fr = F0 + (max(float3(1.0 - rough), F0) - F0) * pow(1.0 - ndv, 5.0);
+    // Half the sky's occlusion: one AO ray a pixel is noisy, and a mirror shows it plainly.
+    lit += mix(mirror, ambient, rough) * Fr * mix(1.0, sky, 0.5);
+
+    lit += d.emissive.rgb;
+    lit += d.uplight.rgb * exp(-max(in.world.y, 0.0) / max(d.uplight.w, 1e-3)) * albedo;
+    return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
 }
 
 // --- sky: one full-screen triangle at the far plane ------------------------

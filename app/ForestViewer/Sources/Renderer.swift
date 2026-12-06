@@ -7,6 +7,7 @@
 // indirect indexed draw: instance i is visible spray i / k, rank i % k.
 
 import Metal
+import AppKit
 import MetalKit
 import simd
 
@@ -57,6 +58,39 @@ struct MeshDraw {
     var mode: UInt32
     var uvScale: Float
     var pad0: UInt32 = 0, pad1: UInt32 = 0
+    /// Light the surface gives off, linear rgb; w 1 multiplies it by the glow texture.
+    var emissive = SIMD4<Float>(0, 0, 0, 0)
+}
+
+/// Shaders.metal ExhibitDraw.
+struct ExhibitDraw {
+    var model = matrix_identity_float4x4
+    var prevModel = matrix_identity_float4x4
+    var color: SIMD4<Float>
+    var emissive = SIMD4<Float>(0, 0, 0, 0)
+    var uplight = SIMD4<Float>(0, 0, 0, 1)
+    var normalScale = SIMD2<Float>(1, 1)
+    var metalness: Float
+    var roughness: Float
+    var flags: UInt32
+    var pad0: UInt32 = 0, pad1: UInt32 = 0, pad2: UInt32 = 0
+}
+
+/// One exhibit part on the GPU: its arrays, textures and draw constants.
+struct ExhibitGPU {
+    let pos: MTLBuffer
+    let normal: MTLBuffer
+    let uv: MTLBuffer?
+    let index: MTLBuffer
+    let indexCount: Int
+    let node: Int
+    let cull: MTLCullMode
+    let additive: Bool
+    var draw: ExhibitDraw
+    let beacon: SIMD3<Float>?
+    var map: MTLTexture?
+    var normalMap: MTLTexture?
+    var metalRough: MTLTexture?
 }
 
 /// A mesh on the GPU. Missing attributes bind a one-element dummy buffer.
@@ -70,6 +104,8 @@ struct GPUMesh {
     var texture: MTLTexture?
     var draw: MeshDraw
     var normalMap: MTLTexture? = nil
+    /// The emissive map (MeshDraw.emissive.w 1): a sign's face as its lamps light it.
+    var glow: MTLTexture? = nil
 }
 
 struct CullParams {
@@ -136,6 +172,10 @@ final class ForestRenderer {
     private let sprayPipeline: MTLRenderPipelineState
     private let meshPipeline: MTLRenderPipelineState
     private let blendPipeline: MTLRenderPipelineState
+    /// Light added on top, as the game's additive spill of the sign lamps on the ground.
+    private let addPipeline: MTLRenderPipelineState
+    /// Meshes drawn with addPipeline, after the flats.
+    private var spills: [GPUMesh] = []
     private let skyPipeline: MTLRenderPipelineState
     private let starPipeline: MTLRenderPipelineState
     /// The stars (ForestExport.stars) and their colors; nil when the export has none.
@@ -200,6 +240,14 @@ final class ForestRenderer {
     private var bark: [Int: GPUMesh] = [:]
     private var flats: [GPUMesh] = []
     private var redwood: GPUMesh?
+    /// Signposts and plaques: upright, lit by their own normals, drawn with the bark.
+    private var signMeshes: [GPUMesh] = []
+    /// The exhibits (Exhibits.swift) and their parts on the GPU, exhibit by exhibit.
+    let exhibits: [Exhibit]
+    private var exhibitParts: [[ExhibitGPU]] = []
+    private let exhibitPipeline: MTLRenderPipelineState
+    private let exhibitAddPipeline: MTLRenderPipelineState
+    private let started = Date()
     private var ground: GPUMesh
 
     private let cullPipeline: MTLComputePipelineState
@@ -263,7 +311,38 @@ final class ForestRenderer {
         sprayPipeline = try pipeline("sprayVertex", "leafFragment", blend: false)
         meshPipeline = try pipeline("meshVertex", "meshFragment", blend: false)
         blendPipeline = try pipeline("meshVertex", "meshFragment", blend: true)
+        do {
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = lib.makeFunction(name: "meshVertex")
+            d.fragmentFunction = lib.makeFunction(name: "meshFragment")
+            d.colorAttachments[0].pixelFormat = Upscaler.colorFormat
+            d.colorAttachments[1].pixelFormat = Upscaler.motionFormat
+            d.colorAttachments[1].writeMask = []
+            d.depthAttachmentPixelFormat = .depth32Float
+            let c = d.colorAttachments[0]!
+            c.isBlendingEnabled = true
+            c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one
+            c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
+            addPipeline = try device.makeRenderPipelineState(descriptor: d)
+        }
         skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
+        exhibitPipeline = try pipeline("exhibitVertex", "exhibitFragment", blend: false)
+        do {
+            // Added light (the uplights' pools): no depth, no motion.
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = lib.makeFunction(name: "exhibitVertex")
+            d.fragmentFunction = lib.makeFunction(name: "exhibitFragment")
+            d.colorAttachments[0].pixelFormat = Upscaler.colorFormat
+            d.colorAttachments[1].pixelFormat = Upscaler.motionFormat
+            d.colorAttachments[1].writeMask = []
+            d.depthAttachmentPixelFormat = .depth32Float
+            let c = d.colorAttachments[0]!
+            c.isBlendingEnabled = true
+            c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one
+            c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
+            exhibitAddPipeline = try device.makeRenderPipelineState(descriptor: d)
+        }
+        exhibits = try export.loadExhibits()
         do {
             // Stars add their light to the sky's color and leave its motion alone.
             let d = MTLRenderPipelineDescriptor()
@@ -494,7 +573,7 @@ final class ForestRenderer {
 
         if device.supportsRaytracing {
             let start = Date()
-            rayScene = try RayScene(device: device, queue: device.makeCommandQueue()!, export: export)
+            rayScene = try RayScene(device: device, queue: device.makeCommandQueue()!, export: export, exhibits: exhibits)
             print(String(format: "ray scene: %d primitive structures, %.0fM triangles, %d instances, built in %.1f s",
                          rayScene!.blas.count, Double(rayScene!.triangles) / 1e6, export.sprays.count + bark.count + 1 + export.rocks.count,
                          Date().timeIntervalSince(start)))
@@ -502,6 +581,8 @@ final class ForestRenderer {
             rayScene = nil
             print("no ray tracing on this GPU: no shadows")
         }
+        buildSigns(mesh: mesh)
+        buildExhibits(loader)
     }
 
     /// :param jitter: Sub-pixel camera offset in pixels of `size` (x right, y down).
@@ -540,6 +621,189 @@ final class ForestRenderer {
             // Stars come out as the sky darkens, the brightest first (Environment.tsx).
             skyLook: SIMD4(export.warmth, starOpacity, 6 - 12 * export.daylight, 0),
             zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0))
+    }
+
+    /// The signposts, the genre marks and the redwood's plaque (Signs.swift), as the game builds
+    /// them: plain parts in their colors, faces painted as the game's canvases.
+    private func buildSigns(mesh: (MeshArrays, MeshDraw, MTLTexture?, MTLTexture?) -> GPUMesh) {
+        guard !export.signs.isEmpty || !export.marks.isEmpty || !export.plaques.isEmpty else { return }
+        let queue = device.makeCommandQueue()!
+        let white = Faces.texture(device, queue, [255, 255, 255, 255], 1, 1)
+        func lin(_ hex: String) -> SIMD4<Float> { SIMD4(ForestExport.hexColor(hex), 1) }
+        // Signposts.tsx: the lamps come on as the light goes (Uplights.tsx nightLamps), and each
+        // face glows through its own lamp-lit copy (lampWash), the game's fake for sign lamps.
+        let night = min(1, max(0, (0.6 - export.daylight) / 0.45))
+        let lampGlow = ForestExport.hexColor("#ffe8c0")
+        let lensColor = ForestExport.hexColor("#3a2c1c") + (ForestExport.hexColor("#fff1d6") - ForestExport.hexColor("#3a2c1c")) * night
+        var lens = Builder()
+        let spillTex = Faces.texture(device, queue, Faces.spill(), 64, 64)
+        func spill(_ o: SIMD3<Float>, _ yaw: Float, z: Float, width: Float) {
+            guard night > 0.01 else { return }
+            var b = Builder(origin: o, yaw: yaw)
+            var scale = matrix_identity_float4x4
+            scale.columns.0.x = width; scale.columns.1.y = 1.6
+            b.local = Builder.translate(SIMD3(0, 0.08, z)) * Builder.rotateX(-.pi / 2) * scale
+            b.circle(1, segments: 24)
+            let tint = ForestExport.hexColor("#ffd9a0") * 0.22 * night
+            spills.append(mesh(b.mesh, MeshDraw(color: SIMD4(0, 0, 0, 1), mode: 8, uvScale: 1, emissive: SIMD4(tint, 1)), spillTex, nil))
+        }
+        func solid(_ b: Builder, _ hex: String) {
+            if !b.index.isEmpty { signMeshes.append(mesh(b.mesh, MeshDraw(color: lin(hex), mode: 0, uvScale: 1), white, nil)) }
+        }
+        // FOREST_FACES=DIR writes every painted face as a PNG, to read them.
+        let dump = ProcessInfo.processInfo.environment["FOREST_FACES"].map { URL(fileURLWithPath: $0) }
+        var dumped = 0
+        func save(_ px: [UInt8], _ w: Int, _ h: Int) {
+            guard let dump else { return }
+            var copy = px
+            let ctx = CGContext(data: &copy, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
+            try? rep.representation(using: .png, properties: [:])?.write(to: dump.appendingPathComponent(String(format: "face-%02d.png", dumped)))
+            dumped += 1
+        }
+        func face(_ b: Builder, _ px: [UInt8], _ w: Int, _ h: Int, lamps: [CGFloat], glow: Float) {
+            save(px, w, h)
+            var g = mesh(b.mesh, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1, emissive: SIMD4(lampGlow * glow * night, 1)),
+                         Faces.texture(device, queue, px, w, h), nil)
+            if night > 0.01 { g.glow = Faces.texture(device, queue, Faces.lampWash(px, w, h, lamps: lamps), w, h) }
+            signMeshes.append(g)
+        }
+        var wood = Builder(), rail = Builder(), metal = Builder()
+        for sg in export.signs {
+            let o = SIMD3<Float>(sg.x, 0, sg.z)
+            wood.origin = o; wood.yaw = sg.yaw; rail.origin = o; rail.yaw = sg.yaw; metal.origin = o; metal.yaw = sg.yaw
+            for px: Float in [-1.6, 1.6] { wood.cylinder(SIMD3(px, 1.48, 0.07), top: 0.08, bottom: 0.11, height: 2.96, segments: 6) }
+            for px: Float in [-0.8, 0.8] { metal.cylinder(SIMD3(px, 1.745, 0.07), top: 0.012, bottom: 0.012, height: 0.15, segments: 4) }
+            rail.box(SIMD3(0, 2.92, 0.07), SIMD3(3.4, 0.08, 0.16))
+            var board = Builder(origin: o, yaw: sg.yaw)
+            board.box(SIMD3(0, 2.35, 0.07), SIMD3(3.0, 1.05, 0.08))
+            face(board, Faces.sign(sg), 1024, 360, lamps: [0.27, 0.73], glow: 0.95)
+            var plate = Builder(origin: o, yaw: sg.yaw)
+            plate.box(SIMD3(0, 1.5, 0.07), SIMD3(2.2, 0.352, 0.04))
+            face(plate, Faces.speciesPlate(sg), 1024, 164, lamps: [0.5], glow: 0.95 * 0.6)
+            for px: Float in [-0.8, 0.8] { metal.signLamp(at: SIMD3(px, 2.96, 0.11), lens: &lens) }
+            spill(o, sg.yaw, z: 1.1, width: 1.9)
+            var gem = Builder(origin: o, yaw: sg.yaw)
+            gem.octahedron(SIMD3(0, 3.05, 0), 0.12)
+            signMeshes.append(mesh(gem.mesh, MeshDraw(color: lin(sg.color), mode: 0, uvScale: 1,
+                                                      emissive: SIMD4(ForestExport.hexColor(sg.color) * 0.22, 0)), white, nil))
+        }
+        for p in export.plaques {
+            let o = SIMD3<Float>(p.x, 0, p.z)
+            wood.origin = o; wood.yaw = p.yaw; metal.origin = o; metal.yaw = p.yaw
+            for px: Float in [-1.25, 1.25] { wood.cylinder(SIMD3(px, 0.65, 0), top: 0.07, bottom: 0.09, height: 1.3, segments: 6) }
+            metal.cylinder(SIMD3(0, 2.37, -0.21), top: 0.02, bottom: 0.02, height: 0.28, segments: 6)
+            var board = Builder(origin: o, yaw: p.yaw)
+            board.box(SIMD3(0, 1.55, 0.05), SIMD3(3.0, 1.5, 0.06), tilt: -0.35)
+            face(board, Faces.plaque(p), 1536, 768, lamps: [0.5], glow: 0.95)
+            metal.signLamp(at: SIMD3(0, 2.42, -0.21), reach: 0.55, lens: &lens)
+            spill(o, p.yaw, z: 1.2, width: 1.8)
+        }
+        solid(wood, "#4a3a2a")
+        solid(rail, "#3a322c")
+        solid(metal, "#2b2d30")
+        // The lamps' lenses are unlit (meshBasicMaterial): all emission.
+        if !lens.index.isEmpty {
+            signMeshes.append(mesh(lens.mesh, MeshDraw(color: SIMD4(0, 0, 0, 1), mode: 0, uvScale: 1, emissive: SIMD4(lensColor, 0)), white, nil))
+        }
+        for m in export.marks {
+            var disc = Builder()
+            disc.markDisc(m)
+            // Painted on the plaza: drawn with the flats, its texture's alpha clear outside the band.
+            let px = Faces.mark(m)
+            save(px, 512, 512)
+            flats.append(mesh(disc.mesh, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 6, uvScale: 1), Faces.texture(device, queue, px, 512, 512), nil))
+        }
+        print("signs \(export.signs.count), marks \(export.marks.count), plaques \(export.plaques.count)")
+    }
+
+    /// The exhibits' parts on the GPU. The game paints some textures on canvases at runtime (the
+    /// sundial's engraving, the uplights' pools); those parts are drawn in their plain colors for now.
+    private func buildExhibits(_ loader: MTKTextureLoader) {
+        func buffer<T>(_ a: [T]) -> MTLBuffer {
+            a.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: max($0.count, 16), options: .storageModeShared)! }
+        }
+        var cache: [String: MTLTexture] = [:]
+        func image(_ file: String?, srgb: Bool) -> MTLTexture? {
+            guard let file else { return nil }
+            let key = "\(file):\(srgb)"
+            if let t = cache[key] { return t }
+            let t = try? loader.newTexture(URL: export.dir.appendingPathComponent(file), options: [.SRGB: srgb, .generateMipmaps: true])
+            if t == nil { print("exhibit texture \(file) did not load") }
+            cache[key] = t
+            return t
+        }
+        var triangles = 0, skipped = 0
+        exhibitParts = exhibits.map { e in
+            e.parts.compactMap { p -> ExhibitGPU? in
+                let m = e.materials[p.material]
+                // A canvas texture the export could not carry, on added light: nothing to add.
+                if m.additive && m.canvas { skipped += 1; return nil }
+                let map = image(m.map, srgb: true), nmap = image(m.normalMap, srgb: false), mr = image(m.metalRoughMap, srgb: false)
+                var flags: UInt32 = 0
+                if map != nil { flags |= 1 }
+                if nmap != nil { flags |= 2 }
+                if mr != nil { flags |= 4 }
+                if m.unlit { flags |= 8 }
+                if m.additive { flags |= 16 }
+                triangles += p.mesh.index.count / 3
+                return ExhibitGPU(
+                    pos: buffer(p.mesh.pos), normal: buffer(p.mesh.normal!), uv: p.mesh.uv.map(buffer), index: buffer(p.mesh.index),
+                    indexCount: p.mesh.index.count, node: p.node, cull: m.side == 2 ? .none : m.side == 1 ? .front : .back,
+                    additive: m.additive,
+                    draw: ExhibitDraw(color: m.color, emissive: SIMD4(m.emissive, 0), uplight: m.uplight ?? SIMD4(0, 0, 0, 1),
+                                      normalScale: m.normalScale, metalness: m.metalness, roughness: m.roughness, flags: flags),
+                    beacon: m.beacon, map: map, normalMap: nmap, metalRough: mr)
+            }
+        }
+        print(String(format: "exhibits %d, %d parts, %.0fk triangles", exhibits.count, exhibitParts.reduce(0) { $0 + $1.count },
+                     Double(triangles) / 1e3) + (skipped > 0 ? ", \(skipped) canvas-painted parts not drawn" : ""))
+    }
+
+    /// The exhibits' moving groups this frame and last (Exhibit.poses), and the copies that move
+    /// their ray instances to match, encoded before the refit.
+    private func exhibitPoses(_ f: FrameUniforms, _ cb: MTLCommandBuffer) -> [(now: [simd_float4x4], prev: [simd_float4x4])] {
+        var moves: [(index: Int, m: simd_float4x4)] = []
+        let poses = exhibits.enumerated().map { i, e -> (now: [simd_float4x4], prev: [simd_float4x4]) in
+            guard !e.nodes.isEmpty else { return ([], []) }
+            let now = e.poses(f.wind.x)
+            if let rs = rayScene {
+                for (n, index) in rs.exhibitInstances[i].enumerated() where index >= 0 { moves.append((index, now[n])) }
+            }
+            return (now, f.wind.y == f.wind.x ? now : e.poses(f.wind.y))
+        }
+        // Still, the instances keep where they were last moved.
+        if f.wind.z > 0 || f.wind.w > 0 { rayScene?.encodeMoves(cb, moves, slot: slot, ring: ForestRenderer.ring) }
+        return poses
+    }
+
+    private func drawExhibits(_ enc: MTLRenderCommandEncoder, _ poses: [(now: [simd_float4x4], prev: [simd_float4x4])],
+                              _ planes: [SIMD4<Float>], additive: Bool, _ f: inout FrameUniforms) {
+        // The beacons blink at night, a quarter second in every second and a half, by the clock
+        // rather than the wind's (WindSculptures.tsx Beacon).
+        let beaconOn = export.daylight < 0.3 && fmod(Date().timeIntervalSince(started), 1.5) < 0.25
+        enc.setFragmentTexture(moonMap, index: 3)
+        enc.setFragmentSamplerState(sampler, index: 0)
+        for (i, e) in exhibits.enumerated() where FlyCamera.sphereVisible(planes, e.center, e.radius) {
+            for p in exhibitParts[i] where p.additive == additive {
+                var d = p.draw
+                if p.node >= 0 { d.model = poses[i].now[p.node]; d.prevModel = poses[i].prev[p.node] }
+                if let b = p.beacon, beaconOn { d.emissive = SIMD4(b * 3, 0) }
+                enc.setCullMode(p.cull)
+                enc.setVertexBuffer(p.pos, offset: 0, index: 0)
+                enc.setVertexBuffer(p.normal, offset: 0, index: 1)
+                enc.setVertexBuffer(p.uv ?? dummy, offset: 0, index: 2)
+                enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
+                enc.setVertexBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 5)
+                enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+                enc.setFragmentBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 1)
+                enc.setFragmentTexture(p.map, index: 0)
+                enc.setFragmentTexture(p.normalMap, index: 4)
+                enc.setFragmentTexture(p.metalRough, index: 6)
+                enc.drawIndexedPrimitives(type: .triangle, indexCount: p.indexCount, indexType: .uint32, indexBuffer: p.index, indexBufferOffset: 0)
+            }
+        }
     }
 
     /// Makes the fog volume for this render size, if it changed.
@@ -628,6 +892,9 @@ final class ForestRenderer {
             ce.endEncoding()
         }
 
+        // The exhibits' moving groups: posed for this frame, their ray instances moved before the refit.
+        let exPoses = exhibitPoses(f, cb)
+
         // Wind: each spray's sway for the vertex shader; with a ray scene, each spray instance
         // moved by its sway and a refit, before anything traces rays. Once the wind stops, one
         // more pass puts the sprays back at rest.
@@ -702,6 +969,12 @@ final class ForestRenderer {
         drawMesh(enc, ground, &f)
         enc.setRenderPipelineState(blendPipeline)
         for m in flats { drawMesh(enc, m, &f) }
+        if !spills.isEmpty {
+            enc.setRenderPipelineState(addPipeline)
+            for m in spills { drawMesh(enc, m, &f) }
+        }
+        enc.setRenderPipelineState(exhibitAddPipeline)
+        drawExhibits(enc, exPoses, planes, additive: true, &f)
 
         enc.setDepthStencilState(depthWrite)
         enc.setRenderPipelineState(meshPipeline)
@@ -711,7 +984,11 @@ final class ForestRenderer {
         }
         if let r = redwood { drawMesh(enc, r, &f) }
         if let rocks { drawLitter(enc, rocks, grass: false, &f) }
+        enc.setRenderPipelineState(exhibitPipeline)
+        drawExhibits(enc, exPoses, planes, additive: false, &f)
         enc.setCullMode(.none)
+        enc.setRenderPipelineState(meshPipeline)
+        for m in signMeshes { drawMesh(enc, m, &f) }
         if let grass { drawLitter(enc, grass, grass: true, &f) }
         if let cards, let cardPos, let cardUVs, let cardIndex {
             enc.setRenderPipelineState(cardPipeline)
@@ -817,6 +1094,7 @@ final class ForestRenderer {
         enc.setFragmentBytes(&d, length: MemoryLayout<MeshDraw>.stride, index: 1)
         enc.setFragmentTexture(m.texture, index: 0)
         enc.setFragmentTexture(m.normalMap, index: 4)
+        enc.setFragmentTexture(m.glow, index: 5)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32,
                                   indexBuffer: m.index, indexBufferOffset: 0)
