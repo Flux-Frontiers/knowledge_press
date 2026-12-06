@@ -39,6 +39,9 @@ struct Frame {
     float4 treeGlow;    // rgb its light's color times strength (0 off)
     float4 redwoodGlow; // rgb the redwood's floodlights, color times strength; w their 1/e height in meters
     float4 redwoodFog;  // x the share of the fog lifted off the floodlit redwood
+    float4 lampPos;     // the cart's lantern, a spot light: xyz position, w 1 when on
+    float4 lampDir;     // xyz where it points
+    float4 lampColor;   // rgb color times intensity, w range in meters
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -331,6 +334,14 @@ static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, fl
         float d2 = max(dot(toL, toL), 0.01), d = sqrt(d2);
         float win = pow(saturate(1.0 - pow(d / f.pointPos[k].w, 4.0)), 2.0);
         direct += f.pointColor[k].rgb * max(dot(n, toL / d), 0.0) * win / d2 / M_PI_F;
+    }
+    if (f.lampPos.w > 0.0) {
+        // three.js's spot light at Cart.tsx's angle 1.2 and penumbra 0.5; no shadow, as in the game.
+        float3 toL = f.lampPos.xyz - world;
+        float d2 = max(dot(toL, toL), 0.01), d = sqrt(d2);
+        float cone = smoothstep(cos(1.2), cos(0.6), -dot(toL / d, f.lampDir.xyz));
+        float win = pow(saturate(1.0 - pow(d / f.lampColor.w, 4.0)), 2.0);
+        direct += f.lampColor.rgb * max(dot(n, toL / d), 0.0) * cone * win / d2 / M_PI_F;
     }
     return albedo * (direct + through + ambient);
 }

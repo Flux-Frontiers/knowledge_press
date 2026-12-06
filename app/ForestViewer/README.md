@@ -48,6 +48,8 @@ $V /tmp/forest-sprays --k 128
 | `--time NAME` | Start at dawn, day, noon, dusk, twilight or night, or the export's own sunrise or sunset (default: the export's `--time`) |
 | `--grove GENRE` | Lead the lantern trail to this grove, such as `diaries` (default: no trail) |
 | `--meteors RATE` | The game's `?meteors=`: `10` for ten times the real rates, `perseids` for a shower at its peak, `perseids:20` for twenty times that (default: the real rates) |
+| `--ride VIEW` | Start in the cart, seen from `behind`, `seat` or `high`, at the start spot or under `--eye` (default: fly) |
+| `--drive T S` | Snapshots: hold the cart's throttle and steer, each -1 to 1, left positive, at 60 frames a second |
 | `--wind S` | The Forest's leaf wind at S times the game's strength (default 0.6; 1 is the game's; 0 is off). Snapshots run its clock at 60 frames a second |
 | `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
@@ -80,10 +82,17 @@ In the window:
 | L | Next time of day: dawn, day, noon, dusk, twilight, night, as the game's HUD clock does |
 | J | Lantern trail: to each grove in the tour's order, then off; the title names the grove |
 | K | Meteors: the real rates, ten times them, then each shower whose radiant is up at 20 times its peak; the title names it |
+| R | Into the cart, or out of it. It stands where you left it; from over 15 m away it comes to you |
+| X | In the cart: the view from behind, from the seat, from high |
 | U | Render scale: 50, 67, 75, 100% |
 | Y | Upscaler: native, spatial, temporal |
 | H / P | Back to the start; print the camera as `--eye --target` arguments |
 | Cmd-Q | Quit |
+
+In the cart the keys are the game's: W and S drive, A and D steer, Shift
+goes faster, Space brakes, and the arrows or a drag look around. `-` is the
+game's gentle pace and `=` its brisk one. H goes back to the start, cart and
+all.
 
 The title bar shows frames per second, GPU time, `k`, and the leaves and
 triangles drawn.
@@ -296,13 +305,25 @@ The input contract is the "Twig sprays" section of
   to the forest's north. `export.mjs` records the game's own drawing of it
   (`compassRoseArt.ts`) and `Sources/Canvas.swift` replays it.
 - **The lantern trail** (`World.tsx` `LanternTrail`): 20 unlit lanterns in a
-  straight line to the picked grove. It starts at the camera, which stands
-  in for the cart. With no grove picked there is no trail, as in the game.
+  straight line to the picked grove. It starts at the cart you ride, which
+  puts it out on arriving, or at the camera while you fly. With no grove picked there is no trail, as in the game.
   Not yet: the trail to a searched book and along the tour's road, which
   need the game's search and tour. It costs nothing measurable: 10.87 ms
   without it and 10.88 with it, looking from the hub to the diaries grove
   at sunset (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1, fog 0.01,
   wind on, `conifer-sunset`, no viewer window open).
+- **The cart** (`Cart.tsx`, `sim.ts`, `Player.tsx`) is not there until you
+  first get in. `Sources/Cart.swift` drives it with the game's handling,
+  collisions and cameras. Over five scripted drives, into the redwood, a
+  trunk and the forest's edge among them, it ends within 0.1 mm of the
+  game's. It rides on top of the paving, and its ray-traced shadow follows it with
+  the wind on or off. The lantern is the game's spot light, on day and
+  night, and casts no shadow, as in the game. The bed holds the books of the
+  gallery's parked cart, since the viewer has no library. Not yet: pressing
+  books, the tour, god's eye, and a game controller. It costs nothing
+  measurable: 11.8 ms with and without it, behind the start spot at night,
+  the best of three runs each (M5 Max, 3200x1800 from 50%, k 1024, shadows,
+  AO 1, fog 0.01, wind on, no viewer window open).
 - **The redwood's floodlights and the night tree light.** At night the
   redwood glows from its ring of six lamps (`CorpusRedwood.tsx`,
   `Uplights.tsx`) at 0.4 of the game's strength, which read too bright here,

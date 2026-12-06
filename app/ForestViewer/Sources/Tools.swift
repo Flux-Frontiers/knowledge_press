@@ -51,6 +51,11 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     renderer.aoRays = o.aoRays
     renderer.aoRange = o.aoRange
     var camera = o.camera(export)
+    if let ride = o.ride {
+        guard renderer.hasCart else { fail("--ride: no cart in this export; make it again") }
+        renderer.placeCart(camera.position.x, camera.position.z, camera.yaw)
+        renderer.cart?.carry(&camera, ride, dt: .infinity)
+    }
 
     let cd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: w, height: h, mipmapped: false)
     cd.usage = [.renderTarget, .shaderRead]
@@ -69,7 +74,9 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     for _ in 0..<max(1, o.frames) {
         camera.position += camera.forward * o.dolly
         camera.yaw += o.pan * .pi / 180
-        renderer.lightTree(near: SIMD2(camera.position.x, camera.position.z), dt: .infinity)
+        // Rides at 60 frames a second, as the wind's clock below.
+        if let ride = o.ride { renderer.ride(ride, o.drive, &camera, dt: 1.0 / 60) }
+        renderer.lightTree(near: renderer.rider ?? SIMD2(camera.position.x, camera.position.z), dt: .infinity)
         renderer.stepMeteors(1.0 / 60)
         // The wind's clock runs at 60 frames a second, so stills and timings repeat.
         if renderer.wind { renderer.windTime += 1.0 / 60 }
@@ -89,6 +96,8 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     print(String(format: "%@ %dx%d%@ k=%d lod=%gm fog=%g shadows=%@ ao=%d wind=%@: %d sprays, %.1fM leaves, %.0fM triangles; GPU %.2f ms median of %d frames",
                  device.name, w, h, up.mode == .native ? "" : String(format: " from %dx%d %@", up.inputSize.0, up.inputSize.1, up.mode.rawValue), renderer.k, renderer.lodDistance, renderer.fogDensity, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off", stats.sprays,
                  Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, median, steady.count))
+
+    if let c = renderer.cart { print(String(format: "cart %.4f %.4f yaw %.4f speed %.4f lift %.4f", c.x, c.z, c.yaw, c.speed, c.lift)) }
 
     var bytes = [UInt8](repeating: 0, count: w * h * 4)
     color.getBytes(&bytes, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)

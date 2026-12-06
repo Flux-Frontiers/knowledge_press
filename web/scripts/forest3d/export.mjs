@@ -636,10 +636,12 @@ const manifest = {
   litter: litterOut,
   signs, marks, plaques, trails, rose,
   flyin,
+  // What the cart drives round besides the trees: the redwood and the plinths.
+  obstacles: forest.obstacles.map(({ x, z, r }) => ({ x, z, r })),
   // Each tree's `light` is the reach and height of its night light (Trees.tsx treeLight).
   trees: forest.trees.map((t) => {
     const e = treeExtent(forest.chunks[t.chunk].bark.pos, t.woodStart, t.woodCount, t.x, t.z);
-    return { x: t.x, z: t.z, slug: t.book.slug, chunk: t.chunk, light: [Math.max(e.radius * 1.1, t.trunkRadius * 4), Math.max(e.maxY, 1)] };
+    return { x: t.x, z: t.z, slug: t.book.slug, chunk: t.chunk, trunk: t.trunkRadius, light: [Math.max(e.radius * 1.1, t.trunkRadius * 4), Math.max(e.maxY, 1)] };
   }),
 };
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest));

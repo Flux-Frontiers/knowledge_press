@@ -45,6 +45,9 @@ struct FrameUniforms {
     var treeGlow: SIMD4<Float>
     var redwoodGlow: SIMD4<Float>
     var redwoodFog: SIMD4<Float>
+    var lampPos: SIMD4<Float>
+    var lampDir: SIMD4<Float>
+    var lampColor: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -305,6 +308,8 @@ final class ForestRenderer {
     let skyColor = SIMD3<Float>(0.32, 0.50, 0.80)
     /// How strongly the stars show: 0.9 at night, gone by full day.
     var starOpacity: Float { 0.9 * powf(1 - sky.daylight, 2) }
+    /// Where the cart is while it is ridden; the trail starts there, not at the camera.
+    var rider: SIMD2<Float>?
     private var meteors = MeteorSky()
     /// A shower pinned to its peak, or a multiple of the real rates; the game's `?meteors=`.
     var meteorPin = MeteorPin()
@@ -346,6 +351,8 @@ final class ForestRenderer {
     private let sprayWind: MTLBuffer
     /// The ray scene holds every spray at rest, so a still frame need not refit it.
     private var raysAtRest = false
+    /// The cart moved this frame, so its ray instances did, wind or no wind.
+    private var cartMoved = false
 
     init(device: MTLDevice, export: ForestExport, k: Int) throws {
         self.device = device
@@ -686,7 +693,11 @@ final class ForestRenderer {
             // CorpusRedwood.tsx: color, strength, REDWOOD_REACH of its height, and the fog lifted.
             // 0.4 of the game's strength (0.8), which reads too bright here (Eric, 2026-12-06).
             redwoodGlow: SIMD4(ForestExport.hexColor("#fff0dc") * 0.32 * sky.lamps, export.redwoodHeight * 1.4),
-            redwoodFog: SIMD4(0.5 * sky.lamps, 0, 0, 0))
+            redwoodFog: SIMD4(0.5 * sky.lamps, 0, 0, 0),
+            // Cart.tsx's spot light, hung under the lantern and aimed down and a little ahead.
+            lampPos: cart.map { $0.matrix * SIMD4(-0.2, 1.1, 0.84, 1) } ?? .zero,
+            lampDir: cart.map { simd_normalize($0.matrix * SIMD4(0, -1, 0.5, 0)) } ?? .zero,
+            lampColor: SIMD4(ForestExport.hexColor("#f6e7c2") * 2.6, 18))
     }
 
     /// Moves the meteors on and lights new ones.
@@ -695,6 +706,40 @@ final class ForestRenderer {
         meteors.step(dt, showers: export.showers, lon: pinned?.peak ?? sky.solarLon, radiants: sky.radiants,
                      boost: meteorsFall ? meteorPin.boost : 0)
     }
+
+    /// The lantern cart; nil until it is first driven.
+    var cart: Cart?
+    /// Where the cart's ray instances wait until then.
+    static let cartAway = Builder.translate(SIMD3(0, -100, 0))
+    /// The cart's nodes last frame, for motion vectors.
+    private var prevCart: [simd_float4x4]?
+    /// Exports from before the cart have none.
+    var hasCart: Bool { exhibits.contains(where: \.isCart) }
+
+    /// Puts the cart down, at rest, clear of any trunk.
+    func placeCart(_ x: Float, _ z: Float, _ yaw: Float) {
+        let brisk = cart?.brisk ?? false
+        cart = Cart(x: x, z: z, yaw: yaw, world: cartWorld)
+        cart!.brisk = brisk
+        prevCart = nil
+    }
+
+    /// Drives the cart a frame and takes the camera along.
+    func ride(_ view: Cart.View, _ input: CartInput, _ camera: inout FlyCamera, dt: Float) {
+        guard cart != nil else { return }
+        cart!.step(input, cartWorld, dt: dt)
+        cart!.carry(&camera, view, dt: dt)
+        let at = SIMD2(cart!.x, cart!.z)
+        rider = at
+        // At the stop the trail led to, the trail is put away (Player.tsx TRAIL_ARRIVED).
+        if let to = export.trails.first(where: { $0.genre == trailGrove })?.at, simd_distance(to, at) < 9 { trailGrove = nil }
+    }
+
+    /// What the cart drives among, from the paving's meshes and the rose's disc.
+    private(set) lazy var cartWorld = CartWorld(
+        trunks: export.trunks, obstacles: export.obstacles, radius: export.worldRadius,
+        paving: export.roads.flatMap { r in r.index.map { SIMD3(r.pos[Int($0) * 3], r.pos[Int($0) * 3 + 1], r.pos[Int($0) * 3 + 2]) } },
+        rose: export.rose.map { SIMD2($0.radius, $0.y) } ?? .zero)
 
     /// The tree lit at night and how far up its lamps are.
     private var litTree: (tree: Int?, amount: Float) = (nil, 0)
@@ -888,8 +933,19 @@ final class ForestRenderer {
     /// their ray instances to match, encoded before the refit.
     private func exhibitPoses(_ f: FrameUniforms, _ cb: MTLCommandBuffer) -> [(now: [simd_float4x4], prev: [simd_float4x4])] {
         var moves: [(index: Int, m: simd_float4x4)] = []
+        cartMoved = false
         let poses = exhibits.enumerated().map { i, e -> (now: [simd_float4x4], prev: [simd_float4x4]) in
             guard !e.nodes.isEmpty else { return ([], []) }
+            if e.isCart {
+                guard let cart else { return ([], []) }
+                let now = e.poses(cart.rolled).map { cart.matrix * $0 }, prev = prevCart ?? now
+                cartMoved = prevCart != now
+                prevCart = now
+                if let rs = rayScene {
+                    for (n, index) in rs.exhibitInstances[i].enumerated() where index >= 0 { moves.append((index, now[n])) }
+                }
+                return (now, prev)
+            }
             let now = e.poses(f.wind.x)
             if let rs = rayScene {
                 for (n, index) in rs.exhibitInstances[i].enumerated() where index >= 0 { moves.append((index, now[n])) }
@@ -897,7 +953,7 @@ final class ForestRenderer {
             return (now, f.wind.y == f.wind.x ? now : e.poses(f.wind.y))
         }
         // Still, the instances keep where they were last moved.
-        if f.wind.z > 0 || f.wind.w > 0 { rayScene?.encodeMoves(cb, moves, slot: slot, ring: ForestRenderer.ring) }
+        if f.wind.z > 0 || f.wind.w > 0 || cartMoved { rayScene?.encodeMoves(cb, moves, slot: slot, ring: ForestRenderer.ring) }
         return poses
     }
 
@@ -908,7 +964,11 @@ final class ForestRenderer {
         let beaconOn = sky.isNight && fmod(Date().timeIntervalSince(started), 1.5) < 0.25
         enc.setFragmentTexture(moonMap, index: 3)
         enc.setFragmentSamplerState(sampler, index: 0)
-        for (i, e) in exhibits.enumerated() where FlyCamera.sphereVisible(planes, e.center, e.radius) {
+        for (i, e) in exhibits.enumerated() {
+            // The cart's sphere goes where it does.
+            if e.isCart && cart == nil { continue }
+            let at = e.isCart ? cart!.matrix * SIMD4(e.center, 1) : SIMD4(e.center, 1)
+            guard FlyCamera.sphereVisible(planes, SIMD3(at.x, at.y, at.z), e.radius) else { continue }
             for p in exhibitParts[i] where p.additive == additive && p.draw.color.w > 0 && p.indexCount > 0 {
                 var d = p.draw
                 if p.node >= 0 { d.model = poses[i].now[p.node]; d.prevModel = poses[i].prev[p.node] }
@@ -1069,6 +1129,7 @@ final class ForestRenderer {
         prevCam = nil
         prevWind = nil
         prevTrail = nil
+        prevCart = nil
     }
 
     /// Leaves species `si` draws a spray at tier t: its own count halved t times.
@@ -1154,6 +1215,8 @@ final class ForestRenderer {
             ce.endEncoding()
             rayScene?.encodeRefit(cb)
             raysAtRest = f.wind.z == 0
+        } else if cartMoved {
+            rayScene?.encodeRefit(cb)
         }
 
         if fogDensity > 0, fogScatter.count == 2, let volume = fogVolume {
@@ -1250,7 +1313,7 @@ final class ForestRenderer {
                                       indexBufferOffset: 0, instanceCount: cardCount)
         }
 
-        defer { drawTrail(enc, SIMD2(camera.position.x, camera.position.z), &f) }
+        defer { drawTrail(enc, rider ?? SIMD2(camera.position.x, camera.position.z), &f) }
         guard drawSprays else { return s }
         if let twigPos, let twigNormal, let twigUV, let twigIndex {
             enc.setCullMode(.back)
