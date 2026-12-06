@@ -34,8 +34,9 @@
 // --region keeps the trees whose trunks stand within R meters of (X, Z), and
 // clips the roads and grove grounds to that disc: one grove as a diorama.
 // Coordinates stay three.js (Y-up, meters); build_blend.py turns them Z-up.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -642,7 +643,7 @@ const manifest = {
     const gr = groundOf(n);
     return [n, { density: SEASONS[n].density, ground: [gr.r, gr.g, gr.b], barkTint: barkTintOf(n) }];
   })),
-  textures: join(web, "public/textures"),
+  textures: "textures",
   worldRadius: forest.worldRadius,
   home: forest.home,
   sky: skyOut,
@@ -658,10 +659,22 @@ const manifest = {
   // Each tree's `light` is the reach and height of its night light (Trees.tsx treeLight).
   trees: forest.trees.map((t) => {
     const e = treeExtent(forest.chunks[t.chunk].bark.pos, t.woodStart, t.woodCount, t.x, t.z);
-    return { x: t.x, z: t.z, slug: t.book.slug, chunk: t.chunk, trunk: t.trunkRadius, light: [Math.max(e.radius * 1.1, t.trunkRadius * 4), Math.max(e.maxY, 1)] };
+    // The book without its limbs, for its card.
+    const { periods, ...book } = t.book;
+    return { x: t.x, z: t.z, slug: t.book.slug, book, chunk: t.chunk, trunk: t.trunkRadius, light: [Math.max(e.radius * 1.1, t.trunkRadius * 4), Math.max(e.maxY, 1)] };
   }),
 };
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest));
+// The game's textures, and the native forest's floors where fetch_polyhaven.py has fetched them,
+// so the export needs nothing else on this machine.
+cpSync(join(web, "public/textures"), join(out, "textures"), { recursive: true });
+for (const floor of ["forrest_ground_01", "leaves_forest_ground"]) {
+  for (const map of ["diff_2k.jpg", "nor_gl_2k.jpg"]) {
+    const from = join(homedir(), "Library/Caches/knowledge_press/polyhaven", floor, map);
+    if (existsSync(from)) cpSync(from, join(out, "textures/ground", floor, map));
+    else console.log(`no ${floor}/${map}: run scripts/forest3d/fetch_polyhaven.py for the photo floor`);
+  }
+}
 console.log(`sky: ${timeArg} at ${at.toISOString()} (${skyOut.timeZone}), sun ${skyOut.sunAltitude.toFixed(1)} deg up, `
   + `moon ${(state.moonFraction * 100).toFixed(0)}% lit`);
 console.log(`${chunks.length} groves, ${chunks.reduce((n, c) => n + c.leaves, 0)} leaves, redwood ${redwood ? "yes" : "no"}, `

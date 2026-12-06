@@ -210,7 +210,9 @@ public final class ForestExport {
         redwoodHeight = Float((m["redwood"] as? [String: Any])?["height"] as? Double ?? 1)
         season = m["season"] as? String ?? "summer"
         worldRadius = Float(m["worldRadius"] as! Double)
-        texturesDir = URL(fileURLWithPath: m["textures"] as! String)
+        // In the export; a full path in exports from before that.
+        let textures = m["textures"] as! String
+        texturesDir = textures.hasPrefix("/") ? URL(fileURLWithPath: textures) : dir.appendingPathComponent(textures)
         let h = m["home"] as! [String: Double]
         home = (Float(h["x"]!), Float(h["z"]!), Float(h["yaw"]!))
 
