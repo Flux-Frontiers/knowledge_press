@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // Meteors at their real rates (meteors.ts, MeteorSky.tsx): the sporadic background, and each
 // shower in season from its radiant among the stars. An event's swarm is not here.
 
@@ -5,8 +8,8 @@ import Foundation
 import simd
 
 /// One of the game's annual showers (meteors.ts SHOWERS).
-struct Shower {
-    let key: String
+public struct Shower {
+    public let key: String
     /// Solar longitude of the peak, degrees.
     let peak: Float
     /// Zenithal hourly rate at the peak; it falls tenfold every 1 / b degrees from there.
@@ -22,16 +25,21 @@ struct Shower {
 }
 
 /// The game's `?meteors=` knob: a shower pinned to its peak, and a multiple of the real rates.
-struct MeteorPin: Equatable {
-    var shower: String?
-    var boost: Float = 1
+public struct MeteorPin: Equatable {
+    public var shower: String?
+    public var boost: Float = 1
 
-    var label: String { shower.map { boost == 1 ? $0 : String(format: "%@:%g", $0, boost) } ?? String(format: "%gx", boost) }
+    public init(shower: String? = nil, boost: Float = 1) {
+        self.shower = shower
+        self.boost = boost
+    }
+
+    public var label: String { shower.map { boost == 1 ? $0 : String(format: "%@:%g", $0, boost) } ?? String(format: "%gx", boost) }
 }
 
 extension MeteorPin {
     /// Reads `10`, `perseids` or `perseids:20`; nil for anything else.
-    init?(_ text: String, showers: [Shower]) {
+    public init?(_ text: String, showers: [Shower]) {
         if let n = Float(text) {
             guard n > 0, n.isFinite else { return nil }
             self.init(boost: n)

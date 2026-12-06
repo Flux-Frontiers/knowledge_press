@@ -10,6 +10,7 @@
 import AppKit
 import Foundation
 import Metal
+import NativeForest
 import simd
 
 struct Options {

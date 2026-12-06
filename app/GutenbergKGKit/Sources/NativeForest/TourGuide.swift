@@ -1,10 +1,13 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // What the tour says: the HUD's "On the ring" card over the window, and the same words aloud
 // when narration is on (Player.tsx, HUD.tsx, speech.ts). It watches the tour the renderer drives.
 
 import AVFoundation
 import SwiftUI
 
-final class TourGuide: ObservableObject {
+public final class TourGuide: ObservableObject {
     struct Card: Equatable {
         var grove: TourMap.Grove?
         var text: String
@@ -12,9 +15,9 @@ final class TourGuide: ObservableObject {
 
     @Published private(set) var card: Card?
     /// Off until asked for, as in the game.
-    var narrate = false { didSet { if !narrate { hush() } } }
+    public var narrate = false { didSet { if !narrate { hush() } } }
     /// Told every line, for a run with no window.
-    var log: ((String) -> Void)?
+    public var log: ((String) -> Void)?
 
     private let map: TourMap?
     private let voice = AVSpeechSynthesizer()
@@ -22,15 +25,15 @@ final class TourGuide: ObservableObject {
     private var touring = false, finished = false, lapSaid = false
     private var stop: String?
 
-    init(map: TourMap?) { self.map = map }
+    public init(map: TourMap?) { self.map = map }
 
     /// The tour waits at a sign until this is false.
-    var speaking: Bool { narrate && voice.isSpeaking }
+    public var speaking: Bool { narrate && voice.isSpeaking }
 
     /// Call each frame with the tour under way, if any.
     ///
     /// :param seen: How many groves the lap had already visited when the tour set off.
-    func follow(_ tour: Tour?, seen: Int) {
+    public func follow(_ tour: Tour?, seen: Int) {
         guard let map else { return }
         guard let tour else {
             if touring { end(map) }
@@ -139,10 +142,12 @@ struct TourCard: View {
     }
 }
 
-struct TourOverlay: View {
+public struct TourOverlay: View {
     @ObservedObject var guide: TourGuide
 
-    var body: some View {
+    public init(guide: TourGuide) { self.guide = guide }
+
+    public var body: some View {
         Group { if let card = guide.card { TourCard(card: card) } }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -150,6 +155,6 @@ struct TourOverlay: View {
 }
 
 /// Lets every click and drag through to the forest.
-final class TourOverlayView: NSHostingView<TourOverlay> {
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+public final class TourOverlayView: NSHostingView<TourOverlay> {
+    public override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

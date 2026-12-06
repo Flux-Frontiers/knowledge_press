@@ -4,6 +4,11 @@ A Metal viewer for the web forest's geometry with twig sprays: step 3 of
 the native cinematic forest. It reads a forest3d export from a folder named
 on the command line. It is a developer tool and does not ship in the app.
 
+The renderer, the cart and the tour are the `NativeForest` target of the
+app's package (`../GutenbergKGKit/Sources/NativeForest`), which is to become
+the Mac app's forest. The Swift files and shaders named below are there.
+`Sources` here holds the window, its keys, and the command line.
+
 ## Build and run
 
 From the repository root, the Makefile does all of it:
@@ -257,7 +262,7 @@ The input contract is the "Twig sprays" section of
   open), against about 20.7 ms before.
 - **Signposts, genre marks and the redwood's plaque,** as the game builds
   them (`Signposts.tsx`, `GroveMarks.tsx`, `CorpusRedwood.tsx`). The export
-  writes their places and finished strings; `Sources/Signs.swift` builds the
+  writes their places and finished strings; `Signs.swift` builds the
   posts, boards and plates and paints the faces the game paints on
   canvases, with the same layout. The game's fonts, Cormorant Garamond and
   Source Sans 3, are used when cached (below); otherwise Georgia and the system
@@ -279,7 +284,7 @@ The input contract is the "Twig sprays" section of
   mesh grouped by material: the still parts in world space, the turning
   ones in their group's frame. The Spirit of Gutenberg's textures come out
   of its GLB as they are. Each exhibit's plaque goes in the manifest's
-  `plaques`, so it is drawn as the redwood's is. `Sources/Exhibits.swift`
+  `plaques`, so it is drawn as the redwood's is. `Exhibits.swift`
   turns the groups by the game's rules (`WindSculptures.tsx`,
   `windRotors.ts`, `Mysterium.tsx`) as functions of the wind's clock: the
   rotors with the gusts, Kepler's shells steadily, and the weather mast's
@@ -295,7 +300,7 @@ The input contract is the "Twig sprays" section of
   event, so it is the empty pad whatever the date. The textures the game
   paints on canvases at runtime (the sundial's horizon and hour ring, the
   floodlights' pools) are recorded call by call and replayed with
-  CoreGraphics (`Sources/Canvas.swift`). At night Mysterium's point light
+  CoreGraphics (`Canvas.swift`). At night Mysterium's point light
   lights its frame and plaza, and the Wheel's lamp lights its bronze map (up
   to four point lights). The Wheel is as a new player sees it: no ride yet,
   so its studs and gold pin are unlit and its rim is plain bronze. It has no
@@ -309,7 +314,7 @@ The input contract is the "Twig sprays" section of
   open).
 - **The compass rose,** inlaid in the hub plaza round the redwood, its top
   to the forest's north. `export.mjs` records the game's own drawing of it
-  (`compassRoseArt.ts`) and `Sources/Canvas.swift` replays it.
+  (`compassRoseArt.ts`) and `Canvas.swift` replays it.
 - **The lantern trail** (`World.tsx` `LanternTrail`): 20 unlit lanterns in a
   straight line to the picked grove. It starts at the cart you ride, which
   puts it out on arriving, or at the camera while you fly. With no grove picked there is no trail, as in the game.
@@ -325,7 +330,7 @@ The input contract is the "Twig sprays" section of
   grove at sunset, the best of three runs each (M5 Max, 3200x1800 from 50%,
   k 1024, shadows, AO 1, fog 0.01, wind on, no viewer window open).
 - **The cart** (`Cart.tsx`, `sim.ts`, `Player.tsx`) is not there until you
-  first get in. `Sources/Cart.swift` drives it with the game's handling,
+  first get in. `Cart.swift` drives it with the game's handling,
   collisions and cameras. Over five scripted drives, into the redwood, a
   trunk and the forest's edge among them, it ends within 0.1 mm of the
   game's. It rides on top of the paving, and its ray-traced shadow follows it with
@@ -339,11 +344,11 @@ The input contract is the "Twig sprays" section of
 - **The guided tour** (`tour.ts`, `leadIn.ts`, `tourScript.ts`): out to the
   ring from wherever the cart is, round the trunks if it starts in a grove,
   a stop at each of the 20 signs, and home to the redwood in about ten
-  minutes. `Sources/Tour.swift` and `Sources/LeadIn.swift` plan and drive
+  minutes. `Tour.swift` and `LeadIn.swift` plan and drive
   it. From 29 starts the route and the stops are the game's, the stops come
   within 5 frames of the game's, and the cart ends within 2 mm of it.
   From home the cart turns round the other way, a mirror image: it starts
-  facing directly away from the road. `Sources/TourGuide.swift` shows the game's
+  facing directly away from the road. `TourGuide.swift` shows the game's
   cards and reads them in the system's voice. With no tour under way it
   costs nothing measurable: 9.26 ms before and 9.28 after, riding at the
   start spot at sunset, the best of six runs each (M5 Max, 2560x1440 from

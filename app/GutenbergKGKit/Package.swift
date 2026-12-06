@@ -13,6 +13,7 @@ let package = Package(
     products: [
         .library(name: "GutenbergKGKit", targets: ["GutenbergKGKit"]),
         .library(name: "KnowledgePressUI", targets: ["KnowledgePressUI"]),
+        .library(name: "NativeForest", targets: ["NativeForest"]),
         .executable(name: "KnowledgePress", targets: ["KnowledgePress"]),
     ],
     targets: [
@@ -25,6 +26,11 @@ let package = Package(
         .target(
             name: "KnowledgePressUI", dependencies: ["GutenbergKGKit"],
             resources: [.copy("Resources")]),
+        // The forest drawn with Metal, macOS only: nothing the iOS app links
+        // depends on it. app/ForestViewer is its developer shell.
+        .target(
+            name: "NativeForest", resources: [.process("Shaders.metal")],
+            swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(name: "KnowledgePress", dependencies: ["KnowledgePressUI"]),
         .testTarget(
             name: "GutenbergKGKitTests",

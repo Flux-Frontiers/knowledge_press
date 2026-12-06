@@ -141,6 +141,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   same places and colors. The grass sways in the wind; the rocks cast
   ray-traced shadows.
 
+### Changed
+
+- **The native forest is part of the app's package.** The Forest Viewer's
+  renderer, cart and tour are now the `NativeForest` target of
+  `GutenbergKGKit`, the first step to a native forest in the Mac app. The
+  viewer is a shell over it. The apps do not use it yet.
+
 ### Fixed
 
 - **Forest export: conifer and maple colors.** The export gave every

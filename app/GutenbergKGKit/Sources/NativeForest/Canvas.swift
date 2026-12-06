@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // Replays what the game draws on a 2D canvas at runtime (the sundial's engraving, the floodlights'
 // pools, the compass rose), as export_exhibits.mjs and export.mjs record it: each call or property set as [name, ...args], and
 // gradients by index. Painted with CoreGraphics into premultiplied sRGB RGBA, top row first, for

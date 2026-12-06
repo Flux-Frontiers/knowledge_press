@@ -4,6 +4,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Metal
+import NativeForest
 import simd
 import UniformTypeIdentifiers
 

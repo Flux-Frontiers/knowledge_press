@@ -26,6 +26,7 @@
 
 import AppKit
 import MetalKit
+import NativeForest
 import simd
 
 final class ForestView: MTKView {

@@ -1,3 +1,6 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
 // The lantern cart, driven as in the game: sim.ts's handling and collisions, and Player.tsx's
 // cameras. The model is an exhibit (export_exhibits.mjs): the body and its two axles.
 
@@ -29,32 +32,38 @@ struct CartWorld {
     }
 }
 
-struct CartInput {
-    var throttle: Float = 0, steer: Float = 0
-    var boost = false, brake = false
+public struct CartInput {
+    public var throttle: Float = 0, steer: Float = 0
+    public var boost = false, brake = false
     /// The view's pan (left positive) and tilt, -1 to 1 for held keys; radians for a drag.
-    var look: Float = 0, pitch: Float = 0
-    var dragLook: Float = 0, dragPitch: Float = 0
+    public var look: Float = 0, pitch: Float = 0
+    public var dragLook: Float = 0, dragPitch: Float = 0
     /// A drag holds the view, so it does not ease back ahead.
-    var dragging = false
+    public var dragging = false
+
+    public init(throttle: Float = 0, steer: Float = 0, boost: Bool = false, brake: Bool = false, look: Float = 0, pitch: Float = 0,
+                dragLook: Float = 0, dragPitch: Float = 0, dragging: Bool = false) {
+        (self.throttle, self.steer, self.boost, self.brake) = (throttle, steer, boost, brake)
+        (self.look, self.pitch, self.dragLook, self.dragPitch, self.dragging) = (look, pitch, dragLook, dragPitch, dragging)
+    }
 }
 
-struct Cart {
-    enum View: String, CaseIterable { case behind, seat, high }
+public struct Cart {
+    public enum View: String, CaseIterable { case behind, seat, high }
 
-    var x: Float, z: Float
+    public var x: Float, z: Float
     /// three.js yaw, as the camera's: 0 drives down -z.
-    var yaw: Float
-    var speed: Float = 0
+    public var yaw: Float
+    public var speed: Float = 0
     var steering: Float = 0
     /// Height of the paving under it, eased over curbs.
-    var lift: Float = 0
+    public var lift: Float = 0
     /// Meters rolled, which turn the wheels.
     var rolled: Float = 0
     /// The view's pan off the heading, and its tilt, radians.
-    var look: Float = 0, pitch: Float = 0
+    public var look: Float = 0, pitch: Float = 0
     /// The game's pace preference: gentle, about 16 km/h, or brisk.
-    var brisk = false
+    public var brisk = false
 
     init(x: Float, z: Float, yaw: Float, world: CartWorld) {
         (self.x, self.z, self.yaw) = (x, z, yaw)
@@ -123,7 +132,7 @@ struct Cart {
     /// Moves the camera to ride along (Player.tsx). The seat is rigid; the others glide after the cart.
     ///
     /// :param dt: Seconds since the last call; infinity skips the glide.
-    func carry(_ camera: inout FlyCamera, _ view: View, dt: Float) {
+    public func carry(_ camera: inout FlyCamera, _ view: View, dt: Float) {
         let v = Self.forward(yaw + look), at = SIMD3(x, 0, z)
         let (back, up, ahead, aim): (Float, Float, Float, Float) = switch view {
         case .behind: (6.5, 2.5, 10, 2.5)
