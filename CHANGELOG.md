@@ -59,6 +59,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Forest Viewer: spray twigs.** Each spray within 20 m draws its main
   twig and side shoots as thin bark tubes that sway with it, as the
   species preview page draws them.
+- **Forest Viewer: sky, moon and stars.** The game's sky dome, sun disc
+  and moon (its map, phase and earthshine) and the Yale Bright Star
+  catalog's stars, for the export's time. At night the moon lights the
+  forest and casts ray-traced shadows, and the exposure rises a little.
 - **Forest Viewer: grass tufts and rocks.** The game's floor litter, in the
   same places and colors. The grass sways in the wind; the rocks cast
   ray-traced shadows.

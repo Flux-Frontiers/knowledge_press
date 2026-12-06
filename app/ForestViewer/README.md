@@ -35,6 +35,7 @@ $V /tmp/forest-sprays --k 128
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
 | `--dolly M --pan DEG` | Snapshot: move and turn the camera each frame, to check motion vectors |
 | `--scale S` | Render at S times the output resolution and upscale with MetalFX. The window defaults to the display's point resolution (0.5 on Retina); snapshots default to 1 |
+| `--exposure E` | Exposure (default 1 by day, rising to 1.5 at night) |
 | `--fog D` | Fog density per meter at the ground (default 0.01; 0 is off). It thins with height |
 | `--fog-ambient A --fog-g G --fog-falloff F` | Fog tuning: sky light it scatters (0.2), forward scatter of sunlight (0.75), thinning per meter of height (0.08) |
 | `--snapshot OUT.png [--size W H] [--frames N]` | Render offscreen, with no window, write a PNG, and print the GPU time per frame |
@@ -163,6 +164,22 @@ The input contract is the "Twig sprays" section of
   the cells as squares. Fog costs about 1 ms (M5 Max, 1920x1080 from 50%,
   k = 128, fog 0.02). Shafts show best with a low sun:
   export with `--time sunset` or `--time sunrise`.
+- **Sky, moon and stars,** as the game's (`Environment.tsx` Sky, `sky.ts`)
+  at the export's `--time`. The dome runs from horizon to zenith by
+  daylight and season, warms toward a low sun, and draws the sun's glow and
+  disc. The moon is the game's: about 2.1 degrees across its radius, NASA's
+  LRO color map, lit from the sun's side, with earthshine at night. The
+  5080 stars of the Yale Bright Star catalog are points, turned to the
+  moment by the export, brighter ones bigger, the faint ones gone first as
+  the sky lightens, dimmed near the horizon and through the fog. The light
+  is the export's: the sun by day, the moon by night (it casts ray-traced
+  shadows; the game's moon casts none), or faint starlight, which casts
+  none. Night exposure rises to 1.5; higher, the fog lit by a full moon
+  washes the night out. A full-moon night:
+  `--time night --date 2026-06-29`. Planets and meteors are not drawn. The
+  sky adds nothing measurable: the oak grove at sunset is 36.3 ms before
+  and 36.5 ms after (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1,
+  fog 0.01, wind on, `conifer-sunset`).
 - **The rest of the lighting is a placeholder.** Sun, sky and ground ambient,
   a little translucency, ACES tone mapping. Bounce light comes later.
 

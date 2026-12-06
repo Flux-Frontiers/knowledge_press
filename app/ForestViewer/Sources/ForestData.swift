@@ -101,6 +101,21 @@ final class ForestExport {
     let sunDir: SIMD3<Float>
     let sunColor: SIMD3<Float>
     let sunIntensity: Float
+    /// The sky at the export's moment (sky.ts skyState). The light above is the sun by day,
+    /// the moon by night, or faint starlight with neither up; these are the bodies themselves.
+    let skySunDir: SIMD3<Float>
+    let moonDir: SIMD3<Float>
+    let moonFraction: Float
+    /// 0 at night, 1 in full day; and the sunrise or sunset glow, 0 to 1.
+    let daylight: Float
+    let warmth: Float
+    /// Whether the light casts shadows: the sun and the moon do; made-up starlight does not.
+    let lightCasts: Bool
+    let season: String
+    /// The Yale Bright Star catalog turned to the export's moment: world direction and
+    /// magnitude, then linear color, four floats each. Empty when the export has none.
+    var stars: [SIMD4<Float>] = []
+    var starColors: [SIMD4<Float>] = []
     let worldRadius: Float
     let texturesDir: URL
     let home: (x: Float, z: Float, yaw: Float)
@@ -133,6 +148,13 @@ final class ForestExport {
         sunDir = simd_normalize(Self.vec3(light["dir"]))
         sunColor = Self.hexColor(light["color"] as! String)
         sunIntensity = Float(light["intensity"] as! Double)
+        skySunDir = simd_normalize(Self.vec3(sky["sunDir"]))
+        moonDir = simd_normalize(Self.vec3(sky["moonDir"]))
+        moonFraction = Float(sky["moonFraction"] as? Double ?? 0)
+        daylight = Float(sky["daylight"] as? Double ?? 1)
+        warmth = Float(sky["warmth"] as? Double ?? 0)
+        lightCasts = simd_distance(sunDir, skySunDir) < 1e-4 || simd_distance(sunDir, moonDir) < 1e-4
+        season = m["season"] as? String ?? "summer"
         worldRadius = Float(m["worldRadius"] as! Double)
         texturesDir = URL(fileURLWithPath: m["textures"] as! String)
         let h = m["home"] as! [String: Double]
@@ -144,6 +166,13 @@ final class ForestExport {
             xy.reserveCapacity(p.count / 3 * 2)
             for i in stride(from: 0, to: p.count, by: 3) { xy.append(p[i]); xy.append(p[i + 1]) }
             shapes[name] = (xy, try array("shape_\(name)_index"))
+        }
+        if files["star_dir"] != nil {
+            let d: [Float] = try array("star_dir"), mag: [Float] = try array("star_mag"), c: [Float] = try array("star_color")
+            for i in 0..<mag.count {
+                stars.append(SIMD4(d[i * 3], d[i * 3 + 1], d[i * 3 + 2], mag[i]))
+                starColors.append(SIMD4(c[i * 3], c[i * 3 + 1], c[i * 3 + 2], 0))
+            }
         }
         try loadProtos()
         try loadGroves()
@@ -339,7 +368,7 @@ final class ForestExport {
     }
 
     /// An sRGB hex color as linear floats.
-    private static func hexColor(_ hex: String) -> SIMD3<Float> {
+    static func hexColor(_ hex: String) -> SIMD3<Float> {
         let v = UInt32(hex.dropFirst(), radix: 16) ?? 0xffffff
         func lin(_ c: UInt32) -> Float {
             let s = Float(c) / 255
