@@ -71,6 +71,31 @@ struct SeasonLook {
     var groves: [SIMD3<Float>]
 }
 
+/// The sky at one time of day (sky.ts skyState); export.mjs bakes every one the game's HUD steps
+/// through, and the viewer swaps them.
+struct SkyLook {
+    /// The one light: the sun by day, the moon by night, or faint starlight with neither up.
+    let lightDir: SIMD3<Float>
+    let lightColor: SIMD3<Float>
+    let lightIntensity: Float
+    /// Whether the light casts shadows: the sun and the moon do; made-up starlight does not.
+    let lightCasts: Bool
+    /// The bodies themselves.
+    let sunDir: SIMD3<Float>
+    let moonDir: SIMD3<Float>
+    let moonFraction: Float
+    /// 0 at night, 1 in full day; and the sunrise or sunset glow, 0 to 1.
+    let daylight: Float
+    let warmth: Float
+    /// The Yale Bright Star catalog turned to this moment: world direction and magnitude.
+    let stars: [SIMD4<Float>]
+
+    /// How far the lamps are up (Uplights.tsx nightLamps): off by day, full once the sky is dark.
+    var lamps: Float { min(1, max(0, (0.6 - daylight) / 0.45)) }
+    /// The game's timeOfDay (store.ts readSky): point lights, beacons and glowing brass are on.
+    var isNight: Bool { daylight < 0.3 }
+}
+
 final class ForestExport {
     let dir: URL
     let manifest: [String: Any]
@@ -114,30 +139,18 @@ final class ForestExport {
     var groveGrounds: [(mesh: MeshArrays, color: SIMD3<Float>)] = []
     let groundColor: SIMD3<Float>
     let barkTint: SIMD3<Float>
-    let sunDir: SIMD3<Float>
-    let sunColor: SIMD3<Float>
-    let sunIntensity: Float
-    /// The sky at the export's moment (sky.ts skyState). The light above is the sun by day,
-    /// the moon by night, or faint starlight with neither up; these are the bodies themselves.
-    let skySunDir: SIMD3<Float>
-    let moonDir: SIMD3<Float>
-    let moonFraction: Float
-    /// 0 at night, 1 in full day; and the sunrise or sunset glow, 0 to 1.
-    let daylight: Float
-    let warmth: Float
-    /// Whether the light casts shadows: the sun and the moon do; made-up starlight does not.
-    let lightCasts: Bool
+    /// The export's own time of day; `skies` has every one it baked, in the game's order.
+    let time: String
+    var skies: [(name: String, sky: SkyLook)] = []
     /// The export's own season; `looks` has every season the export baked, in the game's order.
     let season: String
     var looks: [(name: String, look: SeasonLook)] = []
     private var sprayColorsBySeason: [String: [SIMD3<Float>]] = [:]
-    /// The Yale Bright Star catalog turned to the export's moment: world direction and
-    /// magnitude, then linear color, four floats each. Empty when the export has none.
-    var stars: [SIMD4<Float>] = []
     /// Signposts, genre marks and lectern plaques (Signs.swift); empty in older exports.
     var signs: [Signpost] = []
     var marks: [GenreMark] = []
     var plaques: [Plaque] = []
+    /// The stars' linear colors, in the order of SkyLook.stars.
     var starColors: [SIMD4<Float>] = []
     let worldRadius: Float
     let texturesDir: URL
@@ -166,17 +179,10 @@ final class ForestExport {
 
         groundColor = Self.vec3(m["ground"])
         barkTint = Self.vec3(m["barkTint"])
-        let sky = m["sky"] as! [String: Any]
-        let light = sky["light"] as! [String: Any]
-        sunDir = simd_normalize(Self.vec3(light["dir"]))
-        sunColor = Self.hexColor(light["color"] as! String)
-        sunIntensity = Float(light["intensity"] as! Double)
-        skySunDir = simd_normalize(Self.vec3(sky["sunDir"]))
-        moonDir = simd_normalize(Self.vec3(sky["moonDir"]))
-        moonFraction = Float(sky["moonFraction"] as? Double ?? 0)
-        daylight = Float(sky["daylight"] as? Double ?? 1)
-        warmth = Float(sky["warmth"] as? Double ?? 0)
-        lightCasts = simd_distance(sunDir, skySunDir) < 1e-4 || simd_distance(sunDir, moonDir) < 1e-4
+        guard let skyList = m["skies"] as? [[String: Any]], let own = m["time"] as? String else {
+            throw ExportError(description: "this export has one time of day: export it again with export.mjs and export_exhibits.mjs")
+        }
+        time = own
         season = m["season"] as? String ?? "summer"
         worldRadius = Float(m["worldRadius"] as! Double)
         texturesDir = URL(fileURLWithPath: m["textures"] as! String)
@@ -190,12 +196,19 @@ final class ForestExport {
             for i in stride(from: 0, to: p.count, by: 3) { xy.append(p[i]); xy.append(p[i + 1]) }
             shapes[name] = (xy, try array("shape_\(name)_index"))
         }
-        if files["star_dir"] != nil {
-            let d: [Float] = try array("star_dir"), mag: [Float] = try array("star_mag"), c: [Float] = try array("star_color")
-            for i in 0..<mag.count {
-                stars.append(SIMD4(d[i * 3], d[i * 3 + 1], d[i * 3 + 2], mag[i]))
-                starColors.append(SIMD4(c[i * 3], c[i * 3 + 1], c[i * 3 + 2], 0))
-            }
+        let mag: [Float] = try array("star_mag"), starRGB: [Float] = try array("star_color")
+        starColors = mag.indices.map { SIMD4(starRGB[$0 * 3], starRGB[$0 * 3 + 1], starRGB[$0 * 3 + 2], 0) }
+        for s in skyList {
+            let name = s["name"] as! String, light = s["light"] as! [String: Any]
+            let dir = simd_normalize(Self.vec3(light["dir"]))
+            let sun = simd_normalize(Self.vec3(s["sunDir"])), moon = simd_normalize(Self.vec3(s["moonDir"]))
+            let d: [Float] = try array("star_dir_\(name)")
+            skies.append((name, SkyLook(
+                lightDir: dir, lightColor: Self.hexColor(light["color"] as! String), lightIntensity: Float(light["intensity"] as! Double),
+                lightCasts: simd_distance(dir, sun) < 1e-4 || simd_distance(dir, moon) < 1e-4,
+                sunDir: sun, moonDir: moon, moonFraction: Float(s["moonFraction"] as! Double),
+                daylight: Float(s["daylight"] as! Double), warmth: Float(s["warmth"] as! Double),
+                stars: mag.indices.map { SIMD4(d[$0 * 3], d[$0 * 3 + 1], d[$0 * 3 + 2], mag[$0]) })))
         }
         func f(_ d: [String: Any], _ k: String) -> Float { Float(d[k] as? Double ?? 0) }
         func t(_ d: [String: Any], _ k: String) -> String { d[k] as? String ?? "" }
@@ -289,6 +302,9 @@ final class ForestExport {
 
     /// A season's look by name.
     func look(_ name: String) -> SeasonLook? { looks.first { $0.name == name }?.look }
+
+    /// A time of day's sky by name.
+    func sky(_ name: String) -> SkyLook? { skies.first { $0.name == name }?.sky }
 
     /// Total spray leaves at full density.
     var fullLeaves: Int { sprays.count * perLeaf }

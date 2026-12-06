@@ -1,8 +1,7 @@
 // The grove signposts, the genre marks on the stop plazas and the redwood's plaque, as the
 // game builds them (web/src/game/Signposts.tsx, GroveMarks.tsx, CorpusRedwood.tsx). The
 // export gives places and finished strings; this file builds the geometry and paints the
-// faces the game paints on canvases. Faces are not lit at night yet (the game's sign lamps
-// come with night lighting), and they cast no shadows, as in the game.
+// faces the game paints on canvases. They cast no shadows, as in the game.
 
 import AppKit
 import Metal

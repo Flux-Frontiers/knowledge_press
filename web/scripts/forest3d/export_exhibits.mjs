@@ -8,8 +8,9 @@
 //
 //   node scripts/forest3d/export_exhibits.mjs EXPORT_DIR [--only ID[,ID...]]
 //
-// Run it after export.mjs on the same EXPORT_DIR, at the same time of day: the night-only looks
-// (floodlights, brass glow) follow the export's sky. --only rewrites just those exhibits.
+// Run it after export.mjs on the same EXPORT_DIR. Each exhibit is written as it is at night, with
+// what the day changes in each material's `day` (floodlights, lamp lenses, brass glow); its point
+// lights are night-only. So any time of day can be shown. --only rewrites just those exhibits.
 // Vite compiles the game's TSX in Node.
 import { writeFileSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -143,12 +144,11 @@ let loading = 0, loaded = 0;
 const { useGame } = await load("/src/game/store.ts");
 const { gust, MAST } = await load("/src/game/windRotors.ts");
 
-// The export's sky, so night-only looks (brass glow, lamps) match it.
 const manifest = JSON.parse(readFileSync(join(outDir, "manifest.json"), "utf8"));
 const region = manifest.region ?? null;
-{
+/** The game's store at full day or full night. */
+function setDaylight(daylight) {
   const s = useGame.getState();
-  const daylight = manifest.sky.daylight;
   useGame.setState({ sky: { ...s.sky, daylight, sunDir: manifest.sky.sunDir }, timeOfDay: daylight < 0.3 ? "night" : "day",
     paused: false, preferences: { ...s.preferences, motion: true } });
 }
@@ -184,7 +184,7 @@ async function writeImages(id, materials) {
 }
 /**
  * A floodlit material's glow (Uplights.tsx useUplitMaterials), read from the uniforms its shader
- * patch hands over: color, strength already scaled for the export's night, 1/e falloff in meters.
+ * patch hands over: color, strength at the store's daylight, 1/e falloff in meters.
  */
 function uplightOf(mat) {
   const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
@@ -192,6 +192,11 @@ function uplightOf(mat) {
   const u = shader.uniforms;
   if (!u.uplight) return null;
   return { color: `#${u.uplightColor.value.getHexString()}`, strength: u.uplight.value, falloff: u.uplightFalloff.value };
+}
+/** What the time of day changes in a material. */
+function lampsOf(mat) {
+  return { color: `#${mat.color.getHexString()}`, opacity: mat.opacity,
+    emissive: mat.emissive ? `#${mat.emissive.getHexString()}` : "#000000", emissiveIntensity: mat.emissiveIntensity ?? 0 };
 }
 /** A texture: its image file in the export, or canvas: true for one the game paints at runtime. */
 function textureOut(t) {
@@ -226,6 +231,7 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
   const View = VIEW[e.id];
   if (!View) throw new Error(`no view for exhibit ${e.id}`);
   const loadedBefore = loaded;
+  setDaylight(1);
   const r = await TestRenderer.create(React.createElement(View, { exhibit: e, forest }));
   const root = r.scene.instance;
   // Models load asynchronously: wait until none is in flight and the mesh count settles.
@@ -240,6 +246,14 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
   if (!settled) throw new Error(`${e.id}: still loading after 10 s`);
   if (meshes <= 0) throw new Error(`${e.id} mounted with no meshes`);
   if (loaded > loadedBefore) console.log(`  ${e.id}: ${loaded - loadedBefore} model loaded`);
+
+  // The day's values, then night: the same materials, plus the floodlights' pools.
+  const byDay = new Map();
+  root.traverse((o) => {
+    if (o.isLight) throw new Error(`${e.id}: a ${o.type} by day; the viewer's point lights are night-only`);
+    if (o.isMesh && !Array.isArray(o.material)) byDay.set(o.material, { ...lampsOf(o.material), uplight: uplightOf(o.material)?.strength ?? 0 });
+  });
+  await TestRenderer.act(async () => setDaylight(0));
 
   // The plaque: its click handler opens its text in the store; its group goes through the plaque path.
   const skip = new Set();
@@ -315,11 +329,17 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
     for (let a = o; a && a !== root; a = a.parent) { const k = moving.findIndex((m) => m.o === a); if (k >= 0) { node = k; break; } }
     const mat = o.material;
     if (!matIndex.has(mat)) {
+      const lamps = lampsOf(mat), additive = mat.blending === THREE.AdditiveBlending;
+      let day = byDay.get(mat);
+      if (!day) {
+        if (!additive) throw new Error(`${e.id}: a ${mat.type} that is only there at night`);
+        day = { ...lamps, opacity: 0, uplight: 0 };
+      }
+      if (day.uplight > 0) throw new Error(`${e.id}: floodlit by day`);
       const rec = {
-        type: mat.type, color: `#${mat.color.getHexString()}`,
-        emissive: mat.emissive ? `#${mat.emissive.getHexString()}` : "#000000", emissiveIntensity: mat.emissiveIntensity ?? 0,
-        metalness: mat.metalness ?? 0, roughness: mat.roughness ?? 1, side: mat.side, opacity: mat.opacity,
-        transparent: mat.transparent, additive: mat.blending === THREE.AdditiveBlending, vertexColors: mat.vertexColors,
+        type: mat.type, ...lamps, day,
+        metalness: mat.metalness ?? 0, roughness: mat.roughness ?? 1, side: mat.side,
+        transparent: mat.transparent, additive, vertexColors: mat.vertexColors,
         envMap: !!mat.envMap, uplight: uplightOf(mat), normalScale: mat.normalMap ? mat.normalScale.toArray() : null,
         beacon: mat.emissive?.getHexString() === BEACON,
       };
