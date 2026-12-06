@@ -74,7 +74,9 @@ struct CullParams {
     var firstTier: UInt32
     var protoN: UInt32
     var lodDistance: Float
-    var pad0: UInt32 = 0, pad1: UInt32 = 0, pad2: UInt32 = 0
+    /// The wind's strength, this frame or last, whichever is more: it pads the frustum test.
+    var wind: Float
+    var pad1: UInt32 = 0, pad2: UInt32 = 0
 }
 
 /// What a frame drew.
@@ -449,7 +451,7 @@ final class ForestRenderer {
             var c = CullParams(planes: (planes[0], planes[1], planes[2], planes[3], planes[4]),
                                camPos: SIMD4(camera.position, 1), sprayCount: UInt32(export.sprays.count),
                                tiers: UInt32(tiers), firstTier: UInt32(firstTier), protoN: UInt32(export.perLeaf),
-                               lodDistance: lodDistance)
+                               lodDistance: lodDistance, wind: max(f.wind.z, f.wind.w))
             let ce = cb.makeComputeCommandEncoder()!
             ce.setComputePipelineState(cullPipeline)
             ce.setBuffer(sprays, offset: 0, index: 0)

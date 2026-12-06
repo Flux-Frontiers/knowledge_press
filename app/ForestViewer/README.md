@@ -96,9 +96,17 @@ The input contract is the "Twig sprays" section of
   from its swayed, unflapped place and it never shades itself. Motion
   vectors use last frame's wind, so the temporal upscaler keeps swaying
   leaves sharp. Bark and the redwood's needle cards stay still, as in the
-  game. On the oak grove at eye level (M5 Max, 3200x1800 from 50%, k =
-  1024, lod 30, shadows, AO 1, fog 0.01, the conifer-sunset export at N =
-  1024): 18.8 ms before wind, 19.7 ms with wind off, 20.8 ms with it on.
+  game. Wind costs about 2 ms a frame (M5 Max, viewer closed, 3200x1800
+  from 50%, k = 1024, lod 30, shadows, AO 1, fog 0.01, the conifer-sunset
+  export at N = 1024):
+
+  | View, eye level | Before wind | Wind off | Wind on |
+  |---|---|---|---|
+  | Oak grove (`--eye -58 1.7 160 --target -72 6 180`) | 18.8 ms | 20.1 ms | 21.0 ms |
+  | Pine grove (`--eye 150 1.7 -78 --target 138 7 -92`) | 34.2 ms | 35.9 ms | 36.1 ms |
+
+  With wind off, the leaves still carry last frame's position and the flap
+  to the fragment shader, which costs most of the difference.
 - **The redwood's needles** are the game's textured cards, cut out where
   the texture's alpha is under 0.5. In the ray scene they are the only
   geometry that is not opaque: a shadow ray that meets one samples the
@@ -151,7 +159,7 @@ Not drawn yet: spray twigs, grass, rocks, exhibits and signposts.
 leaves across slots and ranks) they agree to 1.2e-7 m in position. The
 check covers the math, not the shader itself; the snapshots cover that.
 
-Ambient occlusion and fog are on by default now; every timing below was taken without them (`--ao 0 --fog 0` today), unless the line says otherwise.
+Ambient occlusion, fog and wind are on by default now; every timing below was taken without them (`--ao 0 --fog 0 --wind 0` today), unless the line says otherwise.
 
 GPU time per frame on an **Apple M5 Max**, 1920x1080, export at N = 128 and
 reach 1.5, **no fog**, `k` = 128. This is not the base M3 budget, which is

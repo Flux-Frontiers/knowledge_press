@@ -331,7 +331,8 @@ struct CullParams {
     uint firstTier;     // the nearest tier: the k dial
     uint protoN;
     float lodDistance;  // meters at full (dial) density; 0 keeps every spray at firstTier
-    uint pad0, pad1, pad2;
+    float wind;         // the wind's strength, this frame or last, whichever is more
+    uint pad1, pad2;
 };
 
 kernel void cullSprays(uint i [[thread_position_in_grid]],
@@ -345,7 +346,7 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
     Spray s = sprays[i];
     float3 p = s.posScale.xyz;
     // The wind moves a spray up to 0.0126 m per meter of height, and flaps its leaves a little.
-    float r = s.radius + 0.0126 * max(p.y, 0.0) + 0.1;
+    float r = s.radius + c.wind * (0.0126 * max(p.y, 0.0) + 0.1);
     for (uint k = 0; k < 5; k++) {
         if (dot(c.planes[k].xyz, p) + c.planes[k].w < -r) return;
     }
