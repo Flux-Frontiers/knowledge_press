@@ -635,6 +635,8 @@ const manifest = {
   skies, time: ownTime, showers: SHOWERS,
   litter: litterOut,
   signs, marks, plaques, trails, rose,
+  // The colored ring at each grove's center (World.tsx).
+  rings: forest.groves.filter((g) => within(g.x, g.z)).map((g) => ({ genre: g.genre, x: g.x, z: g.z, color: g.color })),
   flyin,
   // What the cart drives round besides the trees: the redwood and the plinths.
   obstacles: forest.obstacles.map(({ x, z, r }) => ({ x, z, r })),

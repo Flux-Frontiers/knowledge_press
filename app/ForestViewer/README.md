@@ -312,6 +312,12 @@ The input contract is the "Twig sprays" section of
   without it and 10.88 with it, looking from the hub to the diaries grove
   at sunset (M5 Max, 3200x1800 from 50%, k 1024, shadows, AO 1, fog 0.01,
   wind on, `conifer-sunset`, no viewer window open).
+- **Grove rings** (`World.tsx`): a flat, unlit ring in the grove's color at
+  each grove's center, wider and stronger while the trail leads there. They
+  look brighter at night, when the viewer's exposure rises. They cost
+  nothing measurable: 12.2 ms before and 12.1 ms after, in the diaries
+  grove at sunset, the best of three runs each (M5 Max, 3200x1800 from 50%,
+  k 1024, shadows, AO 1, fog 0.01, wind on, no viewer window open).
 - **The cart** (`Cart.tsx`, `sim.ts`, `Player.tsx`) is not there until you
   first get in. `Sources/Cart.swift` drives it with the game's handling,
   collisions and cameras. Over five scripted drives, into the redwood, a

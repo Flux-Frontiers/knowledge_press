@@ -69,6 +69,19 @@ struct Builder {
         }
     }
 
+    /// three's RingGeometry, facing +z.
+    mutating func ring(_ inner: Float, _ outer: Float, segments: Int) {
+        let n = SIMD3<Float>(0, 0, 1), first = UInt32(pos.count / 3)
+        for i in 0...segments {
+            let a = Float(i) / Float(segments) * 2 * .pi
+            for r in [inner, outer] { _ = vertex(SIMD3(cosf(a) * r, sinf(a) * r, 0), n, .zero) }
+        }
+        for i in 0..<UInt32(segments) {
+            let k = first + i * 2
+            index += [k, k + 1, k + 3, k, k + 3, k + 2]
+        }
+    }
+
     /// three's SphereGeometry about the origin.
     mutating func sphere(_ r: Float, around: Int, down: Int) {
         for j in 0...down {
