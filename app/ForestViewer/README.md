@@ -270,7 +270,7 @@ The input contract is the "Twig sprays" section of
   so its studs and gold pin are unlit and its rim is plain bronze. It has no
   lectern; in the game a tap on the table opens its text. The helical rotor's floodlight is 0.6 of the
   game's, since its stainless blades read too bright, and
-  the Darrieus rotor's is 0.4. Not yet: the landing
+  the Darrieus and Savonius rotors' are 0.4. Not yet: the landing
   field's visitor event. They cost about 0.3 ms or less: the start spot is
   9.46 ms before and 9.58 ms after, the helical rotor's plaza 13.32 and
   12.76, Mysterium's 9.65 and 9.96 (M5 Max, 3200x1800 from 50%, k 1024,
