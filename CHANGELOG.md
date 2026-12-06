@@ -13,6 +13,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: the Wayfarer's Wheel.** `export_exhibits.mjs` exports
+  the bronze map table beside the redwood (`WayfarersWheel.tsx`) as a
+  fresh player sees it, and the viewer draws it with its lamp lighting the
+  map at night. The viewer now takes up to four point lights.
 - **Forest Viewer: the four seasons, switched live.** `export.mjs` bakes
   every season into one export: every leaf with its keep value, each
   season's leaf, grass, rock and redwood colors, and the ground, bark and
