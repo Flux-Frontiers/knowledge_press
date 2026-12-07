@@ -374,7 +374,7 @@ public final class ForestRenderer {
     public var showersUp: [String] { zip(export.showers, sky.radiants).filter { $0.1.y > 0 }.map(\.0.key) }
     /// The time of day shown, one of the export's skies, and its sky; applyTime changes them.
     public private(set) var time: String
-    private var sky: SkyLook
+    private(set) var sky: SkyLook
     /// The game's sky dome colors (Environment.tsx Sky) for the daylight and the season.
     private(set) var zenith: SIMD3<Float>, horizon: SIMD3<Float>
     /// The season shown, one of the export's looks, and its look; applySeason changes them.

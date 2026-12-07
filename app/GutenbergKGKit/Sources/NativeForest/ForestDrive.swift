@@ -307,7 +307,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func look(dt: Float) {
         if circling {
             circled += dt
-            camera = .circling(circled, redwood: renderer.export.redwoodHeight)
+            camera = .circling(circled, light: renderer.sky.lightDir, redwood: renderer.export.redwoodHeight)
         } else if god != nil {
             // Driving off brings the camera down to the cart.
             if !view.keys.isDisjoint(with: [0, 1, 2, 13]), !held { return land() }   // A S D W
