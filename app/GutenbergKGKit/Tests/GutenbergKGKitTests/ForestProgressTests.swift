@@ -69,6 +69,62 @@ struct ForestProgressTests {
         #expect(left.count == 1 && left[0].contains("damaged"))
     }
 
+    @Test func mergingLosesNothing() throws {
+        func progress(_ json: String) throws -> ForestProgress {
+            try JSONDecoder().decode(ForestProgress.self, from: Data(json.utf8))
+        }
+        var p = try progress(
+            """
+            {"library": ["emma"], "groveVisits": {"drama": 3, "horror": 1}, "quests": ["three"],
+             "ring": {"stops": ["drama"], "laps": 1, "seasons": ["summer"]}}
+            """)
+        let web = try progress(
+            """
+            {"library": ["hamlet", "emma"], "plaques": ["dna"], "moots": ["m"], "nightBooks": ["emma"],
+             "grovesVisited": ["drama"], "groveVisits": {"drama": 2, "letters": 4}, "reads": {"emma": 2},
+             "quests": ["hamlet"], "ring": {"stops": ["letters"], "laps": 4, "seasons": ["winter"]}}
+            """)
+        p.merge(web)
+        let want = try progress(
+            """
+            {"library": ["emma", "hamlet"], "plaques": ["dna"], "moots": ["m"], "nightBooks": ["emma"],
+             "grovesVisited": ["drama"], "groveVisits": {"drama": 3, "horror": 1, "letters": 4}, "reads": {"emma": 2},
+             "quests": ["three", "hamlet"], "ring": {"stops": ["drama", "letters"], "laps": 4, "seasons": ["summer", "winter"]}}
+            """)
+        #expect(p == want)
+        p.merge(web)
+        #expect(p == want)
+
+        // Into nothing, the web save comes over whole.
+        var fresh = ForestProgress()
+        fresh.merge(web)
+        #expect(fresh == web)
+
+        // A lap under way beats a finished one, either way round; a finished one beats none.
+        let done = try progress(#"{"ring": {"stops": ["drama", "letters"], "laps": 1, "lapDone": true}}"#)
+        let underway = try progress(#"{"ring": {"stops": ["horror"]}}"#)
+        for (a, b, stops) in [(done, underway, 1), (underway, done, 1), (done, ForestProgress(), 2), (ForestProgress(), done, 2)] {
+            var merged = a
+            merged.merge(b)
+            #expect(merged.ring.stops.count == stops && merged.ring.lapDone == (stops == 2) && merged.ring.laps == 1)
+        }
+    }
+
+    @Test func webProgressIsNewsOnlyWhenItChanged() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = ForestProgressFile(url: dir.appendingPathComponent("progress.json"))
+        var web = ["k": #"{"library": ["hamlet"], "preferences": {"readingAt": {"hamlet": [3, 12]}}}"#, "moots": "[]"]
+        #expect(file.news(in: [:], key: "k") == nil)
+        #expect(file.news(in: web, key: "k")?.library == ["hamlet"])
+        try file.keep(web: web)
+        #expect(file.news(in: web, key: "k") == nil)
+        web["k"] = #"{"library": ["hamlet", "emma"]}"#
+        #expect(file.news(in: web, key: "k")?.library == ["hamlet", "emma"])
+        web["k"] = "not a save"
+        #expect(file.news(in: web, key: "k") == nil)
+    }
+
     @Test func aGroveCountsAgainOnlyAfterLeaving() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }
