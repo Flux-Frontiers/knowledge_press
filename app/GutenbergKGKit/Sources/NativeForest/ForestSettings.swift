@@ -26,6 +26,8 @@ public struct ForestSettings: Equatable {
     public var time: String
     public var fog = Fog.light
     public var wind = true
+    /// Random weather, off to begin with, as in the game.
+    public var weather = false
     /// The cart's brisk pace rather than the gentle one.
     public var brisk = false
     /// The tour reads aloud.
@@ -38,12 +40,13 @@ public struct ForestSettings: Equatable {
         let kept = defaults.dictionary(forKey: Self.key) ?? [:]
         fog = (kept["fog"] as? String).flatMap(Fog.init) ?? fog
         wind = kept["wind"] as? Bool ?? wind
+        weather = kept["weather"] as? Bool ?? weather
         brisk = kept["brisk"] as? Bool ?? brisk
         narrate = kept["narrate"] as? Bool ?? narrate
     }
 
     func save(_ defaults: UserDefaults) {
-        defaults.set(["fog": fog.rawValue, "wind": wind, "brisk": brisk, "narrate": narrate] as [String: Any], forKey: Self.key)
+        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "brisk": brisk, "narrate": narrate] as [String: Any], forKey: Self.key)
     }
 }
 
@@ -55,6 +58,8 @@ public final class ForestSettingsModel: ObservableObject {
     @Published public internal(set) var touring = false
     /// The moment the sky shows.
     @Published public internal(set) var clock = Date()
+    /// A word for the weather now.
+    @Published public internal(set) var weatherName = ForestWeather.clear.name
     /// Unfolded.
     @Published public var open = false
     /// Told of a change, with the settings before it.

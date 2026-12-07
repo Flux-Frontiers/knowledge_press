@@ -55,6 +55,8 @@ struct Frame {
     float4x4 shadowVP[4];   // world to each shadow map (ShadowMaps.swift), nearest first
     float4 shadowTexel;     // meters a texel of each covers
     float4 skyGrid;     // the sky grid's low corner, and the width of a cell
+    float4 weather;     // x cloud cover 0 to 1, y how far sky and fog are fog gray, z seconds the clouds have drifted
+    float4 fogTint;     // fog gray for this daylight
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -196,6 +198,32 @@ struct SprayWind {
 /// The moon's angular radius, radians.
 constant float MOON_R = 0.0187;
 
+static float cloudNoise(float2 p) {
+    float2 i = floor(p), u = p - i;
+    u = u * u * (3.0 - 2.0 * u);
+    float4 h = fract(sin(float4(dot(i, float2(127.1, 311.7)), dot(i + float2(1, 0), float2(127.1, 311.7)),
+                                dot(i + float2(0, 1), float2(127.1, 311.7)), dot(i + 1.0, float2(127.1, 311.7)))) * 43758.5453);
+    return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
+}
+
+/// The weather's clouds, a layer drifting east: how much of the sky is hidden this way (the game
+/// draws none), and how thick they are there.
+static float2 cloudsAt(float3 d, constant Frame &f) {
+    float cover = f.weather.x;
+    if (cover <= 0.0 || d.y <= 0.0) return float2(cover, 0.5);
+    float2 p = d.xz / (d.y + 0.12) * 1.3 - float2(f.weather.z * 0.006, 0.0);
+    float n = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) {
+        n += a * cloudNoise(p);
+        p = float2x2(1.6, 1.2, -1.2, 1.6) * p + 3.7;
+        a *= 0.5;
+    }
+    float over = n - mix(0.68, 0.1, cover);
+    // Toward the horizon they run together.
+    float hidden = mix(cover, smoothstep(0.0, 0.16, over), smoothstep(0.0, 0.2, d.y)) * smoothstep(0.0, 0.1, cover);
+    return float2(hidden, smoothstep(0.05, 0.45, over));
+}
+
 static float3 skyAt(float3 d, constant Frame &f, texture2d<float> moonMap) {
     float daylight = f.skySun.w, warmth = f.skyLook.x;
     float3 sunDir = f.skySun.xyz, moonDir = f.moon.xyz;
@@ -203,8 +231,13 @@ static float3 skyAt(float3 d, constant Frame &f, texture2d<float> moonMap) {
     float2 dh = normalize(d.xz + 1e-5), sh = normalize(sunDir.xz + 1e-5);
     float toward = 0.35 + 0.65 * pow(max(dot(dh, sh), 0.0), 3.0);
     col = mix(col, float3(0.98, 0.55, 0.30), warmth * toward * pow(1.0 - max(d.y, 0.0), 3.0) * 0.75);
+    float2 cloud = cloudsAt(d, f);
+    float3 cloudColor = f.fogTint.rgb * mix(1.1, 0.45, cloud.y);
+    cloudColor = mix(cloudColor, float3(0.98, 0.55, 0.36) * mix(0.9, 0.5, cloud.y), warmth * toward * 0.8);
+    col = mix(mix(col, cloudColor, cloud.x), f.fogTint.rgb, f.weather.y);
+    float clearAir = (1.0 - cloud.x) * (1.0 - f.weather.y);
     float sun = max(dot(d, sunDir), 0.0);
-    float sunUp = smoothstep(-0.05, 0.02, sunDir.y);
+    float sunUp = smoothstep(-0.05, 0.02, sunDir.y) * clearAir;
     col += float3(1.0, 0.55, 0.28) * pow(sun, 6.0) * 0.3 * warmth * sunUp;
     col += float3(1.0, 0.8, 0.5) * pow(sun, 32.0) * 0.28 * daylight * sunUp;
     // Mixed in, not added, so a low sun stays orange instead of clipping to white.
@@ -212,7 +245,7 @@ static float3 skyAt(float3 d, constant Frame &f, texture2d<float> moonMap) {
 
     // Disc coordinates and the map lookup run for every pixel, so the mip level stays defined.
     float md = dot(d, moonDir);
-    float moonUp = smoothstep(-0.03, 0.03, moonDir.y);
+    float moonUp = smoothstep(-0.03, 0.03, moonDir.y) * clearAir;
     float3 right = normalize(cross(moonDir, float3(0.0, 1.0, 0.0)) + float3(1e-4, 0.0, 0.0));
     float3 up = cross(right, moonDir);
     float2 p = float2(dot(d, right), dot(d, up)) / MOON_R;
@@ -1105,7 +1138,8 @@ kernel void fogInject(uint3 id [[thread_position_in_grid]],
     }
     float g = f.fog.z, c = dot(normalize(dir), f.sunDir.xyz);
     float phase = (1.0 - g * g) / (4.0 * M_PI_F * pow(1.0 + g * g - 2.0 * g * c, 1.5));
-    float3 ambient = mix(f.skyColor.rgb, float3(1.0), 0.35) * f.fogGrid.w;
+    // Thick fog is gray-white, lit by the day, not the blue of the haze.
+    float3 ambient = mix(mix(f.skyColor.rgb, float3(1.0), 0.35) * f.fogGrid.w, f.fogTint.rgb, f.weather.y);
     float4 now = float4((f.sunColor.rgb * phase * sun + ambient) * density, density);
     // The same point in last frame's volume.
     if (f.prevCamPos.w > 0.0) {

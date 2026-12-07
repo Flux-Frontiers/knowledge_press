@@ -17,7 +17,7 @@
             struct Place: Decodable { let lat, lon: Double }
             let place: Place
             let day, mode, color: String
-            let at, lat, fraction, daylight, warmth, solarLon, intensity: Double
+            let at, lat, fraction, daylight, warmth, morning, solarLon, intensity: Double
             let sun, moon, stars, light: [Double]
             let planets: [[Double]]
         }
@@ -37,14 +37,32 @@
                     #expect(abs(mode.start(noon, home, zone: utc).timeIntervalSince1970 - c.at) < 0.01, what)
                 }
                 let at = Date(timeIntervalSince1970: c.at), place = mode.place(at, home), s = SkyMoment(at, place)
-                #expect(near([place.lat, s.moonFraction, s.daylight, s.warmth, s.solarLon, s.lightIntensity],
-                             [c.lat, c.fraction, c.daylight, c.warmth, c.solarLon, c.intensity]), what)
+                #expect(near([place.lat, s.moonFraction, s.daylight, s.warmth, s.morning, s.solarLon, s.lightIntensity],
+                             [c.lat, c.fraction, c.daylight, c.warmth, c.morning, c.solarLon, c.intensity]), what)
                 #expect(near(list(s.sunDir) + list(s.moonDir) + list(s.lightDir), c.sun + c.moon + c.light), what)
                 #expect(s.lightColor == c.color, what)
                 let rows = s.stars.transpose
                 #expect(near(list(rows.columns.0) + list(rows.columns.1) + list(rows.columns.2), c.stars), what)
                 #expect(near(SkyMoment.planets(at).flatMap { list($0.dir) + [$0.mag] }, c.planets.flatMap { $0 }), what)
             }
+        }
+
+        private struct Weather: Decodable {
+            let at, morning, fog, cloud, overcast: Double
+            let name: String
+        }
+
+        @Test func weatherIsTheGames() throws {
+            let url = try #require(Bundle.module.url(forResource: "forest_weather", withExtension: "json", subdirectory: "Fixtures"))
+            let cases = try JSONDecoder().decode([Weather].self, from: Data(contentsOf: url))
+            #expect(Set(cases.map(\.name)).isSuperset(of: ["Clear", "Cloudy", "Overcast", "Mist", "Fog", "Dense fog"]))
+            for c in cases {
+                let w = ForestWeather.at(Date(timeIntervalSince1970: c.at), morning: c.morning)
+                #expect(abs(w.fog - c.fog) < 1e-6 && abs(w.cloud - c.cloud) < 1e-6 && abs(w.overcast - c.overcast) < 1e-6 && w.name == c.name, "\(c.at)")
+            }
+            var w = ForestWeather.pins["soup"]!
+            for _ in 0..<60 { w.step(to: .clear, dt: 1) }
+            #expect(w == .clear)
         }
 
         @Test func timeZoneStandsInForThePlace() throws {

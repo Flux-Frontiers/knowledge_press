@@ -56,6 +56,8 @@ struct FrameUniforms {
     var shadowVP: (simd_float4x4, simd_float4x4, simd_float4x4, simd_float4x4)
     var shadowTexel: SIMD4<Float>
     var skyGrid: SIMD4<Float>
+    var weather: SIMD4<Float>
+    var fogTint: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -184,6 +186,13 @@ public final class ForestRenderer {
     /// Grow leaves by sqrt(perLeaf / k) when k < perLeaf, so a thinner spray keeps its cover.
     public var keepCover = true
     public var fogDensity: Float = 0
+    /// The weather over that, and how long its clouds have drifted, seconds.
+    public var weather = ForestWeather.clear
+    public var cloudTime: Float = 0
+    /// The fog drawn. The game's thickens with the square of the distance and this one evenly:
+    /// at 1.5 both leave a tenth of the light at the same one.
+    private var air: Float { fogDensity + 1.5 * Float(weather.fog) }
+    private var clearAir: Float { 1 - Float(weather.overcast) }
     /// Overrides the exposure, which is 1 by day. The night needs the eye's adaptation: up to 1.5x
     /// as the light goes. Higher, the fog lit by a full moon washes the night out to dusk.
     public var exposure: Float?
@@ -360,14 +369,14 @@ public final class ForestRenderer {
     /// tuned to at daylight 1. At night it goes to the game's night sky dome, much darker.
     let skyColor = SIMD3<Float>(0.32, 0.50, 0.80)
     /// How strongly the stars show: 0.9 at night, gone by full day.
-    var starOpacity: Float { 0.9 * powf(1 - sky.daylight, 2) }
+    var starOpacity: Float { 0.9 * powf((1 - sky.daylight) * clearAir, 2) }
     /// Where the cart is while it is ridden; the trail starts there, not at the camera.
     public var rider: SIMD2<Float>?
     private var meteors = MeteorSky()
     /// A shower pinned to its peak, or a multiple of the real rates; the game's `?meteors=`.
     public var meteorPin = MeteorPin()
     /// How strongly the meteors show; they need no limiting magnitude.
-    private var meteorOpacity: Float { powf(1 - sky.daylight, 2) }
+    private var meteorOpacity: Float { powf((1 - sky.daylight) * clearAir, 2) }
     /// True when the sky is dark enough for meteors. The window keeps drawing for them.
     public var meteorsFall: Bool { meteorOpacity > 0.01 && !export.showers.isEmpty }
     /// The showers whose radiants are up at the time of day shown.
@@ -388,10 +397,17 @@ public final class ForestRenderer {
     private var groveFlatStart = 0
     /// The next sway pass rewrites every spray instance's rotation and scale: a season changed.
     private var reshapeRays = true
-    /// The ambient sky light for the daylight.
+    /// The game's fog gray for the daylight, dimmer and warmer with the sun low.
+    private var fogTint: SIMD3<Float> {
+        let night = ForestExport.hexColor("#2b323a"), day = ForestExport.hexColor("#d3d9db")
+        return (night + (day - night) * sky.daylight) * (1 - sky.warmth * SIMD3(0.25, 0.42, 0.48))
+    }
+    /// The ambient sky light for the daylight and the weather.
     private var skyLight: SIMD3<Float> {
         let night = (ForestExport.hexColor("#071224") + ForestExport.hexColor("#263c51")) * 0.5
-        return night + (skyColor - night) * sky.daylight
+        // Under cloud the light comes gray from the whole sky, and more of it than the blue gave.
+        let clear = night + (skyColor - night) * sky.daylight
+        return clear + (fogTint * (1.9 - 0.2 * sky.daylight) - clear) * Float(weather.overcast)
     }
 
     /// Last frame's unjittered view-projection, for motion vectors; nil drops the history.
@@ -665,13 +681,13 @@ public final class ForestRenderer {
             curViewProj: vp, prevViewProj: prevViewProj ?? vp,
             camPos: SIMD4(camera.position, 1),
             sunDir: SIMD4(sky.lightDir, 0),
-            sunColor: SIMD4(sky.lightColor * sky.lightIntensity, 0),
+            sunColor: SIMD4(sky.lightColor * sky.lightIntensity * powf(clearAir, 1.5), 0),
             skyColor: SIMD4(skyLight, 1),
             groundColor: SIMD4(look.ground, 1),
-            params: SIMD4(fogDensity, exposure ?? (lifted ? 1.25 + 1 - sky.daylight : 1 + 0.5 * (1 - sky.daylight)), shadows && sky.lightCasts ? 1 : 0, 0),
+            params: SIMD4(air, exposure ?? (lifted ? 1.25 + 1 - sky.daylight : 1 + 0.5 * (1 - sky.daylight)), shadows && sky.lightCasts ? 1 : 0, 0),
             ao: SIMD4(!usesSkyGrid ? Float(aoRays) : skyGrid?.volume != nil ? -1 : 0, aoRange, aoStrength, frameNumber),
             camRight: SIMD4(right, tanY * aspect), camUp: SIMD4(up, tanY), camFwd: SIMD4(fwd, 0),
-            fog: SIMD4(fogDensity, fogFalloff, fogAnisotropy, fogFar),
+            fog: SIMD4(air, fogFalloff, fogAnisotropy, fogFar),
             fogGrid: SIMD4(Float(fogGrid.0), Float(fogGrid.1), Float(fogGrid.2), fogAmbient),
             screen: SIMD4(Float(size.0), Float(size.1), 0, 0),
             prevCamPos: SIMD4(prevCam?.pos ?? camera.position, prevCam == nil ? 0 : 1),
@@ -697,7 +713,9 @@ public final class ForestRenderer {
             lampColor: SIMD4(ForestExport.hexColor("#f6e7c2") * 2.6, 18),
             cardMin: SIMD4(cardBox.0, 0), cardMax: SIMD4(cardBox.1, 0),
             shadowVP: shadowMaps.map { ($0.viewProj[0], $0.viewProj[1], $0.viewProj[2], $0.viewProj[3]) } ?? (vp, vp, vp, vp),
-            shadowTexel: shadowMaps?.texel ?? .zero, skyGrid: skyGrid?.grid ?? SIMD4(0, 0, 0, 1))
+            shadowTexel: shadowMaps?.texel ?? .zero, skyGrid: skyGrid?.grid ?? SIMD4(0, 0, 0, 1),
+            weather: SIMD4(Float(weather.cloud), Float(weather.gray), cloudTime, 0),
+            fogTint: SIMD4(fogTint, 0))
     }
 
     /// Moves the meteors on and lights new ones.
@@ -1276,7 +1294,7 @@ public final class ForestRenderer {
             if let onStats, let self { onStats(self.stats(slot: s)) }
             sem.signal()
         }
-        if fogDensity > 0 { prepareFog(size) }
+        if air > 0 { prepareFog(size) }
         fillSkyGrid(cb)
         drawShadowMaps(cb, at: rider.map { SIMD3($0.x, 2, $0.y) } ?? camera.position)
         var f = uniforms(camera: camera, aspect: aspect, jitter: jitter, size: size)
@@ -1284,7 +1302,7 @@ public final class ForestRenderer {
         prevWind = (f.wind.x, f.wind.z)
         frameNumber += 1
         // Fog history is valid next frame only if this frame made fog.
-        prevCam = fogDensity > 0 ? (camera.position, camera.forward) : nil
+        prevCam = air > 0 ? (camera.position, camera.forward) : nil
         let planes = FlyCamera.planes(f.viewProj)
 
         if drawSprays {
@@ -1342,7 +1360,7 @@ public final class ForestRenderer {
 
         drawMoverMaps(cb, exPoses)
 
-        if fogDensity > 0, fogScatter.count == 2, let volume = fogVolume {
+        if air > 0, fogScatter.count == 2, let volume = fogVolume {
             fogFlip ^= 1
             let scatter = fogScatter[fogFlip], history = fogScatter[fogFlip ^ 1]
             let ce = cb.makeComputeCommandEncoder()!
@@ -1370,7 +1388,7 @@ public final class ForestRenderer {
 
         let enc = cb.makeRenderCommandEncoder(descriptor: pass)!
         defer { enc.endEncoding() }
-        enc.setFragmentTexture(fogDensity > 0 ? fogVolume : fogNone, index: 2)
+        enc.setFragmentTexture(air > 0 ? fogVolume : fogNone, index: 2)
         if let rs = rayScene {
             enc.setFragmentAccelerationStructure(rs.tlas, bufferIndex: 2)
             enc.useResources(rs.blas, usage: .read, stages: .fragment)

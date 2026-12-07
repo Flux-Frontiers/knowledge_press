@@ -64,6 +64,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   now and moves with it: sun, moon, stars, planets and meteors. Dawn, dusk,
   night and the rest start from today's and run on. It asks once for your
   location, for true sunrise and sunset, and goes by your time zone without it.
+- **Weather in the native forest.** Turn it on in the forest's settings for
+  drifting clouds, and mist and fog that build and burn off, likeliest in the
+  morning. It is the web forest's weather at the same moment, with the clouds
+  drawn.
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
