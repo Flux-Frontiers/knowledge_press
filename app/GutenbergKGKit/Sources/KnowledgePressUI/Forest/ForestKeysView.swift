@@ -20,10 +20,11 @@
             ("God's eye", [("Drag", "Move over the forest"), ("Scroll or pinch", "Zoom"), ("W A S D", "Back down to the cart")]),
             ("Timeline", [("T", "Grow the forest by date, or stop"), ("C", "Round the redwood, or god's eye")]),
             ("Moots", [("M", "Two books talking"), ("Space", "Pause or play"), ("Esc", "Close")]),
+            ("Browse", [("G", "Groves and exhibits"), ("B", "Every book"), ("L", "Your press")]),
             ("Guided tour", [("Q", "Start or end it"), ("Z", "Read it aloud, or stop")]),
             (
                 "Books and plaques",
-                [("E", "Press the book, or read the plaque"), ("R", "Open the book"), ("Click", "A tree for its card, or a plaque"), ("Esc", "Close or dismiss")]
+                [("E", "Press the book, or read the plaque"), ("R", "Open the book"), ("Click", "A tree for its card, a plaque, or the redwood for every book"), ("Esc", "Close or dismiss")]
             ),
             ("Picture", [("1 2 3 4", "Level, best first"), ("0", "Automatic")]),
             ("Help", [("?", "Show or hide these keys")]),

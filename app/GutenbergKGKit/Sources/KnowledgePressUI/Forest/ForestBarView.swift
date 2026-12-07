@@ -60,19 +60,34 @@
                 button("Next view · C", "video") { drive.nextView() }
                 if !host.clean {
                     button("Home to the redwood · H", "house") { host.goHome() }
+                    if host.map != nil { browse }
                     button("Menu", "ellipsis", on: host.panel != nil) { host.panel = host.panel == nil ? .menu : nil }
                 }
             }
+        }
+
+        private var browse: some View {
+            Button { host.open(.books) } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "books.vertical").font(.system(size: 16))
+                    Text("Browse")
+                    Text("\(host.progress.library.count)").monospacedDigit().foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12)
+                .barButton()
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .help("Groves · G, books · B, your press · L")
+            .accessibilityLabel("Browse: \(host.progress.library.count) books in the press")
         }
 
         private func button(_ label: String, _ icon: String, on: Bool = false, act: @escaping () -> Void) -> some View {
             Button(action: act) {
                 Image(systemName: icon)
                     .font(.system(size: 16))
-                    .frame(width: 44, height: 44)
-                    .background(on ? Color.accentColor : Color(red: 0.10, green: 0.125, blue: 0.19).opacity(0.94), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.15)))
-                    .contentShape(Rectangle())
+                    .frame(width: 44)
+                    .barButton(on: on)
             }
             .buttonStyle(.plain)
             .focusable(false)
@@ -137,6 +152,15 @@
             }
             .buttonStyle(.plain)
             .focusable(false)
+        }
+    }
+
+    extension View {
+        fileprivate func barButton(on: Bool = false) -> some View {
+            frame(height: 44)
+                .background(on ? Color.accentColor : Color(red: 0.10, green: 0.125, blue: 0.19).opacity(0.94), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.15)))
+                .contentShape(Rectangle())
         }
     }
 

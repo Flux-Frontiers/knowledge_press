@@ -1,9 +1,10 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 //
-// What the minimap shows: the manifest's `map`.
+// What the minimap and Browse show: the manifest's `map`.
 
 import Foundation
+import simd
 
 public struct ForestMap: Decodable, Sendable {
     /// Where a jump puts the cart.
@@ -13,7 +14,12 @@ public struct ForestMap: Decodable, Sendable {
     }
 
     public struct Grove: Decodable, Sendable {
+        /// The kind of tree that grows there.
+        public struct Kind: Decodable, Sendable { public let common, latin: String }
+
         public let genre, label, color: String
+        /// Nil in an export from before Browse.
+        public let tree: Kind?
         public let x, z, radius: Float
         public let stand: Stand
     }
@@ -32,7 +38,10 @@ public struct ForestMap: Decodable, Sendable {
     /// the edge of the world.
     public let reach: Float
 
-    private enum Key: CodingKey { case map, rings, groves, exhibits }
+    private struct Redwood: Decodable { let height, baseRadius: Float }
+    private let redwood: Redwood?
+
+    private enum Key: CodingKey { case map, rings, groves, exhibits, redwood }
 
     /// Reads a manifest; throws for an export from before the minimap.
     public init(from decoder: any Decoder) throws {
@@ -41,11 +50,21 @@ public struct ForestMap: Decodable, Sendable {
         rings = try map.decode([Float].self, forKey: .rings)
         groves = try map.decode([Grove].self, forKey: .groves)
         exhibits = try map.decode([Exhibit].self, forKey: .exhibits)
+        redwood = try manifest.decodeIfPresent(Redwood.self, forKey: .redwood)
         reach = groves.map { max(abs($0.x), abs($0.z)) + $0.radius }.max() ?? 1
     }
 
     /// :param manifest: A forest3d export's `manifest.json`.
     public init(manifest: URL) throws { self = try JSONDecoder().decode(Self.self, from: Data(contentsOf: manifest)) }
+
+    /// Meters along a ray to the redwood's trunk, up to its crown (CorpusRedwood.tsx); nil when it misses.
+    public func redwoodHit(from o: SIMD3<Float>, along d: SIMD3<Float>) -> Float? {
+        let flat = d.x * d.x + d.z * d.z
+        guard let redwood, flat > 0 else { return nil }
+        // Where the ray passes nearest the trunk's middle.
+        let t = -(o.x * d.x + o.z * d.z) / flat, p = o + d * t, up = p.y / (redwood.height * 0.6)
+        return t > 0 && (0...1).contains(up) && hypotf(p.x, p.z) < redwood.baseRadius * (1 - 0.65 * up) ? t : nil
+    }
 
     /// A place on a map of this size, north (-z) up; one past the edge is at the edge.
     public func point(_ x: Float, _ z: Float, size: CGFloat) -> CGPoint {

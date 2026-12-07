@@ -116,7 +116,7 @@
 
     extension Color {
         /// "#rrggbb".
-        fileprivate init(hex: String) {
+        init(hex: String) {
             let v = Int(hex.dropFirst(), radix: 16) ?? 0x888888
             self.init(.sRGB, red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255)
         }

@@ -21,6 +21,7 @@ function open(text) {
 }
 
 const steps = {
+  empty: (st) => st().emptyPress(),
   press: (st, s, set) => { set({ timeOfDay: s.night ? "night" : "day" }); st().collect(s.slug, s.slug); },
   read: (st, s, set) => { set({ timeOfDay: s.night ? "night" : "day" }); st().openReader(s.slug); st().openReader(null); },
   plaque: (st, s) => st().markPlaque(s.exhibit),
