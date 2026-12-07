@@ -47,7 +47,8 @@ $V /tmp/forest-sprays --k 128
 | `--lod M` | Meters out to which sprays keep `k` leaves (default 30). Past it, leaves halve each time the distance grows by sqrt 2, down to 4. `0` turns tiers off |
 | `--thin` | Keep the leaf size when `k` is small, so thinner sprays show gaps. By default leaves grow by sqrt(N / k) to keep the canopy's cover |
 | `--eye X Y Z --target X Y Z --fov DEG` | Camera, in game coordinates (Y-up, meters), as `build_blend.py` takes them |
-| `--no-shadows` | Turn the ray-traced sun shadows off |
+| `--no-shadows` | Turn the sun and moon shadows off |
+| `--lighting rays\|maps` | Ray tracing or shadow maps (default: rays on M3 and later, maps on M1 and M2) |
 | `--season NAME` | Start in spring, summer, autumn or winter (default: the export's `--season`) |
 | `--time NAME` | Start at dawn, day, noon, dusk, twilight or night, or the export's own sunrise or sunset (default: the export's `--time`) |
 | `--grove GENRE` | Lead the lantern trail to this grove, such as `diaries` (default: no trail) |
@@ -136,7 +137,14 @@ The input contract is the "Twig sprays" section of
   instance per passage leaf, the same two levels as the draw (`RayScene.swift`).
   Every leaf, trunk and ground pixel traces one ray toward the sun. Shadows
   always use the full spray, so they do not change with the camera's tier.
-  This needs a GPU with ray tracing; without one the viewer draws no shadows.
+  This needs ray-tracing hardware: M3 or later.
+- **Shadow maps on M1 and M2,** which can trace rays only in software
+  (`ShadowMaps.swift`). Four 4096-pixel maps look down the light, reaching
+  14, 45 and 130 m round the rider and then the whole forest. They are kept
+  between frames and redrawn in 24 parts as the rider moves, so they cost
+  about 1 ms a frame (M4 Pro). The fog reads them too. Swaying crowns'
+  shadows hold still; the cart's and the rotors' move. There is no ambient
+  occlusion with maps yet.
 - **Wind,** as in the Forest (`web/src/game/Trees.tsx`, the leaf vertex
   shader). Each spray sways as a whole by the crown sway the game gives its
   passage leaf, about 0.2 m at the top of a 20 m tree, under the same slow
@@ -373,8 +381,7 @@ in autumn, a tenth in winter, as `Trees.tsx` `keepLeaf` keeps them), the
 grass and rock colors, the bark tint, the ground and grove patches (autumn's
 floor is the leaf-litter photo), the redwood's needles and the sky dome. The
 sun stays where it is; the game's season button does not move it either. The cull pass skips a dropped leaf's spray, and the sway pass
-shrinks its ray instance to nothing, so bare winter crowns cast only their
-branches' shadows. An export from before seasons were baked does not load;
+shrinks its ray instance to a speck, so it casts no shadow. An export from before seasons were baked does not load;
 export it again.
 
 ## Time of day

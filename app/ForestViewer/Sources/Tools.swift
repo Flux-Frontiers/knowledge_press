@@ -44,7 +44,7 @@ func runCheck(_ export: ForestExport, _ url: URL) -> Bool {
 /// Renders offscreen `frames` times and writes the last frame as a PNG.
 func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ out: URL) throws {
     let (w, h) = o.size
-    let renderer = try ForestRenderer(device: device, export: export, k: o.k)
+    let renderer = try ForestRenderer(device: device, export: export, k: o.k, lighting: o.lighting)
     o.apply(renderer)
     renderer.keepCover = o.keepCover
     renderer.lodDistance = o.lod
@@ -106,9 +106,9 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     }
     let steady = times.count > 3 ? Array(times.dropFirst(2)).sorted() : times.sorted()
     let median = steady[steady.count / 2]
-    print(String(format: "%@ %dx%d%@ k=%d lod=%gm fog=%g shadows=%@ ao=%d wind=%@: %d sprays, %.1fM leaves, %.0fM triangles; GPU %.2f ms median of %d frames",
+    print(String(format: "%@ %dx%d%@ k=%d lod=%gm fog=%g shadows=%@ ao=%d wind=%@: %d sprays, %.1fM leaves, %.0fM triangles; GPU %.2f ms median of %d frames, worst %.2f, first %.2f",
                  device.name, w, h, up.mode == .native ? "" : String(format: " from %dx%d %@", up.inputSize.0, up.inputSize.1, up.mode.rawValue), renderer.k, renderer.lodDistance, renderer.fogDensity, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off", stats.sprays,
-                 Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, median, steady.count))
+                 Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, median, steady.count, steady.last!, times[0]))
 
     if let c = renderer.cart { print(String(format: "cart %.4f %.4f yaw %.4f speed %.4f lift %.4f", c.x, c.z, c.yaw, c.speed, c.lift)) }
 
