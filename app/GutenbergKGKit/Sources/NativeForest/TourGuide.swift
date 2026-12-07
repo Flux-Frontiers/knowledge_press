@@ -105,6 +105,13 @@ public final class TourGuide: ObservableObject {
         then(nil)
     }
 
+    /// Drops the tour with no goodbye: the reader has left the forest.
+    func quit() {
+        touring = false
+        clear()
+        hush()
+    }
+
     /// Reads something out after what is being said, when the tour reads aloud.
     public func announce(_ text: String) { say(text, queue: true) }
 
