@@ -49,6 +49,8 @@ public struct ForestSettings: Equatable {
     /// The tour reads aloud.
     public var narrate = false
     public var minimap = true
+    /// No cards come up by themselves, and no sounds or voice.
+    public var silent = false
 
     private static let key = "forestSettings"
 
@@ -62,10 +64,11 @@ public struct ForestSettings: Equatable {
         brisk = kept["brisk"] as? Bool ?? brisk
         narrate = kept["narrate"] as? Bool ?? narrate
         minimap = kept["minimap"] as? Bool ?? minimap
+        silent = kept["silent"] as? Bool ?? silent
     }
 
     func save(_ defaults: UserDefaults) {
-        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "sounds": sounds.rawValue, "brisk": brisk, "narrate": narrate, "minimap": minimap] as [String: Any], forKey: Self.key)
+        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "sounds": sounds.rawValue, "brisk": brisk, "narrate": narrate, "minimap": minimap, "silent": silent] as [String: Any], forKey: Self.key)
     }
 }
 

@@ -78,6 +78,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private var dive: GodsEye.Dive?
     /// The camera looks down on the Wayfarer's Wheel, or is on its way there.
     public private(set) var atWheel = false
+    /// Takes the next frame drawn.
+    private var onScreenshot: ((CGImage) -> Void)?
     /// Shells waiting to go up.
     private var shells = 0
     private lazy var names: GroveNames = {
@@ -208,7 +210,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func tickSounds() {
         let sky = renderer.sky
         sounds.show(ForestSounds.Scene(
-            volume: view.isShown && !circling ? settings.now.sounds.volume : 0, duck: guide.speaking,
+            volume: view.isShown && !circling && !settings.now.silent ? settings.now.sounds.volume : 0, duck: guide.speaking,
             daylight: Double(sky.daylight), morning: sky.morning, evening: sky.evening, season: renderer.season, wind: renderer.wind,
             hour: ForestSounds.solarHour(settings.clock, lon: place.lon)))
     }
@@ -305,6 +307,30 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         wake()
     }
 
+    /// Takes a picture of the forest, with nothing over it, at the window's full resolution.
+    public func screenshot(_ done: @escaping (CGImage) -> Void) {
+        onScreenshot = done
+        wake()
+    }
+
+    /// Copies a frame off the GPU for `screenshot`.
+    private func copy(_ frame: MTLTexture, _ cb: MTLCommandBuffer, to done: @escaping (CGImage) -> Void) {
+        let (w, h) = (frame.width, frame.height), row = w * 4
+        guard let buffer = frame.device.makeBuffer(length: row * h, options: .storageModeShared), let blit = cb.makeBlitCommandEncoder() else { return }
+        blit.copy(from: frame, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(), sourceSize: MTLSize(width: w, height: h, depth: 1),
+                  to: buffer, destinationOffset: 0, destinationBytesPerRow: row, destinationBytesPerImage: row * h)
+        blit.endEncoding()
+        cb.addCompletedHandler { _ in
+            // BGRA, opaque.
+            let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+            guard let provider = CGDataProvider(data: Data(bytes: buffer.contents(), count: row * h) as CFData),
+                  let image = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info, provider: provider, decode: nil,
+                                      shouldInterpolate: false, intent: .defaultIntent) else { return }
+            DispatchQueue.main.async { done(image) }
+        }
+    }
+
     /// Takes the keys back from a text field.
     public func takeKeys() { view.window?.makeFirstResponder(view) }
 
@@ -371,7 +397,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.fogDensity = now.fog.density
         renderer.wind = now.wind
         renderer.cart?.brisk = now.brisk
-        if guide.narrate != now.narrate { guide.narrate = now.narrate }
+        let aloud = now.narrate && !now.silent
+        if guide.narrate != aloud { guide.narrate = aloud }
         guard let old else { return }
         now.save(.standard)
         if now.season != old.season { renderer.applySeason(now.season) }
@@ -562,6 +589,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.encode(cb, pass: upscaler.pass(), camera: camera, aspect: Float(size.width / size.height), jitter: jitter,
                         size: upscaler.inputSize, onStats: { _ in })
         upscaler.encode(cb, jitter: jitter, to: drawable.texture)
+        if let onScreenshot {
+            copy(drawable.texture, cb, to: onScreenshot)
+            self.onScreenshot = nil
+        }
         cb.present(drawable)
         // Idling, the GPU slows its clock, so those frames say nothing about its speed.
         let idle = view.preferredFramesPerSecond == ForestMetalView.idleRate, level = picture.current

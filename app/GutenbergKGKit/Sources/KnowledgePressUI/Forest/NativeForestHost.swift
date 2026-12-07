@@ -11,6 +11,7 @@
     import GutenbergKGKit
     import NativeForest
     import SwiftUI
+    import UniformTypeIdentifiers
 
     @MainActor
     @Observable
@@ -460,9 +461,29 @@
             mootPlayer?.pause()
         }
 
+        /// Takes a picture of the forest and asks where to save it.
+        func screenshot() {
+            drive?.screenshot { [weak self] image in
+                guard let window = self?.drive?.view.window else { return }
+                let panel = NSSavePanel()
+                panel.allowedContentTypes = [.png]
+                panel.nameFieldStringValue = "knowledge-press-\(Date().formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)", timeZone: .current, calendar: .current))).png"
+                panel.beginSheetModal(for: window) { answer in
+                    self?.drive?.takeKeys()
+                    guard answer == .OK, let url = panel.url else { return }
+                    do { try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url) } catch {
+                        NSAlert(error: error).beginSheetModal(for: window)
+                    }
+                }
+            }
+        }
+
+        /// The tree whose card is up; in silent mode only one the reader picked.
+        private var shown: String? { drive?.settings.now.silent == true ? nearby.pinned : nearby.shown }
+
         /// Presses a book; its card comes up to say so if it was not up.
         func press(_ slug: String) {
-            if nearby.shown != slug {
+            if shown != slug {
                 nearby.pin(slug)
                 refresh()
             }
@@ -680,7 +701,7 @@
         /// Brings the card up to date, touching it only on a change so the view is not redrawn
         /// with every pose.
         private func refresh() {
-            let next = nearby.shown.flatMap(tree).map { tree in
+            let next = shown.flatMap(tree).map { tree in
                 let d = tree.distance(at.x, at.y)
                 return Card(book: tree.book, away: d < ForestNearby.readRange ? nil : Int(d.rounded(.up)))
             }
@@ -712,7 +733,7 @@
                     if host.showsKeys { ForestKeys { host.showsKeys = false } }
                 } else if let drive = host.drive {
                     if !host.clean || host.stop != nil {
-                        ForestCards(host: host, guide: drive.guide)
+                        ForestCards(host: host, guide: drive.guide, settings: drive.settings)
                         ForestFoot(host: host, drive: drive, settings: drive.settings)
                     }
                     ForestBar(host: host, drive: drive, settings: drive.settings, picture: drive.picture)
@@ -747,15 +768,17 @@
     private struct ForestCards: View {
         let host: NativeForestHost
         @ObservedObject var guide: TourGuide
+        @ObservedObject var settings: ForestSettingsModel
 
         var body: some View {
-            if guide.showing {
+            let silent = settings.now.silent
+            if guide.showing, !silent {
                 TourOverlay(guide: guide).allowsHitTesting(false)
             } else if let card = host.card, !host.flying {
                 BookCard(host: host, card: card).padding(16)
-            } else if let plaque = host.board {
+            } else if !silent, let plaque = host.board {
                 PlaqueCard(host: host, plaque: plaque).padding(16)
-            } else if host.stop == nil, let quest = host.hint {
+            } else if !silent, host.stop == nil, let quest = host.hint {
                 QuestHint(quest: quest, hide: host.hideHint).padding(16)
             }
         }

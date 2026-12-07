@@ -15,7 +15,7 @@ struct ExhibitMaterial {
     /// floodlights' lenses and pools.
     var color: SIMD4<Float>
     var dayColor: SIMD4<Float>
-    /// Linear rgb times intensity, at night (SkyLook.isNight) and by day.
+    /// Linear rgb times intensity, when lit (SkyLook.isLit) and by day.
     var emissive: SIMD3<Float>
     var dayEmissive: SIMD3<Float>
     var metalness: Float
