@@ -1322,6 +1322,8 @@ public final class ForestRenderer {
     }()
     /// What the next frame tells the ray scene of a new year: the redwood's bark, and instances to move.
     private var grown: MeshArrays?
+    /// Frames until the sky grid is made again: it waits for the timeline to rest, as it takes a slower GPU's whole frame.
+    private var skyWait = 0
     private var yearMoves: [(index: Int, m: simd_float4x4)] = []
 
     /// Shows the forest as it stood in a year.
@@ -1354,7 +1356,7 @@ public final class ForestRenderer {
         reshapeRays = true
         raysAtRest = false
         shadowMaps?.refresh()
-        skyGrid?.refresh()
+        skyWait = 60
     }
 
     /// Grows the redwood from the books standing.
@@ -1718,6 +1720,10 @@ public final class ForestRenderer {
 
     /// Brings the sky grid up to date with the season.
     private func fillSkyGrid(_ cb: MTLCommandBuffer) {
+        if skyWait > 0 {
+            skyWait -= 1
+            if skyWait == 0 { skyGrid?.stale = true }
+        }
         guard usesSkyGrid else { return }
         let sl = skyGrid ?? SkyGrid(device: device, worldRadius: export.worldRadius)
         skyGrid = sl
