@@ -50,7 +50,7 @@
             }
             .forestPanel(width: 320)
             // Room for the answers.
-            .onChange(of: typing) { if typing { (drive.settings.open, drive.picture.open) = (false, false) } }
+            .onChange(of: typing) { if typing { (drive.settings.open, drive.picture.open, host.grove) = (false, false, nil) } }
         }
 
         private var count: String {
@@ -62,22 +62,7 @@
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(host.answers.prefix(Self.most), id: \.book.slug) { tree in
-                        Button { host.jump(to: tree) } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(tree.book.title)
-                                    Text("\(tree.book.author) · \(tree.book.genreLabel)").font(.caption).foregroundStyle(.secondary)
-                                }
-                                .lineLimit(1)
-                                Spacer()
-                                Text("\(host.distance(to: tree)) m").font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 5)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .focusable(false)
-                        .accessibilityHint("Jumps to its tree")
+                        TreeRow(host: host, tree: tree, under: "\(tree.book.author) · \(tree.book.genreLabel)")
                     }
                     if host.answers.count > Self.most {
                         Text("\(host.answers.count - Self.most) more; narrow the search").font(.caption).foregroundStyle(.secondary)
@@ -85,6 +70,32 @@
                 }
             }
             .frame(height: min(260, CGFloat(host.answers.count) * 42))
+        }
+    }
+
+    /// A book in a list, how far off its tree is, and the jump there.
+    struct TreeRow: View {
+        let host: NativeForestHost
+        let tree: ForestTree
+        let under: String
+
+        var body: some View {
+            Button { host.jump(to: tree) } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(tree.book.title)
+                        Text(under).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                    Spacer()
+                    Text("\(host.distance(to: tree)) m").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .accessibilityHint("Jumps to its tree")
         }
     }
 #endif

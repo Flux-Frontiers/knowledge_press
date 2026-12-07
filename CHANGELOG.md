@@ -102,6 +102,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Settings, **Hold a new moot** takes two books, a topic and a length, and
   plays each turn as the worker makes it. A finished one is kept under
   **Your moots**, where the web forest's own are taken over too.
+- **The minimap in the native forest,** at the top right: the ring roads,
+  the groves, the exhibits, a search's answers and you. Click a grove to
+  list its books, anything else to jump there. It is put away in god's eye
+  and the timeline. It needs a new export (`make mac-stage-native`).
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.

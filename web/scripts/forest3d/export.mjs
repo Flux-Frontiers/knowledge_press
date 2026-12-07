@@ -59,6 +59,7 @@ for (const f of readdirSync(join(web, "src/game")).filter((f) => f.endsWith(".ts
 }
 const game = (m) => require(join(build, `${m}.js`));
 const { getForest, groveApproach, groveByGenre, HUB_PLAQUE_DIR, HUB_PLAQUE_DIST } = game("forest");
+const { exhibitApproach } = game("exhibits");
 const { SPECIES, leafOutline, speciesFor } = game("species");
 const { glyphFor, MARK_INK, MARK_PAPER, MARK_BAND_R } = game("genreMarks");
 const { SEASONS } = game("seasons");
@@ -652,6 +653,12 @@ const manifest = {
   litter: litterOut,
   signs, marks, plaques, trails, tour, rose,
   // The colored ring at each grove's center (World.tsx).
+  // The minimap (HUD.tsx), and where a jump from it lands.
+  map: {
+    rings: forest.roadLines.filter((l) => l.kind === "ring").map((l) => Math.hypot(...l.pts[0])),
+    groves: forest.groves.map((g) => ({ genre: g.genre, label: g.label, color: g.color, x: g.x, z: g.z, radius: g.radius, stand: groveApproach(g) })),
+    exhibits: forest.exhibits.map((e) => ({ id: e.id, label: e.label, x: e.x, z: e.z, stand: exhibitApproach(e) })),
+  },
   rings: forest.groves.filter((g) => within(g.x, g.z)).map((g) => ({ genre: g.genre, x: g.x, z: g.z, color: g.color })),
   flyin,
   // What the cart drives round besides the trees: the redwood and the plinths.
