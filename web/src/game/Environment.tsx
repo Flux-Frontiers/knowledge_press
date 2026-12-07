@@ -247,11 +247,10 @@ type StarUniforms = ReturnType<typeof starUniformSet>;
 
 /** Tablets and phones: fewer pixels and a smaller shadow map keep the frame rate up. */
 export const COARSE_POINTER = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-/**
- * Twice the leaves at every level (preferences.ts leafScaleFor): the Mac app only, a known GPU. A desktop
- * browser could be any machine, so the web keeps the touch levels everywhere.
- */
-export const DOUBLE_LEAVES = !COARSE_POINTER && host.available;
+/** The Mac app: a known, capable GPU. A desktop browser could be any machine. */
+export const MAC_APP = !COARSE_POINTER && host.available;
+/** Twice the leaves at every level (preferences.ts leafScaleFor): the Mac app only; the web keeps the touch levels everywhere. */
+export const DOUBLE_LEAVES = MAC_APP;
 /** Phones: a touch screen under 640px on its short side. */
 export const PHONE = COARSE_POINTER && Math.min(screen.width, screen.height) < 640;
 
@@ -269,19 +268,22 @@ export function textureAnisotropy(n: number): number {
 }
 
 /**
- * Touch screens: one shadow map round the cart (or a shot's camera), 60 m each
- * way on 2048 (texels 5.9 cm), redrawn only when stale. Its shadows fade out
- * over its outer quarter (shadowFade.ts), so groves ease into shadow as the cart
- * nears them instead of switching on at the edge. The light sits back twice the
- * half-width.
+ * Touch screens and browsers: one shadow map round the cart (or a shot's
+ * camera), 60 m each way, redrawn only when stale. Its shadows fade out over its
+ * outer quarter (shadowFade.ts), so groves ease into shadow as the cart nears
+ * them instead of switching on at the edge. The light sits back twice the
+ * half-width. Touch screens take 2048 (texels 5.9 cm), a desktop browser 4096
+ * (2.9 cm, about 64 MB): fine enough for a small normal bias, so the cart's
+ * boards and spokes keep their shadows.
  */
 const CART_HALF = 60;
-const CART_MAP = 2048;
+const CART_MAP = COARSE_POINTER ? 2048 : 4096;
+const CART_NORMAL_BIAS = COARSE_POINTER ? 0.08 : 0.02;
 /**
- * A Mac or desktop that takes an 8192 map shadows the whole world at once: a
- * fixed square 310 m each way from the redwood (the forest's radius is about
- * 290 m), texels 7.6 cm, so every grove casts. The light sits back one
- * half-width, which the tallest tree is well inside. About 256 MB of GPU memory.
+ * The Mac app shadows the whole world at once: a fixed square 310 m each way
+ * from the redwood (the forest's radius is about 290 m), texels 7.6 cm, so every
+ * grove casts. The light sits back one half-width, which the tallest tree is
+ * well inside. About 256 MB of GPU memory.
  */
 const WORLD_HALF = 310;
 const WORLD_MAP = 8192;
@@ -289,11 +291,8 @@ const WORLD_MAP = 8192;
 const NOLOD = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("nolod");
 /** Shadow map texels snapped, so shadow edges keep still as the cart drives. */
 const SHADOW_SNAP = !NOLOD;
-/**
- * Redraw the shadow map only when stale on touch screens alone. A Mac or
- * desktop GPU affords it every frame, so there shadows are simply on or off.
- */
-const SHADOW_CACHE = COARSE_POINTER && !NOLOD;
+/** Redraw the shadow map only when stale, everywhere but the Mac app, which affords it every frame. */
+const SHADOW_CACHE = !MAC_APP && !NOLOD;
 
 // Before anything compiles: every sun shadow fades out at its map's edge.
 {
@@ -304,8 +303,8 @@ const SHADOW_CACHE = COARSE_POINTER && !NOLOD;
 
 /**
  * The sun's (or the moon's, or the stars') one shadow-casting light, sky.ts. A
- * Mac or desktop: one map over the whole world, redrawn every frame. A touch
- * screen: a map round the cart, or round a shot's camera (`?flyin`, `?ufocam`),
+ * Mac app: one map over the whole world, redrawn every frame. A touch screen or
+ * a browser: a map round the cart, or round a shot's camera (`?flyin`, `?ufocam`),
  * redrawn only when stale (shadowCache.ts shadowStale). Centred on whole texels
  * so its edges keep still as the cart drives.
  */
@@ -317,11 +316,9 @@ export function Sunlight({ light: l, shadows }: { light: SkyState["light"]; shad
   // Never from below the ground: a sun on the horizon still lights from just above it.
   const dir = useMemo(() => new Vector3(l.dir[0], Math.max(l.dir[1], 0.05), l.dir[2]).normalize(), [l.dir]);
   const casting = shadows && l.shadow > 0.01;
-  const whole = !COARSE_POINTER && gl.capabilities.maxTextureSize >= WORLD_MAP;
-  // A desktop GPU without 8192 textures keeps the old 120 m map round the cart.
-  const half = whole ? WORLD_HALF : COARSE_POINTER ? CART_HALF : 120;
-  const size = whole ? WORLD_MAP : COARSE_POINTER ? CART_MAP : 4096;
-  const back = whole ? WORLD_HALF : 2 * half;
+  const half = MAC_APP ? WORLD_HALF : CART_HALF;
+  const size = MAC_APP ? WORLD_MAP : CART_MAP;
+  const back = MAC_APP ? WORLD_HALF : 2 * half;
   useEffect(() => {
     if (!SHADOW_CACHE) return;
     gl.shadowMap.autoUpdate = false;
@@ -335,7 +332,7 @@ export function Sunlight({ light: l, shadows }: { light: SkyState["light"]; shad
     const g = useGame.getState();
     // The whole world's map stays put; the cart's follows the cart, or a shot that owns the
     // camera (Player.tsx).
-    const [cx, cz] = whole ? [0, 0] : shadowCenter(sim.x, sim.z, OWNED_SHOT && g.playing && cinema.weight > 0.999 ? cinema : null, half);
+    const [cx, cz] = MAC_APP ? [0, 0] : shadowCenter(sim.x, sim.z, OWNED_SHOT && g.playing && cinema.weight > 0.999 ? cinema : null, half);
     const [tx, ty, tz] = SHADOW_SNAP ? snapToTexels(cx, cz, d, (2 * half) / size) : [cx, 0, cz];
     target.position.set(tx, ty, tz);
     light.current.position.set(tx + dir.x * back, ty + dir.y * back, tz + dir.z * back);
@@ -361,7 +358,7 @@ export function Sunlight({ light: l, shadows }: { light: SkyState["light"]; shad
       shadow-mapSize={[size, size]} shadow-camera-left={-half} shadow-camera-right={half}
       shadow-camera-top={half} shadow-camera-bottom={-half} shadow-camera-near={1} shadow-camera-far={2 * back}
       // The bias is a fraction of the camera's depth range: about 3 cm of depth either way.
-      shadow-bias={-0.0002 * 160 / (2 * back)} shadow-normalBias={whole ? 0.1 : 0.08} />
+      shadow-bias={-0.0002 * 160 / (2 * back)} shadow-normalBias={MAC_APP ? 0.1 : CART_NORMAL_BIAS} />
   </>;
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, RGBADepthPacking, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector4, type WebGLProgramParametersWithUniforms } from "three";
-import { COARSE_POINTER, textureAnisotropy } from "./Environment";
+import { MAC_APP, textureAnisotropy } from "./Environment";
 import { useGame } from "./store";
 import type { Forest } from "./forest";
 import { bookMatchesQuery, treesNear } from "./forest";
@@ -109,8 +109,8 @@ function keepLeaf(i: number, density: number): boolean {
   return leafHash(i) < density;
 }
 
-/** Groves nearer than this, metres from the camera to the grove's edge, draw every leaf; pointer screens (Macs, desktops) never thin. */
-const LEAF_FULL = COARSE_POINTER ? 60 : Infinity;
+/** Groves nearer than this, metres from the camera to the grove's edge, draw every leaf; the Mac app never thins. */
+const LEAF_FULL = MAC_APP ? Infinity : 60;
 /** The fewest leaves a far grove keeps, as a fraction of its own. */
 const LEAF_FLOOR = 0.15;
 /** About where the crowns are, metres: god's-eye thinning reads the camera's height above them. */

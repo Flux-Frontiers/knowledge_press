@@ -246,6 +246,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **No grass tufts in winter,** in the web forest or the native one. The rocks
   still show on the snow.
+- **The web forest is lighter in a desktop browser.** A browser can be on
+  any machine, so it now works as an iPad does: shadows reach 60 m round the
+  cart and fade in as a grove nears, the shadow map is redrawn only when
+  stale, and groves past 60 m draw fewer leaves, shadows on or off. At the
+  hub at High leaves, a frame that redraws shadows goes from 11.6M triangles
+  to 6.2M, the others from 3.9M to 2.6M, and the map takes about 64 MB, not
+  256. The map is finer, so the cart's boards and spokes cast clear shadows.
+  The Mac app keeps whole-forest shadows and every leaf.
 - **Less work when the web forest's sky moves.** The sky is worked out again
   every 5 seconds, and each time React went over the roads, signs, redwood
   and exhibits too. It now skips them unless their lamps are changing. That
