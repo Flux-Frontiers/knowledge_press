@@ -16,6 +16,8 @@ public struct Shower {
     let zhr: Float, b: Float
     /// Entry speed, km/s.
     let v: Float
+    /// The radiant, J2000 degrees.
+    let ra, dec: Double
 
     /// The zenithal hourly rate at a solar longitude.
     func rate(_ lon: Float) -> Float {

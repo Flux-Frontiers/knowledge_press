@@ -187,6 +187,8 @@ public final class ForestExport {
     var rose: (y: Float, radius: Float, drawing: CanvasDrawing)?
     /// The stars' linear colors, in the order of SkyLook.stars; w is 1 for a planet.
     var starColors: [SIMD4<Float>] = []
+    /// The fixed stars where they stand among themselves: J2000 equatorial direction and magnitude.
+    var fixedStars: [SIMD4<Float>] = []
     /// Each tree's trunk, and the redwood and plinths, as the cart meets them: x, z, radius.
     var trunks: [SIMD3<Float>] = []
     var obstacles: [SIMD3<Float>] = []
@@ -246,7 +248,18 @@ public final class ForestExport {
         starColors += planets(skyList[0]).map { SIMD4(Self.vec3($0["tint"]), 1) }
         showers = (m["showers"] as? [[String: Any]] ?? []).map { s in
             func n(_ k: String) -> Float { Float(s[k] as! Double) }
-            return Shower(key: s["key"] as! String, peak: n("peak"), zhr: n("zhr"), b: n("b"), v: n("v"))
+            return Shower(key: s["key"] as! String, peak: n("peak"), zhr: n("zhr"), b: n("b"), v: n("v"), ra: s["ra"] as! Double, dec: s["dec"] as! Double)
+        }
+        // The export has the stars as they stand at its own moments: turned back from the first.
+        let stamp = ISO8601DateFormatter(), first = skyList[0]
+        stamp.formatOptions.insert(.withFractionalSeconds)
+        guard let at = (first["at"] as? String).flatMap(stamp.date), let seen = first["place"] as? [String: Double] else {
+            throw ExportError(description: "this export's sky has no date or place: export it again")
+        }
+        let back = SkyMoment(at, SkyPlace(lat: seen["lat"]!, lon: seen["lon"]!)).stars.transpose
+        let stood: [Float] = try array("star_dir_\(first["name"] as! String)")
+        fixedStars = mag.indices.map { i in
+            SIMD4(SIMD3<Float>(back * SIMD3(Double(stood[i * 3]), Double(stood[i * 3 + 1]), Double(stood[i * 3 + 2]))), mag[i])
         }
         for s in skyList {
             let name = s["name"] as! String, light = s["light"] as! [String: Any]

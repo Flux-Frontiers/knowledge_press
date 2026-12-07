@@ -21,8 +21,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public let guide: TourGuide
     public private(set) lazy var picture = ForestQualityModel(choices: renderer.qualities, current: renderer.quality, automatic: choice.picked == nil) { [weak self] in self?.pick($0) }
     public private(set) lazy var settings = ForestSettingsModel(
-        seasons: renderer.export.looks.map(\.name), times: renderer.export.skies.map(\.name),
-        now: ForestSettings(season: renderer.season, time: renderer.time, defaults: .standard)) { [weak self] in self?.apply(since: $0) }
+        seasons: renderer.export.looks.map(\.name), times: SkyTime.allCases.map(\.rawValue),
+        now: ForestSettings(season: renderer.season, time: SkyTime.live.rawValue, defaults: .standard)) { [weak self] in self?.apply(since: $0) }
+    /// Where the sky is seen from.
+    public var place = SkyPlace.timeZone() { didSet { if place != oldValue { setClock() } } }
+    /// The moment a time of day was picked at, and the one its sky runs on from; nil live.
+    private var picked: (at: Date, from: Date)?
+    private var skyTimer: Timer?
     /// Told when the season changes.
     public var onSeason: (() -> Void)?
     /// The cart's x, z and speed, told about every 0.08 s while the forest is drawn, as the game does.
@@ -40,6 +45,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         didSet {
             guard circling != oldValue else { return }
             renderer.lifted = circling
+            circleLight = renderer.sky.lightDir
             if !circling { camera = ground }
             renderer.forgetHistory()
             upscaler.reset = true
@@ -47,6 +53,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
     }
     private var circled: Float = 0
+    /// The light as the circle set off, so it does not jump when the moon takes over from the sun.
+    private var circleLight = SIMD3<Float>(0, 1, 0)
     /// The ? key.
     public var onHelp: (() -> Void)?
     /// A key the drive does not use itself, by key code.
@@ -114,6 +122,15 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.apply([choice.picked ?? choice.settled].compactMap { $0 }.first(where: renderer.qualities.contains) ?? renderer.qualities[0])
         goHome()
         apply(since: nil)
+        setClock()
+        // As often as the game's (ForestApp.tsx).
+        skyTimer = .scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.view.isShown else { return }
+                self.tickSky()
+                if self.view.isPaused { self.view.draw() }
+            }
+        }
         view.isPaused = true
         view.delegate = self
         view.onKey = { [weak self] c, code in
@@ -132,8 +149,31 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         view.onInput = { [weak self] in self?.wake() }
         view.onShown = { [weak self] shown in
             guard let self else { return }
-            if shown { self.wake() } else if self.view.window == nil { self.guide.hush() }
+            if shown {
+                self.tickSky()
+                self.wake()
+            } else if self.view.window == nil { self.guide.hush() }
         }
+    }
+
+    deinit { skyTimer?.invalidate() }
+
+    /// Starts the sky's clock from the time of day picked.
+    private func setClock() {
+        let now = Date(), time = SkyTime(rawValue: settings.now.time) ?? .live
+        picked = time == .live ? nil : (now, time.start(now, place))
+        tickSky()
+        renderer.forgetHistory()
+        upscaler.reset = true
+        pace = ForestPace()
+        wake()
+    }
+
+    /// Moves the sky on to its clock's moment.
+    private func tickSky() {
+        let now = Date(), at = picked.map { $0.from + now.timeIntervalSince($0.at) } ?? now
+        renderer.show(renderer.export.sky(at: at, from: (SkyTime(rawValue: settings.now.time) ?? .live).place(at, place)))
+        settings.clock = at
     }
 
     /// Puts the cart down somewhere, at rest, with the camera behind it. Ends a tour. From god's
@@ -236,8 +276,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         guard let old else { return }
         now.save(.standard)
         if now.season != old.season { renderer.applySeason(now.season) }
-        if now.time != old.time { renderer.applyTime(now.time) }
-        if now.season != old.season || now.time != old.time || now.fog != old.fog {
+        if now.time != old.time { setClock() }
+        if now.season != old.season || now.fog != old.fog {
             renderer.forgetHistory()
             upscaler.reset = true
             pace = ForestPace()
@@ -307,7 +347,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func look(dt: Float) {
         if circling {
             circled += dt
-            camera = .circling(circled, light: renderer.sky.lightDir, redwood: renderer.export.redwoodHeight)
+            camera = .circling(circled, light: circleLight, redwood: renderer.export.redwoodHeight)
         } else if god != nil {
             // Driving off brings the camera down to the cart.
             if !view.keys.isDisjoint(with: [0, 1, 2, 13]), !held { return land() }   // A S D W

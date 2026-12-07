@@ -36,7 +36,22 @@
         }
 
         /// The start screen is up. Once a run, and not when the app asks for a tree.
-        private(set) var starting = true { didSet { drive?.circling = starting } }
+        private(set) var starting = true {
+            didSet {
+                drive?.circling = starting
+                if oldValue, !starting { findPlace { [weak self] in self?.place = $0 } }
+            }
+        }
+        /// Where the sky is seen from; nil for the time zone's. South of the equator the seasons
+        /// turn round, unless the reader picked one.
+        @ObservationIgnored var place: SkyPlace? {
+            didSet {
+                guard let place, let drive else { return }
+                let opened = ForestSeason.on(Date(), south: (oldValue?.lat ?? 0) < 0)
+                if drive.settings.now.season == opened { drive.settings.now.season = ForestSeason.on(Date(), south: place.lat < 0) }
+                drive.place = place
+            }
+        }
         var books: Int { trees.count }
         /// The forest is seen from above, or the camera is on its way down to the cart.
         private(set) var overhead = false
@@ -67,6 +82,8 @@
         @ObservationIgnored var onEvent: (ForestEvent) -> Void = { _ in }
         /// Opens a book in the app's reader.
         @ObservationIgnored var onRead: (ForestTree.Book) -> Void = { _ in }
+        /// Looks up where the reader is, for the sky; it may ask them.
+        @ObservationIgnored var findPlace: (@escaping (SkyPlace) -> Void) -> Void = { _ in }
         /// Told when the forest fails to build, with the tree it was asked to open beside.
         @ObservationIgnored var onFailure: (String?) -> Void = { _ in }
 
@@ -125,8 +142,9 @@
                 drive.onClick = { [weak self] in self?.clicked(from: $0, along: $1) }
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
                 self.drive = drive
+                if let place { drive.place = place }
                 drive.circling = starting
-                drive.settings.now.season = ForestSeason.on(Date())
+                drive.settings.now.season = ForestSeason.on(Date(), south: (place?.lat ?? 0) < 0)
                 drive.onSeason = { [weak self] in self?.update { _ in } }
                 resumeLap()
                 update(quietly: true) { _ in }
