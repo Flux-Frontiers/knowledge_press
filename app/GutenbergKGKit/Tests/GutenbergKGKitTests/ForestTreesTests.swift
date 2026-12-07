@@ -34,7 +34,7 @@ struct ForestTreesTests {
     @Test func searchIsNearestFirst() {
         func tree(_ slug: String, _ title: String, _ x: Float) -> ForestTree {
             ForestTree(
-                x: x, z: 0, trunk: 0.6,
+                x: x, z: 0, trunk: 0.6, light: [8, 12],
                 book: .init(
                     slug: slug, title: title, book: title, author: "Plato", genre: "g", genreLabel: "G", chunks: 1,
                     excerpt: "", year: nil, tags: ["stoic"]))
@@ -54,6 +54,27 @@ struct ForestTreesTests {
         #expect(board.hit(from: SIMD3(1, 1.5, 5), along: SIMD3(0, 0, 1)) == nil)
         // From behind.
         #expect(board.hit(from: SIMD3(1, 1.5, -5), along: SIMD3(0, 0, 1)) == nil)
+    }
+
+    @Test func picksTreesFromTheGroundAndFromAbove() throws {
+        func tree(_ x: Float, _ z: Float) -> ForestTree {
+            ForestTree(
+                x: x, z: z, trunk: 0.5, light: [8, 12],
+                book: .init(
+                    slug: "\(Int(x)),\(Int(z))", title: "", book: "", author: "", genre: "", genreLabel: "", chunks: 1, excerpt: "",
+                    year: nil, tags: []))
+        }
+        let trees = [tree(0, 0), tree(0, -20), tree(10, 0)]
+        func pick(_ o: SIMD3<Float>, _ d: SIMD3<Float>) -> String? { ForestTree.pick(trees, from: o, along: d)?.tree.book.slug }
+        // Along the ground: the nearer trunk, and nothing beside it or farther than the fog lets one see.
+        #expect(pick(SIMD3(0, 2, 30), SIMD3(0, 0, -1)) == "0,0")
+        #expect(pick(SIMD3(0, 2, -10), SIMD3(0, 0, -1)) == "0,-20")
+        #expect(pick(SIMD3(3, 2, 30), SIMD3(0, 0, -1)) == nil)
+        #expect(pick(SIMD3(0, 2, 300), SIMD3(0, 0, -1)) == nil)
+        // From above, crowns 8 m wide that overlap: the nearer trunk's.
+        #expect(pick(SIMD3(4, 500, 0), SIMD3(0, -1, 0)) == "0,0")
+        #expect(pick(SIMD3(6, 500, 0), SIMD3(0, -1, 0)) == "10,0")
+        #expect(pick(SIMD3(50, 500, 0), SIMD3(0, -1, 0)) == nil)
     }
 
     @Test func cardWaitsForTheCartToSlow() {

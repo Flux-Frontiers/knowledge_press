@@ -35,6 +35,10 @@
             }
         }
 
+        /// The forest is seen from above, or the camera is on its way down to the cart.
+        private(set) var overhead = false
+        /// On the way down to a tree; its card waits for the landing.
+        private(set) var flying = false
         /// The plaque the cart stands by.
         private(set) var plaque: ForestPlaque?
         /// The plaque open to read; the cart waits.
@@ -114,6 +118,7 @@
                 drive.onPose = { [weak self] x, z, speed in self?.moved(x, z, speed) }
                 drive.onKey = { [weak self] code in self?.key(code) }
                 drive.onHelp = { [weak self] in self?.showsKeys.toggle() }
+                drive.onOverhead = { [weak self] up in self?.look(up) }
                 drive.onClick = { [weak self] in self?.clicked(from: $0, along: $1) }
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
                 self.drive = drive
@@ -153,7 +158,7 @@
 
         private func go(to tree: ForestTree, from: SIMD2<Float>) {
             guard let drive else { return }
-            (reading, showsKeys) = (nil, false)
+            (reading, showsKeys, flying) = (nil, false, overhead)
             let pose = tree.approach(fromX: from.x, fromZ: from.y)
             nearby.pin(tree.book.slug)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
@@ -264,10 +269,27 @@
                 + " · \(laps) \(laps == 1 ? "ride" : "rides") home"
         }
 
-        /// A click on a plaque near enough to make out opens it.
+        /// Going up to god's eye puts the cards away.
+        private func look(_ up: Bool) {
+            (overhead, flying) = (up, false)
+            if up {
+                nearby.pin(nil)
+                nearby.dismiss()
+            }
+            refresh()
+        }
+
+        /// Flies down from god's eye to the tree whose card is up.
+        func fly() { if let tree = (card?.book.slug).flatMap(tree) { go(to: tree, from: at) } }
+
+        /// A click on a plaque near enough to make out opens it; on a tree, its card; on open
+        /// ground, it puts the card away.
         private func clicked(from eye: SIMD3<Float>, along way: SIMD3<Float>) {
             let hits = plaques.compactMap { p in p.hit(from: eye, along: way).map { (p, $0) } }
-            if let hit = hits.min(by: { $0.1 < $1.1 }), hit.1 < 30 { open(hit.0) }
+            let tree = ForestTree.pick(trees, from: eye, along: way)
+            if let hit = hits.min(by: { $0.1 < $1.1 }), hit.1 < min(30, tree?.away ?? .infinity) { return open(hit.0) }
+            if let tree { nearby.pin(tree.tree.book.slug) } else if card != nil { nearby.dismiss() }
+            refresh()
         }
 
         private func tree(_ slug: String) -> ForestTree? { trees.first { $0.book.slug == slug } }
@@ -283,6 +305,7 @@
             }
             switch code {
             case 14:  // E
+                if overhead { return }
                 if let slug = nearby.inRange { press(slug) } else if let plaque { open(plaque) }
             case 15: if let tree = nearby.readable.flatMap(tree) { read(tree.book) }  // R
             case 53:  // Esc
@@ -427,9 +450,9 @@
         var body: some View {
             if guide.showing {
                 TourOverlay(guide: guide).allowsHitTesting(false)
-            } else if let card = host.card {
+            } else if let card = host.card, !host.flying {
                 BookCard(host: host, card: card).padding(16)
-            } else if let plaque = host.plaque {
+            } else if let plaque = host.plaque, !host.overhead {
                 PlaqueCard(host: host, plaque: plaque).padding(16)
             } else if let quest = host.hint {
                 QuestHint(quest: quest, hide: host.hideHint).padding(16)
@@ -460,7 +483,10 @@
                 Text(byline).kpFont(.callout).foregroundStyle(.secondary)
                 Text(card.book.excerpt).kpFont(.body).fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    if host.progress.library.contains(card.book.slug) {
+                    if host.overhead {
+                        Button("Fly there") { host.fly() }
+                            .buttonStyle(.borderedProminent)
+                    } else if host.progress.library.contains(card.book.slug) {
                         Label("In your press", systemImage: "checkmark")
                     } else {
                         Button(card.away.map { "Move closer · \($0) m" } ?? "Press the book · E") { host.press(card.book.slug) }

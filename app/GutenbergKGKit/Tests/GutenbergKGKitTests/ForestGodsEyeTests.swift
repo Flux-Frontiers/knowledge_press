@@ -1,0 +1,46 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+
+#if os(macOS)
+    import Testing
+    import simd
+
+    @testable import NativeForest
+
+    struct ForestGodsEyeTests {
+        private let spot = SIMD2<Float>(0.6, -0.4)
+
+        private func eye() -> GodsEye { GodsEye(world: 280, grove: 27, from: FlyCamera()) }
+
+        @Test func zoomHoldsTheGroundUnderThePointer() throws {
+            var eye = eye()
+            #expect(eye.height == eye.highest)
+            let before = try #require(eye.ground(spot))
+            eye.zoom(0.6, at: spot)
+            #expect(try simd_distance(before, #require(eye.ground(spot))) < 0.05)
+            // Screen and ray are each other's inverse.
+            let shown = try #require(eye.pose.screen(SIMD3(before.x, 0, before.y)))
+            #expect(simd_distance(shown, spot) < 1e-3)
+            for _ in 0..<40 { eye.zoom(0.8, at: spot) }
+            #expect(eye.height == eye.lowest)
+            for _ in 0..<40 { eye.zoom(1.3, at: spot) }
+            #expect(eye.height == eye.highest && simd_length(eye.center) < 1e-3)
+        }
+
+        @Test func panTakesTheGroundAlong() throws {
+            var eye = eye()
+            eye.zoom(0.5, at: .zero)
+            let before = try #require(eye.ground(.zero))
+            eye.pan(from: .zero, to: SIMD2(0.2, 0.1))
+            #expect(try simd_distance(before, #require(eye.ground(SIMD2(0.2, 0.1)))) < 0.05)
+        }
+
+        @Test func diveLandsOnTheCartsCamera() {
+            var camera = eye().pose, to = FlyCamera()
+            to.position = SIMD3(5, 2.5, 9)
+            var dive = GodsEye.Dive(from: eye(), camera), frames = 0
+            while dive.carry(&camera, to: to, dt: 1 / 60) { frames += 1 }
+            #expect(camera.position == to.position && camera.yaw == to.yaw && (140...146).contains(frames))
+        }
+    }
+#endif

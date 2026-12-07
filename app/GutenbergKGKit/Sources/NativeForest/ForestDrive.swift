@@ -5,7 +5,7 @@
 // game's keys (input.ts, ForestApp.tsx).
 //
 //   W S  drive     A D  steer     Shift  boost     Space  brake     arrows, drag  look
-//   C  next view   H  home        Q  guided tour   Z  the tour reads aloud
+//   C  next view, the last of them god's eye   H  home   Q  guided tour   Z  the tour reads aloud
 //   1 2 3 4  picture level        0  automatic
 //
 // Every other key goes to `onKey`. Idle, it paces itself as app/ForestViewer does: 30 frames a
@@ -42,7 +42,24 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private let renderer: ForestRenderer
     private let upscaler: Upscaler
     private let queue: MTLCommandQueue
+    /// The camera shown, and the cart's own, which are the same but in god's eye and diving from it.
     private var camera = FlyCamera()
+    private var ground = FlyCamera()
+    private var god: GodsEye?
+    private var dive: GodsEye.Dive?
+    private lazy var names: GroveNames = {
+        // Short names; those that crowd their neighbors stand past their grove's north edge (GroveLabels.tsx).
+        let lifted: Set = ["sacred-texts", "american-literature", "russian-literature", "ancient-classical"]
+        return GroveNames((renderer.export.tour?.groves ?? []).compactMap { g in
+            guard let ring = renderer.export.rings.first(where: { $0.genre == g.genre }) else { return nil }
+            let north = lifted.contains(g.genre) ? (renderer.export.groveRadii[g.genre] ?? 0) + 2 : 0
+            return (g.label.replacingOccurrences(of: "Literature", with: "Lit."), g.color, SIMD3(ring.x, 30, ring.z - north))
+        })
+    }()
+    /// The forest is seen from above, or the camera is on its way down.
+    public var overhead: Bool { god != nil || dive != nil }
+    /// Told when `overhead` changes.
+    public var onOverhead: ((Bool) -> Void)?
     private var cartView = Cart.View.behind
     private var dragged = SIMD2<Float>.zero
     /// The groves already visited when the tour under way set off.
@@ -92,7 +109,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
         view.onClick = { [weak self] in self?.click($0) }
         view.onDrag = { [weak self] in self?.drag($0, $1) }
-        view.onSwipe = { [weak self] in self?.drag($0, $1) }
+        view.onSwipe = { [weak self] dx, dy in
+            if self?.god != nil { self?.zoom(exp(dy * 0.0015)) } else { self?.drag(dx, dy) }
+        }
+        view.onScroll = { [weak self] in self?.zoom(exp(-$0 * 0.1)) }
+        view.onPinch = { [weak self] in self?.zoom(1 / max($0, 0.1)) }
+        names.frame = view.bounds
+        view.addSubview(names)
         view.onInput = { [weak self] in self?.wake() }
         view.onShown = { [weak self] shown in
             guard let self else { return }
@@ -100,11 +123,14 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
     }
 
-    /// Puts the cart down somewhere, at rest, with the camera behind it. Ends a tour.
+    /// Puts the cart down somewhere, at rest, with the camera behind it. Ends a tour. From god's
+    /// eye the camera dives down to it.
     public func jump(x: Float, z: Float, yaw: Float) {
         renderer.endTour()
         renderer.placeCart(x, z, yaw)
-        renderer.cart?.carry(&camera, cartView, dt: .infinity)
+        renderer.cart?.carry(&ground, cartView, dt: .infinity)
+        land()
+        if !overhead { camera = ground }
         renderer.forgetHistory()
         upscaler.reset = true
         wake()
@@ -156,8 +182,14 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func key(_ code: UInt16) {
         switch code {
         case 8:   // C
-            let all = Cart.View.allCases
-            cartView = all[(all.firstIndex(of: cartView)! + 1) % all.count]
+            let all = Cart.View.allCases, i = all.firstIndex(of: cartView)!
+            if god != nil {
+                land()
+            } else if i + 1 < all.count {
+                cartView = all[i + 1]
+            } else {
+                rise()
+            }
         case 4: goHome()   // H
         case 12: toggleTour()   // Q
         case 6: settings.now.narrate.toggle()   // Z
@@ -172,6 +204,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// Sets off on the guided tour, or ends it.
     public func toggleTour() {
         if touring { return renderer.endTour() }
+        land()
         tourSeen = renderer.visited.count
         renderer.startTour()
         wake()
@@ -217,13 +250,64 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     }
 
     private func click(_ p: CGPoint) {
-        let size = view.bounds.size, up = simd_cross(camera.right, camera.forward)
-        // Up and across from the middle of the picture, in half-heights.
-        let y = Float(2 * p.y / size.height - 1), x = Float((2 * p.x - size.width) / size.height)
-        onClick?(camera.position, simd_normalize(camera.forward + (camera.right * x + up * y) * tanf(camera.fov * .pi / 360)))
+        if dive == nil { onClick?(camera.position, camera.ray(through: spot(p))) }
     }
 
-    private func drag(_ dx: CGFloat, _ dy: CGFloat) { dragged -= SIMD2(Float(dx), Float(dy)) * 0.0042 }
+    /// A point in the view, as `FlyCamera.ray(through:)` takes it.
+    private func spot(_ p: CGPoint) -> SIMD2<Float> {
+        let size = view.bounds.size
+        return SIMD2(Float((2 * p.x - size.width) / size.height), Float(2 * p.y / size.height - 1))
+    }
+
+    /// A drag turns the view; in god's eye it takes the ground along, as on a map.
+    private func drag(_ dx: CGFloat, _ dy: CGFloat) {
+        guard god != nil else { return dragged -= SIMD2(Float(dx), Float(dy)) * 0.0042 }
+        let p = view.pointer
+        god!.pan(from: spot(CGPoint(x: p.x - dx, y: p.y + dy)), to: spot(p))
+    }
+
+    /// Zooms god's eye about the pointer.
+    ///
+    /// :param factor: New height over old.
+    private func zoom(_ factor: CGFloat) { god?.zoom(Float(factor), at: spot(view.pointer)) }
+
+    /// Up to god's eye.
+    private func rise() {
+        let radii = renderer.export.groveRadii.values.sorted()
+        god = GodsEye(world: renderer.export.worldRadius, grove: radii.isEmpty ? 1 : radii[radii.count / 2], from: camera)
+        dive = nil
+        names.isHidden = false
+        onOverhead?(true)
+    }
+
+    /// Down from god's eye to behind the cart.
+    private func land() {
+        guard let eye = god else { return }
+        cartView = .behind
+        renderer.cart?.carry(&ground, cartView, dt: .infinity)
+        (god, dive) = (nil, GodsEye.Dive(from: eye, camera))
+        names.isHidden = true
+        wake()
+    }
+
+    /// Moves the camera shown: the cart's, or god's eye and the dive from it.
+    private func look(dt: Float) {
+        if god != nil {
+            // Driving off brings the camera down to the cart.
+            if !view.keys.isDisjoint(with: [0, 1, 2, 13]), !held { return land() }   // A S D W
+            god!.carry(&camera, dt: dt)
+            names.follow(camera)
+        } else if dive != nil {
+            if !dive!.carry(&camera, to: ground, dt: dt) {
+                dive = nil
+                // The overhead frames say nothing of the speed at the cart.
+                pace = ForestPace()
+                onOverhead?(false)
+            }
+        } else {
+            camera = ground
+        }
+    }
 
     /// Back to the full rate, drawing again if the view had stopped.
     private func wake() {
@@ -250,7 +334,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         let dt = Float(min(now - last, 0.1))
         last = now
         let before = camera.position, yaw = camera.yaw
-        if !held { renderer.ride(cartView, self.view.cartInput(dragged: dragged), &camera, dt: dt, busy: guide.speaking) }
+        if !held { renderer.ride(cartView, self.view.cartInput(dragged: dragged), &ground, dt: dt, busy: guide.speaking) }
+        look(dt: dt)
         dragged = .zero
         // On the tour, coasting, or the view still gliding: not idle yet.
         if touring || simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }
@@ -295,7 +380,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// Keeps the panel's speed, and with the picture on automatic, steps down a level when the
     /// forest runs too slowly. Debug builds print the speed every second with `-ForestTiming YES`.
     private func timed(_ ms: Double, _ size: CGSize, idle: Bool, level: ForestQuality?) {
-        if choice.picked == nil, !idle, level == picture.current, pace.tooSlow(ms),
+        if choice.picked == nil, !idle, !overhead, level == picture.current, pace.tooSlow(ms),
            let i = level.flatMap(renderer.qualities.firstIndex(of:)), i + 1 < renderer.qualities.count {
             choice.settled = renderer.qualities[i + 1]
             show(renderer.qualities[i + 1])
