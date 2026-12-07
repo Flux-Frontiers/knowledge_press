@@ -20,6 +20,7 @@ struct Options {
     var target = SIMD3<Float>(0, 0, 0)
     var fov: Float = 55
     var fog: Float = 0.01
+    var weather = ForestWeather.clear
     var snapshot: URL?
     var size = (1920, 1080)
     var frames = 30
@@ -78,6 +79,9 @@ struct Options {
             case "--target": target = SIMD3(f(), f(), f())
             case "--fov": fov = f()
             case "--fog": fog = f()
+            case "--weather":
+                guard let w = ForestWeather.pins[next()] else { fail("--weather: one of \(ForestWeather.pins.keys.sorted().joined(separator: ", "))") }
+                weather = w
             case "--snapshot": snapshot = URL(fileURLWithPath: next())
             case "--size": size = (Int(next()) ?? 1920, Int(next()) ?? 1080)
             case "--frames": frames = Int(next()) ?? frames
@@ -130,6 +134,7 @@ struct Options {
 
     func apply(_ r: ForestRenderer) {
         r.fogDensity = fog
+        r.weather = weather
         r.wind = wind
         if let windStrength { r.windStrength = windStrength }
         if let season, !r.applySeason(season) {

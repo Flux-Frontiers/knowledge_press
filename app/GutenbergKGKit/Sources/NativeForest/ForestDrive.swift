@@ -376,7 +376,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func slowDown(_ now: Double) {
         let quiet = now - lastInput
         guard !circling, view.keys.isEmpty, quiet > 0.5 else { return }
-        if !renderer.wind && !renderer.blinking && !renderer.meteorsFall && quiet > 1.5 {
+        if !renderer.wind && renderer.weather == .clear && !settings.now.weather && !renderer.blinking && !renderer.meteorsFall && quiet > 1.5 {
             view.isPaused = true
         } else if view.preferredFramesPerSecond != ForestMetalView.idleRate {
             view.preferredFramesPerSecond = ForestMetalView.idleRate
@@ -388,6 +388,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public func draw(in view: MTKView) {
         let now = CACurrentMediaTime()
         let dt = Float(min(now - last, 0.1))
+        // Up to 5 s at once, so it catches up after the forest was out of sight.
+        renderer.weather.step(to: settings.now.weather ? .at(Date(), morning: renderer.sky.morning) : .clear, dt: min(now - last, 5))
+        if settings.weatherName != renderer.weather.name { settings.weatherName = renderer.weather.name }
+        renderer.cloudTime += dt
         last = now
         let before = camera.position, yaw = camera.yaw
         if !held, !circling { renderer.ride(cartView, self.view.cartInput(dragged: dragged), &ground, dt: dt, busy: guide.speaking) }
