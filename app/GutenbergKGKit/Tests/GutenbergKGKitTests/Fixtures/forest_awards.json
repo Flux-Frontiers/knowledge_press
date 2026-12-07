@@ -1,0 +1,1817 @@
+{
+ "quests": [
+  {
+   "id": "three",
+   "title": "First impressions",
+   "hint": "Read three trees. Drive close and press E."
+  },
+  {
+   "id": "stoic",
+   "title": "A Stoic",
+   "hint": "Meditations, Epictetus, or the Enchiridion — philosophy and the classics."
+  },
+  {
+   "id": "hamlet",
+   "title": "The Dane",
+   "hint": "Shakespeare’s grove is small. Hamlet is 420 leaves on 305 limbs."
+  },
+  {
+   "id": "winter",
+   "title": "Bare wood",
+   "hint": "Switch to winter. The pipe model is the point."
+  },
+  {
+   "id": "wander",
+   "title": "Across the press",
+   "hint": "Visit four genre groves."
+  },
+  {
+   "id": "ten",
+   "title": "A full cart",
+   "hint": "Press ten books."
+  },
+  {
+   "id": "tragedies",
+   "title": "Three tragedies",
+   "hint": "Hamlet, Macbeth, and Romeo and Juliet, all in Shakespeare's grove."
+  },
+  {
+   "id": "lovecraft",
+   "title": "Lovecraft country",
+   "hint": "Press three of Lovecraft's tales. The horror grove keeps them."
+  },
+  {
+   "id": "barsoom",
+   "title": "Barsoom",
+   "hint": "A Princess of Mars, The Gods of Mars and The Warlord of Mars."
+  },
+  {
+   "id": "verne",
+   "title": "Extraordinary voyages",
+   "hint": "Press three of Jules Verne's novels."
+  },
+  {
+   "id": "russian-winter",
+   "title": "A Russian winter",
+   "hint": "Switch to winter with a Russian novel pressed."
+  },
+  {
+   "id": "founding",
+   "title": "Founding papers",
+   "hint": "The Federalist Papers, Common Sense and the Second Treatise of Government."
+  },
+  {
+   "id": "every-grove",
+   "title": "Every grove",
+   "hint": "Visit every genre grove in the forest."
+  }
+ ],
+ "books": [
+  {
+   "slug": "adventures_of_huckleberry_finn",
+   "title": "Adventures of Huckleberry Finn",
+   "author": "Mark Twain",
+   "genre": "american-literature",
+   "tags": [
+    "american-literature"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "a_selection_from_the_discourses_of_epictetus_with_the_enchei",
+   "title": "A Selection from the Discourses of Epictetus with the Encheiridion",
+   "author": "Epictetus",
+   "genre": "ancient-classical",
+   "tags": [
+    "ancient-classical"
+   ],
+   "done": [
+    "stoic",
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_golden_sayings_of_epictetus_with_the_hymn_of_cleanthes",
+   "title": "The Golden Sayings of Epictetus, with the Hymn of Cleanthes",
+   "author": "Epictetus",
+   "genre": "ancient-classical",
+   "tags": [
+    "ancient-classical"
+   ],
+   "done": [
+    "stoic",
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_meditations_of_the_emperor_marcus_aurelius_antoninus",
+   "title": "The Meditations of the Emperor Marcus Aurelius Antoninus",
+   "author": "Marcus Aurelius",
+   "genre": "ancient-classical",
+   "tags": [
+    "ancient-classical"
+   ],
+   "done": [
+    "stoic",
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_teaching_of_epictetus",
+   "title": "The Teaching of Epictetus",
+   "author": "Epictetus",
+   "genre": "ancient-classical",
+   "tags": [
+    "ancient-classical"
+   ],
+   "done": [
+    "stoic",
+    "winter"
+   ]
+  },
+  {
+   "slug": "thoughts_of_marcus_aurelius_antoninus",
+   "title": "Thoughts of Marcus Aurelius Antoninus",
+   "author": "Marcus Aurelius",
+   "genre": "ancient-classical",
+   "tags": [
+    "ancient-classical"
+   ],
+   "done": [
+    "stoic",
+    "winter"
+   ]
+  },
+  {
+   "slug": "audels_electric_library_vol_1",
+   "title": "Audels Electric Library Vol 1",
+   "author": "Frank D. Graham and Theo Audel & Company",
+   "genre": "audel-electric",
+   "tags": [
+    "audel-electric"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "autobiography",
+   "title": "Autobiography",
+   "author": "John Stuart Mill",
+   "genre": "biography",
+   "tags": [
+    "biography"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_diary_of_john_evelyn_volume_1",
+   "title": "The Diary of John Evelyn — Volume 1",
+   "author": "John Evelyn",
+   "genre": "diaries",
+   "tags": [
+    "diaries"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "a_dolls_house_henrik_ibsen",
+   "title": "A Doll's House — Henrik Ibsen",
+   "author": "Henrik Ibsen",
+   "genre": "drama",
+   "tags": [
+    "drama"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "a_christmas_carol_in_prose_being_a_ghost_story_of_christmas",
+   "title": "A Christmas Carol in Prose; Being a Ghost Story of Christmas",
+   "author": "Charles Dickens",
+   "genre": "english-literature",
+   "tags": [
+    "english-literature"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "around_the_world_in_eighty_days_verne",
+   "title": "Around the World in Eighty Days (Verne)",
+   "author": "Jules Verne",
+   "genre": "french-literature",
+   "tags": [
+    "french-literature"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "from_the_earth_to_the_moon_verne",
+   "title": "From the Earth to the Moon (Verne)",
+   "author": "Jules Verne",
+   "genre": "french-literature",
+   "tags": [
+    "french-literature"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "journey_to_the_center_of_the_earth_verne",
+   "title": "Journey to the Center of the Earth (Verne)",
+   "author": "Jules Verne",
+   "genre": "french-literature",
+   "tags": [
+    "french-literature"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "twenty_thousand_leagues_under_the_sea",
+   "title": "Twenty Thousand Leagues Under the Sea",
+   "author": "Jules Verne",
+   "genre": "french-literature",
+   "tags": [
+    "french-literature"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "faust_part_i_goethe",
+   "title": "Faust Part I (Goethe)",
+   "author": "Johann Wolfgang von Goethe",
+   "genre": "german-literature",
+   "tags": [
+    "german-literature"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "at_the_mountains_of_madness",
+   "title": "At the Mountains of Madness",
+   "author": "H. P. Lovecraft",
+   "genre": "horror",
+   "tags": [
+    "horror"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_call_of_cthulhu",
+   "title": "The Call of Cthulhu",
+   "author": "H. P. Lovecraft",
+   "genre": "horror",
+   "tags": [
+    "horror"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_case_of_charles_dexter_ward",
+   "title": "The Case of Charles Dexter Ward",
+   "author": "H. P. Lovecraft",
+   "genre": "horror",
+   "tags": [
+    "horror"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_colour_out_of_space",
+   "title": "The Colour Out of Space",
+   "author": "H. P. Lovecraft",
+   "genre": "horror",
+   "tags": [
+    "horror"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_dunwich_horror",
+   "title": "The Dunwich Horror",
+   "author": "H. P. Lovecraft",
+   "genre": "horror",
+   "tags": [
+    "horror"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_shadow_over_innsmouth",
+   "title": "The Shadow over Innsmouth",
+   "author": "H. P. Lovecraft",
+   "genre": "horror",
+   "tags": [
+    "horror"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_shunned_house",
+   "title": "The Shunned House",
+   "author": "H. P. Lovecraft",
+   "genre": "horror",
+   "tags": [
+    "horror"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "letters_of_john_keats_to_his_family_and_friends",
+   "title": "Letters of John Keats to His Family and Friends",
+   "author": "John Keats",
+   "genre": "letters",
+   "tags": [
+    "letters"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "autobiography_of_charles_darwin",
+   "title": "Autobiography of Charles Darwin",
+   "author": "Charles Darwin",
+   "genre": "natural-history",
+   "tags": [
+    "natural-history"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "a_pickle_for_the_knowing_ones",
+   "title": "A Pickle for the Knowing Ones",
+   "author": "Timothy Dexter",
+   "genre": "philosophy",
+   "tags": [
+    "philosophy"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "common_sense",
+   "title": "Common Sense",
+   "author": "Thomas Paine",
+   "genre": "philosophy",
+   "tags": [
+    "philosophy"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "meditations",
+   "title": "Meditations",
+   "author": "Marcus Aurelius",
+   "genre": "philosophy",
+   "tags": [
+    "philosophy"
+   ],
+   "done": [
+    "stoic",
+    "winter"
+   ]
+  },
+  {
+   "slug": "second_treatise_of_government",
+   "title": "Second Treatise of Government",
+   "author": "John Locke",
+   "genre": "philosophy",
+   "tags": [
+    "philosophy"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_enchiridion",
+   "title": "The Enchiridion",
+   "author": "Epictetus",
+   "genre": "philosophy",
+   "tags": [
+    "philosophy"
+   ],
+   "done": [
+    "stoic",
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_federalist_papers",
+   "title": "The Federalist Papers",
+   "author": "Alexander Hamilton, John Jay, and James Madison",
+   "genre": "philosophy",
+   "tags": [
+    "philosophy"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "anna_karenina",
+   "title": "Anna Karenina",
+   "author": "Leo Tolstoy",
+   "genre": "russian-literature",
+   "tags": [
+    "russian-literature"
+   ],
+   "done": [
+    "winter",
+    "russian-winter"
+   ]
+  },
+  {
+   "slug": "dhammapada_f_max_müller_translation",
+   "title": "Dhammapada (F. Max Müller translation)",
+   "author": "Various",
+   "genre": "sacred-texts",
+   "tags": [
+    "sacred-texts"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "a_journey_in_other_worlds_a_romance_of_the_future",
+   "title": "A Journey in Other Worlds: A Romance of the Future",
+   "author": "John Jacob Astor",
+   "genre": "science-fiction",
+   "tags": [
+    "science-fiction"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "a_princess_of_mars",
+   "title": "A princess of Mars",
+   "author": "Edgar Rice Burroughs",
+   "genre": "science-fiction",
+   "tags": [
+    "science-fiction"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_gods_of_mars",
+   "title": "The Gods of Mars",
+   "author": "Edgar Rice Burroughs",
+   "genre": "science-fiction",
+   "tags": [
+    "science-fiction"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "the_warlord_of_mars",
+   "title": "The warlord of Mars",
+   "author": "Edgar Rice Burroughs",
+   "genre": "science-fiction",
+   "tags": [
+    "science-fiction"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "a_midsummer_nights_dream",
+   "title": "A Midsummer Nights Dream",
+   "author": "William Shakespeare",
+   "genre": "shakespeare",
+   "tags": [
+    "shakespeare"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "hamlet",
+   "title": "Hamlet",
+   "author": "William Shakespeare",
+   "genre": "shakespeare",
+   "tags": [
+    "shakespeare"
+   ],
+   "done": [
+    "hamlet",
+    "winter"
+   ]
+  },
+  {
+   "slug": "macbeth",
+   "title": "Macbeth",
+   "author": "William Shakespeare",
+   "genre": "shakespeare",
+   "tags": [
+    "shakespeare"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "romeo_and_juliet",
+   "title": "Romeo and Juliet",
+   "author": "William Shakespeare",
+   "genre": "shakespeare",
+   "tags": [
+    "shakespeare"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "don_quixote",
+   "title": "Don Quixote",
+   "author": "Miguel de Cervantes Saavedra",
+   "genre": "spanish",
+   "tags": [
+    "spanish"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "a_ladys_life_in_the_rocky_mountains",
+   "title": "A Lady's Life in the Rocky Mountains",
+   "author": "Isabella L. Bird",
+   "genre": "travel",
+   "tags": [
+    "travel"
+   ],
+   "done": [
+    "winter"
+   ]
+  },
+  {
+   "slug": "gitanjali_tagore",
+   "title": "Gitanjali (Tagore)",
+   "author": "Rabindranath Tagore",
+   "genre": "world-literature",
+   "tags": [
+    "world-literature"
+   ],
+   "done": [
+    "winter"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "progress": {
+    "library": [],
+    "grovesVisited": [],
+    "plaques": [],
+    "ring": {
+     "stops": [],
+     "laps": 0,
+     "seasons": [],
+     "lapDone": false
+    },
+    "nightBooks": [],
+    "moots": []
+   },
+   "season": "summer",
+   "species": 0,
+   "totals": {
+    "books": 265,
+    "groves": 20,
+    "exhibits": 10,
+    "species": 11
+   },
+   "quests": [],
+   "tracks": [
+    {
+     "id": "ring",
+     "title": "Wayfarer",
+     "steps": [
+      "Ride the whole ring home to the redwood",
+      "Ride it three times",
+      "Ride it in every season"
+     ],
+     "tier": 0,
+     "next": "0 of 20 groves this ride"
+    },
+    {
+     "id": "explorer",
+     "title": "Explorer",
+     "steps": [
+      "Visit 4 groves",
+      "Visit 10 groves",
+      "Visit all 20 groves"
+     ],
+     "tier": 0,
+     "next": "0 of 4 groves"
+    },
+    {
+     "id": "reader",
+     "title": "Reader",
+     "steps": [
+      "Press 3 books",
+      "Press 25 books",
+      "Press all 265 books"
+     ],
+     "tier": 0,
+     "next": "0 of 3 books"
+    },
+    {
+     "id": "curator",
+     "title": "Curator",
+     "steps": [
+      "Read 3 exhibit plaques",
+      "Read 6 plaques",
+      "Read all 10 plaques"
+     ],
+     "tier": 0,
+     "next": "0 of 3 plaques"
+    },
+    {
+     "id": "night",
+     "title": "Night Owl",
+     "steps": [
+      "Press or read a book at night",
+      "Press or read 5 books at night",
+      "Press or read 15 books at night"
+     ],
+     "tier": 0,
+     "next": "0 of 1 books"
+    },
+    {
+     "id": "botanist",
+     "title": "Botanist",
+     "steps": [
+      "Press books from 3 kinds of tree",
+      "Press books from 6 kinds of tree",
+      "Press books from all 11 kinds of tree"
+     ],
+     "tier": 0,
+     "next": "0 of 3 kinds"
+    },
+    {
+     "id": "moots",
+     "title": "Moot-goer",
+     "steps": [
+      "Watch a moot",
+      "Watch 2 moots",
+      "Watch 5 moots"
+     ],
+     "tier": 0,
+     "next": "0 of 1 moots"
+    }
+   ]
+  },
+  {
+   "progress": {
+    "library": [
+     "hamlet"
+    ],
+    "grovesVisited": [],
+    "plaques": [],
+    "ring": {
+     "stops": [
+      "american-literature",
+      "ancient-classical",
+      "audel-electric",
+      "biography",
+      "diaries"
+     ],
+     "laps": 0,
+     "seasons": [],
+     "lapDone": false
+    },
+    "nightBooks": [
+     "b0"
+    ],
+    "moots": [
+     "b0"
+    ]
+   },
+   "season": "winter",
+   "species": 1,
+   "totals": {
+    "books": 265,
+    "groves": 20,
+    "exhibits": 10,
+    "species": 11
+   },
+   "quests": [
+    "hamlet",
+    "winter"
+   ],
+   "tracks": [
+    {
+     "id": "ring",
+     "title": "Wayfarer",
+     "steps": [
+      "Ride the whole ring home to the redwood",
+      "Ride it three times",
+      "Ride it in every season"
+     ],
+     "tier": 0,
+     "next": "5 of 20 groves this ride"
+    },
+    {
+     "id": "explorer",
+     "title": "Explorer",
+     "steps": [
+      "Visit 4 groves",
+      "Visit 10 groves",
+      "Visit all 20 groves"
+     ],
+     "tier": 0,
+     "next": "0 of 4 groves"
+    },
+    {
+     "id": "reader",
+     "title": "Reader",
+     "steps": [
+      "Press 3 books",
+      "Press 25 books",
+      "Press all 265 books"
+     ],
+     "tier": 0,
+     "next": "1 of 3 books"
+    },
+    {
+     "id": "curator",
+     "title": "Curator",
+     "steps": [
+      "Read 3 exhibit plaques",
+      "Read 6 plaques",
+      "Read all 10 plaques"
+     ],
+     "tier": 0,
+     "next": "0 of 3 plaques"
+    },
+    {
+     "id": "night",
+     "title": "Night Owl",
+     "steps": [
+      "Press or read a book at night",
+      "Press or read 5 books at night",
+      "Press or read 15 books at night"
+     ],
+     "tier": 1,
+     "next": "1 of 5 books"
+    },
+    {
+     "id": "botanist",
+     "title": "Botanist",
+     "steps": [
+      "Press books from 3 kinds of tree",
+      "Press books from 6 kinds of tree",
+      "Press books from all 11 kinds of tree"
+     ],
+     "tier": 0,
+     "next": "1 of 3 kinds"
+    },
+    {
+     "id": "moots",
+     "title": "Moot-goer",
+     "steps": [
+      "Watch a moot",
+      "Watch 2 moots",
+      "Watch 5 moots"
+     ],
+     "tier": 1,
+     "next": "1 of 2 moots"
+    }
+   ]
+  },
+  {
+   "progress": {
+    "library": [
+     "hamlet",
+     "macbeth",
+     "romeo_and_juliet"
+    ],
+    "grovesVisited": [
+     "american-literature",
+     "ancient-classical",
+     "audel-electric",
+     "biography"
+    ],
+    "plaques": [
+     "b0",
+     "b1",
+     "b2"
+    ],
+    "ring": {
+     "stops": [],
+     "laps": 1,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": false
+    },
+    "nightBooks": [
+     "b0",
+     "b1",
+     "b2",
+     "b3",
+     "b4"
+    ],
+    "moots": [
+     "b0",
+     "b1"
+    ]
+   },
+   "season": "summer",
+   "species": 3,
+   "totals": {
+    "books": 265,
+    "groves": 20,
+    "exhibits": 10,
+    "species": 11
+   },
+   "quests": [
+    "three",
+    "hamlet",
+    "wander",
+    "tragedies"
+   ],
+   "tracks": [
+    {
+     "id": "ring",
+     "title": "Wayfarer",
+     "steps": [
+      "Ride the whole ring home to the redwood",
+      "Ride it three times",
+      "Ride it in every season"
+     ],
+     "tier": 1,
+     "next": "1 of 3 rides"
+    },
+    {
+     "id": "explorer",
+     "title": "Explorer",
+     "steps": [
+      "Visit 4 groves",
+      "Visit 10 groves",
+      "Visit all 20 groves"
+     ],
+     "tier": 1,
+     "next": "4 of 10 groves"
+    },
+    {
+     "id": "reader",
+     "title": "Reader",
+     "steps": [
+      "Press 3 books",
+      "Press 25 books",
+      "Press all 265 books"
+     ],
+     "tier": 1,
+     "next": "3 of 25 books"
+    },
+    {
+     "id": "curator",
+     "title": "Curator",
+     "steps": [
+      "Read 3 exhibit plaques",
+      "Read 6 plaques",
+      "Read all 10 plaques"
+     ],
+     "tier": 1,
+     "next": "3 of 6 plaques"
+    },
+    {
+     "id": "night",
+     "title": "Night Owl",
+     "steps": [
+      "Press or read a book at night",
+      "Press or read 5 books at night",
+      "Press or read 15 books at night"
+     ],
+     "tier": 2,
+     "next": "5 of 15 books"
+    },
+    {
+     "id": "botanist",
+     "title": "Botanist",
+     "steps": [
+      "Press books from 3 kinds of tree",
+      "Press books from 6 kinds of tree",
+      "Press books from all 11 kinds of tree"
+     ],
+     "tier": 1,
+     "next": "3 of 6 kinds"
+    },
+    {
+     "id": "moots",
+     "title": "Moot-goer",
+     "steps": [
+      "Watch a moot",
+      "Watch 2 moots",
+      "Watch 5 moots"
+     ],
+     "tier": 2,
+     "next": "2 of 5 moots"
+    }
+   ]
+  },
+  {
+   "progress": {
+    "library": [
+     "a_princess_of_mars",
+     "the_gods_of_mars",
+     "the_warlord_of_mars",
+     "the_federalist_papers",
+     "common_sense",
+     "second_treatise_of_government",
+     "at_the_mountains_of_madness",
+     "the_call_of_cthulhu",
+     "the_case_of_charles_dexter_ward",
+     "around_the_world_in_eighty_days_verne",
+     "from_the_earth_to_the_moon_verne"
+    ],
+    "grovesVisited": [
+     "american-literature",
+     "ancient-classical",
+     "audel-electric",
+     "biography",
+     "diaries",
+     "drama",
+     "english-literature",
+     "french-literature",
+     "german-literature",
+     "horror"
+    ],
+    "plaques": [
+     "b0",
+     "b1",
+     "b2",
+     "b3",
+     "b4",
+     "b5"
+    ],
+    "ring": {
+     "stops": [],
+     "laps": 3,
+     "seasons": [
+      "summer",
+      "autumn",
+      "winter"
+     ],
+     "lapDone": false
+    },
+    "nightBooks": [
+     "b0",
+     "b1",
+     "b2",
+     "b3",
+     "b4",
+     "b5",
+     "b6",
+     "b7",
+     "b8",
+     "b9",
+     "b10",
+     "b11",
+     "b12",
+     "b13"
+    ],
+    "moots": [
+     "b0",
+     "b1",
+     "b2",
+     "b3"
+    ]
+   },
+   "season": "summer",
+   "species": 6,
+   "totals": {
+    "books": 265,
+    "groves": 20,
+    "exhibits": 10,
+    "species": 11
+   },
+   "quests": [
+    "three",
+    "wander",
+    "ten",
+    "lovecraft",
+    "barsoom",
+    "founding"
+   ],
+   "tracks": [
+    {
+     "id": "ring",
+     "title": "Wayfarer",
+     "steps": [
+      "Ride the whole ring home to the redwood",
+      "Ride it three times",
+      "Ride it in every season"
+     ],
+     "tier": 2,
+     "next": "3 of 4 seasons"
+    },
+    {
+     "id": "explorer",
+     "title": "Explorer",
+     "steps": [
+      "Visit 4 groves",
+      "Visit 10 groves",
+      "Visit all 20 groves"
+     ],
+     "tier": 2,
+     "next": "10 of 20 groves"
+    },
+    {
+     "id": "reader",
+     "title": "Reader",
+     "steps": [
+      "Press 3 books",
+      "Press 25 books",
+      "Press all 265 books"
+     ],
+     "tier": 1,
+     "next": "11 of 25 books"
+    },
+    {
+     "id": "curator",
+     "title": "Curator",
+     "steps": [
+      "Read 3 exhibit plaques",
+      "Read 6 plaques",
+      "Read all 10 plaques"
+     ],
+     "tier": 2,
+     "next": "6 of 10 plaques"
+    },
+    {
+     "id": "night",
+     "title": "Night Owl",
+     "steps": [
+      "Press or read a book at night",
+      "Press or read 5 books at night",
+      "Press or read 15 books at night"
+     ],
+     "tier": 2,
+     "next": "14 of 15 books"
+    },
+    {
+     "id": "botanist",
+     "title": "Botanist",
+     "steps": [
+      "Press books from 3 kinds of tree",
+      "Press books from 6 kinds of tree",
+      "Press books from all 11 kinds of tree"
+     ],
+     "tier": 2,
+     "next": "6 of 11 kinds"
+    },
+    {
+     "id": "moots",
+     "title": "Moot-goer",
+     "steps": [
+      "Watch a moot",
+      "Watch 2 moots",
+      "Watch 5 moots"
+     ],
+     "tier": 2,
+     "next": "4 of 5 moots"
+    }
+   ]
+  },
+  {
+   "progress": {
+    "library": [
+     "at_the_mountains_of_madness",
+     "the_call_of_cthulhu",
+     "around_the_world_in_eighty_days_verne",
+     "from_the_earth_to_the_moon_verne",
+     "journey_to_the_center_of_the_earth_verne"
+    ],
+    "grovesVisited": [
+     "american-literature",
+     "ancient-classical",
+     "audel-electric",
+     "biography",
+     "diaries",
+     "drama",
+     "english-literature",
+     "french-literature",
+     "german-literature",
+     "horror",
+     "letters",
+     "natural-history",
+     "philosophy",
+     "russian-literature",
+     "sacred-texts",
+     "science-fiction",
+     "shakespeare",
+     "spanish",
+     "travel"
+    ],
+    "plaques": [
+     "b0",
+     "b1",
+     "b2",
+     "b3",
+     "b4",
+     "b5",
+     "b6",
+     "b7",
+     "b8"
+    ],
+    "ring": {
+     "stops": [],
+     "laps": 2,
+     "seasons": [
+      "summer",
+      "autumn"
+     ],
+     "lapDone": false
+    },
+    "nightBooks": [
+     "b0",
+     "b1",
+     "b2",
+     "b3",
+     "b4",
+     "b5",
+     "b6",
+     "b7",
+     "b8",
+     "b9",
+     "b10",
+     "b11",
+     "b12",
+     "b13",
+     "b14"
+    ],
+    "moots": [
+     "b0",
+     "b1",
+     "b2",
+     "b3",
+     "b4"
+    ]
+   },
+   "season": "summer",
+   "species": 10,
+   "totals": {
+    "books": 265,
+    "groves": 20,
+    "exhibits": 10,
+    "species": 11
+   },
+   "quests": [
+    "three",
+    "wander",
+    "verne"
+   ],
+   "tracks": [
+    {
+     "id": "ring",
+     "title": "Wayfarer",
+     "steps": [
+      "Ride the whole ring home to the redwood",
+      "Ride it three times",
+      "Ride it in every season"
+     ],
+     "tier": 1,
+     "next": "2 of 3 rides"
+    },
+    {
+     "id": "explorer",
+     "title": "Explorer",
+     "steps": [
+      "Visit 4 groves",
+      "Visit 10 groves",
+      "Visit all 20 groves"
+     ],
+     "tier": 2,
+     "next": "19 of 20 groves"
+    },
+    {
+     "id": "reader",
+     "title": "Reader",
+     "steps": [
+      "Press 3 books",
+      "Press 25 books",
+      "Press all 265 books"
+     ],
+     "tier": 1,
+     "next": "5 of 25 books"
+    },
+    {
+     "id": "curator",
+     "title": "Curator",
+     "steps": [
+      "Read 3 exhibit plaques",
+      "Read 6 plaques",
+      "Read all 10 plaques"
+     ],
+     "tier": 2,
+     "next": "9 of 10 plaques"
+    },
+    {
+     "id": "night",
+     "title": "Night Owl",
+     "steps": [
+      "Press or read a book at night",
+      "Press or read 5 books at night",
+      "Press or read 15 books at night"
+     ],
+     "tier": 3,
+     "next": ""
+    },
+    {
+     "id": "botanist",
+     "title": "Botanist",
+     "steps": [
+      "Press books from 3 kinds of tree",
+      "Press books from 6 kinds of tree",
+      "Press books from all 11 kinds of tree"
+     ],
+     "tier": 2,
+     "next": "10 of 11 kinds"
+    },
+    {
+     "id": "moots",
+     "title": "Moot-goer",
+     "steps": [
+      "Watch a moot",
+      "Watch 2 moots",
+      "Watch 5 moots"
+     ],
+     "tier": 3,
+     "next": ""
+    }
+   ]
+  },
+  {
+   "progress": {
+    "library": [
+     "b0",
+     "b1",
+     "b2",
+     "b3",
+     "b4",
+     "b5",
+     "b6",
+     "b7",
+     "b8",
+     "b9",
+     "b10",
+     "b11",
+     "b12",
+     "b13",
+     "b14",
+     "b15",
+     "b16",
+     "b17",
+     "b18",
+     "b19",
+     "b20",
+     "b21",
+     "b22",
+     "b23",
+     "b24",
+     "b25",
+     "b26",
+     "b27",
+     "b28",
+     "b29",
+     "b30",
+     "b31",
+     "b32",
+     "b33",
+     "b34",
+     "b35",
+     "b36",
+     "b37",
+     "b38",
+     "b39",
+     "b40",
+     "b41",
+     "b42",
+     "b43",
+     "b44",
+     "b45",
+     "b46",
+     "b47",
+     "b48",
+     "b49",
+     "b50",
+     "b51",
+     "b52",
+     "b53",
+     "b54",
+     "b55",
+     "b56",
+     "b57",
+     "b58",
+     "b59",
+     "b60",
+     "b61",
+     "b62",
+     "b63",
+     "b64",
+     "b65",
+     "b66",
+     "b67",
+     "b68",
+     "b69",
+     "b70",
+     "b71",
+     "b72",
+     "b73",
+     "b74",
+     "b75",
+     "b76",
+     "b77",
+     "b78",
+     "b79",
+     "b80",
+     "b81",
+     "b82",
+     "b83",
+     "b84",
+     "b85",
+     "b86",
+     "b87",
+     "b88",
+     "b89",
+     "b90",
+     "b91",
+     "b92",
+     "b93",
+     "b94",
+     "b95",
+     "b96",
+     "b97",
+     "b98",
+     "b99",
+     "b100",
+     "b101",
+     "b102",
+     "b103",
+     "b104",
+     "b105",
+     "b106",
+     "b107",
+     "b108",
+     "b109",
+     "b110",
+     "b111",
+     "b112",
+     "b113",
+     "b114",
+     "b115",
+     "b116",
+     "b117",
+     "b118",
+     "b119",
+     "b120",
+     "b121",
+     "b122",
+     "b123",
+     "b124",
+     "b125",
+     "b126",
+     "b127",
+     "b128",
+     "b129",
+     "b130",
+     "b131",
+     "b132",
+     "b133",
+     "b134",
+     "b135",
+     "b136",
+     "b137",
+     "b138",
+     "b139",
+     "b140",
+     "b141",
+     "b142",
+     "b143",
+     "b144",
+     "b145",
+     "b146",
+     "b147",
+     "b148",
+     "b149",
+     "b150",
+     "b151",
+     "b152",
+     "b153",
+     "b154",
+     "b155",
+     "b156",
+     "b157",
+     "b158",
+     "b159",
+     "b160",
+     "b161",
+     "b162",
+     "b163",
+     "b164",
+     "b165",
+     "b166",
+     "b167",
+     "b168",
+     "b169",
+     "b170",
+     "b171",
+     "b172",
+     "b173",
+     "b174",
+     "b175",
+     "b176",
+     "b177",
+     "b178",
+     "b179",
+     "b180",
+     "b181",
+     "b182",
+     "b183",
+     "b184",
+     "b185",
+     "b186",
+     "b187",
+     "b188",
+     "b189",
+     "b190",
+     "b191",
+     "b192",
+     "b193",
+     "b194",
+     "b195",
+     "b196",
+     "b197",
+     "b198",
+     "b199",
+     "b200",
+     "b201",
+     "b202",
+     "b203",
+     "b204",
+     "b205",
+     "b206",
+     "b207",
+     "b208",
+     "b209",
+     "b210",
+     "b211",
+     "b212",
+     "b213",
+     "b214",
+     "b215",
+     "b216",
+     "b217",
+     "b218",
+     "b219",
+     "b220",
+     "b221",
+     "b222",
+     "b223",
+     "b224",
+     "b225",
+     "b226",
+     "b227",
+     "b228",
+     "b229",
+     "b230",
+     "b231",
+     "b232",
+     "b233",
+     "b234",
+     "b235",
+     "b236",
+     "b237",
+     "b238",
+     "b239",
+     "b240",
+     "b241",
+     "b242",
+     "b243",
+     "b244",
+     "b245",
+     "b246",
+     "b247",
+     "b248",
+     "b249",
+     "b250",
+     "b251",
+     "b252",
+     "b253",
+     "b254",
+     "b255",
+     "b256",
+     "b257",
+     "b258",
+     "b259",
+     "b260",
+     "b261",
+     "b262",
+     "b263",
+     "b264"
+    ],
+    "grovesVisited": [
+     "american-literature",
+     "ancient-classical",
+     "audel-electric",
+     "biography",
+     "diaries",
+     "drama",
+     "english-literature",
+     "french-literature",
+     "german-literature",
+     "horror",
+     "letters",
+     "natural-history",
+     "philosophy",
+     "russian-literature",
+     "sacred-texts",
+     "science-fiction",
+     "shakespeare",
+     "spanish",
+     "travel",
+     "world-literature"
+    ],
+    "plaques": [
+     "b0",
+     "b1",
+     "b2",
+     "b3",
+     "b4",
+     "b5",
+     "b6",
+     "b7",
+     "b8",
+     "b9"
+    ],
+    "ring": {
+     "stops": [],
+     "laps": 4,
+     "seasons": [
+      "summer",
+      "autumn",
+      "winter",
+      "spring"
+     ],
+     "lapDone": false
+    },
+    "nightBooks": [],
+    "moots": []
+   },
+   "season": "summer",
+   "species": 11,
+   "totals": {
+    "books": 265,
+    "groves": 20,
+    "exhibits": 10,
+    "species": 11
+   },
+   "quests": [
+    "three",
+    "wander",
+    "ten",
+    "every-grove"
+   ],
+   "tracks": [
+    {
+     "id": "ring",
+     "title": "Wayfarer",
+     "steps": [
+      "Ride the whole ring home to the redwood",
+      "Ride it three times",
+      "Ride it in every season"
+     ],
+     "tier": 3,
+     "next": ""
+    },
+    {
+     "id": "explorer",
+     "title": "Explorer",
+     "steps": [
+      "Visit 4 groves",
+      "Visit 10 groves",
+      "Visit all 20 groves"
+     ],
+     "tier": 3,
+     "next": ""
+    },
+    {
+     "id": "reader",
+     "title": "Reader",
+     "steps": [
+      "Press 3 books",
+      "Press 25 books",
+      "Press all 265 books"
+     ],
+     "tier": 3,
+     "next": ""
+    },
+    {
+     "id": "curator",
+     "title": "Curator",
+     "steps": [
+      "Read 3 exhibit plaques",
+      "Read 6 plaques",
+      "Read all 10 plaques"
+     ],
+     "tier": 3,
+     "next": ""
+    },
+    {
+     "id": "night",
+     "title": "Night Owl",
+     "steps": [
+      "Press or read a book at night",
+      "Press or read 5 books at night",
+      "Press or read 15 books at night"
+     ],
+     "tier": 0,
+     "next": "0 of 1 books"
+    },
+    {
+     "id": "botanist",
+     "title": "Botanist",
+     "steps": [
+      "Press books from 3 kinds of tree",
+      "Press books from 6 kinds of tree",
+      "Press books from all 11 kinds of tree"
+     ],
+     "tier": 3,
+     "next": ""
+    },
+    {
+     "id": "moots",
+     "title": "Moot-goer",
+     "steps": [
+      "Watch a moot",
+      "Watch 2 moots",
+      "Watch 5 moots"
+     ],
+     "tier": 0,
+     "next": "0 of 1 moots"
+    }
+   ]
+  },
+  {
+   "progress": {
+    "library": [
+     "b0",
+     "b1"
+    ],
+    "grovesVisited": [
+     "g0",
+     "g1"
+    ],
+    "plaques": [
+     "b0"
+    ],
+    "ring": {
+     "stops": [],
+     "laps": 0,
+     "seasons": [],
+     "lapDone": false
+    },
+    "nightBooks": [],
+    "moots": []
+   },
+   "season": "summer",
+   "species": 2,
+   "totals": {
+    "books": 2,
+    "groves": 2,
+    "exhibits": 1,
+    "species": 2
+   },
+   "quests": [],
+   "tracks": [
+    {
+     "id": "ring",
+     "title": "Wayfarer",
+     "steps": [
+      "Ride the whole ring home to the redwood",
+      "Ride it three times",
+      "Ride it in every season"
+     ],
+     "tier": 0,
+     "next": "0 of 2 groves this ride"
+    },
+    {
+     "id": "explorer",
+     "title": "Explorer",
+     "steps": [
+      "Visit 2 groves",
+      "Visit 2 groves",
+      "Visit all 2 groves"
+     ],
+     "tier": 3,
+     "next": ""
+    },
+    {
+     "id": "reader",
+     "title": "Reader",
+     "steps": [
+      "Press 2 books",
+      "Press 2 books",
+      "Press all 2 books"
+     ],
+     "tier": 3,
+     "next": ""
+    },
+    {
+     "id": "curator",
+     "title": "Curator",
+     "steps": [
+      "Read 1 exhibit plaques",
+      "Read 1 plaques",
+      "Read all 1 plaques"
+     ],
+     "tier": 3,
+     "next": ""
+    },
+    {
+     "id": "night",
+     "title": "Night Owl",
+     "steps": [
+      "Press or read a book at night",
+      "Press or read 5 books at night",
+      "Press or read 15 books at night"
+     ],
+     "tier": 0,
+     "next": "0 of 1 books"
+    },
+    {
+     "id": "botanist",
+     "title": "Botanist",
+     "steps": [
+      "Press books from 2 kinds of tree",
+      "Press books from 2 kinds of tree",
+      "Press books from all 2 kinds of tree"
+     ],
+     "tier": 3,
+     "next": ""
+    },
+    {
+     "id": "moots",
+     "title": "Moot-goer",
+     "steps": [
+      "Watch a moot",
+      "Watch 2 moots",
+      "Watch 5 moots"
+     ],
+     "tier": 0,
+     "next": "0 of 1 moots"
+    }
+   ]
+  }
+ ]
+}

@@ -21,6 +21,7 @@ public struct ForestTree: Decodable, Sendable, Equatable {
         public let chunks: Int
         public let excerpt: String
         public let year: Int?
+        public let tags: [String]
 
         /// The year as the game writes it (timeline.ts yearLabel): 1913, AD 180, 380 BC.
         public var yearLabel: String? {
@@ -105,6 +106,8 @@ public struct ForestNearby: Equatable, Sendable {
 public struct ForestGroves: Sendable {
     struct Grove: Decodable, Sendable {
         let genre: String
+        /// The kind of tree its books are.
+        let species: String
         let x: Float
         let z: Float
         /// Meters to the edge of its farthest crowns, 6 m past the grove's own edge (forest.ts).
@@ -117,13 +120,22 @@ public struct ForestGroves: Sendable {
     }
 
     let groves: [Grove]
+    /// How many exhibits there are to read about.
+    let exhibits: Int
     /// The grove last arrived in; nil once the cart is well clear of them all.
     private var last: String?
 
     /// :param manifest: A forest3d export's `manifest.json`.
     public init(manifest: URL) throws {
-        struct Manifest: Decodable { let chunks: [Grove] }
-        groves = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: manifest)).chunks
+        struct Manifest: Decodable {
+            struct Exhibit: Decodable { let id: String }
+            let chunks: [Grove]
+            let exhibits: [Exhibit]
+        }
+        let m = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: manifest))
+        groves = m.chunks
+        // The export lists these with the exhibits; the game does not count them.
+        exhibits = m.exhibits.count { !["wayfarer", "redwood", "cart"].contains($0.id) }
     }
 
     /// :returns: The grove the cart has just arrived in. The same one counts again only after the

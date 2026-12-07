@@ -38,6 +38,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private var tourSeen = 0
     /// The grove the tour is pulled up at.
     private var tourStop: String?
+    /// The tour came home last frame.
+    private var cameHome = false
     private var last = CACurrentMediaTime()
     private var lastInput = CACurrentMediaTime()
     private var poseAt = 0.0
@@ -182,8 +184,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             tourStop = renderer.tour?.stop
             if let tourStop { onRide?(.stop(grove: tourStop)) }
         }
-        // Home for one frame: the next ends the tour.
-        if renderer.tour?.done == true { onRide?(.home) }
+        // Told the frame after, once the guide has said goodbye: its goodbye hushes whatever came before.
+        if cameHome { onRide?(.home) }
+        cameHome = renderer.tour?.done == true
         if let c = renderer.cart {
             renderer.lightTree(near: SIMD2(c.x, c.z), dt: dt)
             if now - poseAt > 0.08 {
