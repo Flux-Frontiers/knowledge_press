@@ -3,7 +3,7 @@
 **Status:** Draft (assessment-backed implementation plan)  
 **Baseline:** `develop` @ `05c563b` · `web` v1.60.0 (`three ^0.187.0`, `@react-three/fiber ^9.7.0`, `react ~19.2.0`)  
 **Analysis Basis:** `tscodekg` 0.8.2 (786 nodes, 2,389 edges, 106 modules), `swiftkg` 0.5.1 (2,969 nodes, 6,555 edges, 109 modules), and direct source audit of the WebGL/R3F rendering pipeline and Swift `WKWebView` host.  
-**Status Review:** 2026-12-07 against `develop` @ `e89eae8`, `web` v1.61.0: 1 of 8 items done, 1 tested with nothing to build, 2 merged in PR #270, 1 merged in PR #273, 1 done on a branch, 2 open. See [Current Status](#current-status-2026-12-07).
+**Status Review:** 2026-12-07 against `develop` @ `e89eae8`, `web` v1.61.0: 1 of 8 items done, 1 tested with nothing to build, 2 merged in PR #270, 1 merged in PR #273, 1 done in PR #275, 2 open. See [Current Status](#current-status-2026-12-07).
 
 ---
 
@@ -22,7 +22,7 @@ No structural rewrite is needed. The items below are ordered strictly by user-vi
 | **P1.1** | Enable shadow caching on desktop & split desktop-browser vs Mac-app GPU tiers | `Environment.tsx`, `Trees.tsx`, `shadowCache.ts` | Cuts idle/laptop GPU fill-rate & thermal load; avoids 8K shadow cliff on weak browsers | Low–Med | Open; browser tier only |
 | **P1.2** | Eliminate synchronous main-thread `CorpusRedwood` rebuilds on timeline scrub | `CorpusRedwood.tsx`, `corpusTree.ts`, `forest.ts` | Removes frame hitches during timeline playback | Medium | Merged, PR #273; cause was the plaque |
 | **P2.1** | Stop per-frame `URLSearchParams` parsing and `trees.indexOf()` scans in `useFrame` | `World.tsx`, `Trees.tsx`, `forest.ts` | Eliminates 60 Hz GC churn & $O(N)$ night-time scans | Low | Merged, PR #270 |
-| **P2.2** | Isolate 5-second `sky` store updates from static `World` subtrees | `World.tsx`, `Uplights.tsx` | Stops full-scene React re-renders every 5 s | Medium | Done on branch, smaller |
+| **P2.2** | Isolate 5-second `sky` store updates from static `World` subtrees | `World.tsx`, `Uplights.tsx` | Stops full-scene React re-renders every 5 s | Medium | Done smaller, PR #275 |
 | **P3.1** | Add Three.js shader-patch contract tests (`fadeShadowChunk` & `onBeforeCompile`) | `web/tests/` (via `make web-test`), `shadowFade.ts`, `Trees.tsx`, `Uplights.tsx` | Turns Three.js upgrade breakages into immediate CI failures | Low | Merged, PR #270 |
 | **P3.2** | Tighten `ForestFloor` buffer sizing, share `UplightFixtures` & grove ring geometry, fix empty-grove `mesh.count` | `Environment.tsx`, `Uplights.tsx`, `World.tsx`, `Trees.tsx` | Reduces GPU buffer waste and ~12+ draw calls per exhibit | Low | Open |
 
@@ -35,7 +35,7 @@ Checked by reading the source at `develop` @ `e89eae8` (`web` v1.61.0). No tests
 - **Recommended order for what remains:**
   1. P0.2 is closed: tested, nothing to build (see its Status).
   2. P2.1 and the rest of P3.1: merged in PR #270 (`15c3f18`).
-  3. P1.2: merged in PR #273 (the plaque, not the tree). P2.2: done a smaller way on branch `perf/sky-tick`.
+  3. P1.2: merged in PR #273 (the plaque, not the tree). P2.2: done a smaller way in PR #275.
   4. P1.1 for the generic-browser tier only.
   5. P3.2.
 
@@ -126,7 +126,7 @@ Checked by reading the source at `develop` @ `e89eae8` (`web` v1.61.0). No tests
 
 ### P2.2 Decouple 5-Second `sky` Updates from Static `World` Subtrees
 
-- **Status (2026-12-07): Done a smaller way on branch `perf/sky-tick` (worktree `knowledge_press-render`); staged, not yet committed.** The cost was small: in headless WebKit on a Mac no frame ran over 25 ms in 59 ticks each by day, at dusk and at night, and nothing was uploaded to the GPU. A Chromium CPU profile put one tick (every 5 s) at about 2.0 ms of main thread, 8.3 ms with the CPU slowed 4x. So `World` was not split. Instead its sky-independent children (`Roads`, `ForestFloor`, `LanternTrail`, `Signposts`, `CompassRose`, `GroveMarks`, the grove rings, `CorpusRedwood`, `WayfarersWheel`, the exhibits) are one `useMemo` element, which React skips on a tick, and `useNightLamps` selects the lamp level, not the daylight, so lamps that are fully off or fully on do not re-render. A tick now takes about 0.7 ms by day and 0.8 ms at dusk (3.0 and 3.2 ms slowed 4x). While the lamps fade (daylight 0.6 to 0.15) the lit pieces still re-render, about 2 ms a tick. `GroveGrounds` still makes its colors inline; it measured under 0.01 ms. Not measured on a device.
+- **Status (2026-12-07): Done a smaller way in PR #275.** The cost was small: in headless WebKit on a Mac no frame ran over 25 ms in 59 ticks each by day, at dusk and at night, and nothing was uploaded to the GPU. A Chromium CPU profile put one tick (every 5 s) at about 2.0 ms of main thread, 8.3 ms with the CPU slowed 4x. So `World` was not split. Instead its sky-independent children (`Roads`, `ForestFloor`, `LanternTrail`, `Signposts`, `CompassRose`, `GroveMarks`, the grove rings, `CorpusRedwood`, `WayfarersWheel`, the exhibits) are one `useMemo` element, which React skips on a tick, and `useNightLamps` selects the lamp level, not the daylight, so lamps that are fully off or fully on do not re-render. A tick now takes about 0.7 ms by day and 0.8 ms at dusk (3.0 and 3.2 ms slowed 4x). While the lamps fade (daylight 0.6 to 0.15) the lit pieces still re-render, about 2 ms a tick. `GroveGrounds` still makes its colors inline; it measured under 0.01 ms. Not measured on a device.
 
 - **Problem:** `ForestApp.tsx` (line 44) runs `tickSky()` every 5 seconds. `World.tsx` (line 54) subscribes to `s.sky`, causing `World` and all of its non-memoized children (`Roads`, `GroveGrounds`, `CorpusRedwood`, `Signposts`, `CompassRose`, `GroveMarks`, `WayfarersWheel`, and all 10 `EXHIBIT_VIEWS`) to re-render every 5 seconds. Inside `GroveGrounds` (`World.tsx` lines 245–246), each re-render also allocates two `new Color(...)` objects per grove. Similarly, `useUplitMaterials` (`Uplights.tsx` line 31) subscribes to `s.sky.daylight` via React state instead of updating its uniform ref in `useFrame` or a Zustand subscriber.
 - **Plan:**

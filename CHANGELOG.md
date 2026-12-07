@@ -228,6 +228,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **No grass tufts in winter,** in the web forest or the native one. The rocks
   still show on the snow.
+- **Less work when the web forest's sky moves.** The sky is worked out again
+  every 5 seconds, and each time React went over the roads, signs, redwood
+  and exhibits too. It now skips them unless their lamps are changing. That
+  takes about 0.7 ms by day, from 2. Nothing looks different, and no frame
+  was being dropped.
 - **Less work each frame in the web forest.** A weather pinned in the
   address (`?weather=`) is read once, not parsed again every frame. At
   night the tree light finds its tree by the tree's own number, not by
