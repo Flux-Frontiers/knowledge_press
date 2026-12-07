@@ -87,6 +87,8 @@ struct SkyMoment {
     let moonFraction, daylight, warmth, solarLon: Double
     /// How much this is a morning sky, 0 to 1: fog is likeliest then.
     let morning: Double
+    /// How much this is an evening sky, 0 to 1.
+    let evening: Double
     /// From J2000 equatorial to world directions: a rotation and a mirroring, so its transpose
     /// turns them back.
     let stars: double3x3
@@ -104,6 +106,7 @@ struct SkyMoment {
         warmth = Self.smooth(-6 * rad, 0, alt) * (1 - Self.smooth(2 * rad, 14 * rad, alt))
         let rising = Self.sun(at + 600, place).altitude > alt
         morning = rising ? Self.smooth(-20 * rad, -6 * rad, alt) * (1 - Self.smooth(12 * rad, 35 * rad, alt)) : 0
+        evening = rising ? 0 : Self.smooth(-14 * rad, -4 * rad, alt) * (1 - Self.smooth(10 * rad, 25 * rad, alt))
         stars = Self.starMatrix(at, place)
         let lon = (Self.sunLongitude(Self.days(at)) / rad).truncatingRemainder(dividingBy: 360)
         solarLon = lon < 0 ? lon + 360 : lon
@@ -265,6 +268,6 @@ extension ForestExport {
             moonFraction: Float(m.moonFraction), daylight: Float(m.daylight), warmth: Float(m.warmth),
             stars: fixedStars.map { SIMD4(turn * SIMD3($0.x, $0.y, $0.z), $0.w) }
                 + (starColors.count > fixedStars.count ? SkyMoment.planets(at).map { SIMD4(world($0.dir), Float($0.mag)) } : []),
-            solarLon: Float(m.solarLon), radiants: showers.map { world(SkyMoment.equatorial($0.ra, $0.dec)) }, morning: m.morning)
+            solarLon: Float(m.solarLon), radiants: showers.map { world(SkyMoment.equatorial($0.ra, $0.dec)) }, morning: m.morning, evening: m.evening)
     }
 }

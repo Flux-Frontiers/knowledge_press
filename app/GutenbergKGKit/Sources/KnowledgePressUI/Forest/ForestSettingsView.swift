@@ -21,6 +21,7 @@
                     choices("Time of day", model.times, \.time) { $0.capitalized }
                     choices("Fog", ForestSettings.Fog.allCases, \.fog) { $0.rawValue.capitalized }
                     choices(model.now.weather ? "Weather · now \(model.weatherName.lowercased())" : "Weather", [true, false], \.weather) { $0 ? "On" : "Off" }
+                    choices("Forest sounds", ForestSettings.Sounds.allCases, \.sounds) { $0.rawValue.capitalized }
                     choices("Pace", [false, true], \.brisk) { $0 ? "Brisk" : "Gentle" }
                     choices("Wind", [true, false], \.wind) { $0 ? "On" : "Off" }
                     choices("Tour reads aloud · Z", [true, false], \.narrate) { $0 ? "On" : "Off" }

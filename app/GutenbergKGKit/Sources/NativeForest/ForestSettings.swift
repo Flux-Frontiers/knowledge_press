@@ -21,6 +21,20 @@ public struct ForestSettings: Equatable {
         }
     }
 
+    public enum Sounds: String, CaseIterable {
+        case off, quiet, medium, loud
+
+        /// The game's volume, 0 to 1.
+        var volume: Float {
+            switch self {
+            case .off: 0
+            case .quiet: 0.25
+            case .medium: 0.5
+            case .loud: 1
+            }
+        }
+    }
+
     /// One of the export's seasons, and a `SkyTime`.
     public var season: String
     public var time: String
@@ -28,6 +42,8 @@ public struct ForestSettings: Equatable {
     public var wind = true
     /// Random weather, off to begin with, as in the game.
     public var weather = false
+    /// Crickets, birdsong and wind.
+    public var sounds = Sounds.medium
     /// The cart's brisk pace rather than the gentle one.
     public var brisk = false
     /// The tour reads aloud.
@@ -41,12 +57,13 @@ public struct ForestSettings: Equatable {
         fog = (kept["fog"] as? String).flatMap(Fog.init) ?? fog
         wind = kept["wind"] as? Bool ?? wind
         weather = kept["weather"] as? Bool ?? weather
+        sounds = (kept["sounds"] as? String).flatMap(Sounds.init) ?? sounds
         brisk = kept["brisk"] as? Bool ?? brisk
         narrate = kept["narrate"] as? Bool ?? narrate
     }
 
     func save(_ defaults: UserDefaults) {
-        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "brisk": brisk, "narrate": narrate] as [String: Any], forKey: Self.key)
+        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "sounds": sounds.rawValue, "brisk": brisk, "narrate": narrate] as [String: Any], forKey: Self.key)
     }
 }
 

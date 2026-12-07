@@ -665,9 +665,10 @@ const manifest = {
   }),
 };
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest));
-// The game's textures, and the native forest's floors where fetch_polyhaven.py has fetched them,
+// The game's textures and sounds, and the native forest's floors where fetch_polyhaven.py has fetched them,
 // so the export needs nothing else on this machine.
 cpSync(join(web, "public/textures"), join(out, "textures"), { recursive: true });
+cpSync(join(web, "public/sounds"), join(out, "sounds"), { recursive: true });
 for (const floor of ["forrest_ground_01", "leaves_forest_ground"]) {
   for (const map of ["diff_2k.jpg", "nor_gl_2k.jpg"]) {
     const from = join(homedir(), "Library/Caches/knowledge_press/polyhaven", floor, map);

@@ -17,7 +17,7 @@
             struct Place: Decodable { let lat, lon: Double }
             let place: Place
             let day, mode, color: String
-            let at, lat, fraction, daylight, warmth, morning, solarLon, intensity: Double
+            let at, lat, fraction, daylight, warmth, morning, evening, solarLon, intensity: Double
             let sun, moon, stars, light: [Double]
             let planets: [[Double]]
         }
@@ -37,8 +37,8 @@
                     #expect(abs(mode.start(noon, home, zone: utc).timeIntervalSince1970 - c.at) < 0.01, what)
                 }
                 let at = Date(timeIntervalSince1970: c.at), place = mode.place(at, home), s = SkyMoment(at, place)
-                #expect(near([place.lat, s.moonFraction, s.daylight, s.warmth, s.morning, s.solarLon, s.lightIntensity],
-                             [c.lat, c.fraction, c.daylight, c.warmth, c.morning, c.solarLon, c.intensity]), what)
+                #expect(near([place.lat, s.moonFraction, s.daylight, s.warmth, s.morning, s.evening, s.solarLon, s.lightIntensity],
+                             [c.lat, c.fraction, c.daylight, c.warmth, c.morning, c.evening, c.solarLon, c.intensity]), what)
                 #expect(near(list(s.sunDir) + list(s.moonDir) + list(s.lightDir), c.sun + c.moon + c.light), what)
                 #expect(s.lightColor == c.color, what)
                 let rows = s.stars.transpose

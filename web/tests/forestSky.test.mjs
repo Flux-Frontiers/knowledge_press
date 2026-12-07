@@ -23,7 +23,7 @@ test("the app's sky fixture is what the game gives", () => {
         const from = skyPlace(mode, at, place), s = skyState(at, from);
         now.push({
           place, day, mode, at: at.valueOf() / 1000, lat: round(from.lat), sun: round(s.sunDir), moon: round(s.moonDir), fraction: round(s.moonFraction),
-          daylight: round(s.daylight), warmth: round(s.warmth), morning: round(s.morning), solarLon: round(s.solarLon), stars: round(s.starMatrix),
+          daylight: round(s.daylight), warmth: round(s.warmth), morning: round(s.morning), evening: round(s.evening), solarLon: round(s.solarLon), stars: round(s.starMatrix),
           light: round(s.light.dir), color: s.light.color, intensity: round(s.light.intensity),
           planets: planetPositions(at).map((p) => round([...p.dir, p.mag])),
         });
@@ -42,6 +42,24 @@ test("the app's weather fixture is what the game gives", () => {
     const at = 1796652000 + i * 420, morning = i % 2, w = weatherAt(at * 1000, morning);
     return { at, morning, fog: round(w.fogDensity), cloud: round(w.cloud), overcast: round(overcast(w)), name: weatherName(w) };
   });
+  if (process.env.UPDATE_FIXTURE) writeFileSync(path, "[\n" + now.map((c) => JSON.stringify(c)).join(",\n") + "\n]\n");
+  else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
+});
+
+test("the app's sounds fixture is what the game gives", () => {
+  const { ambienceMix, callsNow, solarHour } = require(`${process.env.FOREST_TEST_BUILD}/ambience.js`);
+  const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_sounds.json", import.meta.url);
+  // Every season and tenth of daylight, with the other things going round.
+  const now = ["spring", "summer", "autumn", "winter"].flatMap((season, k) => Array.from({ length: 33 }, (_, i) => {
+    const daylight = (i % 11) / 10, morning = [0, 0.5, 1][(i + k) % 3], evening = morning ? 0 : (i % 4) / 3, wind = i % 5 > 0;
+    const at = 1796652000 + i * 3600 + k * 1260, lon = [-84.4, 0, 151.2][i % 3], hour = solarHour(at * 1000, lon);
+    const can = callsNow(daylight, season);
+    return {
+      season, daylight, morning, evening: round(evening), wind, at, lon, hour: round(hour),
+      mix: Object.fromEntries(Object.entries(ambienceMix(daylight, morning, season, wind, round(hour), round(evening))).map(([bed, w]) => [bed, round(w)])),
+      call: can.owl ? "owl" : can.woodpecker ? "woodpecker" : null,
+    };
+  }));
   if (process.env.UPDATE_FIXTURE) writeFileSync(path, "[\n" + now.map((c) => JSON.stringify(c)).join(",\n") + "\n]\n");
   else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
 });
