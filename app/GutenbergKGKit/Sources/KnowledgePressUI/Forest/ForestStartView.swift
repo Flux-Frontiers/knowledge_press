@@ -23,10 +23,7 @@
                 + (pressed == 0 ? "" : " \(pressed) \(pressed == 1 ? "book" : "books") already in the press.")
         }
 
-        // An overlay, so the text never sizes the window: squeezed, it wraps to thousands of points.
-        var body: some View { Color.clear.overlay { title } }
-
-        private var title: some View {
+        var body: some View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("FLUX FRONTIERS").font(.caption).fontWeight(.semibold).kerning(2.6)
                 Text("The Knowledge Press").font(.system(size: 60, design: .serif)).lineLimit(1).minimumScaleFactor(0.5)
