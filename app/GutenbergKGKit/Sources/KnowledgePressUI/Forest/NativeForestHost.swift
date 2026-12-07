@@ -38,7 +38,9 @@
         /// The plaque the cart stands by.
         private(set) var plaque: ForestPlaque?
         /// The plaque open to read; the cart waits.
-        private(set) var reading: ForestPlaque? { didSet { drive?.held = reading != nil } }
+        private(set) var reading: ForestPlaque? { didSet { hold() } }
+        /// The list of keys is up; the cart waits.
+        var showsKeys = false { didSet { hold() } }
 
         /// What the reader is searching the forest for.
         var query = "" { didSet { if query != oldValue { search() } } }
@@ -111,6 +113,7 @@
                 ForestHost.log(String(format: "native forest built in %.1f s", Date().timeIntervalSince(start)))
                 drive.onPose = { [weak self] x, z, speed in self?.moved(x, z, speed) }
                 drive.onKey = { [weak self] code in self?.key(code) }
+                drive.onHelp = { [weak self] in self?.showsKeys.toggle() }
                 drive.onClick = { [weak self] in self?.clicked(from: $0, along: $1) }
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
                 self.drive = drive
@@ -150,7 +153,7 @@
 
         private func go(to tree: ForestTree, from: SIMD2<Float>) {
             guard let drive else { return }
-            reading = nil
+            (reading, showsKeys) = (nil, false)
             let pose = tree.approach(fromX: from.x, fromZ: from.y)
             nearby.pin(tree.book.slug)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
@@ -244,6 +247,8 @@
             if let exhibit = plaque.exhibit { update { $0.read(plaque: exhibit) } }
         }
 
+        private func hold() { drive?.held = reading != nil || showsKeys }
+
         func closePlaque() { reading = nil }
 
         func dismissPlaque() {
@@ -268,6 +273,10 @@
         private func tree(_ slug: String) -> ForestTree? { trees.first { $0.book.slug == slug } }
 
         private func key(_ code: UInt16) {
+            if showsKeys {
+                if code == 53 { showsKeys = false }  // Esc
+                return
+            }
             if reading != nil {
                 if code == 14 || code == 53 { closePlaque() }  // E, Esc
                 return
@@ -367,6 +376,7 @@
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     if let plaque = host.reading { PlaqueReader(host: host, plaque: plaque) }
+                    if host.showsKeys { ForestKeys { host.showsKeys = false } }
                     Earned(host: host)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

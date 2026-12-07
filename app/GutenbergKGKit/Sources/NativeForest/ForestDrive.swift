@@ -34,6 +34,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var onClick: ((SIMD3<Float>, SIMD3<Float>) -> Void)?
     /// The cart, a tour's too, waits while the reader reads something over the forest.
     public var held = false { didSet { wake() } }
+    /// The ? key.
+    public var onHelp: (() -> Void)?
     /// A key the drive does not use itself, by key code.
     public var onKey: ((UInt16) -> Void)?
 
@@ -84,7 +86,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         apply(since: nil)
         view.isPaused = true
         view.delegate = self
-        view.onKey = { [weak self] _, code in self?.key(code) }
+        view.onKey = { [weak self] c, code in
+            // By character: ? is on another key in other layouts.
+            if c == "?" { self?.onHelp?() } else if self?.held == true { self?.onKey?(code) } else { self?.key(code) }
+        }
         view.onClick = { [weak self] in self?.click($0) }
         view.onDrag = { [weak self] in self?.drag($0, $1) }
         view.onSwipe = { [weak self] in self?.drag($0, $1) }

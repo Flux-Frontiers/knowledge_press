@@ -52,6 +52,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The plaques open to read in the native forest.** Click one, or pull up
   and press E. Each exhibit's plaque counts toward Curator. The Wayfarer's
   Wheel opens the same way and tells how your ride stands.
+- **? lists the keys in the native forest.** ? or Esc closes the list.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its
