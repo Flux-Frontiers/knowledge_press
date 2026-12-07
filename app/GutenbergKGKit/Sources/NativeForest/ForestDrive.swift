@@ -20,6 +20,11 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public let view: ForestMetalView
     public let guide: TourGuide
     public private(set) lazy var picture = ForestQualityModel(choices: renderer.qualities, current: renderer.quality, automatic: choice.picked == nil) { [weak self] in self?.pick($0) }
+    public private(set) lazy var settings = ForestSettingsModel(
+        seasons: renderer.export.looks.map(\.name), times: renderer.export.skies.map(\.name),
+        now: ForestSettings(season: renderer.season, time: renderer.time, defaults: .standard)) { [weak self] in self?.apply(since: $0) }
+    /// Told when the season changes.
+    public var onSeason: (() -> Void)?
     /// The cart's x, z and speed, told about every 0.08 s while the forest is drawn, as the game does.
     public var onPose: ((Float, Float, Float) -> Void)?
     /// What the guided tour has come to.
@@ -71,8 +76,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         choice = PictureChoice(gpu: device.name, defaults: .standard)
         super.init()
         renderer.apply([choice.picked ?? choice.settled].compactMap { $0 }.first(where: renderer.qualities.contains) ?? renderer.qualities[0])
-        renderer.fogDensity = 0.01
         goHome()
+        apply(since: nil)
         view.isPaused = true
         view.delegate = self
         view.onKey = { [weak self] _, code in self?.key(code) }
@@ -124,18 +129,45 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             let all = Cart.View.allCases
             cartView = all[(all.firstIndex(of: cartView)! + 1) % all.count]
         case 4: goHome()   // H
-        case 12:   // Q
-            if touring { return renderer.endTour() }
-            tourSeen = renderer.visited.count
-            renderer.startTour()
-            if touring { onRide?(.setOff) }
-        case 6: guide.narrate.toggle()   // Z
+        case 12: toggleTour()   // Q
+        case 6: settings.now.narrate.toggle()   // Z
         case 29: pick(nil)   // 0
         case 18, 19, 20, 21:   // 1 2 3 4
             let i = Int(code) - 18
             if i < renderer.qualities.count { pick(renderer.qualities[i]) }
         default: onKey?(code)
         }
+    }
+
+    /// Sets off on the guided tour, or ends it.
+    public func toggleTour() {
+        if touring { return renderer.endTour() }
+        tourSeen = renderer.visited.count
+        renderer.startTour()
+        wake()
+        if touring { onRide?(.setOff) }
+    }
+
+    /// Puts the settings in force.
+    ///
+    /// :param old: The settings before; nil for the first time.
+    private func apply(since old: ForestSettings?) {
+        let now = settings.now
+        renderer.fogDensity = now.fog.density
+        renderer.wind = now.wind
+        renderer.cart?.brisk = now.brisk
+        if guide.narrate != now.narrate { guide.narrate = now.narrate }
+        guard let old else { return }
+        now.save(.standard)
+        if now.season != old.season { renderer.applySeason(now.season) }
+        if now.time != old.time { renderer.applyTime(now.time) }
+        if now.season != old.season || now.time != old.time || now.fog != old.fog {
+            renderer.forgetHistory()
+            upscaler.reset = true
+            pace = ForestPace()
+        }
+        wake()
+        if now.season != old.season { onSeason?() }
     }
 
     /// Takes a picture level, or with nil starts over from the best and lets the speed decide.
@@ -186,6 +218,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         // On the tour, coasting, or the view still gliding: not idle yet.
         if touring || simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }
         guide.follow(renderer.tour, seen: tourSeen)
+        if settings.touring != touring { settings.touring = touring }
         if renderer.tour?.stop != tourStop {
             tourStop = renderer.tour?.stop
             if let tourStop { onRide?(.stop(grove: tourStop)) }

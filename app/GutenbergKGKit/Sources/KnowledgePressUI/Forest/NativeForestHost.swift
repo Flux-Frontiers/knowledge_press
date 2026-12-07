@@ -97,6 +97,8 @@
                 drive.onKey = { [weak self] code in self?.key(code) }
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
                 self.drive = drive
+                drive.settings.now.season = ForestSeason.on(Date())
+                drive.onSeason = { [weak self] in self?.update { _ in } }
                 resumeLap()
                 update(quietly: true) { _ in }
                 showWheel()
@@ -279,7 +281,7 @@
                     Earned(host: host)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    ForestQualityPanel(model: drive.picture, folds: true)
+                    ForestControls(drive: drive, settings: drive.settings, picture: drive.picture)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 } else {
@@ -289,6 +291,22 @@
             }
             .environment(\.colorScheme, .dark)
             .task { await host.load() }
+        }
+    }
+
+    /// The settings and the picture levels, one unfolded at a time so both fit a small window.
+    private struct ForestControls: View {
+        let drive: ForestDrive
+        @ObservedObject var settings: ForestSettingsModel
+        @ObservedObject var picture: ForestQualityModel
+
+        var body: some View {
+            VStack(alignment: .trailing, spacing: 8) {
+                ForestSettingsPanel(model: settings, tour: drive.toggleTour)
+                ForestQualityPanel(model: picture, folds: true)
+            }
+            .onChange(of: settings.open) { if settings.open { picture.open = false } }
+            .onChange(of: picture.open) { if picture.open { settings.open = false } }
         }
     }
 
