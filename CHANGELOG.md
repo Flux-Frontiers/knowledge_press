@@ -34,8 +34,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Forest Viewer: picture levels.** Best, High, Balanced and Fast each set
   the shadows, sky shading and leaves together. Switch live with keys 1 to
   4 or in the panel on screen, which also shows the speed; Tab hides it.
-- **The native forest's picture levels in the Mac app.** A Picture button
-  in the Forest tab shows the level and opens the choices. Automatic, the
+- **The native forest's picture levels in the Mac app.** Picture, in the
+  three-dot menu, shows the level and opens the choices. Automatic, the
   default, steps down from the best level only if the forest runs slowly.
   The choice is kept.
 - **The native forest keeps your progress.** Books pressed and read, groves
@@ -46,19 +46,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   forest are added to the native one's. The web save is left as it is.
 - **Quests and achievements in the native forest.** The game's 13 quests
   and seven achievements, with a card when a level is reached, a hint for
-  the next quest, and an Achievements button that lists them all.
+  the next quest, and Achievements in the three-dot menu, which lists them all.
 - **The Wayfarer's Wheel lights up in the native forest.** Studs light for
   each grove the tour has stopped at and rise with visits and readings. The
   rim shows the Wayfarer level.
 - **A redwood at the center of the Wayfarer's Wheel.** In place of the plain
   pin, a small redwood turns gold after the first ride home and grows with
   every one, up to 12. In the web forest, iPhone and iPad too.
-- **Season, time of day and ride settings in the native forest.** A button
-  at the top right opens them: season, time, fog, pace, wind, reading the
-  tour aloud, and the guided tour. The forest opens on the date's season.
+- **Season, time of day and ride settings in the native forest.** Settings,
+  in the three-dot menu, has season, time, fog, pace, wind and reading the
+  tour aloud. The forest opens on the date's season.
   Fog, pace, wind and reading aloud are kept.
 - **Search in the native forest.** Type a title, author, genre or word at
-  the bottom right. The trees that answer keep their leaves and the rest go
+  the bottom. The trees that answer keep their leaves and the rest go
   bare, lanterns lead to the nearest, and the list jumps to any of them.
 - **The plaques open to read in the native forest.** Click one, or pull up
   and press E. Each exhibit's plaque counts toward Curator. The Wayfarer's
@@ -89,12 +89,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   level reached. Shells climb and burst over the trees ahead.
 - **The Wayfarer's Wheel's view in the native forest.** C goes on from god's
   eye down to the Wheel, with its card, and then back to the cart.
-- **The timeline in the native forest.** T, or the clock beside the search,
+- **The timeline in the native forest.** T, or the three-dot menu,
   grows the forest by literary date: each tree and exhibit appears in its
   year, and the redwood grows with them. Play, pause or drag the slider, and
   drag to look round. It needs a new export (`make mac-stage-native`).
-- **Moots in the native forest.** M, or the speech bubbles beside the
-  search, lists the saved moots. Each plays turn by turn, read aloud in
+- **Moots in the native forest.** M, or the three-dot menu, lists the saved moots. Each plays turn by turn, read aloud in
   voices that fit the two authors, with the speaking tree ringed in the
   forest, and counts toward Moot-goer. It needs a new export
   (`make mac-stage-native`).
@@ -105,7 +104,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The minimap in the native forest,** at the top right: the ring roads,
   the groves, the exhibits, a search's answers and you. Click a grove to
   list its books, anything else to jump there. It is put away in god's eye
-  and the timeline. It needs a new export (`make mac-stage-native`).
+  and the timeline, and the three-dot menu turns it off for good. It needs a
+  new export (`make mac-stage-native`).
+- **The web forest's buttons in the native forest.** A title card at the top
+  left; at the top right, clean view, the next view, home and a three-dot
+  menu with everything else; the search at the bottom center and the guided
+  tour at the bottom right. Clean view hides all but two buttons, and the
+  timeline turns it on.
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.

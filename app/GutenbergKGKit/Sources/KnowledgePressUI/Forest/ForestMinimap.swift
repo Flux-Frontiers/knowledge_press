@@ -108,7 +108,7 @@
                         ForEach(trees, id: \.book.slug) { TreeRow(host: host, tree: $0, under: $0.book.author) }
                     }
                 }
-                .frame(height: min(260, CGFloat(trees.count) * 42))
+                .frame(height: min(200, CGFloat(trees.count) * 42))
             }
             .forestPanel(width: 300)
         }

@@ -321,21 +321,26 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         jump(x: home.x, z: home.z, yaw: home.yaw)
     }
 
+    /// The next view: behind, seat, high, god's eye, the Wheel; in the timeline, round the redwood or god's eye.
+    public func nextView() {
+        let all = Cart.View.allCases, i = all.firstIndex(of: cartView)!
+        if inTimeline {
+            if god == nil { rise() } else { (god, names.isHidden) = (nil, true); cut() }
+        } else if god != nil {
+            visitWheel()
+        } else if atWheel {
+            land()
+        } else if i + 1 < all.count {
+            cartView = all[i + 1]
+        } else {
+            rise()
+        }
+        wake()
+    }
+
     private func key(_ code: UInt16) {
         switch code {
-        case 8:   // C
-            let all = Cart.View.allCases, i = all.firstIndex(of: cartView)!
-            if inTimeline {
-                if god == nil { rise() } else { (god, names.isHidden) = (nil, true); cut() }
-            } else if god != nil {
-                visitWheel()
-            } else if atWheel {
-                land()
-            } else if i + 1 < all.count {
-                cartView = all[i + 1]
-            } else {
-                rise()
-            }
+        case 8: nextView()   // C
         case 4: goHome()   // H
         case 12: toggleTour()   // Q
         case 6: settings.now.narrate.toggle()   // Z

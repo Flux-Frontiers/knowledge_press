@@ -8,54 +8,44 @@
     import GutenbergKGKit
     import SwiftUI
 
-    /// Every achievement, its level and what the next one asks. Its title folds it away and back.
+    /// Every achievement, its level and what the next one asks.
     struct AwardsPanel: View {
         let host: NativeForestHost
-        @State private var open = false
 
         var body: some View {
             VStack(alignment: .leading, spacing: 10) {
-                FoldTitle(title: "Achievements", hides: "the achievements", open: $open)
-                if open {
-                    ForEach(host.awards.tracks(host.progress)) { track in
-                        HStack(spacing: 10) {
-                            Medal(tier: track.tier, size: 30)
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(track.tier == .none ? track.title : "\(track.title) · \(track.tier.name)")
-                                Text(track.tier == .gold ? "Every level reached" : "\(track.steps[track.tier.rawValue]) · \(track.next)")
-                                    .font(.caption).foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
+                PanelTitle(title: "Achievements") { host.panel = nil }
+                ForEach(host.awards.tracks(host.progress)) { track in
+                    HStack(spacing: 10) {
+                        Medal(tier: track.tier, size: 30)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(track.tier == .none ? track.title : "\(track.title) · \(track.tier.name)")
+                            Text(track.tier == .gold ? "Every level reached" : "\(track.steps[track.tier.rawValue]) · \(track.next)")
+                                .font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .accessibilityElement(children: .combine)
                     }
-                    Text("\(host.progress.quests.count) of \(host.awards.quests.count) quests done")
-                        .font(.caption).foregroundStyle(.secondary)
+                    .accessibilityElement(children: .combine)
                 }
+                Text("\(host.progress.quests.count) of \(host.awards.quests.count) quests done")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            .forestPanel(width: open ? 330 : nil)
+            .forestPanel(width: 330)
         }
     }
 
-    /// A panel's title, which folds it away and back.
-    struct FoldTitle: View {
+    /// A panel's title and its close button.
+    struct PanelTitle: View {
         let title: String
-        /// What it folds away, for VoiceOver.
-        let hides: String
-        @Binding var open: Bool
+        let close: () -> Void
 
         var body: some View {
-            Button { open.toggle() } label: {
-                HStack {
-                    Text(title).font(.headline)
-                    if open { Spacer() }
-                    Image(systemName: open ? "chevron.up" : "chevron.down").foregroundStyle(.secondary)
-                }
-                .contentShape(Rectangle())
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                Button("Close", systemImage: "xmark", action: close)
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
             }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .accessibilityHint(open ? "Hides \(hides)" : "Shows \(hides)")
         }
     }
 

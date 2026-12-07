@@ -9,27 +9,21 @@
     /// a switch would take the driving keys from the forest.
     struct ForestSettingsPanel: View {
         @ObservedObject var model: ForestSettingsModel
-        let tour: () -> Void
-
-        private var title: String { "\(model.now.season.capitalized) · \(model.clock.formatted(date: .omitted, time: .shortened))" }
+        let close: () -> Void
 
         var body: some View {
-            VStack(alignment: .leading, spacing: 10) {
-                FoldTitle(title: title, hides: "the forest's settings", open: $model.open)
-                if model.open {
-                    choices("Season", model.seasons, \.season) { $0.capitalized }
-                    choices("Time of day", model.times, \.time) { $0.capitalized }
-                    choices("Fog", ForestSettings.Fog.allCases, \.fog) { $0.rawValue.capitalized }
-                    choices(model.now.weather ? "Weather · now \(model.weatherName.lowercased())" : "Weather", [true, false], \.weather) { $0 ? "On" : "Off" }
-                    choices("Forest sounds", ForestSettings.Sounds.allCases, \.sounds) { $0.rawValue.capitalized }
-                    choices("Pace", [false, true], \.brisk) { $0 ? "Brisk" : "Gentle" }
-                    choices("Wind", [true, false], \.wind) { $0 ? "On" : "Off" }
-                    choices("Tour reads aloud · Z", [true, false], \.narrate) { $0 ? "On" : "Off" }
-                    Button(model.touring ? "End the tour · Q" : "Start the guided tour · Q", action: tour)
-                        .focusable(false)
-                }
+            VStack(alignment: .leading, spacing: 8) {
+                PanelTitle(title: "Settings", close: close)
+                choices("Season", model.seasons, \.season) { $0.capitalized }
+                choices("Time of day", model.times, \.time) { $0.capitalized }
+                choices("Fog", ForestSettings.Fog.allCases, \.fog) { $0.rawValue.capitalized }
+                choices(model.now.weather ? "Weather · now \(model.weatherName.lowercased())" : "Weather", [true, false], \.weather) { $0 ? "On" : "Off" }
+                choices("Forest sounds", ForestSettings.Sounds.allCases, \.sounds) { $0.rawValue.capitalized }
+                choices("Pace", [false, true], \.brisk) { $0 ? "Brisk" : "Gentle" }
+                choices("Wind", [true, false], \.wind) { $0 ? "On" : "Off" }
+                choices("Tour reads aloud · Z", [true, false], \.narrate) { $0 ? "On" : "Off" }
             }
-            .forestPanel(width: model.open ? 290 : nil)
+            .forestPanel(width: 290)
         }
 
         private func choices<T: Hashable>(

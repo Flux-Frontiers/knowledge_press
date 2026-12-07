@@ -48,6 +48,7 @@ public struct ForestSettings: Equatable {
     public var brisk = false
     /// The tour reads aloud.
     public var narrate = false
+    public var minimap = true
 
     private static let key = "forestSettings"
 
@@ -60,10 +61,11 @@ public struct ForestSettings: Equatable {
         sounds = (kept["sounds"] as? String).flatMap(Sounds.init) ?? sounds
         brisk = kept["brisk"] as? Bool ?? brisk
         narrate = kept["narrate"] as? Bool ?? narrate
+        minimap = kept["minimap"] as? Bool ?? minimap
     }
 
     func save(_ defaults: UserDefaults) {
-        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "sounds": sounds.rawValue, "brisk": brisk, "narrate": narrate] as [String: Any], forKey: Self.key)
+        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "sounds": sounds.rawValue, "brisk": brisk, "narrate": narrate, "minimap": minimap] as [String: Any], forKey: Self.key)
     }
 }
 
@@ -77,8 +79,6 @@ public final class ForestSettingsModel: ObservableObject {
     @Published public internal(set) var clock = Date()
     /// A word for the weather now.
     @Published public internal(set) var weatherName = ForestWeather.clear.name
-    /// Unfolded.
-    @Published public var open = false
     /// Told of a change, with the settings before it.
     private let changed: (ForestSettings) -> Void
 
