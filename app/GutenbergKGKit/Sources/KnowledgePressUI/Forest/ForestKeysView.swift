@@ -1,0 +1,60 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+
+#if os(macOS)
+    import SwiftUI
+
+    /// The native forest's keys, which ? opens and closes. The keys themselves are read in
+    /// `ForestDrive` and `NativeForestHost`.
+    struct ForestKeys: View {
+        let close: () -> Void
+
+        private static let groups: [(title: String, keys: [(key: String, does: String)])] = [
+            (
+                "Drive",
+                [
+                    ("W S", "Forward, back"), ("A D", "Steer"), ("Shift", "Faster"), ("Space", "Brake"),
+                    ("Arrows or drag", "Look around"), ("C", "Next view"), ("H", "Home to the redwood"),
+                ]
+            ),
+            ("Guided tour", [("Q", "Start or end it"), ("Z", "Read it aloud, or stop")]),
+            (
+                "Books and plaques",
+                [("E", "Press the book, or read the plaque"), ("R", "Open the book"), ("Click", "Read a plaque"), ("Esc", "Close or dismiss")]
+            ),
+            ("Picture", [("1 2 3 4", "Level, best first"), ("0", "Automatic")]),
+            ("Help", [("?", "Show or hide these keys")]),
+        ]
+
+        var body: some View {
+            ZStack {
+                Color.black.opacity(0.4)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: close)
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("Keys").font(.title2).fontDesign(.serif)
+                        Spacer()
+                        Button("Close", systemImage: "xmark", action: close)
+                            .labelStyle(.iconOnly).buttonStyle(.plain).focusable(false)
+                    }
+                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+                        ForEach(Self.groups, id: \.title) { group in
+                            Text(group.title).font(.caption).foregroundStyle(.secondary).padding(.top, 6)
+                            ForEach(group.keys, id: \.key) { row in
+                                GridRow {
+                                    Text(row.key).fontWeight(.semibold)
+                                    Text(row.does)
+                                }
+                            }
+                        }
+                    }
+                }
+                .forestPanel(width: 400)
+                // A click on the list does not close it.
+                .onTapGesture {}
+                .accessibilityAddTraits(.isModal)
+            }
+        }
+    }
+#endif

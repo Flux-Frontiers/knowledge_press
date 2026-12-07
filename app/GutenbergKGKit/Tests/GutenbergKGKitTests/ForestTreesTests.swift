@@ -46,6 +46,16 @@ struct ForestTreesTests {
         #expect(found("  ").isEmpty && found("water").isEmpty)
     }
 
+    @Test func plaquesAreClickedFromTheFront() throws {
+        let json = #"{"x": 0, "z": 0, "yaw": 0, "title": "T", "byline": "B", "body": "", "exhibit": "flame"}"#
+        let board = try JSONDecoder().decode(ForestPlaque.self, from: Data(json.utf8))
+        #expect(board.hit(from: SIMD3(1, 1.5, 5), along: SIMD3(0, 0, -1)) == 5)
+        #expect(board.hit(from: SIMD3(2, 1.5, 5), along: SIMD3(0, 0, -1)) == nil)
+        #expect(board.hit(from: SIMD3(1, 1.5, 5), along: SIMD3(0, 0, 1)) == nil)
+        // From behind.
+        #expect(board.hit(from: SIMD3(1, 1.5, -5), along: SIMD3(0, 0, 1)) == nil)
+    }
+
     @Test func cardWaitsForTheCartToSlow() {
         var near = ForestNearby()
         near.update(nearest: "a", distance: 3, speed: 4, pinnedDistance: .infinity)

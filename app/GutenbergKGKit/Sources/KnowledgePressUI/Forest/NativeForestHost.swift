@@ -35,6 +35,13 @@
             }
         }
 
+        /// The plaque the cart stands by.
+        private(set) var plaque: ForestPlaque?
+        /// The plaque open to read; the cart waits.
+        private(set) var reading: ForestPlaque? { didSet { hold() } }
+        /// The list of keys is up; the cart waits.
+        var showsKeys = false { didSet { hold() } }
+
         /// What the reader is searching the forest for.
         var query = "" { didSet { if query != oldValue { search() } } }
         /// The trees answering, nearest first from where the cart was when the query changed.
@@ -62,6 +69,9 @@
         @ObservationIgnored private let file: ForestProgressFile?
         @ObservationIgnored private let readWeb: () async -> [String: String]
         @ObservationIgnored private var nearby = ForestNearby()
+        @ObservationIgnored private let plaques: [ForestPlaque]
+        /// As `nearby`, for the plaques, by title.
+        @ObservationIgnored private var nearPlaque = ForestNearby()
         @ObservationIgnored private var at = SIMD2<Float>.zero
         @ObservationIgnored private var loading = false
         /// The tree to open beside once the forest is built.
@@ -77,11 +87,13 @@
         ) {
             guard let manifest = root?.appendingPathComponent("manifest.json"), let root,
                 let trees = try? ForestTree.read(manifest: manifest), !trees.isEmpty,
-                let groves = try? ForestGroves(manifest: manifest)
+                let groves = try? ForestGroves(manifest: manifest),
+                let plaques = try? ForestPlaque.read(manifest: manifest)
             else { return nil }
             self.root = root
             self.trees = trees
             self.groves = groves
+            self.plaques = plaques
             awards = ForestAwards(trees: trees, groves: groves)
             self.file = file
             self.readWeb = readWeb
@@ -101,6 +113,8 @@
                 ForestHost.log(String(format: "native forest built in %.1f s", Date().timeIntervalSince(start)))
                 drive.onPose = { [weak self] x, z, speed in self?.moved(x, z, speed) }
                 drive.onKey = { [weak self] code in self?.key(code) }
+                drive.onHelp = { [weak self] in self?.showsKeys.toggle() }
+                drive.onClick = { [weak self] in self?.clicked(from: $0, along: $1) }
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
                 self.drive = drive
                 drive.settings.now.season = ForestSeason.on(Date())
@@ -139,6 +153,7 @@
 
         private func go(to tree: ForestTree, from: SIMD2<Float>) {
             guard let drive else { return }
+            (reading, showsKeys) = (nil, false)
             let pose = tree.approach(fromX: from.x, fromZ: from.y)
             nearby.pin(tree.book.slug)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
@@ -226,13 +241,52 @@
             refresh()
         }
 
+        /// Opens a plaque to read, which counts its exhibit toward Curator.
+        func open(_ plaque: ForestPlaque) {
+            reading = plaque
+            if let exhibit = plaque.exhibit { update { $0.read(plaque: exhibit) } }
+        }
+
+        private func hold() { drive?.held = reading != nil || showsKeys }
+
+        func closePlaque() { reading = nil }
+
+        func dismissPlaque() {
+            nearPlaque.dismiss()
+            plaque = nil
+        }
+
+        /// A plaque's second line; the Wheel's tells the rider's progress (WayfarersWheel.tsx).
+        func byline(_ plaque: ForestPlaque) -> String {
+            guard plaque.isWheel else { return plaque.byline }
+            let tier = awards.tracks(progress).first { $0.id == "ring" }?.tier ?? .none, laps = progress.ring.laps
+            return "\(tier == .none ? "Not yet ridden" : tier.name) · \(progress.ring.stops.count) of \(drive?.circuit.count ?? 0) groves this ride"
+                + " · \(laps) \(laps == 1 ? "ride" : "rides") home"
+        }
+
+        /// A click on a plaque near enough to make out opens it.
+        private func clicked(from eye: SIMD3<Float>, along way: SIMD3<Float>) {
+            let hits = plaques.compactMap { p in p.hit(from: eye, along: way).map { (p, $0) } }
+            if let hit = hits.min(by: { $0.1 < $1.1 }), hit.1 < 30 { open(hit.0) }
+        }
+
         private func tree(_ slug: String) -> ForestTree? { trees.first { $0.book.slug == slug } }
 
         private func key(_ code: UInt16) {
+            if showsKeys {
+                if code == 53 { showsKeys = false }  // Esc
+                return
+            }
+            if reading != nil {
+                if code == 14 || code == 53 { closePlaque() }  // E, Esc
+                return
+            }
             switch code {
-            case 14: if let slug = nearby.inRange { press(slug) }  // E
+            case 14:  // E
+                if let slug = nearby.inRange { press(slug) } else if let plaque { open(plaque) }
             case 15: if let tree = nearby.readable.flatMap(tree) { read(tree.book) }  // R
-            case 53: dismiss()  // Esc
+            case 53:  // Esc
+                if card == nil, plaque != nil { dismissPlaque() } else { dismiss() }
             default: break
             }
         }
@@ -241,6 +295,14 @@
             at = SIMD2(x, z)
             if !answers.isEmpty { leadOn() }
             if let genre = groves.arrival(x, z) { update { $0.enter(grove: genre) } }
+            // Beside the Wheel its card comes before the redwood's, as in the game.
+            let board =
+                plaques.first { $0.isWheel && $0.distance(x, z) < ForestNearby.readRange }
+                ?? plaques.min { $0.distance(x, z) < $1.distance(x, z) }
+            nearPlaque.update(
+                nearest: board?.title, distance: board?.distance(x, z) ?? .infinity, speed: speed, pinnedDistance: .infinity)
+            let shown = nearPlaque.shown == nil ? nil : board
+            if shown != plaque { plaque = shown }
             let nearest = trees.min { $0.distance(x, z) < $1.distance(x, z) }
             let distance = nearest?.distance(x, z) ?? .infinity
             nearby.update(
@@ -313,6 +375,8 @@
                     AwardsPanel(host: host)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    if let plaque = host.reading { PlaqueReader(host: host, plaque: plaque) }
+                    if host.showsKeys { ForestKeys { host.showsKeys = false } }
                     Earned(host: host)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -365,6 +429,8 @@
                 TourOverlay(guide: guide).allowsHitTesting(false)
             } else if let card = host.card {
                 BookCard(host: host, card: card).padding(16)
+            } else if let plaque = host.plaque {
+                PlaqueCard(host: host, plaque: plaque).padding(16)
             } else if let quest = host.hint {
                 QuestHint(quest: quest, hide: host.hideHint).padding(16)
             }
