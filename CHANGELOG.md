@@ -57,6 +57,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   last is the whole forest from above with its groves named. Drag to move,
   scroll or pinch to zoom, click a tree for its card and fly down to it.
   Trees can be clicked from the cart too.
+- **The native forest's start screen.** The camera circles the redwood
+  behind the title until you start driving (Return) or take the guided tour
+  (Q). It comes up once a run; a book's Tree button goes straight to its tree.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its

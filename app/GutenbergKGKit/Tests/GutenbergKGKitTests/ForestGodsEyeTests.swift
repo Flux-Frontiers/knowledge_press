@@ -42,5 +42,17 @@
             while dive.carry(&camera, to: to, dt: 1 / 60) { frames += 1 }
             #expect(camera.position == to.position && camera.yaw == to.yaw && (140...146).contains(frames))
         }
+
+        @Test func startCircleKeepsTheRedwoodInTheMiddle() throws {
+            for seconds: Float in [0, 50, 150] {
+                let camera = FlyCamera.circling(seconds, light: SIMD3(-0.9, 0.1, 0.4), redwood: 63)
+                #expect(abs(simd_length(SIMD2(camera.position.x, camera.position.z)) - 62) < 1e-3)
+                let top = try #require(camera.screen(SIMD3(0, 63, 0)))
+                #expect(abs(top.x) < 1e-3 && top.y > 0.8 && top.y < 1)
+            }
+            // It sets off with the light behind it.
+            let first = FlyCamera.circling(0, light: SIMD3(-0.9, 0.1, 0.4), redwood: 63)
+            #expect(simd_dot(first.forward, SIMD3(-0.9, 0.1, 0.4)) < -0.7)
+        }
     }
 #endif

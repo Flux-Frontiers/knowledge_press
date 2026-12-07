@@ -34,6 +34,19 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var onClick: ((SIMD3<Float>, SIMD3<Float>) -> Void)?
     /// The cart, a tour's too, waits while the reader reads something over the forest.
     public var held = false { didSet { wake() } }
+    /// The start screen: the camera circles the redwood at the idle rate, the cart waits, and keys
+    /// go only to `onKey`. Ending it cuts to the cart.
+    public var circling = false {
+        didSet {
+            guard circling != oldValue else { return }
+            renderer.lifted = circling
+            if !circling { camera = ground }
+            renderer.forgetHistory()
+            upscaler.reset = true
+            wake()
+        }
+    }
+    private var circled: Float = 0
     /// The ? key.
     public var onHelp: (() -> Void)?
     /// A key the drive does not use itself, by key code.
@@ -105,7 +118,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         view.delegate = self
         view.onKey = { [weak self] c, code in
             // By character: ? is on another key in other layouts.
-            if c == "?" { self?.onHelp?() } else if self?.held == true { self?.onKey?(code) } else { self?.key(code) }
+            if c == "?" { self?.onHelp?() } else if self?.held == true || self?.circling == true { self?.onKey?(code) } else { self?.key(code) }
         }
         view.onClick = { [weak self] in self?.click($0) }
         view.onDrag = { [weak self] in self?.drag($0, $1) }
@@ -250,7 +263,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     }
 
     private func click(_ p: CGPoint) {
-        if dive == nil { onClick?(camera.position, camera.ray(through: spot(p))) }
+        if dive == nil, !circling { onClick?(camera.position, camera.ray(through: spot(p))) }
     }
 
     /// A point in the view, as `FlyCamera.ray(through:)` takes it.
@@ -292,7 +305,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
 
     /// Moves the camera shown: the cart's, or god's eye and the dive from it.
     private func look(dt: Float) {
-        if god != nil {
+        if circling {
+            circled += dt
+            camera = .circling(circled, light: renderer.sky.lightDir, redwood: renderer.export.redwoodHeight)
+        } else if god != nil {
             // Driving off brings the camera down to the cart.
             if !view.keys.isDisjoint(with: [0, 1, 2, 13]), !held { return land() }   // A S D W
             god!.carry(&camera, dt: dt)
@@ -313,13 +329,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func wake() {
         lastInput = CACurrentMediaTime()
         guard view.isShown else { return }
-        view.preferredFramesPerSecond = ForestMetalView.fullRate
+        view.preferredFramesPerSecond = circling ? ForestMetalView.idleRate : ForestMetalView.fullRate
         view.isPaused = false
     }
 
     private func slowDown(_ now: Double) {
         let quiet = now - lastInput
-        guard view.keys.isEmpty, quiet > 0.5 else { return }
+        guard !circling, view.keys.isEmpty, quiet > 0.5 else { return }
         if !renderer.wind && !renderer.blinking && !renderer.meteorsFall && quiet > 1.5 {
             view.isPaused = true
         } else if view.preferredFramesPerSecond != ForestMetalView.idleRate {
@@ -334,7 +350,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         let dt = Float(min(now - last, 0.1))
         last = now
         let before = camera.position, yaw = camera.yaw
-        if !held { renderer.ride(cartView, self.view.cartInput(dragged: dragged), &ground, dt: dt, busy: guide.speaking) }
+        if !held, !circling { renderer.ride(cartView, self.view.cartInput(dragged: dragged), &ground, dt: dt, busy: guide.speaking) }
         look(dt: dt)
         dragged = .zero
         // On the tour, coasting, or the view still gliding: not idle yet.
@@ -350,7 +366,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         cameHome = renderer.tour?.done == true
         if let c = renderer.cart {
             renderer.lightTree(near: SIMD2(c.x, c.z), dt: dt)
-            if now - poseAt > 0.08 {
+            if !circling, now - poseAt > 0.08 {
                 poseAt = now
                 onPose?(c.x, c.z, c.speed)
             }

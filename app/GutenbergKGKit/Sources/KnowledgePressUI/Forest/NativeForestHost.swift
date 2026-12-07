@@ -35,6 +35,9 @@
             }
         }
 
+        /// The start screen is up. Once a run, and not when the app asks for a tree.
+        private(set) var starting = true { didSet { drive?.circling = starting } }
+        var books: Int { trees.count }
         /// The forest is seen from above, or the camera is on its way down to the cart.
         private(set) var overhead = false
         /// On the way down to a tree; its card waits for the landing.
@@ -122,6 +125,7 @@
                 drive.onClick = { [weak self] in self?.clicked(from: $0, along: $1) }
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
                 self.drive = drive
+                drive.circling = starting
                 drive.settings.now.season = ForestSeason.on(Date())
                 drive.onSeason = { [weak self] in self?.update { _ in } }
                 resumeLap()
@@ -137,12 +141,22 @@
             }
         }
 
+        /// Leaves the start screen for the cart.
+        ///
+        /// :param tour: Sets off on the guided tour.
+        func start(tour: Bool) {
+            guard starting, let drive else { return }
+            starting = false
+            if tour { drive.toggleTour() }
+        }
+
         /// Puts the cart beside one tree with its card up, now or once the forest is built.
         ///
         /// :param slug: A catalog slug.
         func show(tree slug: String) {
             guard let drive else {
                 requestedTree = slug
+                starting = false
                 return
             }
             guard let tree = tree(slug) else { return }
@@ -158,7 +172,7 @@
 
         private func go(to tree: ForestTree, from: SIMD2<Float>) {
             guard let drive else { return }
-            (reading, showsKeys, flying) = (nil, false, overhead)
+            (starting, reading, showsKeys, flying) = (false, nil, false, overhead)
             let pose = tree.approach(fromX: from.x, fromZ: from.y)
             nearby.pin(tree.book.slug)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
@@ -299,6 +313,11 @@
                 if code == 53 { showsKeys = false }  // Esc
                 return
             }
+            if starting {
+                if code == 36 || code == 76 { start(tour: false) }  // Return, Enter
+                if code == 12 { start(tour: true) }  // Q
+                return
+            }
             if reading != nil {
                 if code == 14 || code == 53 { closePlaque() }  // E, Esc
                 return
@@ -394,6 +413,11 @@
                 Color.black
                 if let drive = host.drive {
                     MetalForest(view: drive.view)
+                }
+                if host.starting {
+                    ForestStart(host: host)
+                    if host.showsKeys { ForestKeys { host.showsKeys = false } }
+                } else if let drive = host.drive {
                     ForestCards(host: host, guide: drive.guide)
                     AwardsPanel(host: host)
                         .padding(16)
