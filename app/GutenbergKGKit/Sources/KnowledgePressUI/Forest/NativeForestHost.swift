@@ -42,6 +42,7 @@
         @ObservationIgnored private let trees: [ForestTree]
         @ObservationIgnored private var groves: ForestGroves
         @ObservationIgnored private let file: ForestProgressFile?
+        @ObservationIgnored private let readWeb: () async -> [String: String]
         @ObservationIgnored private var nearby = ForestNearby()
         @ObservationIgnored private var at = SIMD2<Float>.zero
         @ObservationIgnored private var loading = false
@@ -50,9 +51,11 @@
 
         /// :param root: A forest3d export; nil, or a folder without trees, gives no host.
         /// :param file: Where the reader's progress is kept.
+        /// :param readWeb: Reads the web forest's saved entries.
         init?(
             root: URL? = Bundle.main.url(forResource: "NativeForest", withExtension: nil),
-            file: ForestProgressFile? = .standard()
+            file: ForestProgressFile? = .standard(),
+            readWeb: @escaping () async -> [String: String] = { await WebForestSave.read() }
         ) {
             guard let manifest = root?.appendingPathComponent("manifest.json"), let root,
                 let trees = try? ForestTree.read(manifest: manifest), !trees.isEmpty,
@@ -62,6 +65,7 @@
             self.trees = trees
             self.groves = groves
             self.file = file
+            self.readWeb = readWeb
             progress = file?.load() ?? ForestProgress()
             catalog = ForestCatalog(
                 entries: trees.map { .init(slug: $0.book.slug, genre: $0.book.genre, book: $0.book.book) })
@@ -71,6 +75,7 @@
         func load() async {
             guard !loading else { return }
             loading = true
+            Task { await importWeb() }
             let start = Date()
             do {
                 let drive = try await ForestDrive.load(dir: root)
@@ -78,8 +83,8 @@
                 drive.onPose = { [weak self] x, z, speed in self?.moved(x, z, speed) }
                 drive.onKey = { [weak self] code in self?.key(code) }
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
-                if !progress.ring.lapDone { drive.resumeLap(progress.ring.stops) }
                 self.drive = drive
+                resumeLap()
                 if let requestedTree { show(tree: requestedTree) }
                 onEvent(.ready)
             } catch {
@@ -158,6 +163,26 @@
             case .stop(let grove): progress.stop(at: grove)
             case .home: if let drive { progress.finishLap(groves: drive.circuit, season: drive.season) }
             }
+        }
+
+        private func resumeLap() { if !progress.ring.lapDone { drive?.resumeLap(progress.ring.stops) } }
+
+        /// Takes over what the reader did in the web forest since the last time: before this
+        /// version, or where the native forest would not build.
+        private func importWeb() async {
+            guard let file else { return }
+            let entries = await readWeb()
+            guard let web = file.news(in: entries, key: WebForestSave.progressKey) else { return }
+            var merged = progress
+            merged.merge(web)
+            do {
+                // Saved first, so a failure here is tried again next time.
+                try file.save(merged)
+                try file.keep(web: entries)
+            } catch { ForestHost.log("web progress not kept: \(error)") }
+            progress = merged
+            if drive?.touring != true { resumeLap() }
+            ForestHost.log("web progress taken over: \(web.library.count) books")
         }
 
         private func save() {

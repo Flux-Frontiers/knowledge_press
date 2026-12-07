@@ -101,6 +101,27 @@ public struct ForestProgress: Codable, Equatable, Sendable {
         ring.seasons.add(season)
         ring.lapDone = true
     }
+
+    /// Adds what another save holds. Nothing here is lost, and adding the same save twice changes
+    /// nothing.
+    public mutating func merge(_ other: ForestProgress) {
+        library.add(other.library)
+        grovesVisited.add(other.grovesVisited)
+        plaques.add(other.plaques)
+        quests.add(other.quests)
+        moots.add(other.moots)
+        nightBooks.add(other.nightBooks)
+        groveVisits.merge(other.groveVisits, uniquingKeysWith: max)
+        reads.merge(other.reads, uniquingKeysWith: max)
+        ring.laps = max(ring.laps, other.ring.laps)
+        ring.seasons.add(other.ring.seasons)
+        if ring.lapDone == other.ring.lapDone {
+            ring.stops.add(other.ring.stops)
+        } else if ring.lapDone ? !other.ring.stops.isEmpty : ring.stops.isEmpty {
+            // A lap under way goes before a finished one, unless it has no stops yet.
+            (ring.stops, ring.lapDone) = (other.ring.stops, other.ring.lapDone)
+        }
+    }
 }
 
 /// Where a `ForestProgress` is kept.
@@ -127,11 +148,32 @@ public struct ForestProgressFile: Sendable {
         }
     }
 
-    public func save(_ progress: ForestProgress) throws {
+    /// Where the web forest's entries last taken over are kept, whole: they hold more than the
+    /// progress (places in books, bookmarks, the reader's own moots).
+    private var webCopy: URL { url.deletingLastPathComponent().appendingPathComponent("web-forest.json") }
+
+    /// The progress in the web forest's save, when it has changed since it was last kept.
+    ///
+    /// :param entries: The web forest's entries by key.
+    /// :param key: The one holding its progress.
+    public func news(in entries: [String: String], key: String) -> ForestProgress? {
+        guard let text = entries[key] else { return nil }
+        let kept = try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: webCopy))
+        return kept?[key] == text ? nil : try? JSONDecoder().decode(ForestProgress.self, from: Data(text.utf8))
+    }
+
+    /// Keeps the web forest's entries, once their progress is saved.
+    public func keep(web entries: [String: String]) throws {
+        try write(entries, to: webCopy)
+    }
+
+    public func save(_ progress: ForestProgress) throws { try write(progress, to: url) }
+
+    private func write(_ value: some Encodable, to url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(progress).write(to: url, options: .atomic)
+        try encoder.encode(value).write(to: url, options: .atomic)
     }
 }
 
@@ -177,4 +219,6 @@ extension [String] {
         append(s)
         return true
     }
+
+    fileprivate mutating func add(_ more: [String]) { for s in more { add(s) } }
 }
