@@ -102,7 +102,8 @@ The press is also one of the Flux-Frontiers fleet, whose members each carry a
 mark in the fleet's Art Techno style. Its fleet mark is the Forest logo's book
 tree redrawn in that style: `assets/knowledgepress_logo.svg`,
 `assets/knowledgepress_icon.svg` and `assets/knowledgepress_banner.svg`, with
-PNGs beside them, all written by `scripts/build_logo.py`. Use it only where the
+PNGs beside them, all written by `scripts/build_logo.py`. Its banner opens the
+repository README, as each fleet repo's does. Otherwise, use it only where the
 other fleet marks appear; the seal stays the press's mark everywhere else.
 
 ## Rebuilding
