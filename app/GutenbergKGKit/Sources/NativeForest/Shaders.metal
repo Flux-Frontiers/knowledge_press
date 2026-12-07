@@ -38,7 +38,7 @@ struct Frame {
     float4 wind;        // x time in seconds, y last frame's time, z strength (0 still, 1 on), w last frame's strength
     float4 skySun;      // xyz toward the sun itself (sunDir is the light, the moon at night), w daylight 0 to 1
     float4 moon;        // xyz toward the moon, w its lit fraction
-    float4 skyLook;     // x sunrise or sunset warmth, y star opacity, z faintest star magnitude
+    float4 skyLook;     // x sunrise or sunset warmth, y star opacity, z faintest star magnitude, w night light
     float4 zenith;      // the game's sky dome colors for this daylight and season, linear
     float4 horizon;
     float4 pointPos[4];   // up to four point lights: xyz position, w range in meters (three.js distance, decay 2)
@@ -443,6 +443,14 @@ static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, TR
     return mix(1.0, float(open) / float(count), f.ao.z);
 }
 
+/// The light of the sky above and the ground below. At night it has more than the dark sky gives,
+/// as the game's has, so the forest still reads with no moon; the fog does not take it.
+static float3 skyAmbient(float3 n, constant Frame &f) {
+    float up = n.y * 0.5 + 0.5;
+    float3 night = float3(0.6, 0.75, 1.0) * f.skyLook.w * mix(0.6, 1.0, up);
+    return (mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, up) + night) * 0.35;
+}
+
 /// Lambert sun plus hemisphere ambient scaled by how open the sky is; `translucent` lets
 /// back-lit leaves glow.
 static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, float translucent, float sun, float sky) {
@@ -450,7 +458,7 @@ static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, fl
     float ndl = dot(n, L);
     float3 direct = f.sunColor.rgb * max(ndl, 0.0) / M_PI_F * sun;
     float3 through = f.sunColor.rgb * max(-ndl, 0.0) / M_PI_F * translucent * sun;
-    float3 ambient = mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, n.y * 0.5 + 0.5) * 0.35 * sky;
+    float3 ambient = skyAmbient(n, f) * sky;
     for (int k = 0; k < 4 && f.pointColor[k].w > 0.0; k++) {
         // three.js's point light: inverse square, cut off smoothly at its range; no shadow, as in the game.
         float3 toL = f.pointPos[k].xyz - world;
@@ -986,7 +994,7 @@ fragment FragOut exhibitFragment(ExhibitOut in [[stage_in]], bool front [[front_
     float3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
     lit += D * G * F / (4.0 * ndl * ndv + 1e-4) * f.sunColor.rgb * ndl * sun;
     float3 R = reflect(-V, n);
-    float3 ambient = mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, n.y * 0.5 + 0.5) * 0.35;
+    float3 ambient = skyAmbient(n, f);
     float3 mirror = R.y >= 0.0 ? skyAt(R, f, moonMap) * 0.35 : f.groundColor.rgb * 0.6 * 0.35;
     float3 Fr = F0 + (max(float3(1.0 - rough), F0) - F0) * pow(1.0 - ndv, 5.0);
     // Half the sky's occlusion: one AO ray a pixel is noisy, and a mirror shows it plainly.
