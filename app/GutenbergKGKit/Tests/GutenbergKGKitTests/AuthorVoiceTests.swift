@@ -49,6 +49,18 @@ struct VoiceChoiceTests {
         #expect(id == "samantha")
     }
 
+    @Test func aMootsTwoMenGetTwoVoicesOfNearAccents() {
+        let man = AuthorVoice(gender: .male, accent: nil), british = AuthorVoice(gender: .male, accent: "en-GB")
+        #expect(VoiceChoice.pair([man, man], from: mac, deviceAccent: "en-US") == ["aaron+", "aaron+"])
+        #expect(VoiceChoice.pair([british, british], from: mac, deviceAccent: "en-US") == ["daniel+", "arthur"])
+        // No American man: two British ones, and never an Indian one for the second.
+        let stock = mac.filter { !["aaron+", "arthur"].contains($0.id) }
+            + [.init(id: "rishi", name: "Rishi", language: "en-IN", gender: .male)]
+        #expect(VoiceChoice.pair([man, man], from: mac.filter { $0.id != "aaron+" }, deviceAccent: "en-US") == ["daniel+", "arthur"])
+        #expect(VoiceChoice.pair([man, man], from: stock, deviceAccent: "en-US") == ["daniel+", "daniel+"])
+        #expect(VoiceChoice.pair([man, .init(gender: nil, accent: nil)], from: mac, deviceAccent: "en-US") == ["aaron+", nil])
+    }
+
     @Test func noGenderMeansTheSystemVoice() {
         #expect(VoiceChoice.pick(nil, from: mac, deviceAccent: "en-US") == nil)
         #expect(VoiceChoice.pick(.init(gender: nil, accent: "en-GB"), from: mac, deviceAccent: "en-US") == nil)

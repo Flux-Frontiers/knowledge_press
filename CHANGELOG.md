@@ -93,6 +93,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   grows the forest by literary date: each tree and exhibit appears in its
   year, and the redwood grows with them. Play, pause or drag the slider, and
   drag to look round. It needs a new export (`make mac-stage-native`).
+- **Moots in the native forest.** M, or the speech bubbles beside the
+  search, lists the saved moots. Each plays turn by turn, read aloud in
+  voices that fit the two authors, with the speaking tree ringed in the
+  forest, and counts toward Moot-goer. It needs a new export
+  (`make mac-stage-native`).
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.

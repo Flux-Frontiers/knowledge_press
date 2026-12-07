@@ -24,6 +24,7 @@ const steps = {
   press: (st, s, set) => { set({ timeOfDay: s.night ? "night" : "day" }); st().collect(s.slug, s.slug); },
   read: (st, s, set) => { set({ timeOfDay: s.night ? "night" : "day" }); st().openReader(s.slug); st().openReader(null); },
   plaque: (st, s) => st().markPlaque(s.exhibit),
+  moot: (st, s) => st().playMoot(s.id),
   enter: (st, s) => st().markGrove(s.grove),
   setOff: (st) => st().startRide(),
   stop: (st, s) => st().markRingStop(s.grove),

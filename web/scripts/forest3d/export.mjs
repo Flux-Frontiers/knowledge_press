@@ -670,6 +670,7 @@ writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest));
 // so the export needs nothing else on this machine.
 cpSync(join(web, "public/textures"), join(out, "textures"), { recursive: true });
 cpSync(join(web, "public/sounds"), join(out, "sounds"), { recursive: true });
+cpSync(join(web, "public/moots"), join(out, "moots"), { recursive: true });
 for (const floor of ["forrest_ground_01", "leaves_forest_ground"]) {
   for (const map of ["diff_2k.jpg", "nor_gl_2k.jpg"]) {
     const from = join(homedir(), "Library/Caches/knowledge_press/polyhaven", floor, map);

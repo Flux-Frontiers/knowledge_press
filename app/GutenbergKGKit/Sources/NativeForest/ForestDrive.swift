@@ -40,6 +40,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var onRide: ((Ride) -> Void)?
     /// A click in the forest, as a ray from the eye: where it starts and which way it goes.
     public var onClick: ((SIMD3<Float>, SIMD3<Float>) -> Void)?
+    /// Told when the forest goes out of sight: another tab, or the window hidden or covered.
+    public var onHidden: (() -> Void)?
     /// The cart, a tour's too, waits while the reader reads something over the forest.
     public var held = false { didSet { wake() } }
     /// The start screen: the camera circles the redwood at the idle rate, the cart waits, and keys
@@ -172,7 +174,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             if shown {
                 self.tickSky()
                 self.wake()
-            } else if self.view.window == nil { self.guide.hush() }
+            } else {
+                if self.view.window == nil { self.guide.hush() }
+                self.onHidden?()
+            }
         }
     }
 
@@ -245,6 +250,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         guard renderer.answer(slugs) else { return }
         upscaler.reset = true
         pace = ForestPace()
+        wake()
+    }
+
+    /// Rings the tree speaking in a moot, in its color, "#rrggbb"; with nil, none.
+    public func ring(speaker slug: String?, color: String = "") {
+        renderer.ring(speaker: slug, color: color)
         wake()
     }
 

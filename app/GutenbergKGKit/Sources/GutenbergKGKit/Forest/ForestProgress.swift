@@ -28,7 +28,7 @@ public struct ForestProgress: Codable, Equatable, Sendable {
     public private(set) var quests: [String] = []
     /// Exhibits whose plaque has been read.
     public private(set) var plaques: [String] = []
-    /// Moots watched: the native forest has none yet, and keeps what a save holds.
+    /// Moots watched, by id.
     public private(set) var moots: [String] = []
     public private(set) var ring = Ring()
     /// Books pressed or opened at night, by slug.
@@ -78,6 +78,9 @@ public struct ForestProgress: Codable, Equatable, Sendable {
 
     /// Marks an exhibit's plaque read.
     public mutating func read(plaque exhibit: String) { plaques.add(exhibit) }
+
+    /// Counts a moot opened to watch, once.
+    public mutating func watch(moot id: String) { moots.add(id) }
 
     /// Counts an arrival in a grove.
     public mutating func enter(grove genre: String) {

@@ -90,6 +90,22 @@ public enum VoiceChoice {
             }?.id
     }
 
+    /// The voices for a moot's two authors. The second takes another voice than the first's only in
+    /// an accent near its author's or the same as the first's; else both may share one.
+    ///
+    /// :returns: Two voice identifiers, nil for the system voice.
+    public static func pair(_ wants: [AuthorVoice], from voices: [InstalledVoice], deviceAccent: String) -> [String?] {
+        let first = pick(wants[0], from: voices, deviceAccent: deviceAccent)
+        let accent = (wants[1].accent ?? deviceAccent).lowercased()
+        let taken = voices.first { $0.id == first }
+        let near = (accentFamily[accent] ?? [accent]) + (taken.map { [region($0.language)] } ?? [])
+        let others = voices.filter { $0.name != taken?.name && near.contains(region($0.language)) }
+        return [
+            first,
+            pick(wants[1], from: others, deviceAccent: deviceAccent) ?? pick(wants[1], from: voices, deviceAccent: deviceAccent),
+        ]
+    }
+
     /// "en-GB-u-sd-gbsct" as "en-gb": language and region only.
     static func region(_ language: String) -> String {
         language.lowercased().split(separator: "-").prefix(2).joined(separator: "-")
