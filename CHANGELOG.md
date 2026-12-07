@@ -246,6 +246,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **No grass tufts in winter,** in the web forest or the native one. The rocks
   still show on the snow.
+- **Fewer draws for the web forest's floodlights.** Each ring of ground lamps
+  is two draws, not two a lamp: 60 meshes become 18. The grass and rocks take
+  only the GPU memory they use, about 0.5 MB less. Nothing looks different.
 - **The web forest is lighter in a desktop browser.** A browser can be on
   any machine, so it now works as an iPad does: shadows reach 60 m round the
   cart and fade in as a grove nears, the shadow map is redrawn only when

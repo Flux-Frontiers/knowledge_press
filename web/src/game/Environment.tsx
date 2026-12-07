@@ -428,21 +428,21 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
     const s = useGame.getState();
     if (s.preferences.motion && !s.paused) sway.value += Math.min(delta, 0.1);
   });
+  const litter = useMemo(() => floorLitter(forest, season), [forest, season]);
   useLayoutEffect(() => {
     if (!grass.current || !rocks.current) return;
-    const litter = floorLitter(forest, season);
     for (const [mesh, set] of [[grass.current, litter.grass], [rocks.current, litter.rocks]] as const) {
-      mesh.instanceMatrix.array.set(set.matrix);
+      mesh.instanceMatrix.array.set(set.matrix.subarray(0, set.count * 16));
       for (let i = 0; i < set.count; i++) mesh.setColorAt(i, litterColor.fromArray(set.color, i * 3));
       mesh.count = set.count;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
-  }, [forest, season]);
+  }, [litter]);
   return <>
     {/* No grass stands above the snow. */}
-    <instancedMesh ref={grass} visible={season !== "winter"} args={[tuftGeo, grassMat, forest.trees.length * 24]} receiveShadow />
-    <instancedMesh ref={rocks} args={[rockGeo, rockMat, forest.trees.length * 24]} receiveShadow castShadow />
+    <instancedMesh ref={grass} visible={season !== "winter"} args={[tuftGeo, grassMat, litter.grass.count]} receiveShadow />
+    <instancedMesh ref={rocks} args={[rockGeo, rockMat, litter.rocks.count]} receiveShadow castShadow />
   </>;
 }

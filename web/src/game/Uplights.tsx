@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from "react";
-import { AdditiveBlending, CanvasTexture, Color, type MeshStandardMaterial } from "three";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { AdditiveBlending, CanvasTexture, Color, type InstancedMesh, Matrix4, type MeshStandardMaterial } from "three";
 import { useGame } from "./store";
 
 /**
@@ -87,23 +87,31 @@ export function UplightFixtures({ radius, count, pool }: { radius: number; count
   const night = useNightLamps();
   const tex = usePoolTexture();
   const lens = useMemo(() => new Color("#3a2c1c").lerp(new Color("#ffdca6"), night), [night]);
+  // One draw for the ring's housings and one for its lenses.
+  const housings = useRef<InstancedMesh>(null);
+  const lenses = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = new Matrix4();
+    for (const [mesh, y, tilt] of [[housings.current, 0.09, 0], [lenses.current, 0.185, -Math.PI / 2]] as const) {
+      if (!mesh) continue;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + 0.3;
+        mesh.setMatrixAt(i, m.makeRotationX(tilt).setPosition(Math.cos(a) * radius, y, Math.sin(a) * radius));
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }, [radius, count]);
   return (
     <group>
-      {Array.from({ length: count }, (_, i) => {
-        const a = (i / count) * Math.PI * 2 + 0.3;
-        return (
-          <group key={i} position={[Math.cos(a) * radius, 0, Math.sin(a) * radius]}>
-            <mesh position={[0, 0.09, 0]}>
-              <cylinderGeometry args={[0.16, 0.2, 0.18, 10]} />
-              <meshStandardMaterial color="#2b2d30" metalness={0.5} roughness={0.5} />
-            </mesh>
-            <mesh position={[0, 0.185, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <circleGeometry args={[0.12, 12]} />
-              <meshBasicMaterial color={lens} toneMapped={false} />
-            </mesh>
-          </group>
-        );
-      })}
+      <instancedMesh ref={housings} args={[undefined, undefined, count]}>
+        <cylinderGeometry args={[0.16, 0.2, 0.18, 10]} />
+        <meshStandardMaterial color="#2b2d30" metalness={0.5} roughness={0.5} />
+      </instancedMesh>
+      <instancedMesh ref={lenses} args={[undefined, undefined, count]}>
+        <circleGeometry args={[0.12, 12]} />
+        <meshBasicMaterial color={lens} toneMapped={false} />
+      </instancedMesh>
       {night > 0.01 ? (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.07, 0]}>
           <circleGeometry args={[radius + pool, 40]} />
