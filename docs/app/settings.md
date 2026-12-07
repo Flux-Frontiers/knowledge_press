@@ -86,8 +86,10 @@ to GutenbergKG, the project that builds the corpus.
 
 Puts search, synthesis, illustrations and reading aloud back to their
 defaults and clears the worker address. It asks first. Your conversations, the corpus scope and the
-answer engine are kept. The forest has its own reset, in its **Controls and
-settings** panel.
+answer engine are kept. The forest is not reset either. On iPhone and iPad it
+has its own reset, in its **Controls and settings** panel. On a Mac, its
+settings are changed one at a time; see [The native forest on a
+Mac](forest.md#the-native-forest-on-a-mac).
 
 To remove every saved conversation, see
 [Name, rename and delete](chats.md#name-rename-and-delete).
