@@ -380,6 +380,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         renderer.lodDistance = options.lod
         renderer.shadows = options.shadows
         renderer.aoRays = options.aoRays
+        renderer.skyFromGrid = options.skyGrid
         renderer.aoRange = options.aoRange
         controller = ViewerController(renderer: renderer, camera: options.camera(export), device: device)
         controller.view = view

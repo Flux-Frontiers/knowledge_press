@@ -55,6 +55,7 @@ struct FrameUniforms {
     var cardMax: SIMD4<Float>
     var shadowVP: (simd_float4x4, simd_float4x4, simd_float4x4, simd_float4x4)
     var shadowTexel: SIMD4<Float>
+    var skyGrid: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -188,8 +189,13 @@ public final class ForestRenderer {
     public var drawSprays = true
     /// Sun and moon shadows.
     public var shadows = true
-    /// Ray-traced ambient occlusion: rays per pixel (0 off), reach in meters, strength 0...1.
+    /// Ambient occlusion: rays per pixel (0 off), reach in meters, strength 0...1. Without a ray
+    /// scene, or with `skyFromGrid`, anything but 0 reads the sky grid instead.
     public var aoRays = 0
+    public var skyFromGrid = false
+    private var usesSkyGrid: Bool { aoRays > 0 && (skyFromGrid || rayScene == nil) }
+    private var skyGrid: SkyGrid?
+    private let addSky: MTLComputePipelineState
     public var aoRange: Float = 100
     var aoStrength: Float = 1
     /// The Forest's leaf wind: crowns sway, leaves flap, and the shadows follow the sway.
@@ -205,7 +211,7 @@ public final class ForestRenderer {
     private let shadowSpray: MTLRenderPipelineState, shadowMesh: MTLRenderPipelineState
     private let shadowRock: MTLRenderPipelineState, shadowCard: MTLRenderPipelineState
     private let shadowDepth: MTLDepthStencilState
-    private var shadowArgs: MTLBuffer?, shadowVisible: MTLBuffer?
+    private let shadowArgs: MTLBuffer, shadowVisible: MTLBuffer
     /// The grove the lantern trail leads to, one of export.trails; nil draws no trail, as the game
     /// with no grove picked.
     public var trailGrove: String? { didSet { prevTrail = nil } }
@@ -491,6 +497,7 @@ public final class ForestRenderer {
         twigPipeline = try pipeline("twigVertex", "twigFragment", blend: false)
         cullPipeline = try device.makeComputePipelineState(function: function("cullSprays"))
         swayPipeline = try device.makeComputePipelineState(function: function("swaySprays"))
+        addSky = try device.makeComputePipelineState(function: function("addSky"))
         fogInject = try device.makeComputePipelineState(function: function("fogInject"))
         fogIntegrate = try device.makeComputePipelineState(function: function("fogIntegrate"))
         let nd = MTLTextureDescriptor()
@@ -599,10 +606,8 @@ public final class ForestRenderer {
             twigVisible.append(device.makeBuffer(length: max(twigTotal, 1) * 4, options: .storageModePrivate)!)
         }
 
-        if shadowMaps != nil {
-            shadowArgs = device.makeBuffer(length: template.count * 4, options: .storageModePrivate)!
-            shadowVisible = device.makeBuffer(length: max(total, 1) * 4, options: .storageModePrivate)!
-        }
+        shadowArgs = device.makeBuffer(length: template.count * 4, options: .storageModePrivate)!
+        shadowVisible = device.makeBuffer(length: max(total, 1) * 4, options: .storageModePrivate)!
 
         let loader = MTKTextureLoader(device: device)
         textureLoader = loader
@@ -753,7 +758,7 @@ public final class ForestRenderer {
             skyColor: SIMD4(skyLight, 1),
             groundColor: SIMD4(look.ground, 1),
             params: SIMD4(fogDensity, exposure ?? 1 + 0.5 * (1 - sky.daylight), shadows && sky.lightCasts ? 1 : 0, 0),
-            ao: SIMD4(rayScene != nil ? Float(aoRays) : 0, aoRange, aoStrength, frameNumber),
+            ao: SIMD4(!usesSkyGrid ? Float(aoRays) : skyGrid?.volume != nil ? -1 : 0, aoRange, aoStrength, frameNumber),
             camRight: SIMD4(right, tanY * aspect), camUp: SIMD4(up, tanY), camFwd: SIMD4(fwd, 0),
             fog: SIMD4(fogDensity, fogFalloff, fogAnisotropy, fogFar),
             fogGrid: SIMD4(Float(fogGrid.0), Float(fogGrid.1), Float(fogGrid.2), fogAmbient),
@@ -781,7 +786,7 @@ public final class ForestRenderer {
             lampColor: SIMD4(ForestExport.hexColor("#f6e7c2") * 2.6, 18),
             cardMin: SIMD4(cardBox.0, 0), cardMax: SIMD4(cardBox.1, 0),
             shadowVP: shadowMaps.map { ($0.viewProj[0], $0.viewProj[1], $0.viewProj[2], $0.viewProj[3]) } ?? (vp, vp, vp, vp),
-            shadowTexel: shadowMaps?.texel ?? .zero)
+            shadowTexel: shadowMaps?.texel ?? .zero, skyGrid: skyGrid?.grid ?? SIMD4(0, 0, 0, 1))
     }
 
     /// Moves the meteors on and lights new ones.
@@ -1207,6 +1212,7 @@ public final class ForestRenderer {
         reshapeRays = true
         raysAtRest = false
         shadowMaps?.stale = true
+        skyGrid?.stale = true
         forgetHistory()
         return true
     }
@@ -1276,6 +1282,7 @@ public final class ForestRenderer {
             sem.signal()
         }
         if fogDensity > 0 { prepareFog(size) }
+        fillSkyGrid(cb)
         drawShadowMaps(cb, at: rider.map { SIMD3($0.x, 2, $0.y) } ?? camera.position)
         var f = uniforms(camera: camera, aspect: aspect, jitter: jitter, size: size)
         prevViewProj = f.curViewProj
@@ -1349,6 +1356,7 @@ public final class ForestRenderer {
                 ce.setAccelerationStructure(rs.tlas, bufferIndex: 2)
                 ce.useResources(rs.blas, usage: .read)
             }
+            ce.setTexture(skyGrid?.volume ?? fogNone, index: 12)
             if let sm = shadowMaps { ce.setTextures(sm.maps + [sm.movers], range: 7..<12) }
             ce.setBuffer(cardCornerUV, offset: 0, index: 3)
             ce.setTexture(cardTexture, index: 1)
@@ -1372,6 +1380,7 @@ public final class ForestRenderer {
             enc.setFragmentAccelerationStructure(rs.tlas, bufferIndex: 2)
             enc.useResources(rs.blas, usage: .read, stages: .fragment)
         }
+        enc.setFragmentTexture(skyGrid?.volume ?? fogNone, index: 12)
         if let sm = shadowMaps { enc.setFragmentTextures(sm.maps + [sm.movers], range: 7..<12) }
         enc.setFragmentBuffer(cardCornerUV, offset: 0, index: 3)
         enc.setFragmentTexture(cardTexture, index: 1)
@@ -1514,86 +1523,109 @@ public final class ForestRenderer {
 
     /// Brings the shadow maps up to date round a point.
     private func drawShadowMaps(_ cb: MTLCommandBuffer, at: SIMD3<Float>) {
-        guard let sm = shadowMaps, shadows, sky.lightCasts, let shadowArgs, let shadowVisible else { return }
-        for pass in sm.passes(at: at, light: sky.lightDir) {
-            let tier = min(ShadowMaps.tier[pass.map], tiers - 1)
-            do {
-                let blit = cb.makeBlitCommandEncoder()!
-                blit.copy(from: argsTemplate, sourceOffset: 0, to: shadowArgs, destinationOffset: 0, size: argsTemplate.length)
-                blit.endEncoding()
-                let pl = pass.strip
-                var c = CullParams(planes: (pl[0], pl[1], pl[2], pl[3], pl[4]), camPos: .zero, sprayCount: UInt32(export.sprays.count),
-                                   tiers: UInt32(tiers), firstTier: UInt32(tier), protoN: UInt32(export.perLeaf),
-                                   lodDistance: 0, wind: 0, twigDistance: 0, density: look.density)
-                let ce = cb.makeComputeCommandEncoder()!
-                ce.setComputePipelineState(cullPipeline)
-                ce.setBuffer(sprays, offset: 0, index: 0)
-                ce.setBytes(&c, length: MemoryLayout<CullParams>.stride, index: 1)
-                ce.setBuffer(shadowArgs, offset: 0, index: 2)
-                ce.setBuffer(shadowVisible, offset: 0, index: 3)
-                ce.setBuffer(listBase, offset: 0, index: 4)
-                ce.setBuffer(drawnBuffer, offset: 0, index: 5)
-                // With no twig distance nothing is written to these.
-                ce.setBuffer(twigArgs[slot], offset: 0, index: 6)
-                ce.setBuffer(twigVisible[slot], offset: 0, index: 7)
-                ce.setBuffer(twigBase, offset: 0, index: 8)
-                ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
-                                   threadsPerThreadgroup: MTLSize(width: cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
-                ce.endEncoding()
-            }
+        guard let sm = shadowMaps, shadows, sky.lightCasts else { return }
+        for pass in sm.passes(at: at, light: sky.lightDir) { drawShadows(cb, pass) }
+    }
 
-            let enc = shadowEncoder(cb, pass.target, clear: pass.part == 0)
-            var vp = pass.viewProj
-            if pass.part == 0 {
-                drawExhibitShadows(enc, vp, moving: false) { _, _ in nil }
-                if pass.map == ShadowMaps.count - 1 {
-                    drawExhibitShadows(enc, vp, moving: true) { i, n in self.exhibits[i].isCart ? nil : self.exhibits[i].poses(0)[n] }
-                }
-            }
-            enc.setRenderPipelineState(shadowMesh)
-            enc.setVertexBytes(&vp, length: 64, index: 3)
-            let near = export.groves.filter { FlyCamera.sphereVisible(pass.whole, $0.center, $0.radius + 40) }
-            for m in near.compactMap({ bark[$0.id] }) + [redwood].compactMap({ $0 }) {
-                let part = pass.share(m.indexCount, lot: 3)
-                if part.isEmpty { continue }
-                enc.setVertexBuffer(m.pos, offset: 0, index: 0)
-                enc.drawIndexedPrimitives(type: .triangle, indexCount: part.count, indexType: .uint32, indexBuffer: m.index,
-                                          indexBufferOffset: part.lowerBound * 4)
-            }
-            if let rocks, case let part = pass.share(rocks.count), !part.isEmpty {
-                enc.setRenderPipelineState(shadowRock)
-                enc.setVertexBuffer(rocks.mesh.pos, offset: 0, index: 0)
-                enc.setVertexBuffer(rocks.mesh.uv ?? dummy, offset: 0, index: 1)
-                enc.setVertexBuffer(rocks.items, offset: part.lowerBound * MemoryLayout<GPUCard>.stride, index: 2)
-                enc.drawIndexedPrimitives(type: .triangle, indexCount: rocks.mesh.indexCount, indexType: .uint32, indexBuffer: rocks.mesh.index,
-                                          indexBufferOffset: 0, instanceCount: part.count)
-            }
-            if let cards, let cardPos, let cardUVs, let cardIndex, case let part = pass.share(cardCount), !part.isEmpty {
-                enc.setRenderPipelineState(shadowCard)
-                enc.setVertexBuffer(cardPos, offset: 0, index: 0)
-                enc.setVertexBuffer(cardUVs, offset: 0, index: 1)
-                enc.setVertexBuffer(cards, offset: part.lowerBound * MemoryLayout<GPUCard>.stride, index: 2)
-                enc.setFragmentTexture(cardTexture, index: 1)
-                enc.drawIndexedPrimitives(type: .triangle, indexCount: 6, indexType: .uint32, indexBuffer: cardIndex,
-                                          indexBufferOffset: 0, instanceCount: part.count)
-            }
-            enc.setRenderPipelineState(shadowSpray)
-            enc.setVertexBuffer(sprays, offset: 0, index: 1)
-            enc.setVertexBuffer(protos, offset: 0, index: 2)
-            enc.setVertexBytes(&vp, length: 64, index: 3)
-            enc.setVertexBuffer(shadowVisible, offset: 0, index: 5)
-            for (si, name) in export.species.enumerated() {
-                guard let shape = shapes[name] else { continue }
-                let b = si * tiers + tier, kt = leavesAt(si, tier)
-                var d = SprayDraw(listBase: listBases[b], k: UInt32(kt), protoN: UInt32(export.perLeaf),
-                                  leafGrow: sqrtf(Float(export.drawn[si]) / Float(kt)))
-                enc.setVertexBuffer(shape.vb, offset: 0, index: 0)
-                enc.setVertexBytes(&d, length: MemoryLayout<SprayDraw>.stride, index: 4)
-                enc.drawIndexedPrimitives(type: .triangle, indexType: .uint32, indexBuffer: shape.ib,
-                                          indexBufferOffset: 0, indirectBuffer: shadowArgs, indirectBufferOffset: b * 20)
-            }
-            enc.endEncoding()
+    /// Brings the sky grid up to date with the season.
+    private func fillSkyGrid(_ cb: MTLCommandBuffer) {
+        guard usesSkyGrid else { return }
+        let sl = skyGrid ?? SkyGrid(device: device, worldRadius: export.worldRadius)
+        skyGrid = sl
+        for step in sl.steps() {
+            drawShadows(cb, step.pass)
+            var c = step.cells, first = step.first
+            let ce = cb.makeComputeCommandEncoder()!
+            ce.setComputePipelineState(addSky)
+            ce.setBytes(&c, length: MemoryLayout<SkyCellParams>.stride, index: 0)
+            ce.setBytes(&first, length: 1, index: 1)
+            ce.setTexture(step.pass.target, index: 0)
+            ce.setTexture(step.volume, index: 1)
+            ce.dispatchThreads(MTLSize(width: step.volume.width, height: step.volume.height, depth: step.volume.depth),
+                               threadsPerThreadgroup: MTLSize(width: 8, height: 4, depth: 8))
+            ce.endEncoding()
         }
+    }
+
+    /// Draws everything that casts, or a part of it, into a depth map.
+    private func drawShadows(_ cb: MTLCommandBuffer, _ pass: ShadowMaps.Pass) {
+        let tier = min(ShadowMaps.tier[pass.map], tiers - 1)
+        do {
+            let blit = cb.makeBlitCommandEncoder()!
+            blit.copy(from: argsTemplate, sourceOffset: 0, to: shadowArgs, destinationOffset: 0, size: argsTemplate.length)
+            blit.endEncoding()
+            let pl = pass.strip
+            var c = CullParams(planes: (pl[0], pl[1], pl[2], pl[3], pl[4]), camPos: .zero, sprayCount: UInt32(export.sprays.count),
+                               tiers: UInt32(tiers), firstTier: UInt32(tier), protoN: UInt32(export.perLeaf),
+                               lodDistance: 0, wind: 0, twigDistance: 0, density: look.density)
+            let ce = cb.makeComputeCommandEncoder()!
+            ce.setComputePipelineState(cullPipeline)
+            ce.setBuffer(sprays, offset: 0, index: 0)
+            ce.setBytes(&c, length: MemoryLayout<CullParams>.stride, index: 1)
+            ce.setBuffer(shadowArgs, offset: 0, index: 2)
+            ce.setBuffer(shadowVisible, offset: 0, index: 3)
+            ce.setBuffer(listBase, offset: 0, index: 4)
+            ce.setBuffer(drawnBuffer, offset: 0, index: 5)
+            // With no twig distance nothing is written to these.
+            ce.setBuffer(twigArgs[slot], offset: 0, index: 6)
+            ce.setBuffer(twigVisible[slot], offset: 0, index: 7)
+            ce.setBuffer(twigBase, offset: 0, index: 8)
+            ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
+                               threadsPerThreadgroup: MTLSize(width: cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
+            ce.endEncoding()
+        }
+
+        let enc = shadowEncoder(cb, pass.target, clear: pass.part == 0)
+        var vp = pass.viewProj
+        if pass.part == 0 {
+            drawExhibitShadows(enc, vp, moving: false) { _, _ in nil }
+            if pass.map == ShadowMaps.count - 1 {
+                drawExhibitShadows(enc, vp, moving: true) { i, n in self.exhibits[i].isCart ? nil : self.exhibits[i].poses(0)[n] }
+            }
+        }
+        enc.setRenderPipelineState(shadowMesh)
+        enc.setVertexBytes(&vp, length: 64, index: 3)
+        let near = export.groves.filter { FlyCamera.sphereVisible(pass.whole, $0.center, $0.radius + 40) }
+        for m in near.compactMap({ bark[$0.id] }) + [redwood].compactMap({ $0 }) {
+            let part = pass.share(m.indexCount, lot: 3)
+            if part.isEmpty { continue }
+            enc.setVertexBuffer(m.pos, offset: 0, index: 0)
+            enc.drawIndexedPrimitives(type: .triangle, indexCount: part.count, indexType: .uint32, indexBuffer: m.index,
+                                      indexBufferOffset: part.lowerBound * 4)
+        }
+        if let rocks, case let part = pass.share(rocks.count), !part.isEmpty {
+            enc.setRenderPipelineState(shadowRock)
+            enc.setVertexBuffer(rocks.mesh.pos, offset: 0, index: 0)
+            enc.setVertexBuffer(rocks.mesh.uv ?? dummy, offset: 0, index: 1)
+            enc.setVertexBuffer(rocks.items, offset: part.lowerBound * MemoryLayout<GPUCard>.stride, index: 2)
+            enc.drawIndexedPrimitives(type: .triangle, indexCount: rocks.mesh.indexCount, indexType: .uint32, indexBuffer: rocks.mesh.index,
+                                      indexBufferOffset: 0, instanceCount: part.count)
+        }
+        if let cards, let cardPos, let cardUVs, let cardIndex, case let part = pass.share(cardCount), !part.isEmpty {
+            enc.setRenderPipelineState(shadowCard)
+            enc.setVertexBuffer(cardPos, offset: 0, index: 0)
+            enc.setVertexBuffer(cardUVs, offset: 0, index: 1)
+            enc.setVertexBuffer(cards, offset: part.lowerBound * MemoryLayout<GPUCard>.stride, index: 2)
+            enc.setFragmentTexture(cardTexture, index: 1)
+            enc.drawIndexedPrimitives(type: .triangle, indexCount: 6, indexType: .uint32, indexBuffer: cardIndex,
+                                      indexBufferOffset: 0, instanceCount: part.count)
+        }
+        enc.setRenderPipelineState(shadowSpray)
+        enc.setVertexBuffer(sprays, offset: 0, index: 1)
+        enc.setVertexBuffer(protos, offset: 0, index: 2)
+        enc.setVertexBytes(&vp, length: 64, index: 3)
+        enc.setVertexBuffer(shadowVisible, offset: 0, index: 5)
+        for (si, name) in export.species.enumerated() {
+            guard let shape = shapes[name] else { continue }
+            let b = si * tiers + tier, kt = leavesAt(si, tier)
+            var d = SprayDraw(listBase: listBases[b], k: UInt32(kt), protoN: UInt32(export.perLeaf),
+                              leafGrow: sqrtf(Float(export.drawn[si]) / Float(kt)) * pass.leafSize)
+            enc.setVertexBuffer(shape.vb, offset: 0, index: 0)
+            enc.setVertexBytes(&d, length: MemoryLayout<SprayDraw>.stride, index: 4)
+            enc.drawIndexedPrimitives(type: .triangle, indexType: .uint32, indexBuffer: shape.ib,
+                                      indexBufferOffset: 0, indirectBuffer: shadowArgs, indirectBufferOffset: b * 20)
+        }
+        enc.endEncoding()
     }
 
     /// The cart's and the rotors' shadows, where they stand this frame.

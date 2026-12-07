@@ -61,6 +61,7 @@ $V /tmp/forest-sprays --k 128
 | `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
 | `--dolly M --pan DEG` | Snapshot: move and turn the camera each frame, to check motion vectors |
+| `--sky-grid` | Ambient occlusion from the sky grid instead of rays; with shadow maps it always is |
 | `--scale S` | Render at S times the output resolution and upscale with MetalFX. The window defaults to the display's point resolution (0.5 on Retina); snapshots default to 1 |
 | `--exposure E` | Exposure (default 1 by day, rising to 1.5 at night) |
 | `--fog D` | Fog density per meter at the ground (default 0.01; 0 is off). It thins with height |
@@ -83,7 +84,7 @@ In the window:
 | `[` `]` | Halve or double `k` |
 | `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
 | T / F / V / O | Keep cover on or off; fog 0.01, 0.02, 0.04, off; sprays on or off; shadows on or off |
-| B | Ambient occlusion: 1, 2, 4 rays a pixel, off |
+| B | Ambient occlusion: 1, 2, 4 rays a pixel, off. From the sky grid, the first three are the same |
 | G | Wind on or off; its clock stops while it is off |
 | N | Next season: spring, summer, autumn, winter, as the game's HUD season button does |
 | L | Next time of day: dawn, day, noon, dusk, twilight, night, as the game's HUD clock does |
@@ -143,8 +144,14 @@ The input contract is the "Twig sprays" section of
   14, 45 and 130 m round the rider and then the whole forest. They are kept
   between frames and redrawn in 24 parts as the rider moves, so they cost
   about 1 ms a frame (M4 Pro). The fog reads them too. Swaying crowns'
-  shadows hold still; the cart's and the rotors' move. There is no ambient
-  occlusion with maps yet.
+  shadows hold still; the cart's and the rotors' move.
+- **The sky grid: ambient occlusion without rays** (`SkyGrid.swift`), used
+  with shadow maps, or with `--sky-grid`. A grid of 1.5 m cells over the
+  forest holds how much sky each cell sees and from which way. It is filled
+  from 64 depth maps of the forest as seen from all over the sky, in the
+  first 8 frames and again, over 32 frames, when the season changes. It
+  has no noise and costs almost nothing a frame. Detail finer than a cell,
+  such as the dark under a rock, is lost.
 - **Wind,** as in the Forest (`web/src/game/Trees.tsx`, the leaf vertex
   shader). Each spray sways as a whole by the crown sway the game gives its
   passage leaf, about 0.2 m at the top of a 20 m tree, under the same slow

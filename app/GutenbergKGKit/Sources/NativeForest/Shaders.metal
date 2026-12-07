@@ -54,6 +54,7 @@ struct Frame {
     float4 cardMax;
     float4x4 shadowVP[4];   // world to each shadow map (ShadowMaps.swift), nearest first
     float4 shadowTexel;     // meters a texel of each covers
+    float4 skyGrid;     // the sky grid's low corner, and the width of a cell
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -74,11 +75,13 @@ constexpr sampler cardSampler(filter::linear, mip_filter::linear, address::clamp
                    depth2d<float> map2 [[texture(9), function_constant(useMaps)]], \
                    depth2d<float> map3 [[texture(10), function_constant(useMaps)]], \
                    depth2d_array<float> movers [[texture(11), function_constant(useMaps)]], \
+                   texture3d<float> skyVol [[texture(12)]], \
                    constant float2 *cardUV [[buffer(3)]], \
                    texture2d<float> cardTex [[texture(1)]]
-#define TRACE scene, map0, map1, map2, map3, movers, cardUV, cardTex
+#define TRACE scene, map0, map1, map2, map3, movers, skyVol, cardUV, cardTex
 #define TRACE_PARAMS instance_acceleration_structure scene, depth2d<float> map0, depth2d<float> map1, depth2d<float> map2, \
-                     depth2d<float> map3, depth2d_array<float> movers, constant float2 *cardUV, texture2d<float> cardTex
+                     depth2d<float> map3, depth2d_array<float> movers, texture3d<float> skyVol, \
+                     constant float2 *cardUV, texture2d<float> cardTex
 
 struct Spray {
     float4 posScale;    // position with lift, uniform scale
@@ -348,11 +351,44 @@ static float sunVisible(float3 world, float3 n, bool through, float2 pixel, cons
     return occluded(ray(world + n * side * bias, L, 0.0, 1000.0), f, TRACE) ? 0.0 : 1.0;
 }
 
+/// The share of the hemisphere about `n` open to the sky, by the sky grid, read half a cell off
+/// the surface. Past the grid all is open.
+static float skyGrid(float3 world, float3 n, constant Frame &f, texture3d<float> vol) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    float3 size = float3(vol.get_width(), vol.get_height(), vol.get_depth());
+    float3 at = ((world - f.skyGrid.xyz) / f.skyGrid.w + n * 0.5) / size;
+    float3 over = max(abs(at - 0.5) - 0.5, 0.0) * size;
+    float4 v = mix(vol.sample(s, at), float4(0.0, 0.25, 0.0, 0.5), saturate(max3(over.x, at.y > 0.5 ? over.y : 0.0, over.z)));
+    return saturate(v.w + 2.0 * dot(v.xyz, n));
+}
+
+struct SkyCellParams {
+    float4x4 viewProj;
+    float4 dir;         // the direction, and its share of the sky
+    float4 grid;        // the grid's low corner, and the width of a cell
+    float4 jitter;      // where in each cell to look from; w the depth bias
+};
+
+/// Adds one direction of the sky to every cell that sees it: the direction in xyz, its share in w.
+kernel void addSky(uint3 id [[thread_position_in_grid]],
+                   constant SkyCellParams &c [[buffer(0)]],
+                   constant bool &first [[buffer(1)]],
+                   depth2d<float> map [[texture(0)]],
+                   texture3d<float, access::read_write> vol [[texture(1)]]) {
+    constexpr sampler cmp(filter::linear, address::clamp_to_edge, compare_func::less_equal);
+    float3 p = c.grid.xyz + (float3(id) + c.jitter.xyz) * c.grid.w;
+    float3 at = (c.viewProj * float4(p, 1.0)).xyz;
+    float open = any(abs(at.xy) > 1.0) ? 1.0 : map.sample_compare(cmp, at.xy * float2(0.5, -0.5) + 0.5, at.z - c.jitter.w, level(0));
+    float4 was = first ? float4(0.0) : vol.read(id);
+    vol.write(was + float4(c.dir.xyz, 1.0) * (c.dir.w * open), id);
+}
+
 /// Ambient occlusion: the share of the hemisphere about `n` open to the sky within f.ao.y
 /// meters, from f.ao.x cosine-weighted rays. The rays turn by a per-pixel dither
 /// (interleaved gradient noise) that also turns each frame, so the temporal upscaler averages
-/// a few rays a pixel into many.
+/// a few rays a pixel into many. With f.ao.x under 0, from the sky grid (SkyGrid.swift) instead.
 static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, TRACE_PARAMS) {
+    if (f.ao.x < 0.0) return mix(1.0, skyGrid(world, n, f, skyVol), f.ao.z);
     uint count = uint(f.ao.x);
     if (useMaps || count == 0 || simd_is_helper_thread()) return 1.0;
     float3 t = normalize(abs(n.y) < 0.9 ? cross(n, float3(0, 1, 0)) : cross(n, float3(1, 0, 0)));
