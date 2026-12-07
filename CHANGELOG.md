@@ -16,6 +16,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The native forest has shadows on M1 and M2.** Those chips have no
   ray-tracing hardware, so they get shadow maps; M3 and later keep ray
   tracing. The Forest Viewer's `--lighting rays|maps` picks one.
+- **The native forest has sky shading on M1 and M2.** A grid over the
+  forest holds how much sky each place sees, so crowns and grove floors
+  darken as they do with ray tracing, without rays. The Forest Viewer's
+  `--sky-grid` uses it with ray-traced shadows too.
+- **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its
   cards, its stops at each sign and lanterns along the road ahead. Z reads

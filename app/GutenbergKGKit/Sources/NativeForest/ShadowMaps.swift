@@ -74,6 +74,8 @@ final class ShadowMaps {
         let whole: [SIMD4<Float>], strip: [SIMD4<Float>]
         /// The part this is, of how many.
         let part: Int, parts: Int
+        /// Leaf size, over the size that keeps a thinned spray's leaf area.
+        var leafSize: Float = 1
 
         /// This part's share of `count` things, in lots of `lot`.
         func share(_ count: Int, lot: Int = 1) -> Range<Int> {

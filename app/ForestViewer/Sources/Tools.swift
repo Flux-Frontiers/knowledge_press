@@ -50,6 +50,7 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     renderer.lodDistance = o.lod
     renderer.shadows = o.shadows
     renderer.aoRays = o.aoRays
+    renderer.skyFromGrid = o.skyGrid
     renderer.aoRange = o.aoRange
     var camera = o.camera(export)
     if let ride = o.ride {

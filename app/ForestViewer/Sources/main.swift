@@ -30,6 +30,7 @@ struct Options {
     var lod: Float = 30
     var shadows = true
     var aoRays = 1
+    var skyGrid = false
     var aoRange: Float = 100
     /// Render resolution over the output's; below 1, MetalFX upscales.
     var scale: Float = 0.5
@@ -87,6 +88,7 @@ struct Options {
             case "--lod": lod = f()
             case "--no-shadows": shadows = false
             case "--ao": aoRays = Int(next()) ?? aoRays
+            case "--sky-grid": skyGrid = true
             case "--ao-range": aoRange = f()
             case "--scale": scale = f(); scaleSet = true
             case "--upscale": upscale = UpscaleMode(rawValue: next())
