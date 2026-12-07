@@ -30,6 +30,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// What the guided tour has come to.
     public enum Ride: Equatable { case setOff, stop(grove: String), home }
     public var onRide: ((Ride) -> Void)?
+    /// A click in the forest, as a ray from the eye: where it starts and which way it goes.
+    public var onClick: ((SIMD3<Float>, SIMD3<Float>) -> Void)?
+    /// The cart, a tour's too, waits while the reader reads something over the forest.
+    public var held = false { didSet { wake() } }
     /// A key the drive does not use itself, by key code.
     public var onKey: ((UInt16) -> Void)?
 
@@ -81,6 +85,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         view.isPaused = true
         view.delegate = self
         view.onKey = { [weak self] _, code in self?.key(code) }
+        view.onClick = { [weak self] in self?.click($0) }
         view.onDrag = { [weak self] in self?.drag($0, $1) }
         view.onSwipe = { [weak self] in self?.drag($0, $1) }
         view.onInput = { [weak self] in self?.wake() }
@@ -206,6 +211,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         wake()
     }
 
+    private func click(_ p: CGPoint) {
+        let size = view.bounds.size, up = simd_cross(camera.right, camera.forward)
+        // Up and across from the middle of the picture, in half-heights.
+        let y = Float(2 * p.y / size.height - 1), x = Float((2 * p.x - size.width) / size.height)
+        onClick?(camera.position, simd_normalize(camera.forward + (camera.right * x + up * y) * tanf(camera.fov * .pi / 360)))
+    }
+
     private func drag(_ dx: CGFloat, _ dy: CGFloat) { dragged -= SIMD2(Float(dx), Float(dy)) * 0.0042 }
 
     /// Back to the full rate, drawing again if the view had stopped.
@@ -233,7 +245,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         let dt = Float(min(now - last, 0.1))
         last = now
         let before = camera.position, yaw = camera.yaw
-        renderer.ride(cartView, self.view.cartInput(dragged: dragged), &camera, dt: dt, busy: guide.speaking)
+        if !held { renderer.ride(cartView, self.view.cartInput(dragged: dragged), &camera, dt: dt, busy: guide.speaking) }
         dragged = .zero
         // On the tour, coasting, or the view still gliding: not idle yet.
         if touring || simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }

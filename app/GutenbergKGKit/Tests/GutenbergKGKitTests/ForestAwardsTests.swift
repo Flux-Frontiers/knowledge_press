@@ -88,7 +88,7 @@ struct ForestAwardsTests {
             }
             try Data(
                 """
-                {"exhibits": [{"id": "dna"}, {"id": "cart"}], "trees": [\(trees.joined(separator: ","))],
+                {"exhibits": [{"id": "dna", "x": 0, "z": 0}, {"id": "cart", "x": 0, "z": 0}], "plaques": [], "trees": [\(trees.joined(separator: ","))],
                  "chunks": [{"genre": "g", "species": "oak", "x": 0, "z": 0, "radius": 26}]}
                 """.utf8
             ).write(to: dir.appendingPathComponent("manifest.json"))

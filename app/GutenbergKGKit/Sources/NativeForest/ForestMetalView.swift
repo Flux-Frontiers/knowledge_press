@@ -17,6 +17,9 @@ public final class ForestMetalView: MTKView {
     public var onDrag: ((CGFloat, CGFloat) -> Void)?
     public var onScroll: ((CGFloat) -> Void)?
     public var onSwipe: ((CGFloat, CGFloat) -> Void)?
+    /// A click that was not a drag, in points from the view's lower left.
+    public var onClick: ((CGPoint) -> Void)?
+    private var pressedAt: CGPoint?
     /// Any key, mouse or scroll event, to wake the view from idle.
     public var onInput: (() -> Void)?
     /// Whether the view can be seen, told when that may have changed. Unseen (no window, or one
@@ -94,6 +97,12 @@ public final class ForestMetalView: MTKView {
         // With Command down, keys let go send no keyUp: stop rather than run on.
         if e.modifierFlags.contains(.command) { keys.removeAll() }
         if e.modifierFlags.contains(.shift) { keys.insert(56) } else { keys.remove(56) }
+    }
+    public override func mouseDown(with e: NSEvent) { pressedAt = e.locationInWindow }
+    public override func mouseUp(with e: NSEvent) {
+        let p = e.locationInWindow
+        if let at = pressedAt, hypot(p.x - at.x, p.y - at.y) < 4 { onClick?(convert(p, from: nil)) }
+        pressedAt = nil
     }
     public override func mouseDragged(with e: NSEvent) { onInput?(); onDrag?(e.deltaX, e.deltaY) }
     public override func mouseMoved(with e: NSEvent) { if mouseLook { onInput?(); onDrag?(e.deltaX, e.deltaY) } }

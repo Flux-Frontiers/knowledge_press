@@ -49,6 +49,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Search in the native forest.** Type a title, author, genre or word at
   the bottom right. The trees that answer keep their leaves and the rest go
   bare, lanterns lead to the nearest, and the list jumps to any of them.
+- **The plaques open to read in the native forest.** Click one, or pull up
+  and press E. Each exhibit's plaque counts toward Curator. The Wayfarer's
+  Wheel opens the same way and tells how your ride stands.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its

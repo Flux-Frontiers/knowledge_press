@@ -968,6 +968,92 @@
      "hamlet": 2
     }
    }
+  },
+  {
+   "step": {
+    "do": "plaque",
+    "exhibit": "sundial"
+   },
+   "want": {
+    "version": 1,
+    "library": [
+     "hamlet",
+     "emma"
+    ],
+    "grovesVisited": [
+     "drama"
+    ],
+    "plaques": [
+     "sundial"
+    ],
+    "quests": [],
+    "moots": [],
+    "ring": {
+     "stops": [
+      "letters",
+      "drama"
+     ],
+     "laps": 2,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": true
+    },
+    "nightBooks": [
+     "emma",
+     "hamlet"
+    ],
+    "groveVisits": {
+     "drama": 5,
+     "letters": 2
+    },
+    "reads": {
+     "hamlet": 2
+    }
+   }
+  },
+  {
+   "step": {
+    "do": "plaque",
+    "exhibit": "sundial"
+   },
+   "want": {
+    "version": 1,
+    "library": [
+     "hamlet",
+     "emma"
+    ],
+    "grovesVisited": [
+     "drama"
+    ],
+    "plaques": [
+     "sundial"
+    ],
+    "quests": [],
+    "moots": [],
+    "ring": {
+     "stops": [
+      "letters",
+      "drama"
+     ],
+     "laps": 2,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": true
+    },
+    "nightBooks": [
+     "emma",
+     "hamlet"
+    ],
+    "groveVisits": {
+     "drama": 5,
+     "letters": 2
+    },
+    "reads": {
+     "hamlet": 2
+    }
+   }
   }
  ]
 }
