@@ -1054,6 +1054,142 @@
      "hamlet": 2
     }
    }
+  },
+  {
+   "step": {
+    "do": "moot",
+    "id": "a-b-sea"
+   },
+   "want": {
+    "version": 1,
+    "library": [
+     "hamlet",
+     "emma"
+    ],
+    "grovesVisited": [
+     "drama"
+    ],
+    "plaques": [
+     "sundial"
+    ],
+    "quests": [],
+    "moots": [
+     "a-b-sea"
+    ],
+    "ring": {
+     "stops": [
+      "letters",
+      "drama"
+     ],
+     "laps": 2,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": true
+    },
+    "nightBooks": [
+     "emma",
+     "hamlet"
+    ],
+    "groveVisits": {
+     "drama": 5,
+     "letters": 2
+    },
+    "reads": {
+     "hamlet": 2
+    }
+   }
+  },
+  {
+   "step": {
+    "do": "moot",
+    "id": "a-b-sea"
+   },
+   "want": {
+    "version": 1,
+    "library": [
+     "hamlet",
+     "emma"
+    ],
+    "grovesVisited": [
+     "drama"
+    ],
+    "plaques": [
+     "sundial"
+    ],
+    "quests": [],
+    "moots": [
+     "a-b-sea"
+    ],
+    "ring": {
+     "stops": [
+      "letters",
+      "drama"
+     ],
+     "laps": 2,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": true
+    },
+    "nightBooks": [
+     "emma",
+     "hamlet"
+    ],
+    "groveVisits": {
+     "drama": 5,
+     "letters": 2
+    },
+    "reads": {
+     "hamlet": 2
+    }
+   }
+  },
+  {
+   "step": {
+    "do": "moot",
+    "id": "yours-1"
+   },
+   "want": {
+    "version": 1,
+    "library": [
+     "hamlet",
+     "emma"
+    ],
+    "grovesVisited": [
+     "drama"
+    ],
+    "plaques": [
+     "sundial"
+    ],
+    "quests": [],
+    "moots": [
+     "a-b-sea",
+     "yours-1"
+    ],
+    "ring": {
+     "stops": [
+      "letters",
+      "drama"
+     ],
+     "laps": 2,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": true
+    },
+    "nightBooks": [
+     "emma",
+     "hamlet"
+    ],
+    "groveVisits": {
+     "drama": 5,
+     "letters": 2
+    },
+    "reads": {
+     "hamlet": 2
+    }
+   }
   }
  ]
 }

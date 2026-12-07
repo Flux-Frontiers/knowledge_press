@@ -67,6 +67,16 @@
         /// The list of keys is up; the cart waits.
         var showsKeys = false { didSet { hold() } }
 
+        /// The saved moots, newest first.
+        @ObservationIgnored let moots: [Moot.Entry]
+        @ObservationIgnored private let mootFolder: MootFolder
+        /// The list of moots is up; the cart waits.
+        private(set) var showsMoots = false { didSet { hold() } }
+        /// The moot playing; the cart waits.
+        private(set) var mootPlayer: MootPlayer? { didSet { hold() } }
+        /// Why the moot picked would not open.
+        private(set) var mootProblem: String?
+
         @ObservationIgnored let timeline: ForestTimeline
         /// The timeline's stop, while it is open.
         private(set) var stop: Int?
@@ -131,6 +141,8 @@
             self.groves = groves
             self.plaques = plaques
             self.timeline = timeline
+            mootFolder = MootFolder(url: root.appendingPathComponent("moots"))
+            moots = mootFolder.list()
             awards = ForestAwards(trees: trees, groves: groves)
             self.file = file
             self.readWeb = readWeb
@@ -150,7 +162,11 @@
                 ForestHost.log(String(format: "native forest built in %.1f s", Date().timeIntervalSince(start)))
                 drive.onPose = { [weak self] x, z, speed in self?.moved(x, z, speed) }
                 drive.onKey = { [weak self] code in self?.key(code) }
-                drive.onHelp = { [weak self] in self?.showsKeys.toggle() }
+                drive.onHelp = { [weak self] in
+                    guard let self, !showsMoots, mootPlayer == nil else { return }
+                    showsKeys.toggle()
+                }
+                drive.onHidden = { [weak self] in self?.mootPlayer?.pause() }
                 drive.onTimelineOver = { [weak self] in self?.closeTimeline() }
                 drive.onOverhead = { [weak self] up in self?.look(up) }
                 drive.onClick = { [weak self] in self?.clicked(from: $0, along: $1) }
@@ -206,12 +222,50 @@
         private func go(to tree: ForestTree, from: SIMD2<Float>) {
             guard let drive else { return }
             closeTimeline()
+            closeMoots()
             (starting, reading, showsKeys, flying) = (false, nil, false, overhead)
             let pose = tree.approach(fromX: from.x, fromZ: from.y)
             nearby.pin(tree.book.slug)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
             at = SIMD2(pose.x, pose.z)
             refresh()
+        }
+
+        func openMoots() {
+            guard !moots.isEmpty, !starting else { return }
+            closeTimeline()
+            (mootProblem, showsMoots) = (nil, true)
+        }
+
+        /// Plays a moot, which counts toward Moot-goer.
+        func play(_ entry: Moot.Entry) {
+            do {
+                play(MootPlayer(try mootFolder.moot(entry.id)))
+            } catch {
+                ForestHost.log("moot \(entry.id): \(error)")
+                mootProblem = "This moot could not be opened."
+            }
+        }
+
+        func play(_ player: MootPlayer) {
+            let slugs = player.moot.trees.map { tree in trees.first { "\($0.book.genre)/\($0.book.book)" == tree.key }?.book.slug }
+            player.onSpeaker = { [weak self] side in self?.drive?.ring(speaker: slugs[side], color: MootColor.hex[side]) }
+            (mootPlayer, showsMoots) = (player, false)
+            update { $0.watch(moot: player.moot.id) }
+            // The moot has the voice, not the tour or an award.
+            drive?.guide.hush()
+            player.play()
+        }
+
+        /// Closes the moot, or the list.
+        func closeMoots() {
+            if let mootPlayer {
+                mootPlayer.pause()
+                drive?.ring(speaker: nil)
+                self.mootPlayer = nil
+            }
+            if showsMoots { showsMoots = false }
+            drive?.takeKeys()
         }
 
         var hasTimeline: Bool { !timeline.stops.isEmpty && drive?.hasTimeline == true }
@@ -281,8 +335,11 @@
         /// Meters from the cart to a tree.
         func distance(to tree: ForestTree) -> Int { Int(tree.distance(at.x, at.y).rounded()) }
 
-        /// Stops the tour's voice: the app's reader is about to speak.
-        func quiet() { drive?.guide.hush() }
+        /// Stops the tour's voice and a moot's: the app's reader is about to speak.
+        func quiet() {
+            drive?.guide.hush()
+            mootPlayer?.pause()
+        }
 
         /// Presses a book; its card comes up to say so if it was not up.
         func press(_ slug: String) {
@@ -354,7 +411,7 @@
             if let exhibit = plaque.exhibit { update { $0.read(plaque: exhibit) } }
         }
 
-        private func hold() { drive?.held = reading != nil || showsKeys }
+        private func hold() { drive?.held = reading != nil || showsKeys || showsMoots || mootPlayer != nil }
 
         func closePlaque() { reading = nil }
 
@@ -411,6 +468,11 @@
                 if code == 12 { start(tour: true) }  // Q
                 return
             }
+            if showsMoots || mootPlayer != nil {
+                if code == 53 { closeMoots() }  // Esc
+                if code == 49 { mootPlayer?.toggle() }  // Space
+                return
+            }
             if reading != nil {
                 if code == 14 || code == 53 { closePlaque() }  // E, Esc
                 return
@@ -420,6 +482,7 @@
                 if !overhead, let slug = nearby.inRange { press(slug) } else if let board { open(board) }
             case 15: if let tree = nearby.readable.flatMap(tree) { read(tree.book) }  // R
             case 17: if stop == nil { openTimeline() } else { closeTimeline() }  // T
+            case 46: openMoots()  // M
             case 53:  // Esc
                 if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
             default: break
@@ -538,6 +601,7 @@
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    if let player = host.mootPlayer { MootView(host: host, player: player) } else if host.showsMoots { MootList(host: host) }
                 } else {
                     ProgressView("Growing the forest")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

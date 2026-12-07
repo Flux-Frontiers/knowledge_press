@@ -34,10 +34,17 @@
                             drive.takeKeys()
                         }
                         .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
-                    } else if host.hasTimeline {
-                        Button("Grow the forest by date · T", systemImage: "clock.arrow.circlepath") { host.openTimeline() }
-                            .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
-                            .help("Grow the forest by date · T")
+                    } else {
+                        if !host.moots.isEmpty {
+                            Button("Moots: two books talking · M", systemImage: "bubble.left.and.bubble.right") { host.openMoots() }
+                                .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
+                                .help("Moots: two books talking · M")
+                        }
+                        if host.hasTimeline {
+                            Button("Grow the forest by date · T", systemImage: "clock.arrow.circlepath") { host.openTimeline() }
+                                .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
+                                .help("Grow the forest by date · T")
+                        }
                     }
                 }
             }

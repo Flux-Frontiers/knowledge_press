@@ -17,7 +17,7 @@ protocol Speaker: AnyObject {
     /// Called with an utterance's token when it ends: true when it was said
     /// to the end, false when it was cut off.
     var onEnd: (Int, Bool) -> Void { get set }
-    func speak(_ text: String, voiceID: String?, rate: Double, token: Int)
+    func speak(_ text: String, voiceID: String?, rate: Double, pitch: Double, token: Int)
     func pause()
     func resume()
     func stop()
@@ -113,7 +113,7 @@ final class ReadAloud {
         held = false
         block = i
         state = .playing
-        speaker.speak(blocks[i], voiceID: voiceID, rate: rate, token: token)
+        speaker.speak(blocks[i], voiceID: voiceID, rate: rate, pitch: 1, token: token)
     }
 
     private func ended(_ ended: Int, finished: Bool) {
@@ -156,7 +156,30 @@ func readingVoiceChoices() -> [(id: String, label: String)] {
 /// :param want: The book's author voice from `core.pack`.
 func readingVoiceID(chosen: String, want: AuthorVoice?) -> String? {
     if !chosen.isEmpty { return chosen }
-    let installed = AVSpeechSynthesisVoice.speechVoices().map { voice in
+    return VoiceChoice.pick(want, from: installedVoices(), deviceAccent: deviceAccent())
+}
+
+/// A moot speaker's voice.
+struct MootVoice: Equatable {
+    let id: String?
+    let pitch: Double
+}
+
+/// The voices for a moot's two authors. With one voice for both, the second speaks deeper.
+func mootVoices(_ wants: [AuthorVoice]) -> [MootVoice] {
+    let ids = VoiceChoice.pair(wants, from: installedVoices(), deviceAccent: deviceAccent())
+        .map { $0 ?? SystemSpeaker.systemVoice()?.identifier }
+    return [MootVoice(id: ids[0], pitch: 1), MootVoice(id: ids[1], pitch: ids[0] == ids[1] ? 0.8 : 1)]
+}
+
+/// The device's English accent, or US English.
+private func deviceAccent() -> String {
+    let device = AVSpeechSynthesisVoice.currentLanguageCode()
+    return device.hasPrefix("en") ? device : "en-US"
+}
+
+private func installedVoices() -> [InstalledVoice] {
+    AVSpeechSynthesisVoice.speechVoices().map { voice in
         InstalledVoice(
             id: voice.identifier,
             name: voice.name.replacingOccurrences(of: #"\s*\(.*\)$"#, with: "", options: .regularExpression),
@@ -165,8 +188,6 @@ func readingVoiceID(chosen: String, want: AuthorVoice?) -> String? {
             quality: voice.quality == .premium ? .premium : voice.quality == .enhanced ? .enhanced : .standard,
             novelty: voice.voiceTraits.contains(.isNoveltyVoice))
     }
-    let device = AVSpeechSynthesisVoice.currentLanguageCode()
-    return VoiceChoice.pick(want, from: installed, deviceAccent: device.hasPrefix("en") ? device : "en-US")
 }
 
 /// AVSpeechSynthesizer behind `Speaker`.
@@ -181,12 +202,13 @@ final class SystemSpeaker: NSObject, Speaker, AVSpeechSynthesizerDelegate {
         synthesizer.delegate = self
     }
 
-    func speak(_ text: String, voiceID: String?, rate: Double, token: Int) {
+    func speak(_ text: String, voiceID: String?, rate: Double, pitch: Double, token: Int) {
         activateAudio(true)
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voiceID.flatMap(AVSpeechSynthesisVoice.init(identifier:)) ?? Self.systemVoice()
         let scaled = AVSpeechUtteranceDefaultSpeechRate * Float(rate)
         utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate, max(AVSpeechUtteranceMinimumSpeechRate, scaled))
+        utterance.pitchMultiplier = Float(pitch)
         tokens[ObjectIdentifier(utterance)] = token
         synthesizer.speak(utterance)
     }
@@ -217,7 +239,7 @@ final class SystemSpeaker: NSObject, Speaker, AVSpeechSynthesizerDelegate {
     }
 
     /// The system's English voice: the device's own language when it is English, else US English.
-    static func systemVoice() -> AVSpeechSynthesisVoice? {
+    nonisolated static func systemVoice() -> AVSpeechSynthesisVoice? {
         let code = AVSpeechSynthesisVoice.currentLanguageCode()
         return AVSpeechSynthesisVoice(language: code.hasPrefix("en") ? code : "en-US")
     }

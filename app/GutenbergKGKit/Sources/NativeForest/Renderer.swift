@@ -338,6 +338,8 @@ public final class ForestRenderer {
     private var flats: [GPUMesh] = []
     /// Each grove's ring, and as it is drawn while the trail leads there (World.tsx).
     private var rings: [(genre: String, plain: GPUMesh, picked: GPUMesh)] = []
+    /// The ring round the tree speaking in a moot.
+    private var speaker: GPUMesh?
     private var redwood: GPUMesh?
     /// Signposts and plaques: upright, lit by their own normals, drawn with the bark.
     private var signMeshes: [GPUMesh] = []
@@ -1290,6 +1292,23 @@ public final class ForestRenderer {
         return true
     }
 
+    /// Rings the tree speaking in a moot (Trees.tsx); a book with no tree here gets none.
+    ///
+    /// :param slug: Its book; nil for none.
+    /// :param color: The ring's color, "#rrggbb".
+    public func ring(speaker slug: String?, color: String) {
+        guard let t = export.treeSprays.firstIndex(where: { $0.slug == slug }) else { return speaker = nil }
+        let trunk = export.trunks[t], r = trunk.z * 7
+        var b = Builder(origin: SIMD3(trunk.x, 0, trunk.y), yaw: 0)
+        b.local = Builder.translate(SIMD3(0, 0.05, 0)) * Builder.rotateX(-.pi / 2)
+        b.ring(0.72 * r, r, segments: 20)
+        func buffer<T>(_ a: [T]) -> MTLBuffer { device.makeBuffer(bytes: a, length: a.count * MemoryLayout<T>.stride, options: .storageModeShared)! }
+        let m = b.mesh
+        // Unlit, as the grove rings are.
+        speaker = GPUMesh(pos: buffer(m.pos), normal: m.normal.map(buffer), uv: m.uv.map(buffer), alpha: nil, index: buffer(m.index), indexCount: m.index.count,
+                          draw: MeshDraw(color: SIMD4(0, 0, 0, 0.85), mode: 1, uvScale: 1, emissive: SIMD4(ForestExport.hexColor(color), 0)))
+    }
+
     /// Gives each tree its leaves, or none when it does not answer the search or its year has not come.
     private func showLeaves() {
         let sp = sprays.contents().bindMemory(to: GPUSpray.self, capacity: export.sprays.count)
@@ -1588,6 +1607,7 @@ public final class ForestRenderer {
         enc.setRenderPipelineState(pipes.blendPipeline)
         for m in flats { drawMesh(enc, m, &f) }
         for r in rings { drawMesh(enc, r.genre == trailGrove ? r.picked : r.plain, &f) }
+        if let speaker { drawMesh(enc, speaker, &f) }
         if sky.lamps > 0.01 {
             enc.setRenderPipelineState(pipes.addPipeline)
             for m in spills where stands(m.year) { drawMesh(enc, m, &f) }
