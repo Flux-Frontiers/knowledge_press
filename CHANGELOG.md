@@ -98,6 +98,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   voices that fit the two authors, with the speaking tree ringed in the
   forest, and counts toward Moot-goer. It needs a new export
   (`make mac-stage-native`).
+- **Live moots in the native forest.** With a worker set in the app's
+  Settings, **Hold a new moot** takes two books, a topic and a length, and
+  plays each turn as the worker makes it. A finished one is kept under
+  **Your moots**, where the web forest's own are taken over too.
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.

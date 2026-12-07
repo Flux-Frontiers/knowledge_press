@@ -73,5 +73,127 @@
             p.pause()
             #expect(!MootPlayer(p.moot, speaker: voice, defaults: defaults).aloud)
         }
+
+        /// Answers when the test says so.
+        private actor SlowWorker: MootWorker {
+            private(set) var stopped: [String] = []
+            private var asked: CheckedContinuation<[String: Any], any Error>?
+            private var waiting: CheckedContinuation<Void, Never>?
+
+            private func ask<T: Decodable>() async throws -> T {
+                let answer: [String: Any] = try await withCheckedThrowingContinuation {
+                    asked = $0
+                    waiting?.resume()
+                    waiting = nil
+                }
+                return try JSONDecoder().decode(T.self, from: JSONSerialization.data(withJSONObject: answer))
+            }
+            func startMoot(books: [String], topic: String, turns: Int) async throws -> MootStart { try await ask() }
+            func nextTurn(of held: String) async throws -> MootReply { try await ask() }
+            func stopMoot(_ held: String) { stopped.append(held) }
+
+            /// Answers the next request, once it is made.
+            func answer(_ json: String?) async throws {
+                if asked == nil { await withCheckedContinuation { waiting = $0 } }
+                let next = asked
+                asked = nil
+                guard let json else { next?.resume(throwing: WorkerError.application("no model")); return }
+                next?.resume(returning: try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any])
+            }
+        }
+
+        private static let start = #"{"moot_id": "w1", "id": "a-b", "topic": null, "turns": 2, "trees": [{"key": "g/a", "title": "A"}, {"key": "g/b", "title": "B"}]}"#
+        private static func turn(_ n: Int, done: Bool) -> String {
+            #"{"turn": {"turn": \#(n), "speaker": \#((n - 1) % 2), "text": "Turn \#(n).", "cites": []}, "done": \#(done)}"#
+        }
+
+        private func until(_ true: () -> Bool) async { for _ in 0..<2000 where !`true`() { try? await Task.sleep(for: .milliseconds(1)) } }
+
+        @Test func aLiveMootPlaysAsItIsMade() async throws {
+            let worker = SlowWorker(), voice = SilentSpeaker()
+            var kept: [Moot] = []
+            let live = LiveMoot(MootRequest(books: ["g/a", "g/b"], topic: "", turns: 2), worker: worker, address: "") {
+                let p = MootPlayer($0.moot, total: $0.turns, speaker: voice, defaults: UserDefaults(suiteName: "moots-live")!)
+                p.play()
+                return p
+            } save: {
+                kept.append($0)
+                return true
+            }
+            let run = Task { await live.run() }
+            try await worker.answer(Self.start)
+            await until { live.player != nil }
+            let p = try #require(live.player)
+            #expect(p.waiting == 0 && p.playing && voice.said.isEmpty)
+            try await worker.answer(Self.turn(1, done: false))
+            await until { !voice.said.isEmpty }
+            // It catches up with the worker, which then fails and is asked again.
+            voice.finish()
+            #expect(p.waiting == 1 && p.playing)
+            try await worker.answer(nil)
+            await run.value
+            #expect(live.problem == "no model" && kept.isEmpty)
+            let again = Task { await live.run() }
+            try await worker.answer(Self.turn(2, done: true))
+            await again.value
+            #expect(live.problem == nil && live.saved == true && kept.first?.turns.count == 2)
+            #expect(voice.said.map(\.text) == ["Turn 1.", "Turn 2."])
+            voice.finish()
+            #expect(p.over && !p.playing)
+            live.close()
+            let stopped = await worker.stopped
+            #expect(stopped.isEmpty)
+        }
+
+        @Test func closingALiveMootEndsItOnTheWorker() async throws {
+            let worker = SlowWorker()
+            func live() -> LiveMoot {
+                LiveMoot(MootRequest(books: [], topic: "", turns: 2), worker: worker, address: "") {
+                    MootPlayer($0.moot, total: $0.turns, speaker: SilentSpeaker())
+                } save: { _ in true }
+            }
+            // While it is starting.
+            let early = live(), run = Task { await early.run() }
+            await Task.yield()
+            early.close()
+            try await worker.answer(Self.start)
+            await run.value
+            #expect(early.player == nil)
+            // While a turn is made; the turn is dropped.
+            let late = live(), other = Task { await late.run() }
+            try await worker.answer(Self.start)
+            await until { late.player != nil }
+            late.close()
+            try await worker.answer(Self.turn(1, done: false))
+            await other.value
+            #expect(late.player?.moot.turns.isEmpty == true)
+            for _ in 0..<2000 where await worker.stopped.count < 2 { try await Task.sleep(for: .milliseconds(1)) }
+            let stopped = await worker.stopped
+            #expect(stopped == ["w1", "w1"])
+        }
+
+        @Test func yourMootsAreKeptAndTheWebsTakenOnce() throws {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let url = dir.appendingPathComponent("moots.json"), pack = try #require(try fixture()["pack"] as? [String: Any]), m = try moot(pack)
+            var mine = YourMoots(url: url)
+            try mine.add(m)
+            try mine.add(m)
+            #expect(Set(mine.moots.map(\.id)).count == 2)
+            var back = YourMoots(url: url)
+            #expect(back.moots == mine.moots && back.moots[0].trees == m.trees && back.moots[0].turns == m.turns)
+            #expect(back.moots[0].entry.title == "\(m.trees[0].title) and \(m.trees[1].title)")
+            let web = String(decoding: try JSONSerialization.data(withJSONObject: [pack, ["version": 9]] as [Any]), as: UTF8.self)
+            try back.take(web: web)
+            #expect(back.moots.count == 3)
+            try back.delete(m.id)
+            back = YourMoots(url: url)
+            try back.take(web: web)
+            #expect(back.moots == mine.moots)
+            // A file that cannot be read is set aside.
+            try Data("no".utf8).write(to: url)
+            #expect(YourMoots(url: url).moots.isEmpty)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).contains { $0.contains("damaged") })
+        }
     }
 #endif

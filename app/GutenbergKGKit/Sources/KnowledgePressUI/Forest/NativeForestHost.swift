@@ -70,10 +70,16 @@
         /// The saved moots, newest first.
         @ObservationIgnored let moots: [Moot.Entry]
         @ObservationIgnored private let mootFolder: MootFolder
+        /// The reader's own.
+        private(set) var yours: YourMoots
         /// The list of moots is up; the cart waits.
         private(set) var showsMoots = false { didSet { hold() } }
         /// The moot playing; the cart waits.
         private(set) var mootPlayer: MootPlayer? { didSet { hold() } }
+        /// The moot the worker is holding; its player comes once it has started.
+        private(set) var live: LiveMoot? { didSet { hold() } }
+        /// The app's worker and its address, when one is set; live moots need it.
+        @ObservationIgnored var worker: () -> (address: String, client: any MootWorker)? = { nil }
         /// Why the moot picked would not open.
         private(set) var mootProblem: String?
 
@@ -145,6 +151,7 @@
             moots = mootFolder.list()
             awards = ForestAwards(trees: trees, groves: groves)
             self.file = file
+            yours = YourMoots(url: file?.url.deletingLastPathComponent().appendingPathComponent("moots.json"))
             self.readWeb = readWeb
             progress = file?.load() ?? ForestProgress()
             catalog = ForestCatalog(
@@ -163,7 +170,7 @@
                 drive.onPose = { [weak self] x, z, speed in self?.moved(x, z, speed) }
                 drive.onKey = { [weak self] code in self?.key(code) }
                 drive.onHelp = { [weak self] in
-                    guard let self, !showsMoots, mootPlayer == nil else { return }
+                    guard let self, !mooting else { return }
                     showsKeys.toggle()
                 }
                 drive.onHidden = { [weak self] in self?.mootPlayer?.pause() }
@@ -231,8 +238,13 @@
             refresh()
         }
 
+        var hasMoots: Bool { !moots.isEmpty || !yours.moots.isEmpty || worker() != nil }
+        private var mooting: Bool { showsMoots || mootPlayer != nil || live != nil }
+        /// Every book a moot can be held with, by title.
+        var mootBooks: [ForestTree.Book] { trees.map(\.book).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
+
         func openMoots() {
-            guard !moots.isEmpty, !starting else { return }
+            guard hasMoots, !starting else { return }
             closeTimeline()
             (mootProblem, showsMoots) = (nil, true)
         }
@@ -240,18 +252,45 @@
         /// Plays a moot, which counts toward Moot-goer.
         func play(_ entry: Moot.Entry) {
             do {
-                play(MootPlayer(try mootFolder.moot(entry.id)))
+                let moot = try yours.moots.first { $0.id == entry.id } ?? mootFolder.moot(entry.id)
+                play(MootPlayer(moot), as: moot.id)
             } catch {
                 ForestHost.log("moot \(entry.id): \(error)")
                 mootProblem = "This moot could not be opened."
             }
         }
 
-        func play(_ player: MootPlayer) {
+        /// Has the worker hold a new moot, and plays it as it is made.
+        func hold(moot request: MootRequest) {
+            guard let worker = worker() else { return }
+            let live = LiveMoot(request, worker: worker.client, address: worker.address) { [weak self] start in
+                let player = MootPlayer(start.moot, total: start.turns)
+                // Each live moot is a new one.
+                self?.play(player, as: "live:\(Int(Date().timeIntervalSince1970 * 1000))")
+                return player
+            } save: { [weak self] moot in
+                do { try self?.yours.add(moot) } catch {
+                    ForestHost.log("moot not saved: \(error)")
+                    return false
+                }
+                return true
+            }
+            (self.live, showsMoots) = (live, false)
+            // From the form's fields.
+            drive?.takeKeys()
+            Task { await live.run() }
+        }
+
+        func delete(moot id: String) {
+            do { try yours.delete(id) } catch { ForestHost.log("moot not deleted: \(error)") }
+        }
+
+        /// :param id: What it counts as toward Moot-goer.
+        func play(_ player: MootPlayer, as id: String) {
             let slugs = player.moot.trees.map { tree in trees.first { "\($0.book.genre)/\($0.book.book)" == tree.key }?.book.slug }
             player.onSpeaker = { [weak self] side in self?.drive?.ring(speaker: slugs[side], color: MootColor.hex[side]) }
             (mootPlayer, showsMoots) = (player, false)
-            update { $0.watch(moot: player.moot.id) }
+            update { $0.watch(moot: id) }
             // The moot has the voice, not the tour or an award.
             drive?.guide.hush()
             player.play()
@@ -264,6 +303,8 @@
                 drive?.ring(speaker: nil)
                 self.mootPlayer = nil
             }
+            live?.close()
+            live = nil
             if showsMoots { showsMoots = false }
             drive?.takeKeys()
         }
@@ -411,7 +452,7 @@
             if let exhibit = plaque.exhibit { update { $0.read(plaque: exhibit) } }
         }
 
-        private func hold() { drive?.held = reading != nil || showsKeys || showsMoots || mootPlayer != nil }
+        private func hold() { drive?.held = reading != nil || showsKeys || mooting }
 
         func closePlaque() { reading = nil }
 
@@ -468,7 +509,7 @@
                 if code == 12 { start(tour: true) }  // Q
                 return
             }
-            if showsMoots || mootPlayer != nil {
+            if mooting {
                 if code == 53 { closeMoots() }  // Esc
                 if code == 49 { mootPlayer?.toggle() }  // Space
                 return
@@ -533,6 +574,9 @@
         func importWeb() async {
             guard let file else { return }
             let entries = await readWeb()
+            if let web = entries[YourMoots.webKey] {
+                do { try yours.take(web: web) } catch { ForestHost.log("the web forest's moots not taken over: \(error)") }
+            }
             guard let web = file.news(in: entries, key: WebForestSave.progressKey) else { return }
             update(quietly: true) { $0.merge(web) }
             do {
@@ -601,7 +645,11 @@
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    if let player = host.mootPlayer { MootView(host: host, player: player) } else if host.showsMoots { MootList(host: host) }
+                    if let player = host.mootPlayer {
+                        MootView(host: host, player: player, live: host.live)
+                    } else if let live = host.live {
+                        MootWait(host: host, live: live)
+                    } else if host.showsMoots { MootList(host: host, drive: drive) }
                 } else {
                     ProgressView("Growing the forest")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
