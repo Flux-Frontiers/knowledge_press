@@ -26,6 +26,10 @@
                 "Books and plaques",
                 [("E", "Press the book, or read the plaque"), ("R", "Open the book"), ("Click", "A tree for its card, a plaque, or the redwood for every book"), ("Esc", "Close or dismiss")]
             ),
+            (
+                "Game controller",
+                [("Sticks", "Left drives, right looks around"), ("A", "Press the book, or read the plaque"), ("Triggers", "Left brakes, right goes faster")]
+            ),
             ("Picture", [("1 2 3 4", "Level, best first"), ("0", "Automatic")]),
             ("Help", [("?", "Show or hide these keys")]),
         ]
@@ -42,23 +46,31 @@
                         Button("Close", systemImage: "xmark", action: close)
                             .labelStyle(.iconOnly).buttonStyle(.plain).focusable(false)
                     }
-                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
-                        ForEach(Self.groups, id: \.title) { group in
-                            Text(group.title).font(.caption).foregroundStyle(.secondary).padding(.top, 6)
-                            ForEach(group.keys, id: \.key) { row in
-                                GridRow {
-                                    Text(row.key).fontWeight(.semibold)
-                                    Text(row.does)
-                                }
-                            }
-                        }
+                    HStack(alignment: .top, spacing: 24) {
+                        column(Self.groups.prefix(4))
+                        column(Self.groups.dropFirst(4))
                     }
                 }
-                .forestPanel(width: 400)
+                .forestPanel(width: 680)
                 // A click on the list does not close it.
                 .onTapGesture {}
                 .accessibilityAddTraits(.isModal)
             }
+        }
+
+        private func column(_ groups: ArraySlice<(title: String, keys: [(key: String, does: String)])>) -> some View {
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+                ForEach(groups, id: \.title) { group in
+                    Text(group.title).font(.caption).foregroundStyle(.secondary).padding(.top, 6)
+                    ForEach(group.keys, id: \.key) { row in
+                        GridRow {
+                            Text(row.key).fontWeight(.semibold)
+                            Text(row.does)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 #endif

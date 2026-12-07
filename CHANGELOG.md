@@ -117,6 +117,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Silent mode in the native forest,** in the three-dot menu: no cards that
   come up by themselves, no sounds and no voice. A tree you click still shows
   its card.
+- **Game controllers in the native forest.** As in the web forest, the left
+  stick or the d-pad drives, the right stick looks around, A presses the
+  book, and the triggers brake and hurry. A also starts the drive from the
+  start screen and opens and closes a plaque.
 - **Brighter nights in the native forest.** The ground, trees and cart now
   show on a night with no moon. Moonlit nights are still brighter.
 - **The forest's lights come on at dusk,** in the web forest and the native
