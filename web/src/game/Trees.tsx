@@ -274,7 +274,7 @@ export function Trees({
         for (const t of treesNear(forest, sim.x, sim.z, TREE_LIGHT_REACH)) {
           if (!bookShown(t.book, s.timelineYear)) continue;
           const d = Math.hypot(t.x - sim.x, t.z - sim.z);
-          if (d < best) { best = d; want = forest.trees.indexOf(t); }
+          if (d < best) { best = d; want = t.index; }
         }
         // Keep the lit tree unless another is clearly nearer, so riding between two does not flicker.
         const cur = forest.trees[lit.current.tree];

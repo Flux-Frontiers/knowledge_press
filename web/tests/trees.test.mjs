@@ -341,3 +341,10 @@ test("a desktop's doubled levels: Ultra hangs two leaves per chunk, High one, ne
   assert.deepEqual(Array.from(two.leafPoints.slice(0, 30)), Array.from(one.leafPoints.slice(0, 30)));
   for (let i = one.nLeaves; i < two.nLeaves; i++) assert.ok(Number.isFinite(two.leafPoints[i * 3 + 1]));
 });
+
+test("every tree knows its place in forest.trees", () => {
+  globalThis.window ??= { localStorage: { getItem: () => null, setItem() {} } };
+  const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const f = getForest();
+  f.trees.forEach((t, i) => assert.equal(t.index, i));
+});

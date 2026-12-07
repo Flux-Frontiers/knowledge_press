@@ -204,6 +204,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **Less work each frame in the web forest.** A weather pinned in the
+  address (`?weather=`) is read once, not parsed again every frame. At
+  night the tree light finds its tree by the tree's own number, not by
+  searching the whole list. Nothing looks different.
 - **The native forest is part of the app's package.** The Forest Viewer's
   renderer, cart and tour are now the `NativeForest` target of
   `GutenbergKGKit`, the first step to a native forest in the Mac app. The
