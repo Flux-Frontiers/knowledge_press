@@ -3,8 +3,8 @@
 //
 // The Wayfarer's Wheel as the rider's progress has it (WayfarersWheel.tsx): a stud lit for each
 // grove stopped at on the lap under way, taller with every visit and reading, and the rim in the
-// Wayfarer level's metal. Where the game has a plain pin for the redwood, a small redwood stands:
-// a dark sapling until the first lap home, then gold, and taller with every lap (EGS, 2026-12-06).
+// Wayfarer level's metal. At the center a small redwood stands: a dark sapling until the first
+// lap home, then gold, and taller with every lap.
 //
 // The export draws it as a fresh player sees it, every stud dark and flat, in the ring's order.
 // Shadows and rays keep those flat studs, and leave the redwood out; the game's cast none.
@@ -45,7 +45,7 @@ public struct WheelLook: Equatable {
     }
 
     /// The Wheel's redwood: a tapering trunk and whorls of drooping boughs, cut in flat facets to
-    /// catch the light. A taller one has more whorls.
+    /// catch the light. A taller one has more whorls. wheelMap.ts grows the same one.
     ///
     /// :returns: Its triangles' corners, three by three, and their normals.
     static func redwood(height h: Float, at base: SIMD3<Float>) -> (pos: [SIMD3<Float>], normal: [SIMD3<Float>]) {

@@ -1,18 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, InstancedMesh, LatheGeometry, MeshStandardMaterial, Object3D, TorusGeometry, Vector2 } from "three";
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, InstancedMesh, LatheGeometry, MeshStandardMaterial, Object3D, TorusGeometry, Vector2 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { TIER_COLOR, TIER_NAME, type Tier } from "./achievements";
 import { useTracks } from "./AwardCard";
 import type { Forest } from "./forest";
 import { useGame, type PlaqueText } from "./store";
-import { groveTally, STUD_H, studSize, WHEEL_TABLE_R, WHEEL_TOP_Y } from "./wheelMap";
+import { groveTally, STUD_H, studSize, WHEEL_TABLE_R, WHEEL_TOP_Y, wheelRedwood, wheelRedwoodHeight } from "./wheelMap";
 
 /**
  * The Wayfarer's Wheel: a waist-high bronze table on the hub plaza with the
  * forest's roads in relief, true to north and to scale, and a stud for every
  * grove on the ring. A stud lights in its grove's colour once the ring has
- * stopped there on the lap under way; a whole lap home to the redwood lights
- * the gold pin at the centre, and the rim turns bronze, silver, then gold with
+ * stopped there on the lap under way; a whole lap home turns the
+ * small redwood at the centre to gold, every lap makes it taller, and the rim turns bronze, silver, then gold with
  * the Wayfarer level (achievements.ts). Each stud rises a little with every
  * visit to its grove and every reading of one of its books (studSize).
  *
@@ -37,8 +37,8 @@ const LAMP_REACH = 0.62;
 const BODY =
   "The forest from above, in bronze: the redwood at the hub, its spoke roads, the two ring roads, " +
   "and a stud for every grove. Ride the ring (the Guided tour) and each stud lights as the tour stops " +
-  "at its grove. Ride it all the way home to the redwood and the gold pin lights: that is the Wayfarer's " +
-  "bronze. Three rides make silver; a ride in every season, gold. A ride broken off picks up where it left off. " +
+  "at its grove. Ride it all the way home and the little redwood turns to gold: that is the Wayfarer's " +
+  "bronze. It grows with every ride. Three rides make silver; a ride in every season, gold. A ride broken off picks up where it left off. " +
   "Each stud also rises a little every time you visit its grove or open one of its books.";
 
 const bronze = () => new MeshStandardMaterial({ color: "#7a5a32", metalness: 0.75, roughness: 0.42 });
@@ -125,7 +125,8 @@ export function WayfarersWheel({ forest }: { forest: Forest }) {
     // Enamel in each grove's colour (the instance colour), lit and shaded like the bronze round it.
     lit: new MeshStandardMaterial({ metalness: 0.15, roughness: 0.45 }),
     rim: new MeshStandardMaterial({ metalness: 0.85, roughness: 0.3 }),
-    pin: new MeshStandardMaterial({ metalness: 0.9, roughness: 0.25 }),
+    // Less metal than the rim, and a glow once gold: the lamp stands behind it, and metal reflects only dark there.
+    redwood: new MeshStandardMaterial({ metalness: 0.45, roughness: 0.3 }),
   }), []);
   const parts = useMemo(() => {
     const rim = new TorusGeometry(TABLE_R, 0.022, 8, 64);
@@ -135,10 +136,17 @@ export function WayfarersWheel({ forest }: { forest: Forest }) {
     // A peg, a little narrower at the top, so a tall one reads as a pin rather than a can.
     const stud = new CylinderGeometry(STUD_R * 0.78, STUD_R, STUD_H, 16);
     stud.translate(0, STUD_H / 2, 0);
-    const pin = new CylinderGeometry(0.018, 0.018, 0.09, 10);
-    pin.translate(0, TOP_Y + 0.07, 0);
-    return { rim, stud, pin };
+    return { rim, stud };
   }, []);
+  // Full grown, the redwood is as tall as the real one is at the map's scale.
+  const redwood = useMemo(() => {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(wheelRedwood(wheelRedwoodHeight(ring.laps, forest.corpusTree.height * scale)), 3));
+    g.computeVertexNormals();
+    g.translate(0, TOP_Y + 0.025, 0);
+    return g;
+  }, [ring.laps, forest, scale]);
+  useEffect(() => () => redwood.dispose(), [redwood]);
   useEffect(() => () => {
     body.body.dispose();
     body.relief.dispose();
@@ -151,8 +159,8 @@ export function WayfarersWheel({ forest }: { forest: Forest }) {
   materials.rim.color.set(TIER_COLOR[tier]);
   materials.bulb.emissive.set(day ? "#000000" : "#ffd99a");
   const home = ring.laps > 0;
-  materials.pin.color.set(home ? "#e2b83f" : "#4a3a26");
-  materials.pin.emissive.set(home ? "#6a4a08" : "#000000");
+  materials.redwood.color.set(home ? "#e2b83f" : "#4a3a26");
+  materials.redwood.emissive.set(home ? "#8a6010" : "#000000");
 
   // Studs: lit ones in their grove's colour, the rest dark bronze.
   const litRef = useRef<InstancedMesh>(null);
@@ -196,8 +204,8 @@ export function WayfarersWheel({ forest }: { forest: Forest }) {
       {/* After dark the lamp lights the map, as the Mysterium's sun lights its orrery. */}
       {!day ? <pointLight position={[0, LAMP_Y - 0.06, -LAMP_REACH]} color="#ffd99a" intensity={2.2} distance={6} decay={2} /> : null}
       <mesh geometry={parts.rim} material={materials.rim} />
-      <mesh geometry={parts.pin} material={materials.pin} />
-      {/* The native forest finds the rim, pin and studs by this order (Wheel.swift). */}
+      <mesh geometry={redwood} material={materials.redwood} />
+      {/* The native forest finds the rim, redwood and studs by this order (Wheel.swift). */}
       {/* Allocated for every grove once; `count` says how many of each are shown. */}
       <instancedMesh ref={litRef} args={[parts.stud, materials.lit, n]} frustumCulled={false} />
       <instancedMesh ref={darkRef} args={[parts.stud, materials.dark, n]} frustumCulled={false} />
