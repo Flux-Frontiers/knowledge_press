@@ -47,6 +47,48 @@ extension ForestRenderer {
     }
 }
 
+/// Watches the GPU time and says when the forest runs too slowly for its level.
+public struct ForestPace {
+    /// Milliseconds a frame may take, about 35 frames a second.
+    public static let limit = 28.0
+    /// Frames passed over after a change, while the maps and the sky grid fill; then frames judged together.
+    static let settle = 60, window = 90
+    private var skip = ForestPace.settle
+    private var times: [Double] = []
+
+    public init() {}
+
+    /// Takes one frame's GPU time. True when half the frames of a window ran over the limit.
+    public mutating func tooSlow(_ ms: Double) -> Bool {
+        if skip > 0 {
+            skip -= 1
+            return false
+        }
+        times.append(ms)
+        guard times.count == Self.window else { return false }
+        defer { times = [] }
+        return times.sorted()[Self.window / 2] > Self.limit
+    }
+}
+
+/// The picture choice kept between runs: a level, or automatic and the level that settled on.
+struct PictureChoice {
+    /// The level automatic holds good for this GPU only.
+    let gpu: String
+    let defaults: UserDefaults
+    private static let pickedKey = "forestPicture", autoKey = "forestPictureAutomatic"
+
+    /// Nil is automatic.
+    var picked: ForestQuality? {
+        get { defaults.string(forKey: Self.pickedKey).flatMap(ForestQuality.init) }
+        nonmutating set { defaults.set(newValue?.rawValue, forKey: Self.pickedKey) }
+    }
+    var settled: ForestQuality? {
+        get { (defaults.dictionary(forKey: Self.autoKey)?[gpu] as? String).flatMap(ForestQuality.init) }
+        nonmutating set { defaults.set(newValue.map { [gpu: $0.rawValue] }, forKey: Self.autoKey) }
+    }
+}
+
 /// What the quality panel shows.
 public final class ForestQualityModel: ObservableObject {
     public let choices: [ForestQuality]
@@ -54,47 +96,82 @@ public final class ForestQualityModel: ObservableObject {
     @Published public var current: ForestQuality?
     /// The frame rate and GPU time, in words.
     @Published public var speed = ""
-    let pick: (ForestQuality) -> Void
+    /// Whether the level is picked automatically; nil where that is not offered.
+    @Published public var automatic: Bool?
+    /// Unfolded, where the panel can fold.
+    @Published public var open = false
+    /// Nil picks automatic.
+    let pick: (ForestQuality?) -> Void
 
-    public init(choices: [ForestQuality], current: ForestQuality?, pick: @escaping (ForestQuality) -> Void) {
-        (self.choices, self.current, self.pick) = (choices, current, pick)
+    public init(choices: [ForestQuality], current: ForestQuality?, automatic: Bool? = nil, pick: @escaping (ForestQuality?) -> Void) {
+        (self.choices, self.current, self.automatic, self.pick) = (choices, current, automatic, pick)
     }
 }
 
 /// The picture levels to choose from, the one in force marked, and how fast it runs.
 public struct ForestQualityPanel: View {
     @ObservedObject var model: ForestQualityModel
+    let folds: Bool
 
-    public init(model: ForestQualityModel) { self.model = model }
+    /// :param folds: Its title folds it away and back.
+    public init(model: ForestQualityModel, folds: Bool = false) { (self.model, self.folds) = (model, folds) }
+
+    private var title: String { model.current.map { "Picture: \($0.name)" } ?? "Picture: your own settings" }
+    private var open: Bool { model.open || !folds }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(model.current.map { "Picture: \($0.name)" } ?? "Picture: your own settings").font(.headline).padding(.bottom, 2)
-            ForEach(Array(model.choices.enumerated()), id: \.element) { i, q in
-                Button { model.pick(q) } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\(i + 1)").monospacedDigit().foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(q.name).fontWeight(q == model.current ? .semibold : .regular)
-                            Text(q.detail).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 12)
-                        Image(systemName: "checkmark").opacity(q == model.current ? 1 : 0)
+            if folds {
+                Button { model.open.toggle() } label: {
+                    HStack {
+                        Text(title).font(.headline)
+                        if open { Spacer() }
+                        Image(systemName: open ? "chevron.up" : "chevron.down").foregroundStyle(.secondary)
                     }
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.white.opacity(q == model.current ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 6))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
-                .accessibilityAddTraits(q == model.current ? .isSelected : [])
+                .accessibilityHint(open ? "Hides the picture levels" : "Shows the picture levels")
+            } else {
+                Text(title).font(.headline)
             }
-            Text(model.speed).font(.caption).monospacedDigit().foregroundStyle(.secondary).padding(.top, 2)
+            if open {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let automatic = model.automatic {
+                        row("0", "Automatic", "The best level that runs smoothly here", on: automatic) { model.pick(nil) }
+                    }
+                    ForEach(Array(model.choices.enumerated()), id: \.element) { i, q in
+                        row("\(i + 1)", q.name, q.detail, on: q == model.current && model.automatic != true) { model.pick(q) }
+                    }
+                    Text(model.speed).font(.caption).monospacedDigit().foregroundStyle(.secondary).padding(.top, 2)
+                }
+                .padding(.top, 2)
+            }
         }
         .padding(12)
-        .frame(width: 290)
+        .frame(width: open ? 290 : nil)
         .background(Color(red: 0.10, green: 0.125, blue: 0.19).opacity(0.94), in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.15)))
         .environment(\.colorScheme, .dark)
+    }
+    private func row(_ key: String, _ name: String, _ detail: String, on: Bool, pick: @escaping () -> Void) -> some View {
+        Button(action: pick) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(key).monospacedDigit().foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(name).fontWeight(on ? .semibold : .regular)
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 12)
+                Image(systemName: "checkmark").opacity(on ? 1 : 0)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(.white.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

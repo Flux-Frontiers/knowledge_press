@@ -23,6 +23,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Forest Viewer: picture levels.** Best, High, Balanced and Fast each set
   the shadows, sky shading and leaves together. Switch live with keys 1 to
   4 or in the panel on screen, which also shows the speed; Tab hides it.
+- **The native forest's picture levels in the Mac app.** A Picture button
+  in the Forest tab shows the level and opens the choices. Automatic, the
+  default, steps down from the best level only if the forest runs slowly.
+  The choice is kept.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its

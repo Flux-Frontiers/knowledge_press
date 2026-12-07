@@ -41,7 +41,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
     private var ride: Cart.View?
     private var rideView = Cart.View.behind
     let guide: TourGuide
-    private(set) lazy var picture = ForestQualityModel(choices: renderer.qualities, current: renderer.quality) { [weak self] in self?.pick($0) }
+    private(set) lazy var picture = ForestQualityModel(choices: renderer.qualities, current: renderer.quality) { [weak self] in if let q = $0 { self?.pick(q) } }
     /// The quality panel; Tab hides and shows it.
     weak var panel: NSView?
     /// The groves already visited when the tour under way set off.

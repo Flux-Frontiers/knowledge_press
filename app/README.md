@@ -84,7 +84,10 @@ On the Mac, `make mac-stage-native` before `make mac-dev-run` puts the native
 forest in the tab instead, until `make mac-unstage-native`. Its keys are the
 game's: W A S D, Shift and Space drive, arrows or a drag look, E presses, R
 opens the book, C changes the view, H goes home, Q starts the tour; Z reads
-the tour aloud. A debug build run with `-ForestTiming YES` prints its frame
+the tour aloud. The Picture button at the top right, or 1 to 4, picks how much
+it draws; 0 is automatic, which starts at the best level the Mac's GPU has the
+hardware for and steps down while it runs under about 35 frames a second. A
+debug build run with `-ForestTiming YES` prints its frame
 rate and GPU time.
 
 ## Live smoke test
