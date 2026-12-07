@@ -22,6 +22,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public private(set) lazy var picture = ForestQualityModel(choices: renderer.qualities, current: renderer.quality, automatic: choice.picked == nil) { [weak self] in self?.pick($0) }
     /// The cart's x, z and speed, told about every 0.08 s while the forest is drawn, as the game does.
     public var onPose: ((Float, Float, Float) -> Void)?
+    /// What the guided tour has come to.
+    public enum Ride: Equatable { case setOff, stop(grove: String), home }
+    public var onRide: ((Ride) -> Void)?
     /// A key the drive does not use itself, by key code.
     public var onKey: ((UInt16) -> Void)?
 
@@ -33,6 +36,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private var dragged = SIMD2<Float>.zero
     /// The groves already visited when the tour under way set off.
     private var tourSeen = 0
+    /// The grove the tour is pulled up at.
+    private var tourStop: String?
     private var last = CACurrentMediaTime()
     private var lastInput = CACurrentMediaTime()
     private var poseAt = 0.0
@@ -90,6 +95,15 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
 
     public var home: (x: Float, z: Float, yaw: Float) { renderer.export.home }
     public var touring: Bool { renderer.tour != nil }
+    public var isNight: Bool { renderer.isNight }
+    public var season: String { renderer.season }
+    /// Every grove on the ring.
+    public var circuit: [String] { renderer.export.tour?.stops.map(\.genre) ?? [] }
+
+    /// Picks up a lap from an earlier run.
+    ///
+    /// :param stops: The groves already stopped at on it.
+    public func resumeLap(_ stops: [String]) { renderer.visited = stops.filter(circuit.contains) }
 
     private func goHome() {
         renderer.trailGrove = nil
@@ -106,6 +120,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             if touring { return renderer.endTour() }
             tourSeen = renderer.visited.count
             renderer.startTour()
+            if touring { onRide?(.setOff) }
         case 6: guide.narrate.toggle()   // Z
         case 29: pick(nil)   // 0
         case 18, 19, 20, 21:   // 1 2 3 4
@@ -163,6 +178,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         // On the tour, coasting, or the view still gliding: not idle yet.
         if touring || simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }
         guide.follow(renderer.tour, seen: tourSeen)
+        if renderer.tour?.stop != tourStop {
+            tourStop = renderer.tour?.stop
+            if let tourStop { onRide?(.stop(grove: tourStop)) }
+        }
+        // Home for one frame: the next ends the tour.
+        if renderer.tour?.done == true { onRide?(.home) }
         if let c = renderer.cart {
             renderer.lightTree(near: SIMD2(c.x, c.z), dt: dt)
             if now - poseAt > 0.08 {

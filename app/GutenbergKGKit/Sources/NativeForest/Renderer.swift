@@ -325,6 +325,7 @@ public final class ForestRenderer {
     let exhibits: [Exhibit]
     private var exhibitParts: [[ExhibitGPU]] = []
     private let started = Date()
+    public var isNight: Bool { sky.isNight }
     /// True when a beacon blinks: at night, with a mast in the export. The window keeps drawing for it.
     public var blinking: Bool { sky.isNight && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
     /// The exhibits' point lights, the first four, packed for FrameUniforms; unused slots are off.
@@ -719,7 +720,7 @@ public final class ForestRenderer {
     /// The guided tour driving the cart; nil while the rider does.
     public private(set) var tour: Tour?
     /// The groves stopped at on the lap under way: a tour broken off picks up where it left off.
-    public private(set) var visited: [String] = []
+    public internal(set) var visited: [String] = []
 
     /// Sets off on the tour from where the cart stands.
     public func startTour() {
