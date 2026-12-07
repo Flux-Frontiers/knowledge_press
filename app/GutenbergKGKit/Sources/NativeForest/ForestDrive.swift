@@ -6,6 +6,7 @@
 //
 //   W S  drive     A D  steer     Shift  boost     Space  brake     arrows, drag  look
 //   C  next view   H  home        Q  guided tour   Z  the tour reads aloud
+//   1 2 3 4  picture level        0  automatic
 //
 // Every other key goes to `onKey`. Idle, it paces itself as app/ForestViewer does: 30 frames a
 // second after half a second without input, none once nothing moves, and none while it is hidden.
@@ -18,6 +19,7 @@ import simd
 public final class ForestDrive: NSObject, MTKViewDelegate {
     public let view: ForestMetalView
     public let guide: TourGuide
+    public private(set) lazy var picture = ForestQualityModel(choices: renderer.qualities, current: renderer.quality, automatic: choice.picked == nil) { [weak self] in self?.pick($0) }
     /// The cart's x, z and speed, told about every 0.08 s while the forest is drawn, as the game does.
     public var onPose: ((Float, Float, Float) -> Void)?
     /// A key the drive does not use itself, by key code.
@@ -34,9 +36,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private var last = CACurrentMediaTime()
     private var lastInput = CACurrentMediaTime()
     private var poseAt = 0.0
-    #if DEBUG
-        private var gpuMs = 0.0, frames = 0, reportAt = CACurrentMediaTime()
-    #endif
+    private let choice: PictureChoice
+    private var pace = ForestPace()
+    private var gpuMs = 0.0, frames = 0, reportAt = CACurrentMediaTime()
 
     /// Reads a forest export and builds its renderer, off the main thread.
     ///
@@ -59,8 +61,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         (self.renderer, self.upscaler, self.queue) = (renderer, upscaler, queue)
         guide = TourGuide(map: renderer.export.tour)
         view = ForestMetalView(frame: .zero, device: device)
+        choice = PictureChoice(gpu: device.name, defaults: .standard)
         super.init()
-        renderer.aoRays = 1
+        renderer.apply([choice.picked ?? choice.settled].compactMap { $0 }.first(where: renderer.qualities.contains) ?? renderer.qualities[0])
         renderer.fogDensity = 0.01
         goHome()
         view.isPaused = true
@@ -104,8 +107,28 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             tourSeen = renderer.visited.count
             renderer.startTour()
         case 6: guide.narrate.toggle()   // Z
+        case 29: pick(nil)   // 0
+        case 18, 19, 20, 21:   // 1 2 3 4
+            let i = Int(code) - 18
+            if i < renderer.qualities.count { pick(renderer.qualities[i]) }
         default: onKey?(code)
         }
+    }
+
+    /// Takes a picture level, or with nil starts over from the best and lets the speed decide.
+    private func pick(_ q: ForestQuality?) {
+        choice.picked = q
+        if q == nil { choice.settled = nil }
+        picture.automatic = q == nil
+        show(q ?? renderer.qualities[0])
+    }
+
+    private func show(_ q: ForestQuality) {
+        renderer.apply(q)
+        upscaler.reset = true
+        picture.current = q
+        pace = ForestPace()
+        wake()
     }
 
     private func drag(_ dx: CGFloat, _ dy: CGFloat) { dragged -= SIMD2(Float(dx), Float(dy)) * 0.0042 }
@@ -118,7 +141,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         view.isPaused = false
     }
 
-    private func pace(_ now: Double) {
+    private func slowDown(_ now: Double) {
         let quiet = now - lastInput
         guard view.keys.isEmpty, quiet > 0.5 else { return }
         if !renderer.wind && !renderer.blinking && !renderer.meteorsFall && quiet > 1.5 {
@@ -149,7 +172,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
         renderer.stepMeteors(dt)
         if renderer.wind { renderer.windTime += dt }
-        pace(now)
+        slowDown(now)
 
         let size = view.drawableSize
         guard size.width > 0, size.height > 0, let drawable = view.currentDrawable, let cb = queue.makeCommandBuffer() else { return }
@@ -160,27 +183,35 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
                         size: upscaler.inputSize, onStats: { _ in })
         upscaler.encode(cb, jitter: jitter, to: drawable.texture)
         cb.present(drawable)
-        #if DEBUG
-            cb.addCompletedHandler { [weak self] cb in
-                let ms = (cb.gpuEndTime - cb.gpuStartTime) * 1000
-                DispatchQueue.main.async { self?.timed(ms, size) }
-            }
-        #endif
+        // Idling, the GPU slows its clock, so those frames say nothing about its speed.
+        let idle = view.preferredFramesPerSecond == ForestMetalView.idleRate, level = picture.current
+        cb.addCompletedHandler { [weak self] cb in
+            let ms = (cb.gpuEndTime - cb.gpuStartTime) * 1000
+            DispatchQueue.main.async { self?.timed(ms, size, idle: idle, level: level) }
+        }
         cb.commit()
     }
 
-    #if DEBUG
-        /// With `-ForestTiming YES`, prints the frame rate and mean GPU time every five seconds.
-        private func timed(_ ms: Double, _ size: CGSize) {
-            gpuMs += ms
-            frames += 1
-            let now = CACurrentMediaTime()
-            guard now - reportAt > 5 else { return }
+    /// Keeps the panel's speed, and with the picture on automatic, steps down a level when the
+    /// forest runs too slowly. Debug builds print the speed every second with `-ForestTiming YES`.
+    private func timed(_ ms: Double, _ size: CGSize, idle: Bool, level: ForestQuality?) {
+        if choice.picked == nil, !idle, level == picture.current, pace.tooSlow(ms),
+           let i = level.flatMap(renderer.qualities.firstIndex(of:)), i + 1 < renderer.qualities.count {
+            choice.settled = renderer.qualities[i + 1]
+            show(renderer.qualities[i + 1])
+        }
+        gpuMs += ms
+        frames += 1
+        let now = CACurrentMediaTime()
+        guard now - reportAt > 1 else { return }
+        let fps = Double(frames) / (now - reportAt), mean = gpuMs / Double(frames)
+        if picture.open { picture.speed = String(format: "%.0f frames a second, GPU %.1f ms", fps, mean) + (idle ? " (idling)" : "") }
+        #if DEBUG
             if UserDefaults.standard.bool(forKey: "ForestTiming") {
-                print(String(format: "[forest] %.0f fps, GPU %.2f ms, %.0fx%.0f from %dx%d", Double(frames) / (now - reportAt), gpuMs / Double(frames),
+                print(String(format: "[forest] %@, %.0f fps, GPU %.2f ms, %.0fx%.0f from %dx%d", picture.current?.name ?? "", fps, mean,
                              size.width, size.height, upscaler.inputSize.0, upscaler.inputSize.1))
             }
-            (gpuMs, frames, reportAt) = (0, 0, now)
-        }
-    #endif
+        #endif
+        (gpuMs, frames, reportAt) = (0, 0, now)
+    }
 }

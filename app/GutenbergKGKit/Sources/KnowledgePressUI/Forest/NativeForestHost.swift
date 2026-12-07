@@ -156,6 +156,9 @@
                 if let drive = host.drive {
                     MetalForest(view: drive.view)
                     ForestCards(host: host, guide: drive.guide)
+                    ForestQualityPanel(model: drive.picture, folds: true)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 } else {
                     ProgressView("Growing the forest")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -42,7 +42,10 @@ let package = Package(
             // worker-connection state, which is ordinary logic that regresses
             // silently -- a URL that stops persisting looks identical to one
             // that persists until you relaunch.
-            dependencies: ["GutenbergKGKit", "KnowledgePressUI"],
+            dependencies: [
+                "GutenbergKGKit", "KnowledgePressUI",
+                .target(name: "NativeForest", condition: .when(platforms: [.macOS])),
+            ],
             // The real bge-small vocabulary and the tokens Python's
             // BertTokenizer produces from it — see TokenizerParityTests.
             resources: [.copy("Fixtures")]),
