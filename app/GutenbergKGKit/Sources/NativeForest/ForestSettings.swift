@@ -21,7 +21,7 @@ public struct ForestSettings: Equatable {
         }
     }
 
-    /// One of the export's seasons, and one of its times of day.
+    /// One of the export's seasons, and a `SkyTime`.
     public var season: String
     public var time: String
     public var fog = Fog.light
@@ -49,10 +49,12 @@ public struct ForestSettings: Equatable {
 
 /// What the settings panel shows and changes.
 public final class ForestSettingsModel: ObservableObject {
-    /// What the export has, in the game's order.
+    /// The seasons the export has, and the times of day, in the game's order.
     public let seasons: [String], times: [String]
     @Published public var now: ForestSettings { didSet { if now != oldValue { changed(oldValue) } } }
     @Published public internal(set) var touring = false
+    /// The moment the sky shows.
+    @Published public internal(set) var clock = Date()
     /// Unfolded.
     @Published public var open = false
     /// Told of a change, with the settings before it.

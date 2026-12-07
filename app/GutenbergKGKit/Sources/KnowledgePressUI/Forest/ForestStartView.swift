@@ -19,7 +19,7 @@
 
         private var note: String {
             let pressed = host.progress.library.count
-            return "\(ForestSeason.on(Date()).capitalized) by the calendar."
+            return "\(ForestSeason.on(Date()).capitalized) by the calendar, under your sky right now."
                 + (pressed == 0 ? "" : " \(pressed) \(pressed == 1 ? "book" : "books") already in the press.")
         }
 

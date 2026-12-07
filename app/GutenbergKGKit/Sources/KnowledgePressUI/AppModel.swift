@@ -609,6 +609,8 @@ public final class AppModel {
             host?.onRead = { [weak self] book in
                 self?.openBook(genre: book.genre, book: book.book, title: book.title)
             }
+            host?.place = ForestPlaceFinder.saved
+            host?.findPlace = { ForestPlaceFinder.shared.find($0) }
             host?.onFailure = { [weak self] slug in if let slug { self?.forest.show(tree: slug) } }
             return host
         }()

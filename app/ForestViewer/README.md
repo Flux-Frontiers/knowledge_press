@@ -50,7 +50,7 @@ $V /tmp/forest-sprays --k 128
 | `--no-shadows` | Turn the sun and moon shadows off |
 | `--lighting rays\|maps` | Ray tracing or shadow maps (default: rays on M3 and later, maps on M1 and M2) |
 | `--season NAME` | Start in spring, summer, autumn or winter (default: the export's `--season`) |
-| `--time NAME` | Start at dawn, day, noon, dusk, twilight or night, or the export's own sunrise or sunset (default: the export's `--time`) |
+| `--time NAME` | Start at dawn, day, noon, dusk, twilight or night, the export's own sunrise or sunset, or any ISO time, such as `2026-12-07T16:30:00-05:00`, seen from your time zone (default: the export's `--time`) |
 | `--grove GENRE` | Lead the lantern trail to this grove, such as `diaries` (default: no trail) |
 | `--meteors RATE` | The game's `?meteors=`: `10` for ten times the real rates, `perseids` for a shower at its peak, `perseids:20` for twenty times that (default: the real rates) |
 | `--ride VIEW` | Start in the cart, seen from `behind`, `seat` or `high`, at the start spot or under `--eye` (default: fly) |

@@ -11,7 +11,7 @@
         @ObservedObject var model: ForestSettingsModel
         let tour: () -> Void
 
-        private var title: String { "\(model.now.season.capitalized) · \(model.now.time.capitalized)" }
+        private var title: String { "\(model.now.season.capitalized) · \(model.clock.formatted(date: .omitted, time: .shortened))" }
 
         var body: some View {
             VStack(alignment: .leading, spacing: 10) {

@@ -135,8 +135,10 @@ struct Options {
         if let season, !r.applySeason(season) {
             fail("--season \(season): this export has \(r.export.looks.map(\.name).joined(separator: ", "))")
         }
-        if let time, !r.applyTime(time) {
-            fail("--time \(time): this export has \(r.export.skies.map(\.name).joined(separator: ", "))")
+        if let time, let at = ISO8601DateFormatter().date(from: time) {
+            r.show(r.export.sky(at: at, from: .timeZone(now: at)))
+        } else if let time, !r.applyTime(time) {
+            fail("--time \(time): an ISO time such as 2026-12-07T16:30:00-05:00, or one this export has: \(r.export.skies.map(\.name).joined(separator: ", "))")
         }
         if let grove {
             let genres = r.export.trails.map(\.genre)

@@ -1214,6 +1214,13 @@ public final class ForestRenderer {
     public func applyTime(_ name: String) -> Bool {
         guard let s = export.sky(name) else { return false }
         time = name
+        show(s)
+        forgetHistory()
+        return true
+    }
+
+    /// Shows a sky. The motion history stays, so the live sky can move on between frames.
+    public func show(_ s: SkyLook) {
         sky = s
         (zenith, horizon) = Self.skyDome(season, s.daylight)
         // A new buffer: frames in flight still read the old one.
@@ -1233,8 +1240,6 @@ public final class ForestRenderer {
                 exhibitParts[i][j].draw.uplight = SIMD4(up.x * lamps, up.y * lamps, up.z * lamps, up.w)
             }
         }
-        forgetHistory()
-        return true
     }
 
     /// Drops the motion history: the next frame's motion vectors are zero.

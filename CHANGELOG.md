@@ -60,6 +60,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The native forest's start screen.** The camera circles the redwood
   behind the title until you start driving (Return) or take the guided tour
   (Q). It comes up once a run; a book's Tree button goes straight to its tree.
+- **The native forest's sky is live.** It opens on the sky outside right
+  now and moves with it: sun, moon, stars, planets and meteors. Dawn, dusk,
+  night and the rest start from today's and run on. It asks once for your
+  location, for true sunrise and sunset, and goes by your time zone without it.
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
