@@ -99,6 +99,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var touring: Bool { renderer.tour != nil }
     public var isNight: Bool { renderer.isNight }
     public var season: String { renderer.season }
+    /// Shows the rider's progress on the Wayfarer's Wheel.
+    public func show(wheel look: WheelLook) {
+        renderer.show(wheel: look)
+        wake()
+    }
+
     /// Every grove on the ring.
     public var circuit: [String] { renderer.export.tour?.stops.map(\.genre) ?? [] }
 

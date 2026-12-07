@@ -93,7 +93,10 @@ public struct ForestTrack: Codable, Sendable, Identifiable, Equatable {
 
     /// What the level reached was for.
     public var earned: String {
-        if id == "ring", tier == .bronze { return "You rode the whole ring, every grove, home to the redwood." }
+        if id == "ring", tier == .bronze {
+            return "You rode the whole ring, every grove, home to the redwood. "
+                + "Every stud is lit on the Wayfarer's Wheel, and its little redwood has turned to gold."
+        }
         return tier == .none ? "" : "\(steps[tier.rawValue - 1]): done."
     }
 
@@ -152,18 +155,27 @@ public struct ForestAwards: Sendable {
     public let quests: [ForestQuest]
     /// The kind of tree each book is.
     private let species: [String: String]
+    /// Each book's genre.
+    private let genre: [String: String]
     private let totals: ForestTrack.Totals
 
     public init(trees: [ForestTree], groves: ForestGroves) {
         quests = ForestQuest.all(trees)
         let kinds = Dictionary(groves.groves.map { ($0.genre, $0.species) }) { a, _ in a }
         species = Dictionary(trees.map { ($0.book.slug, kinds[$0.book.genre] ?? "") }) { a, _ in a }
+        genre = Dictionary(trees.map { ($0.book.slug, $0.book.genre) }) { a, _ in a }
         totals = .init(
             books: trees.count, groves: groves.groves.count, exhibits: groves.exhibits, species: Set(species.values).count)
     }
 
     public func tracks(_ p: ForestProgress) -> [ForestTrack] {
         ForestTrack.all(p, species: Set(p.library.compactMap { species[$0] }).count, of: totals)
+    }
+
+    /// Each grove's visits and the readings of its books, which raise its stud on the Wayfarer's
+    /// Wheel (wheelMap.ts groveTally).
+    public func tally(_ p: ForestProgress) -> [String: Int] {
+        p.reads.reduce(into: p.groveVisits) { t, read in if let g = genre[read.key] { t[g, default: 0] += read.value } }
     }
 
     /// The quests met now and not yet marked done.

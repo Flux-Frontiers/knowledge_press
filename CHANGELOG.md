@@ -36,6 +36,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Quests and achievements in the native forest.** The game's 13 quests
   and seven achievements, with a card when a level is reached, a hint for
   the next quest, and an Achievements button that lists them all.
+- **The Wayfarer's Wheel lights up in the native forest.** Studs light for
+  each grove the tour has stopped at and rise with visits and readings. The
+  rim shows the Wayfarer level. At the center a small redwood turns gold
+  after the first ride home and grows with every one, up to 12.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its

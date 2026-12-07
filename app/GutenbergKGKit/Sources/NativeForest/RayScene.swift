@@ -135,7 +135,9 @@ final class RayScene {
             var nodeIndex = Array(repeating: -1, count: e.nodes.count)
             for node in -1..<e.nodes.count {
                 var pos: [Float] = [], index: [UInt32] = []
-                for p in e.parts where p.node == node && !e.materials[p.material].additive {
+                for (k, p) in e.parts.enumerated() where p.node == node && !e.materials[p.material].additive {
+                    // A redwood that grows stands there instead, and casts nothing (Wheel.swift).
+                    if k == Exhibit.Wheel.pin, e.hasStuds(export.tour?.stops.count ?? 0) { continue }
                     let base = UInt32(pos.count / 3)
                     pos += p.mesh.pos
                     index += p.mesh.index.map { $0 + base }
