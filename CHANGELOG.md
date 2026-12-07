@@ -13,6 +13,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **The native forest has shadows on M1 and M2.** Those chips have no
+  ray-tracing hardware, so they get shadow maps; M3 and later keep ray
+  tracing. The Forest Viewer's `--lighting rays|maps` picks one.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its
   cards, its stops at each sign and lanterns along the road ahead. Z reads
@@ -153,6 +156,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   in Browse or ask about, and Tree buttons go to it. Books pressed there
   are kept only until the app quits. App Store builds keep the web forest
   for now.
+- **The native forest draws faster.** It no longer traces rays whose answer
+  is never seen: about a quarter off each frame on an M4 Pro, with the same
+  picture.
 - **The native forest's data can go in the Mac app.** A forest export now
   holds its textures and each tree's book, and the sign fonts are in the
   package. `make mac-stage-native` puts an export in the Mac app; App Store
@@ -161,6 +167,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Native forest: winter's leaves cast ray-traced shadows.** Most of the
+  leaves winter keeps had lost theirs.
 - **Forest export: conifer and maple colors.** The export gave every
   species the season's broadleaf palette and dropped conifer needles with
   the season's density. It now picks colors as `Trees.tsx` does: evergreen

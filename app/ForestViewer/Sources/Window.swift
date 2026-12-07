@@ -302,7 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let view = ForestMetalView(frame: NSRect(x: 0, y: 0, width: 1600, height: 900), device: device)
         let renderer: ForestRenderer
         do {
-            renderer = try ForestRenderer(device: device, export: export, k: options.k)
+            renderer = try ForestRenderer(device: device, export: export, k: options.k, lighting: options.lighting)
         } catch { fail("renderer: \(error)") }
         options.apply(renderer)
         renderer.keepCover = options.keepCover
