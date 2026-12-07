@@ -24,10 +24,11 @@ public struct ForestProgress: Codable, Equatable, Sendable {
     /// The books pressed, by slug, in order.
     public private(set) var library: [String] = []
     public private(set) var grovesVisited: [String] = []
-    /// Exhibits whose plaque has been read, quests done and moots watched: the native forest
-    /// has none of these yet, and keeps what a save holds.
-    public private(set) var plaques: [String] = []
+    /// Quests done, by id; never undone.
     public private(set) var quests: [String] = []
+    /// Exhibits whose plaque has been read and moots watched: the native forest has none of
+    /// these yet, and keeps what a save holds.
+    public private(set) var plaques: [String] = []
     public private(set) var moots: [String] = []
     public private(set) var ring = Ring()
     /// Books pressed or opened at night, by slug.
@@ -80,6 +81,9 @@ public struct ForestProgress: Codable, Equatable, Sendable {
         grovesVisited.add(genre)
         groveVisits[genre, default: 0] += 1
     }
+
+    /// Marks quests done.
+    public mutating func finish(quests ids: [String]) { quests.add(ids) }
 
     /// The tour setting off: after a finished lap, a new one starts.
     public mutating func startRide() {

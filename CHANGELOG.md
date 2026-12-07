@@ -33,6 +33,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The native forest takes over the web forest's progress.** The press,
   groves, quests, plaques, moots and rides saved in the Mac app's web
   forest are added to the native one's. The web save is left as it is.
+- **Quests and achievements in the native forest.** The game's 13 quests
+  and seven achievements, with a card when a level is reached, a hint for
+  the next quest, and an Achievements button that lists them all.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its

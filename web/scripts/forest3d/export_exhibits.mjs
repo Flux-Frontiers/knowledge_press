@@ -245,6 +245,7 @@ const exhibits = [];
 const exhibitPlaques = [];
 // The Wayfarer's Wheel joins the exhibits here. It is drawn as a fresh player sees it: no ride
 // yet, so its studs and pin unlit and its rim plain bronze.
+// The app leaves the ones added here out of its exhibit count, by id (ForestTrees.swift ForestGroves).
 for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: forest.wayfarer.z }, { id: "redwood", x: 0, z: 0 }, { id: "cart", x: 0, z: 0 }]) {
   if (only && !only.has(e.id)) continue;
   if (region && e.id !== "cart" && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;

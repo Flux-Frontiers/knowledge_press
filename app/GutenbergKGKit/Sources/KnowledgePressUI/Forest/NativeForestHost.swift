@@ -31,6 +31,14 @@
             didSet { if progress != oldValue { save() } }
         }
 
+        /// A level just reached, until its card goes.
+        private(set) var award: ForestTrack?
+        /// A quest just done, until its line goes.
+        private(set) var questDone: String?
+        /// The quest whose hint was put away.
+        private var hintHidden: String?
+
+        @ObservationIgnored let awards: ForestAwards
         @ObservationIgnored let catalog: ForestCatalog
         @ObservationIgnored var onEvent: (ForestEvent) -> Void = { _ in }
         /// Opens a book in the app's reader.
@@ -64,6 +72,7 @@
             self.root = root
             self.trees = trees
             self.groves = groves
+            awards = ForestAwards(trees: trees, groves: groves)
             self.file = file
             self.readWeb = readWeb
             progress = file?.load() ?? ForestProgress()
@@ -85,6 +94,7 @@
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
                 self.drive = drive
                 resumeLap()
+                update(quietly: true) { _ in }
                 if let requestedTree { show(tree: requestedTree) }
                 onEvent(.ready)
             } catch {
@@ -119,12 +129,52 @@
                 nearby.pin(slug)
                 refresh()
             }
-            if progress.press(slug, night: drive?.isNight == true) { onEvent(.pressed(slug: slug)) }
+            guard !progress.library.contains(slug) else { return }
+            update { $0.press(slug, night: drive?.isNight == true) }
+            onEvent(.pressed(slug: slug))
+        }
+
+        /// The quest to try next, unless its hint was put away.
+        var hint: ForestQuest? {
+            awards.quests.first { !progress.quests.contains($0.id) }.flatMap { $0.id == hintHidden ? nil : $0 }
+        }
+
+        func hideHint() { hintHidden = hint?.id }
+        func closeAward() { award = nil }
+
+        /// Changes the progress, marks the quests it meets and shows what it earned.
+        ///
+        /// :param quietly: Shows nothing, for what was earned before.
+        private func update(quietly: Bool = false, _ change: (inout ForestProgress) -> Void) {
+            var next = progress
+            change(&next)
+            let fresh = awards.fresh(next, season: drive?.season ?? "")
+            next.finish(quests: fresh.map(\.id))
+            let before = progress
+            progress = next
+            guard !quietly else { return }
+            if let quest = fresh.last {
+                let line = "Quest done · \(quest.title) · \(next.quests.count) of \(awards.quests.count)"
+                questDone = line
+                after(5) { if $0.questDone == line { $0.questDone = nil } }
+            }
+            if let track = awards.gained(before, next) {
+                award = track
+                drive?.guide.announce("\(track.title), \(track.tier.name). \(track.earned)")
+                after(9) { if $0.award == track { $0.award = nil } }
+            }
+        }
+
+        private func after(_ seconds: Double, _ act: @escaping (NativeForestHost) -> Void) {
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(seconds))
+                if let self { act(self) }
+            }
         }
 
         /// Opens a book in the app's reader.
         func read(_ book: ForestTree.Book) {
-            progress.read(book.slug, night: drive?.isNight == true)
+            update { $0.read(book.slug, night: drive?.isNight == true) }
             onRead(book)
         }
 
@@ -148,7 +198,7 @@
 
         private func moved(_ x: Float, _ z: Float, _ speed: Float) {
             at = SIMD2(x, z)
-            if let genre = groves.arrival(x, z) { progress.enter(grove: genre) }
+            if let genre = groves.arrival(x, z) { update { $0.enter(grove: genre) } }
             let nearest = trees.min { $0.distance(x, z) < $1.distance(x, z) }
             let distance = nearest?.distance(x, z) ?? .infinity
             nearby.update(
@@ -159,9 +209,9 @@
 
         private func rode(_ ride: ForestDrive.Ride) {
             switch ride {
-            case .setOff: progress.startRide()
-            case .stop(let grove): progress.stop(at: grove)
-            case .home: if let drive { progress.finishLap(groves: drive.circuit, season: drive.season) }
+            case .setOff: update { $0.startRide() }
+            case .stop(let grove): update { $0.stop(at: grove) }
+            case .home: if let drive { update { $0.finishLap(groves: drive.circuit, season: drive.season) } }
             }
         }
 
@@ -169,18 +219,16 @@
 
         /// Takes over what the reader did in the web forest since the last time: before this
         /// version, or where the native forest would not build.
-        private func importWeb() async {
+        func importWeb() async {
             guard let file else { return }
             let entries = await readWeb()
             guard let web = file.news(in: entries, key: WebForestSave.progressKey) else { return }
-            var merged = progress
-            merged.merge(web)
+            update(quietly: true) { $0.merge(web) }
             do {
                 // Saved first, so a failure here is tried again next time.
-                try file.save(merged)
+                try file.save(progress)
                 try file.keep(web: entries)
             } catch { ForestHost.log("web progress not kept: \(error)") }
-            progress = merged
             if drive?.touring != true { resumeLap() }
             ForestHost.log("web progress taken over: \(web.library.count) books")
         }
@@ -213,6 +261,12 @@
                 if let drive = host.drive {
                     MetalForest(view: drive.view)
                     ForestCards(host: host, guide: drive.guide)
+                    AwardsPanel(host: host)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    Earned(host: host)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     ForestQualityPanel(model: drive.picture, folds: true)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -243,6 +297,8 @@
                 TourOverlay(guide: guide).allowsHitTesting(false)
             } else if let card = host.card {
                 BookCard(host: host, card: card).padding(16)
+            } else if let quest = host.hint {
+                QuestHint(quest: quest, hide: host.hideHint).padding(16)
             }
         }
     }

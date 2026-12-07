@@ -131,7 +131,8 @@ struct ForestProgressTests {
         // Edges 20 m out.
         try Data(
             """
-            {"chunks": [{"genre": "a", "x": 0, "z": 0, "radius": 26}, {"genre": "b", "x": 100, "z": 0, "radius": 26}]}
+            {"exhibits": [], "chunks": [{"genre": "a", "species": "oak", "x": 0, "z": 0, "radius": 26},
+                        {"genre": "b", "species": "fir", "x": 100, "z": 0, "radius": 26}]}
             """.utf8
         ).write(to: url)
         var groves = try ForestGroves(manifest: url)

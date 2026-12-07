@@ -105,6 +105,9 @@ public final class TourGuide: ObservableObject {
         then(nil)
     }
 
+    /// Reads something out after what is being said, when the tour reads aloud.
+    public func announce(_ text: String) { say(text, queue: true) }
+
     private func say(_ text: String, queue: Bool) {
         guard narrate else { return }
         if !queue { hush() }
