@@ -222,6 +222,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **No grass tufts in winter,** in the web forest or the native one. The rocks
+  still show on the snow.
 - **Less work each frame in the web forest.** A weather pinned in the
   address (`?weather=`) is read once, not parsed again every frame. At
   night the tree light finds its tree by the tree's own number, not by

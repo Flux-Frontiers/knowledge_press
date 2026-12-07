@@ -76,7 +76,7 @@ export function tuftGeometry() {
  * rest grass, kept off the roads and plazas. Seeded, so every run places the same.
  *
  * :param forest: The forest.
- * :param season: Tints the grass and the stones.
+ * :param season: Tints the grass and the stones. Winter has the grass's places too, but none is drawn.
  * :return: The grass tufts and the rocks.
  */
 export function floorLitter(forest: Pick<Forest, "trees" | "plazas" | "roads">, season: SeasonName): { grass: LitterSet; rocks: LitterSet } {
@@ -122,7 +122,7 @@ export function floorLitter(forest: Pick<Forest, "trees" | "plazas" | "roads">, 
       dummy.rotation.set(0, random() * Math.PI * 2, 0);
       const spread = 0.7 + random() * 0.5;
       dummy.scale.set(spread, height, spread);
-      color.set(season === "winter" ? "#c1bca1" : season === "autumn" ? "#9a793e" : "#637747");
+      color.set(season === "autumn" ? "#9a793e" : "#637747");
       color.offsetHSL(0, 0, (random() - 0.5) * 0.16);
       put(grass);
     }

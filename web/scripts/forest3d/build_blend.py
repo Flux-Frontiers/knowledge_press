@@ -480,7 +480,8 @@ if man["redwood"]:
 
 # --- the floor litter: the game's own grass tufts and rocks (forestFloor.ts) ----------------
 
-if man.get("litter", {}).get("grass"):
+# No grass stands above the snow.
+if man.get("litter", {}).get("grass") and man["season"] != "winter":
     tuft = mesh_from("game_tuft", arr("tuft_pos"), arr("tuft_index"))
     shade = arr("tuft_color").reshape(-1, 3)
     tuft.attributes.new("shade", "FLOAT_COLOR", "POINT").data.foreach_set(
@@ -674,7 +675,6 @@ GRASS_COLOR = {
     "spring": "#637747",
     "summer": "#637747",
     "autumn": "#9a793e",
-    "winter": "#c1bca1",
 }
 
 
@@ -1055,7 +1055,7 @@ else:
     cam_data.sensor_fit = "HORIZONTAL"
     cam_data.angle = math.radians(args.fov)
     eye, target = three_to_blender(args.eye), three_to_blender(args.target)
-    if args.grass > 0:
+    if args.grass > 0 and man["season"] != "winter":
         grass(Vector((eye.x, eye.y, 0.0)), args.grass)
     cam.location = eye
     cam.rotation_euler = (target - eye).to_track_quat("-Z", "Y").to_euler()
