@@ -3,7 +3,7 @@
 **Status:** Draft (assessment-backed implementation plan)  
 **Baseline:** `develop` @ `05c563b` · `web` v1.60.0 (`three ^0.187.0`, `@react-three/fiber ^9.7.0`, `react ~19.2.0`)  
 **Analysis Basis:** `tscodekg` 0.8.2 (786 nodes, 2,389 edges, 106 modules), `swiftkg` 0.5.1 (2,969 nodes, 6,555 edges, 109 modules), and direct source audit of the WebGL/R3F rendering pipeline and Swift `WKWebView` host.  
-**Status Review:** 2026-12-07 against `develop` @ `e89eae8`, `web` v1.61.0: 1 of 8 items done, 1 tested with nothing to build, 2 merged in PR #270, 1 merged in PR #273, 1 merged in PR #275, 1 done on a branch, 1 open. See [Current Status](#current-status-2026-12-07).
+**Status Review:** 2026-12-07 against `develop` @ `e89eae8`, `web` v1.61.0: 1 of 8 items done, 1 tested with nothing to build, 2 merged in PR #270, 1 merged in PR #273, 1 merged in PR #275, 1 done in PR #280, 1 open. See [Current Status](#current-status-2026-12-07).
 
 ---
 
@@ -19,7 +19,7 @@ No structural rewrite is needed. The items below are ordered strictly by user-vi
 |---|---|---|---|---|---|
 | **P0.1** | Transfer TypedArrays from `forestWorker.ts` instead of cloning | `forestWorker.ts`, `forest.ts` | Halves peak RAM during startup/regrow (protects iOS `WKWebView` Jetsam) | Low | **Done** (`f7b7c7d`) |
 | **P0.2** | Add WebGL context-loss recovery (`webglcontextlost` / `restored`) | `ForestCanvas.tsx`, `ForestApp.tsx` | Prevents permanent blank Forest tab after iOS backgrounding/memory pressure | Low–Med | Tested; nothing to build |
-| **P1.1** | Enable shadow caching on desktop & split desktop-browser vs Mac-app GPU tiers | `Environment.tsx`, `Trees.tsx`, `shadowCache.ts` | Cuts idle/laptop GPU fill-rate & thermal load; avoids 8K shadow cliff on weak browsers | Low–Med | Done on branch, browsers only |
+| **P1.1** | Enable shadow caching on desktop & split desktop-browser vs Mac-app GPU tiers | `Environment.tsx`, `Trees.tsx`, `shadowCache.ts` | Cuts idle/laptop GPU fill-rate & thermal load; avoids 8K shadow cliff on weak browsers | Low–Med | Done, PR #280; browsers only |
 | **P1.2** | Eliminate synchronous main-thread `CorpusRedwood` rebuilds on timeline scrub | `CorpusRedwood.tsx`, `corpusTree.ts`, `forest.ts` | Removes frame hitches during timeline playback | Medium | Merged, PR #273; cause was the plaque |
 | **P2.1** | Stop per-frame `URLSearchParams` parsing and `trees.indexOf()` scans in `useFrame` | `World.tsx`, `Trees.tsx`, `forest.ts` | Eliminates 60 Hz GC churn & $O(N)$ night-time scans | Low | Merged, PR #270 |
 | **P2.2** | Isolate 5-second `sky` store updates from static `World` subtrees | `World.tsx`, `Uplights.tsx` | Stops full-scene React re-renders every 5 s | Medium | Done smaller, merged PR #275 |
@@ -36,7 +36,7 @@ Checked by reading the source at `develop` @ `e89eae8` (`web` v1.61.0). No tests
   1. P0.2 is closed: tested, nothing to build (see its Status).
   2. P2.1 and the rest of P3.1: merged in PR #270 (`15c3f18`).
   3. P1.2: merged in PR #273 (the plaque, not the tree). P2.2: done a smaller way in PR #275.
-  4. P1.1: done, for browsers only, on branch `perf/browser-shadows`.
+  4. P1.1: done, for browsers only, in PR #280.
   5. P3.2.
 
 ---
@@ -79,7 +79,7 @@ Checked by reading the source at `develop` @ `e89eae8` (`web` v1.61.0). No tests
 
 ### P1.1 Refine Desktop Shadow Caching & GPU Tier Selection
 
-- **Status (2026-12-07): Done on branch `perf/browser-shadows`, for browsers only.** Desktop browsers now take the touch screens' rules: a shadow map 60 m each way round the cart, redrawn only when stale, and leaves thinned past 60 m. The map is 4096 (texels 2.9 cm, about 64 MB) with a normal bias of 0.02 m, which brings back the cart's thin shadows. The Mac app (`MAC_APP` in `Environment.tsx`) keeps the 8192 whole-world map, redrawn every frame, and every leaf. Triangles at the hub, High leaves: 11.6M to 6.2M in a frame that redraws shadows, 3.9M to 2.6M in others. Also tried: the whole world on 4096 (11.6M, the same) and 120 m on 4096 (11.5M at the hub), so a smaller map alone saves little. In software WebGL, thinning alone cut a frame with shadows off from 2.1 s to 1.3 s. Not measured on a weak laptop GPU; an M5 Max is too fast to separate the settings by time.
+- **Status (2026-12-07): Done in PR #280, for browsers only.** Desktop browsers now take the touch screens' rules: a shadow map 60 m each way round the cart, redrawn only when stale, and leaves thinned past 60 m. The map is 4096 (texels 2.9 cm, about 64 MB) with a normal bias of 0.02 m, which brings back the cart's thin shadows. The Mac app (`MAC_APP` in `Environment.tsx`) keeps the 8192 whole-world map, redrawn every frame, and every leaf. Triangles at the hub, High leaves: 11.6M to 6.2M in a frame that redraws shadows, 3.9M to 2.6M in others. Also tried: the whole world on 4096 (11.6M, the same) and 120 m on 4096 (11.5M at the hub), so a smaller map alone saves little. In software WebGL, thinning alone cut a frame with shadows off from 2.1 s to 1.3 s. Not measured on a weak laptop GPU; an M5 Max is too fast to separate the settings by time.
 
 - **Problem:** In `web/src/game/Environment.tsx` (lines 281–296, 320–329) and `web/src/game/Trees.tsx` (line 113):
   - `whole = !COARSE_POINTER && gl.capabilities.maxTextureSize >= WORLD_MAP` allocates an 8192×8192 shadow map (~256 MB VRAM) on **any** non-touch browser whose driver reports 8K textures (including integrated laptop GPUs), not just the known-GPU Mac app.
