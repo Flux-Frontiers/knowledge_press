@@ -11,7 +11,7 @@ import { treeExtent } from "./portrait";
 import { sim } from "./sim";
 import { leafOutline, SPECIES, type LeafShape, type Species } from "./species";
 import { bookShown, TIMELINE_OFF } from "./timeline";
-import { nightLamps } from "./Uplights";
+import { lamps } from "./sky";
 
 const dummy = new Object3D();
 const color = new Color();
@@ -257,7 +257,7 @@ export function Trees({
   const lit = useRef({ tree: -1, amount: 0 });
   useFrame(({ camera }, delta) => {
     const s = useGame.getState();
-    const night = nightLamps(s.sky.daylight);
+    const night = lamps(s.sky).up;
     const step = Math.min(delta, 0.1) * TREE_LIGHT_RATE;
     if (TREE_LIGHT_POOL) {
       treeLight.at.value.set(sim.x, sim.z, 12, 14);

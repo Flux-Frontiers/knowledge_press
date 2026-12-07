@@ -851,7 +851,7 @@ public final class ForestRenderer {
         let queue = device.makeCommandQueue()!
         let white = Faces.texture(device, queue, [255, 255, 255, 255], 1, 1)
         func lin(_ hex: String) -> SIMD4<Float> { SIMD4(ForestExport.hexColor(hex), 1) }
-        // Signposts.tsx: the lamps come on as the light goes (Uplights.tsx nightLamps), and each
+        // Signposts.tsx: the lamps come on as the light goes (sky.ts lamps), and each
         // face glows through its own lamp-lit copy (lampWash), the game's fake for sign lamps.
         // applyTime sets how far they are up, from each mesh's `lamp`.
         let lampGlow = ForestExport.hexColor("#ffe8c0")

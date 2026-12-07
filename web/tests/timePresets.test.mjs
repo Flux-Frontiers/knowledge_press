@@ -64,6 +64,15 @@ test("dawn, day and dusk are the place's, whatever the device's time zone", () =
   }
 });
 
+test("the lamps are on at dusk and off at dawn", () => {
+  const { effectiveTime, lamps, skyState } = require(`${process.env.FOREST_TEST_BUILD}/sky.js`);
+  const now = new Date("2026-12-07T15:00:00Z");
+  const at = (mode) => lamps(skyState(effectiveTime(mode, now, NYC), NYC));
+  assert.deepEqual(at("dusk"), { up: 1, lit: true });
+  for (const mode of ["dawn", "day"]) assert.deepEqual(at(mode), { up: 0, lit: false }, mode);
+  assert.ok(at("twilight").up > 0.9 && at("night").up === 1);
+});
+
 test("dusk sounds like dusk: insects starting, birds settling", () => {
   const { effectiveTime, skyState } = require(`${process.env.FOREST_TEST_BUILD}/sky.js`);
   delete globalThis.window; // The store test's stand-in has no events for the audio unlock.

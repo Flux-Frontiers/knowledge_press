@@ -4,6 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { TIER_COLOR, TIER_NAME, type Tier } from "./achievements";
 import { useTracks } from "./AwardCard";
 import type { Forest } from "./forest";
+import { lamps } from "./sky";
 import { useGame, type PlaqueText } from "./store";
 import { groveTally, STUD_H, studSize, WHEEL_TABLE_R, WHEEL_TOP_Y, wheelRedwood, wheelRedwoodHeight } from "./wheelMap";
 
@@ -57,7 +58,7 @@ export function WayfarersWheel({ forest }: { forest: Forest }) {
   const stops = useGame((s) => s.ring.stops);
   const ring = useGame((s) => s.ring);
   const { tier, plaque } = useWheelPlaque(forest);
-  const day = useGame((s) => s.timeOfDay === "day");
+  const day = useGame((s) => !lamps(s.sky).lit);
   const groveVisits = useGame((s) => s.groveVisits);
   const reads = useGame((s) => s.reads);
   const tally = useMemo(() => groveTally(forest, groveVisits, reads), [forest, groveVisits, reads]);

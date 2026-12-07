@@ -11,7 +11,7 @@ const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixture
 const round = (v) => (Array.isArray(v) ? v.map(round) : +v.toFixed(7) + 0);
 
 test("the app's sky fixture is what the game gives", () => {
-  const { effectiveTime, skyPlace, skyState } = require(`${process.env.FOREST_TEST_BUILD}/sky.js`);
+  const { effectiveTime, lamps, skyPlace, skyState } = require(`${process.env.FOREST_TEST_BUILD}/sky.js`);
   const { planetPositions } = require(`${process.env.FOREST_TEST_BUILD}/planets.js`);
   const now = [];
   for (const place of [{ lat: 40, lon: -75 }, { lat: -33.9, lon: 151.2 }, { lat: 69.6, lon: 18.9 }]) {
@@ -20,10 +20,10 @@ test("the app's sky fixture is what the game gives", () => {
       const noon = new Date(`${day}T12:00:00Z`);
       const moments = ["dawn", "day", "noon", "dusk", "twilight", "night"].map((mode) => [mode, effectiveTime(mode, noon, place)]);
       for (const [mode, at] of [["live", noon], ["live", new Date(noon - 5.2 * 3600000)], ...moments]) {
-        const from = skyPlace(mode, at, place), s = skyState(at, from);
+        const from = skyPlace(mode, at, place), s = skyState(at, from), { up, lit } = lamps(s);
         now.push({
           place, day, mode, at: at.valueOf() / 1000, lat: round(from.lat), sun: round(s.sunDir), moon: round(s.moonDir), fraction: round(s.moonFraction),
-          daylight: round(s.daylight), warmth: round(s.warmth), morning: round(s.morning), evening: round(s.evening), solarLon: round(s.solarLon), stars: round(s.starMatrix),
+          daylight: round(s.daylight), warmth: round(s.warmth), morning: round(s.morning), evening: round(s.evening), lamps: round(up), lit, solarLon: round(s.solarLon), stars: round(s.starMatrix),
           light: round(s.light.dir), color: s.light.color, intensity: round(s.light.intensity),
           planets: planetPositions(at).map((p) => round([...p.dir, p.mag])),
         });

@@ -17,7 +17,8 @@
             struct Place: Decodable { let lat, lon: Double }
             let place: Place
             let day, mode, color: String
-            let at, lat, fraction, daylight, warmth, morning, evening, solarLon, intensity: Double
+            let at, lat, fraction, daylight, warmth, morning, evening, lamps, solarLon, intensity: Double
+            let lit: Bool
             let sun, moon, stars, light: [Double]
             let planets: [[Double]]
         }
@@ -41,6 +42,9 @@
                              [c.lat, c.fraction, c.daylight, c.warmth, c.morning, c.evening, c.solarLon, c.intensity]), what)
                 #expect(near(list(s.sunDir) + list(s.moonDir) + list(s.lightDir), c.sun + c.moon + c.light), what)
                 #expect(s.lightColor == c.color, what)
+                let lamps = SkyLook.lamps(daylight: s.daylight, evening: s.evening)
+                // They rise ten times as fast as the daylight falls, so its rounding shows tenfold.
+                #expect(abs(lamps.up - c.lamps) < 2e-5 && lamps.lit == c.lit, what)
                 let rows = s.stars.transpose
                 #expect(near(list(rows.columns.0) + list(rows.columns.1) + list(rows.columns.2), c.stars), what)
                 #expect(near(SkyMoment.planets(at).flatMap { list($0.dir) + [$0.mag] }, c.planets.flatMap { $0 }), what)

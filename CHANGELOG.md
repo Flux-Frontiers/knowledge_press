@@ -116,9 +116,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Silent mode in the native forest,** in the three-dot menu: no cards that
   come up by themselves, no sounds and no voice. A tree you click still shows
   its card.
-- **The native forest's lights come on at dusk:** the sign lamps, floodlights,
-  beacons and exhibit lights, from the sun 6 degrees up. They were off until
-  after sunset.
+- **The forest's lights come on at dusk,** in the web forest and the native
+  one: the sign lamps, floodlights, beacons and exhibit lights, from the sun 6
+  degrees up. They began only at about sunset.
 - **Browse in the native forest.** A button at the top right, or G, B and L:
   the groves and exhibits, every book with a filter, and your press, each a
   jump away. A click on the redwood's trunk opens the books. The press can be
