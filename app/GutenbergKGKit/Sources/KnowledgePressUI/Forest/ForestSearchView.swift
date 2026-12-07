@@ -35,7 +35,7 @@
                         }
                         .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
                     } else {
-                        if !host.moots.isEmpty {
+                        if host.hasMoots {
                             Button("Moots: two books talking · M", systemImage: "bubble.left.and.bubble.right") { host.openMoots() }
                                 .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
                                 .help("Moots: two books talking · M")

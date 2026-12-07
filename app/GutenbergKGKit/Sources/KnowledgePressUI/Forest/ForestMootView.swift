@@ -3,6 +3,7 @@
 
 #if os(macOS)
     import GutenbergKGKit
+    import NativeForest
     import SwiftUI
 
     /// The two trees' colors: their bubbles, their names and their ring in the forest (moots.ts).
@@ -11,34 +12,189 @@
         static let all = [Color(red: 0.624, green: 0.827, blue: 0.541), Color(red: 0.890, green: 0.604, blue: 0.851)]
     }
 
-    /// The saved moots; picking one plays it.
+    /// A new moot to hold, the reader's own, then the shipped ones; picking one plays it.
     struct MootList: View {
         let host: NativeForestHost
+        let drive: ForestDrive
+        @State private var height: CGFloat = 400
+        @State private var deleting: Moot.Entry?
 
         var body: some View {
             MootFrame(close: host.closeMoots) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("BOOKS THAT TALK TO EACH OTHER").font(.caption).foregroundStyle(.secondary)
-                        Text("Moots").font(.largeTitle).fontDesign(.serif)
-                    }
-                    Spacer()
-                    MootClose(label: "Close the moots", close: host.closeMoots)
-                }
-                ForEach(host.moots) { moot in
-                    Button { host.play(moot) } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(moot.title).font(.title3).fontDesign(.serif).multilineTextAlignment(.leading)
-                            Text("\(moot.date) · \(moot.turns) turns").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                MootHeader(over: "Books that talk to each other", title: Text("Moots"), close: host.closeMoots)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let worker = host.worker() { MootForm(host: host, drive: drive, address: worker.address) }
+                        if !host.yours.moots.isEmpty {
+                            heading("Your moots")
+                            ForEach(host.yours.moots.map(\.entry)) { moot in
+                                HStack {
+                                    row(moot)
+                                    Button("Delete \(moot.title)", systemImage: "trash") { deleting = moot }
+                                        .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false).help("Delete")
+                                }
+                            }
+                            if !host.moots.isEmpty { heading("From the press") }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
-                        .contentShape(Rectangle())
+                        ForEach(host.moots) { row($0) }
+                        if let problem = host.mootProblem { Text(problem).foregroundStyle(.secondary) }
                     }
-                    .buttonStyle(.plain).focusable(false)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                 }
-                if let problem = host.mootProblem { Text(problem).foregroundStyle(.secondary) }
+                .frame(maxHeight: height)
+            }
+            .confirmationDialog(
+                "Delete this moot from this Mac?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                presenting: deleting
+            ) { moot in
+                Button("Delete", role: .destructive) { host.delete(moot: moot.id) }
+            } message: { Text($0.title) }
+        }
+
+        private func heading(_ text: String) -> some View {
+            Text(text.uppercased()).font(.caption).foregroundStyle(.secondary).padding(.top, 6)
+        }
+
+        private func row(_ moot: Moot.Entry) -> some View {
+            Button { host.play(moot) } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(moot.title).font(.title3).fontDesign(.serif).multilineTextAlignment(.leading)
+                    Text("\(moot.date) · \(moot.turns) turns").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .mootRow()
+            }
+            .buttonStyle(.plain).focusable(false)
+        }
+    }
+
+    /// Two books, a topic and a length for a new moot.
+    private struct MootForm: View {
+        let host: NativeForestHost
+        let drive: ForestDrive
+        let address: String
+        @State private var open = false
+        @State private var books: [ForestTree.Book?] = [nil, nil]
+        @State private var topic = ""
+        @State private var turns = 8
+
+        private var keys: [String] { books.compactMap { $0 }.map { "\($0.genre)/\($0.book)" } }
+        private var ready: Bool { Set(keys).count == 2 }
+
+        var body: some View {
+            if open {
+                VStack(alignment: .leading, spacing: 10) {
+                    MootBookField(label: "First book", color: MootColor.all[0], all: host.mootBooks, drive: drive, book: $books[0])
+                    MootBookField(label: "Second book", color: MootColor.all[1], all: host.mootBooks, drive: drive, book: $books[1])
+                    if keys.count == 2, !ready { Text("Pick two different books.").font(.caption).foregroundStyle(.secondary) }
+                    TextField("Topic: virtue, jealousy, the sea", text: $topic)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(start)
+                        .onExitCommand { drive.takeKeys() }
+                    HStack {
+                        Text("Turns")
+                        ForEach(MootRequest.lengths, id: \.self) { n in
+                            Button { turns = n } label: {
+                                Text("\(n)").monospacedDigit().frame(width: 34).padding(.vertical, 4)
+                                    .background(.white.opacity(n == turns ? 0.22 : 0.06), in: RoundedRectangle(cornerRadius: 6))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).focusable(false)
+                            .accessibilityLabel("\(n) turns")
+                            .accessibilityAddTraits(n == turns ? .isSelected : [])
+                        }
+                        Spacer()
+                        Button("Cancel") {
+                            open = false
+                            drive.takeKeys()
+                        }
+                        .focusable(false)
+                        Button("Start the moot", action: start).buttonStyle(.borderedProminent).focusable(false).disabled(!ready)
+                    }
+                    Text("Worker: \(address). Change it in the app's Settings, under Worker.").font(.caption).foregroundStyle(.secondary)
+                }
+                .mootRow()
+            } else {
+                Button { open = true } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Hold a new moot").font(.title3).fontDesign(.serif)
+                        Text("Pick two books and a topic; your GutenbergKG worker makes each turn as you watch.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .mootRow()
+                }
+                .buttonStyle(.plain).focusable(false)
+            }
+        }
+
+        private func start() {
+            guard ready else { return }
+            host.hold(moot: MootRequest(books: keys, topic: topic.trimmingCharacters(in: .whitespaces), turns: turns))
+        }
+    }
+
+    /// Types toward a book and picks it from those that match; Return picks the first.
+    private struct MootBookField: View {
+        let label: String
+        let color: Color
+        let all: [ForestTree.Book]
+        let drive: ForestDrive
+        @Binding var book: ForestTree.Book?
+        @State private var text = ""
+        @FocusState private var typing: Bool
+
+        private var matches: [ForestTree.Book] {
+            let q = text.trimmingCharacters(in: .whitespaces)
+            return q.isEmpty ? [] : Array(all.filter { $0.title.localizedStandardContains(q) || $0.author.localizedStandardContains(q) }.prefix(5))
+        }
+
+        var body: some View {
+            if let book {
+                HStack {
+                    Text(book.title).italic().foregroundStyle(color)
+                    Text(book.author).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Pick another", systemImage: "xmark") { self.book = nil }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
+                }
+                .lineLimit(1)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    TextField("\(label): type a title or author", text: $text)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($typing)
+                        .onSubmit { if let first = matches.first { pick(first) } }
+                        .onExitCommand { drive.takeKeys() }
+                    ForEach(matches, id: \.slug) { match in
+                        Button { pick(match) } label: {
+                            Text("\(match.title) · \(match.author)").lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 2).padding(.horizontal, 8)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).focusable(false)
+                    }
+                }
+            }
+        }
+
+        private func pick(_ match: ForestTree.Book) { (book, text) = (match, "") }
+    }
+
+    /// While the worker starts a moot, or why it would not.
+    struct MootWait: View {
+        let host: NativeForestHost
+        let live: LiveMoot
+
+        var body: some View {
+            MootFrame(close: host.closeMoots) {
+                MootHeader(over: "Live", title: Text("A new moot"), close: host.closeMoots)
+                if let problem = live.problem {
+                    Text("The moot could not start: \(problem)")
+                    Text("It needs a GutenbergKG worker at \(live.address), with a language model behind it.").foregroundStyle(.secondary)
+                    Button("Try again") { Task { await live.run() } }.focusable(false)
+                } else {
+                    Text("Asking the worker to seat the two books...").foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -47,32 +203,43 @@
     struct MootView: View {
         let host: NativeForestHost
         let player: MootPlayer
+        /// Set while the worker makes it.
+        var live: LiveMoot?
 
         private var moot: Moot { player.moot }
         private var names: [String] { moot.trees.map(\.title) }
+        private var about: String {
+            let saved = live?.saved.map { $0 ? "saved to Your moots" : "could not be saved" }
+            return [moot.date, moot.model, live == nil ? "" : "live", saved ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
 
         var body: some View {
             MootFrame(close: host.closeMoots) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("A moot\(moot.topic.map { " on \($0)" } ?? "")".uppercased()).font(.caption).foregroundStyle(.secondary)
-                        Text("\(name(0)) and \(name(1))").font(.title).fontDesign(.serif)
-                        Text([moot.date, moot.model].filter { !$0.isEmpty }.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    MootClose(label: "Close the moot", close: host.closeMoots)
-                }
+                MootHeader(
+                    over: "A moot\(moot.topic.map { " on \($0)" } ?? "")", title: Text("\(name(0)) and \(name(1))"), under: about,
+                    close: host.closeMoots)
                 ScrollViewReader { scroll in
                     ScrollView {
                         VStack(spacing: 14) {
                             ForEach(moot.turns.prefix(player.shown), id: \.turn) { turn in
                                 Bubble(turn: turn, names: names, speaking: player.playing && turn == player.current).id(turn.turn)
                             }
+                            if let problem = live?.problem {
+                                HStack {
+                                    Text("The next turn did not come: \(problem)")
+                                    Button("Try again") { Task { await live?.run() } }.focusable(false)
+                                }
+                                .id(Self.end)
+                            } else if let side = player.waiting {
+                                Text("\(names[side]) is thinking...").italic().foregroundStyle(MootColor.all[side])
+                                    .frame(maxWidth: .infinity, alignment: side == 0 ? .leading : .trailing)
+                                    .id(Self.end)
+                            }
                         }
                         .padding(6)
                     }
-                    .onChange(of: player.shown) {
-                        withAnimation { scroll.scrollTo(player.current?.turn, anchor: .bottom) }
+                    .onChange(of: [player.shown, player.current?.turn ?? Self.end, live?.problem == nil ? 0 : 1]) {
+                        withAnimation { scroll.scrollTo(live?.problem == nil ? player.current?.turn ?? Self.end : Self.end, anchor: .bottom) }
                     }
                 }
                 HStack(spacing: 16) {
@@ -86,14 +253,17 @@
                     .labelStyle(.iconOnly)
                     .help(player.aloud ? "Stop reading moots aloud" : "Read moots aloud")
                     Spacer()
-                    Text("Turn \(player.shown) of \(moot.turns.count)").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    Text("Turn \(min(player.shown, player.total)) of \(player.total)").font(.caption).monospacedDigit().foregroundStyle(.secondary)
                     Spacer()
                     Button("Next", systemImage: "chevron.right", action: player.next)
-                        .disabled(player.shown >= moot.turns.count)
+                        .disabled(!player.hasNext)
                 }
                 .buttonStyle(.borderless).focusable(false)
             }
         }
+
+        /// The line after the last turn, to scroll to.
+        private static let end = -1
 
         private func name(_ side: Int) -> Text { Text(names[side]).italic().foregroundStyle(MootColor.all[side]) }
     }
@@ -147,13 +317,32 @@
         }
     }
 
-    private struct MootClose: View {
-        let label: String
+    private struct MootHeader: View {
+        let over: String
+        let title: Text
+        var under = ""
         let close: () -> Void
 
         var body: some View {
-            Button(label, systemImage: "xmark", action: close)
-                .labelStyle(.iconOnly).buttonStyle(.plain).focusable(false).font(.title3)
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(over.uppercased()).font(.caption).foregroundStyle(.secondary)
+                    title.font(.title).fontDesign(.serif)
+                    if !under.isEmpty { Text(under).font(.callout).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                Button("Close", systemImage: "xmark", action: close)
+                    .labelStyle(.iconOnly).buttonStyle(.plain).focusable(false).font(.title3)
+            }
+        }
+    }
+
+    extension View {
+        fileprivate func mootRow() -> some View {
+            frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
         }
     }
 

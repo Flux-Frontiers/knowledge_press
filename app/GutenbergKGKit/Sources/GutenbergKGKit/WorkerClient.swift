@@ -140,7 +140,7 @@ public actor WorkerClient {
 
     // MARK: - Transport
 
-    private func post<T: Decodable>(_ input: [String: Any], timeout: TimeInterval = 60) async throws -> T {
+    func post<T: Decodable>(_ input: [String: Any], timeout: TimeInterval = 60) async throws -> T {
         var enriched = input
         if !secret.isEmpty { enriched["secret"] = secret }
 

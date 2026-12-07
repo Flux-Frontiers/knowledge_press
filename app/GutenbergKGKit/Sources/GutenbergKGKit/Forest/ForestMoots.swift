@@ -7,7 +7,7 @@
 
 import Foundation
 
-public struct Moot: Decodable, Sendable, Equatable {
+public struct Moot: Codable, Sendable, Equatable {
     /// A moot as the list shows it.
     public struct Entry: Decodable, Sendable, Equatable, Identifiable {
         public let id: String
@@ -16,7 +16,7 @@ public struct Moot: Decodable, Sendable, Equatable {
         public let date: String
     }
 
-    public struct Tree: Decodable, Sendable, Equatable {
+    public struct Tree: Codable, Sendable, Equatable {
         /// "<genre>/<book>", the worker's name for a book.
         public let key: String
         public let title: String
@@ -35,9 +35,18 @@ public struct Moot: Decodable, Sendable, Equatable {
                 gender: (try? v?.decode(String.self, forKey: .gender)).flatMap(AuthorVoice.Gender.init),
                 accent: accent?.isEmpty == false ? accent : nil)
         }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: Key.self)
+            try c.encode(key, forKey: .key)
+            try c.encode(title, forKey: .title)
+            var v = c.nestedContainer(keyedBy: Key.self, forKey: .voice)
+            try v.encode(voice.gender?.rawValue, forKey: .gender)
+            try v.encode(voice.accent, forKey: .accent)
+        }
     }
 
-    public struct Cite: Decodable, Sendable, Equatable {
+    public struct Cite: Codable, Sendable, Equatable {
         public let tag: String
         let label: String?
         let node_id: String?
@@ -46,7 +55,7 @@ public struct Moot: Decodable, Sendable, Equatable {
         public var name: String { "\(tag) \(label?.isEmpty == false ? label! : node_id ?? "")" }
     }
 
-    public struct Turn: Decodable, Sendable, Equatable {
+    public struct Turn: Codable, Sendable, Equatable {
         public let turn: Int
         /// 0 or 1, for one of the two trees.
         public let speaker: Int
@@ -54,14 +63,14 @@ public struct Moot: Decodable, Sendable, Equatable {
         public let cites: [Cite]
     }
 
-    public let id: String
+    public var id: String
     public let topic: String?
     public let date: String
     public let model: String
     /// Two.
     public let trees: [Tree]
     /// In speaking order.
-    public let turns: [Turn]
+    public var turns: [Turn]
 
     private enum Key: CodingKey { case version, id, topic, date, model, trees, turns }
 
@@ -80,6 +89,29 @@ public struct Moot: Decodable, Sendable, Equatable {
         try check(trees.count == 2, .trees, "a moot needs two trees")
         turns = try c.decode([Turn].self, forKey: .turns).sorted { $0.turn < $1.turn }
         try check(turns.allSatisfy { 0...1 ~= $0.speaker }, .turns, "a turn's speaker is 0 or 1")
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(1, forKey: .version)
+        try c.encode(id, forKey: .id)
+        try c.encode(topic, forKey: .topic)
+        try c.encode(date, forKey: .date)
+        try c.encode(model, forKey: .model)
+        try c.encode(trees, forKey: .trees)
+        try c.encode(turns, forKey: .turns)
+    }
+
+    /// The moot a worker has just started, with no turns yet.
+    init(_ start: MootStart) {
+        (id, topic, date, model) = (start.id, start.topic, start.date ?? "", start.model ?? "")
+        (trees, turns) = (start.trees, [])
+    }
+
+    /// The moot as the list shows it, titled as the shipped ones are.
+    public var entry: Entry {
+        let books = "\(trees[0].title) and \(trees[1].title)"
+        return Entry(id: id, title: topic.map { "\(books) on \($0)" } ?? books, turns: turns.count, date: date)
     }
 
     /// A stretch of a turn's text.
