@@ -90,6 +90,18 @@
         /// The grove whose books the minimap lists.
         var grove: ForestMap.Grove?
 
+        /// What the three-dot button has opened, where the minimap stands.
+        enum Panel { case menu, awards, settings, picture }
+        var panel: Panel? {
+            didSet {
+                drive?.picture.open = panel == .picture
+                if panel != nil { grove = nil }
+            }
+        }
+        /// Only the forest and two buttons show. The timeline turns it on, and after it, it is as it was.
+        var clean = false
+        @ObservationIgnored private var cleanBefore = false
+
         @ObservationIgnored let timeline: ForestTimeline
         /// The timeline's stop, while it is open.
         private(set) var stop: Int?
@@ -228,6 +240,7 @@
             }
             guard let tree = tree(slug) else { return }
             go(to: tree, from: SIMD2(drive.home.x, drive.home.z))
+            clean = false
         }
 
         /// Puts the cart beside a tree the search found, on the side it comes from, and ends the search.
@@ -350,7 +363,8 @@
         /// Opens the timeline and plays it from the first year.
         func openTimeline() {
             guard hasTimeline, stop == nil, !starting else { return }
-            (query, grove) = ("", nil)
+            (query, grove, panel) = ("", nil, nil)
+            (cleanBefore, clean) = (clean, true)
             show(stop: 0)
             play(true)
         }
@@ -358,7 +372,7 @@
         func closeTimeline() {
             guard stop != nil else { return }
             play(false)
-            stop = nil
+            (stop, clean) = (nil, cleanBefore)
             drive?.show(year: nil)
             drive?.takeKeys()
         }
@@ -562,7 +576,7 @@
             case 17: if stop == nil { openTimeline() } else { closeTimeline() }  // T
             case 46: openMoots()  // M
             case 53:  // Esc
-                if grove != nil { grove = nil } else if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
+                if panel != nil { panel = nil } else if grove != nil { grove = nil } else if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
             default: break
             }
         }
@@ -663,25 +677,16 @@
                     ForestStart(host: host)
                     if host.showsKeys { ForestKeys { host.showsKeys = false } }
                 } else if let drive = host.drive {
-                    ForestCards(host: host, guide: drive.guide)
-                    if host.stop == nil {
-                        AwardsPanel(host: host)
-                            .padding(16)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    if !host.clean || host.stop != nil {
+                        ForestCards(host: host, guide: drive.guide)
+                        ForestFoot(host: host, drive: drive, settings: drive.settings)
                     }
+                    ForestBar(host: host, drive: drive, settings: drive.settings, picture: drive.picture)
                     if let plaque = host.reading { PlaqueReader(host: host, plaque: plaque) }
                     if host.showsKeys { ForestKeys { host.showsKeys = false } }
                     Earned(host: host)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    ForestControls(host: host, drive: drive, settings: drive.settings, picture: drive.picture)
-                        .padding(16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    Group {
-                        if let stop = host.stop { ForestTimelineBar(host: host, drive: drive, at: stop) } else { ForestSearch(host: host, drive: drive) }
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     if let player = host.mootPlayer {
                         MootView(host: host, player: player, live: host.live)
                     } else if let live = host.live {
@@ -692,25 +697,6 @@
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-        }
-    }
-
-    /// The settings and the picture levels, one unfolded at a time so both fit a small window, and
-    /// the minimap with both folded. God's eye is already a map, and the timeline has the view to itself.
-    private struct ForestControls: View {
-        let host: NativeForestHost
-        let drive: ForestDrive
-        @ObservedObject var settings: ForestSettingsModel
-        @ObservedObject var picture: ForestQualityModel
-
-        var body: some View {
-            VStack(alignment: .trailing, spacing: 8) {
-                ForestSettingsPanel(model: settings, tour: drive.toggleTour)
-                ForestQualityPanel(model: picture, folds: true)
-                if let map = host.map, !settings.open, !picture.open, !host.overhead, host.stop == nil { ForestMinimap(host: host, map: map) }
-            }
-            .onChange(of: settings.open) { if settings.open { picture.open = false } }
-            .onChange(of: picture.open) { if picture.open { settings.open = false } }
         }
     }
 

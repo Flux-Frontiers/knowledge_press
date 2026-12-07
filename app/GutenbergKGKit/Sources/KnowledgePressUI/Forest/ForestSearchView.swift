@@ -34,23 +34,12 @@
                             drive.takeKeys()
                         }
                         .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
-                    } else {
-                        if host.hasMoots {
-                            Button("Moots: two books talking · M", systemImage: "bubble.left.and.bubble.right") { host.openMoots() }
-                                .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
-                                .help("Moots: two books talking · M")
-                        }
-                        if host.hasTimeline {
-                            Button("Grow the forest by date · T", systemImage: "clock.arrow.circlepath") { host.openTimeline() }
-                                .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
-                                .help("Grow the forest by date · T")
-                        }
                     }
                 }
             }
             .forestPanel(width: 320)
             // Room for the answers.
-            .onChange(of: typing) { if typing { (drive.settings.open, drive.picture.open, host.grove) = (false, false, nil) } }
+            .onChange(of: typing) { if typing { (host.panel, host.grove) = (nil, nil) } }
         }
 
         private var count: String {
