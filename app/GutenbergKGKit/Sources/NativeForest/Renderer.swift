@@ -1496,7 +1496,8 @@ public final class ForestRenderer {
         enc.setCullMode(.none)
         enc.setRenderPipelineState(pipes.meshPipeline)
         for m in signMeshes { drawMesh(enc, m, &f) }
-        if let grass { drawLitter(enc, grass, grass: true, &f) }
+        // No grass stands above the snow.
+        if let grass, season != "winter" { drawLitter(enc, grass, grass: true, &f) }
         if let cards, let cardPos, let cardUVs, let cardIndex {
             enc.setRenderPipelineState(pipes.cardPipeline)
             enc.setVertexBuffer(cardPos, offset: 0, index: 0)

@@ -198,7 +198,7 @@ The input contract is the "Twig sprays" section of
   grove views they cost no measurable time.
 - **Grass tufts and rocks,** the game's own (`forestFloor.ts`
   `floorLitter`): up to 24 round every trunk, in the same places, sizes and
-  colors. Each is one instanced mesh. The grass is shaded dark at the root
+  colors; winter shows no grass. Each is one instanced mesh. The grass is shaded dark at the root
   and light at the tip, and sways in the wind as `Environment.tsx` sways
   it. The rocks carry the game's rock photo (not yet its normal map) and,
   as in the game, cast shadows: they are in the ray scene; the grass is

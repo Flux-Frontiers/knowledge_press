@@ -444,7 +444,8 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
     }
   }, [forest, season]);
   return <>
-    <instancedMesh ref={grass} args={[tuftGeo, grassMat, forest.trees.length * 24]} receiveShadow />
+    {/* No grass stands above the snow. */}
+    <instancedMesh ref={grass} visible={season !== "winter"} args={[tuftGeo, grassMat, forest.trees.length * 24]} receiveShadow />
     <instancedMesh ref={rocks} args={[rockGeo, rockMat, forest.trees.length * 24]} receiveShadow castShadow />
   </>;
 }
