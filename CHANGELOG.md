@@ -42,6 +42,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **A redwood at the center of the Wayfarer's Wheel.** In place of the plain
   pin, a small redwood turns gold after the first ride home and grows with
   every one, up to 12. In the web forest, iPhone and iPad too.
+- **Season, time of day and ride settings in the native forest.** A button
+  at the top right opens them: season, time, fog, pace, wind, reading the
+  tour aloud, and the guided tour. The forest opens on the date's season.
+  Fog, pace, wind and reading aloud are kept.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its

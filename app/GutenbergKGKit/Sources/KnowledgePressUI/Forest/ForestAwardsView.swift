@@ -15,17 +15,7 @@
 
         var body: some View {
             VStack(alignment: .leading, spacing: 10) {
-                Button { open.toggle() } label: {
-                    HStack {
-                        Text("Achievements").font(.headline)
-                        if open { Spacer() }
-                        Image(systemName: open ? "chevron.up" : "chevron.down").foregroundStyle(.secondary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .accessibilityHint(open ? "Hides the achievements" : "Shows the achievements")
+                FoldTitle(title: "Achievements", hides: "the achievements", open: $open)
                 if open {
                     ForEach(host.awards.tracks(host.progress)) { track in
                         HStack(spacing: 10) {
@@ -44,6 +34,28 @@
                 }
             }
             .forestPanel(width: open ? 330 : nil)
+        }
+    }
+
+    /// A panel's title, which folds it away and back.
+    struct FoldTitle: View {
+        let title: String
+        /// What it folds away, for VoiceOver.
+        let hides: String
+        @Binding var open: Bool
+
+        var body: some View {
+            Button { open.toggle() } label: {
+                HStack {
+                    Text(title).font(.headline)
+                    if open { Spacer() }
+                    Image(systemName: open ? "chevron.up" : "chevron.down").foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .accessibilityHint(open ? "Hides \(hides)" : "Shows \(hides)")
         }
     }
 
@@ -118,7 +130,7 @@
 
     extension View {
         /// The forest's dark panel, as the picture levels have.
-        fileprivate func forestPanel(width: CGFloat? = nil) -> some View {
+        func forestPanel(width: CGFloat? = nil) -> some View {
             padding(12)
                 .frame(width: width, alignment: .leading)
                 .background(Color(red: 0.10, green: 0.125, blue: 0.19).opacity(0.94), in: RoundedRectangle(cornerRadius: 8))

@@ -1,0 +1,64 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
+// How the forest looks and drives, as the reader sets it. The season and time start afresh every
+// run, as in the game (store.ts); the rest is kept.
+
+import Foundation
+
+public struct ForestSettings: Equatable {
+    public enum Fog: String, CaseIterable {
+        case off, light, medium, heavy
+
+        /// Density a meter at the ground.
+        var density: Float {
+            switch self {
+            case .off: 0
+            case .light: 0.01
+            case .medium: 0.02
+            case .heavy: 0.04
+            }
+        }
+    }
+
+    /// One of the export's seasons, and one of its times of day.
+    public var season: String
+    public var time: String
+    public var fog = Fog.light
+    public var wind = true
+    /// The cart's brisk pace rather than the gentle one.
+    public var brisk = false
+    /// The tour reads aloud.
+    public var narrate = false
+
+    private static let key = "forestSettings"
+
+    init(season: String, time: String, defaults: UserDefaults) {
+        (self.season, self.time) = (season, time)
+        let kept = defaults.dictionary(forKey: Self.key) ?? [:]
+        fog = (kept["fog"] as? String).flatMap(Fog.init) ?? fog
+        wind = kept["wind"] as? Bool ?? wind
+        brisk = kept["brisk"] as? Bool ?? brisk
+        narrate = kept["narrate"] as? Bool ?? narrate
+    }
+
+    func save(_ defaults: UserDefaults) {
+        defaults.set(["fog": fog.rawValue, "wind": wind, "brisk": brisk, "narrate": narrate] as [String: Any], forKey: Self.key)
+    }
+}
+
+/// What the settings panel shows and changes.
+public final class ForestSettingsModel: ObservableObject {
+    /// What the export has, in the game's order.
+    public let seasons: [String], times: [String]
+    @Published public var now: ForestSettings { didSet { if now != oldValue { changed(oldValue) } } }
+    @Published public internal(set) var touring = false
+    /// Unfolded.
+    @Published public var open = false
+    /// Told of a change, with the settings before it.
+    private let changed: (ForestSettings) -> Void
+
+    init(seasons: [String], times: [String], now: ForestSettings, changed: @escaping (ForestSettings) -> Void) {
+        (self.seasons, self.times, self.now, self.changed) = (seasons, times, now, changed)
+    }
+}
