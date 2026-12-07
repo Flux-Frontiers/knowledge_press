@@ -67,6 +67,14 @@
         /// The list of keys is up; the cart waits.
         var showsKeys = false { didSet { hold() } }
 
+        @ObservationIgnored let timeline: ForestTimeline
+        /// The timeline's stop, while it is open.
+        private(set) var stop: Int?
+        /// The timeline moves on by itself.
+        private(set) var playing = false
+        @ObservationIgnored private var player: Task<Void, Never>?
+        private var year: Int? { stop.map { timeline.stops[$0].year } }
+
         /// What the reader is searching the forest for.
         var query = "" { didSet { if query != oldValue { search() } } }
         /// The trees answering, nearest first from where the cart was when the query changed.
@@ -115,12 +123,14 @@
             guard let manifest = root?.appendingPathComponent("manifest.json"), let root,
                 let trees = try? ForestTree.read(manifest: manifest), !trees.isEmpty,
                 let groves = try? ForestGroves(manifest: manifest),
-                let plaques = try? ForestPlaque.read(manifest: manifest)
+                let plaques = try? ForestPlaque.read(manifest: manifest),
+                let timeline = try? ForestTimeline(manifest: manifest)
             else { return nil }
             self.root = root
             self.trees = trees
             self.groves = groves
             self.plaques = plaques
+            self.timeline = timeline
             awards = ForestAwards(trees: trees, groves: groves)
             self.file = file
             self.readWeb = readWeb
@@ -141,6 +151,7 @@
                 drive.onPose = { [weak self] x, z, speed in self?.moved(x, z, speed) }
                 drive.onKey = { [weak self] code in self?.key(code) }
                 drive.onHelp = { [weak self] in self?.showsKeys.toggle() }
+                drive.onTimelineOver = { [weak self] in self?.closeTimeline() }
                 drive.onOverhead = { [weak self] up in self?.look(up) }
                 drive.onClick = { [weak self] in self?.clicked(from: $0, along: $1) }
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
@@ -194,12 +205,65 @@
 
         private func go(to tree: ForestTree, from: SIMD2<Float>) {
             guard let drive else { return }
+            closeTimeline()
             (starting, reading, showsKeys, flying) = (false, nil, false, overhead)
             let pose = tree.approach(fromX: from.x, fromZ: from.y)
             nearby.pin(tree.book.slug)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
             at = SIMD2(pose.x, pose.z)
             refresh()
+        }
+
+        var hasTimeline: Bool { !timeline.stops.isEmpty && drive?.hasTimeline == true }
+
+        /// Opens the timeline and plays it from the first year.
+        func openTimeline() {
+            guard hasTimeline, stop == nil, !starting else { return }
+            query = ""
+            show(stop: 0)
+            play(true)
+        }
+
+        func closeTimeline() {
+            guard stop != nil else { return }
+            play(false)
+            stop = nil
+            drive?.show(year: nil)
+            drive?.takeKeys()
+        }
+
+        func scrub(to stop: Int) {
+            play(false)
+            show(stop: stop)
+        }
+
+        /// Plays or pauses; from the last year, plays again from the first.
+        func playTimeline() {
+            if !playing, stop == timeline.stops.count - 1 { show(stop: 0) }
+            play(!playing)
+        }
+
+        private func play(_ on: Bool) {
+            playing = on
+            player?.cancel()
+            guard on else { return }
+            player = Task { [weak self] in
+                while true {
+                    // As long as the game rests on each year (TimelineBar.tsx STEP_MS).
+                    try? await Task.sleep(for: .milliseconds(280))
+                    guard !Task.isCancelled, let self, let stop else { return }
+                    guard stop + 1 < timeline.stops.count else { return playing = false }
+                    show(stop: stop + 1)
+                }
+            }
+        }
+
+        private func show(stop next: Int) {
+            guard next != stop, timeline.stops.indices.contains(next) else { return }
+            stop = next
+            drive?.show(year: year)
+            // A card whose tree is not there yet goes.
+            if let card, !card.book.stands(in: year) { dismiss() }
         }
 
         private func search() {
@@ -327,8 +391,9 @@
         /// A click on a plaque near enough to make out opens it; on a tree, its card; on open
         /// ground, it puts the card away.
         private func clicked(from eye: SIMD3<Float>, along way: SIMD3<Float>) {
-            let hits = plaques.compactMap { p in p.hit(from: eye, along: way).map { (p, $0) } }
-            let tree = ForestTree.pick(trees, from: eye, along: way)
+            // The timeline's circle is out of reach of the plaques.
+            let hits = stop == nil ? plaques.compactMap { p in p.hit(from: eye, along: way).map { (p, $0) } } : []
+            let tree = ForestTree.pick(trees.filter { $0.book.stands(in: year) }, from: eye, along: way)
             if let hit = hits.min(by: { $0.1 < $1.1 }), hit.1 < min(30, tree?.away ?? .infinity) { return open(hit.0) }
             if let tree { nearby.pin(tree.tree.book.slug) } else if card != nil { nearby.dismiss() }
             refresh()
@@ -354,8 +419,9 @@
             case 14:  // E
                 if !overhead, let slug = nearby.inRange { press(slug) } else if let board { open(board) }
             case 15: if let tree = nearby.readable.flatMap(tree) { read(tree.book) }  // R
+            case 17: if stop == nil { openTimeline() } else { closeTimeline() }  // T
             case 53:  // Esc
-                if card == nil, board != nil { dismissPlaque() } else { dismiss() }
+                if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
             default: break
             }
         }
@@ -454,9 +520,11 @@
                     if host.showsKeys { ForestKeys { host.showsKeys = false } }
                 } else if let drive = host.drive {
                     ForestCards(host: host, guide: drive.guide)
-                    AwardsPanel(host: host)
-                        .padding(16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    if host.stop == nil {
+                        AwardsPanel(host: host)
+                            .padding(16)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    }
                     if let plaque = host.reading { PlaqueReader(host: host, plaque: plaque) }
                     if host.showsKeys { ForestKeys { host.showsKeys = false } }
                     Earned(host: host)
@@ -465,9 +533,11 @@
                     ForestControls(drive: drive, settings: drive.settings, picture: drive.picture)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    ForestSearch(host: host, drive: drive)
-                        .padding(16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    Group {
+                        if let stop = host.stop { ForestTimelineBar(host: host, drive: drive, at: stop) } else { ForestSearch(host: host, drive: drive) }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 } else {
                     ProgressView("Growing the forest")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -511,7 +581,7 @@
                 BookCard(host: host, card: card).padding(16)
             } else if let plaque = host.board {
                 PlaqueCard(host: host, plaque: plaque).padding(16)
-            } else if let quest = host.hint {
+            } else if host.stop == nil, let quest = host.hint {
                 QuestHint(quest: quest, hide: host.hideHint).padding(16)
             }
         }

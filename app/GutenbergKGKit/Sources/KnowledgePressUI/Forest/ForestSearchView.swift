@@ -34,6 +34,10 @@
                             drive.takeKeys()
                         }
                         .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
+                    } else if host.hasTimeline {
+                        Button("Grow the forest by date · T", systemImage: "clock.arrow.circlepath") { host.openTimeline() }
+                            .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
+                            .help("Grow the forest by date · T")
                     }
                 }
             }

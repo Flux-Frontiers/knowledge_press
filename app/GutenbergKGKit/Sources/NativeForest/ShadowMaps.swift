@@ -34,6 +34,8 @@ final class ShadowMaps {
     private var redraw: (map: Int, center: SIMD2<Float>, light: SIMD3<Float>, strip: Int)?
     /// Every map is out of date: the light jumped or the season changed.
     var stale = true
+    /// Maps due a redraw whatever the light, the longest waiting first.
+    private var due: [Int] = []
     /// The light each map was drawn for.
     private var lights: [SIMD3<Float>]
     /// How far the light turns, radians, before a map is redrawn, about a minute of the sun; and
@@ -58,6 +60,10 @@ final class ShadowMaps {
         viewProj = Array(repeating: matrix_identity_float4x4, count: Self.count)
         for (i, r) in reaches.enumerated() { texel[i] = 2 * r / Float(Self.size) }
     }
+
+    /// The forest changed a little, as it does each year of the timeline: the maps are redrawn one at
+    /// a time, a part a frame.
+    func refresh() { due += reaches.indices.filter { !due.contains($0) } }
 
     private func axes(_ light: SIMD3<Float>) -> (x: SIMD3<Float>, y: SIMD3<Float>) {
         let x = simd_normalize(simd_cross(abs(light.y) < 0.99 ? SIMD3(0, 1, 0) : SIMD3(1, 0, 0), light))
@@ -112,20 +118,24 @@ final class ShadowMaps {
         if stale {
             // The first redraw in parts costs some 20 ms more than the rest (measured, cause not
             // known), so one follows at once, while the forest is still opening.
-            (stale, redraw) = (false, (0, center(0, light), light, 0))
+            (stale, redraw, due) = (false, (0, center(0, light), light, 0), [])
             lights = reaches.map { _ in light }
             centers = reaches.indices.map { center($0, light) }
             viewProj = reaches.indices.map { matrix(centers[$0], reaches[$0], light) }
             return reaches.indices.map { pass($0, centers[$0], light, maps[$0]) }
         }
+        if redraw == nil, !due.isEmpty {
+            let map = due.removeFirst()
+            redraw = (map, center(map, light), light, 0)
+        }
         if redraw == nil {
             // The map the rider has gone farthest across, so the nearest one never holds up the
             // rest, or the one whose light has turned furthest. Over 1 is due.
-            func due(_ map: Int) -> Float {
+            func age(_ map: Int) -> Float {
                 max(simd_distance(center(map, lights[map]), centers[map]) / reaches[map] / 0.25, simd_distance(lights[map], light) / Self.turn)
             }
-            let map = reaches.indices.max { due($0) < due($1) }!
-            if due(map) > 1 { redraw = (map, center(map, light), light, 0) }
+            let map = reaches.indices.max { age($0) < age($1) }!
+            if age(map) > 1 { redraw = (map, center(map, light), light, 0) }
         }
         guard let r = redraw else { return [] }
         let p = pass(r.map, r.center, r.light, spare, part: r.strip, of: Self.strips)

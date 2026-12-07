@@ -173,6 +173,24 @@ public final class ForestExport {
         }
         return at == sprays.count ? all : []
     }()
+    /// Each tree as the timeline grows the forest: its book, its grove, and its triangles' corners in
+    /// the grove's bark. Empty in an export of part of the forest, or from before the timeline.
+    private(set) lazy var growth: [(book: Redwood.Book, grove: Int, bark: Range<Int>)] = {
+        var at = 0, last = -1
+        let trees = manifest["trees"] as? [[String: Any]] ?? []
+        let all = trees.compactMap { t -> (book: Redwood.Book, grove: Int, bark: Range<Int>)? in
+            guard let b = t["book"] as? [String: Any], let slug = b["slug"] as? String, let chunks = b["chunks"] as? Int,
+                  let grove = t["chunk"] as? Int, let wood = t["wood"] as? [Int], let index = groves.first(where: { $0.id == grove })?.bark?.index,
+                  let x = t["x"] as? Double, let z = t["z"] as? Double, let height = t["height"] as? Double, let trunk = t["trunk"] as? Double
+            else { return nil }
+            // A grove's trees follow one another in its bark.
+            if grove != last { (at, last) = (0, grove) }
+            let start = at, end = UInt32(wood[0] + wood[1])
+            while at < index.count, index[at] < end { at += 3 }
+            return (Redwood.Book(slug: slug, chunks: chunks, year: b["year"] as? Int, x: x, z: z, height: height, trunk: trunk), grove, start..<at)
+        }
+        return all.count == trees.count && all.reduce(0, { $0 + $1.bark.count }) == groves.reduce(0, { $0 + ($1.bark?.index.count ?? 0) }) ? all : []
+    }()
     let redwoodHeight: Float
     /// Where the lantern trail leads for each grove, in the tour's order.
     public var trails: [(genre: String, at: SIMD2<Float>)] = []
@@ -287,8 +305,9 @@ public final class ForestExport {
         for d in m["marks"] as? [[String: Any]] ?? [] {
             marks.append(GenreMark(x: f(d, "x"), y: f(d, "y"), z: f(d, "z"), turn: f(d, "turn"), radius: f(d, "radius"), svg: t(d, "svg")))
         }
+        let years = Dictionary((m["exhibits"] as? [[String: Any]] ?? []).compactMap { e in (e["year"] as? Int).map { (t(e, "id"), $0) } }) { a, _ in a }
         for d in m["plaques"] as? [[String: Any]] ?? [] {
-            plaques.append(Plaque(x: f(d, "x"), z: f(d, "z"), yaw: f(d, "yaw"), title: t(d, "title"), byline: t(d, "byline"), body: t(d, "body")))
+            plaques.append(Plaque(x: f(d, "x"), z: f(d, "z"), yaw: f(d, "yaw"), title: t(d, "title"), byline: t(d, "byline"), body: t(d, "body"), year: years[t(d, "exhibit")]))
         }
         trunks = (m["trees"] as? [[String: Any]] ?? []).map { SIMD3(f($0, "x"), f($0, "z"), f($0, "trunk")) }
         obstacles = (m["obstacles"] as? [[String: Any]] ?? []).map { SIMD3(f($0, "x"), f($0, "z"), f($0, "r")) }

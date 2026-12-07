@@ -25,15 +25,16 @@ public struct FlyCamera {
         self.fov = fov
     }
 
-    /// The start screen's slow circle round the redwood (startOrbit.ts), from
+    /// The start screen's and the timeline's slow circle round the redwood (startOrbit.ts), from
     /// a little before the side the light falls on.
     ///
     /// :param seconds: Time on the circle.
     /// :param light: The way to the sun or moon.
     /// :param redwood: The redwood's height.
-    static func circling(_ seconds: Float, light: SIMD3<Float>, redwood: Float) -> FlyCamera {
-        let a = atan2f(light.x, light.z) - 0.6 + seconds * 0.03
-        return FlyCamera(eye: SIMD3(sinf(a) * 62, 8, cosf(a) * 62), target: SIMD3(0, redwood * 0.4, 0), fov: 58)
+    /// :param swing: How far round and up the reader has turned it, radians.
+    static func circling(_ seconds: Float, light: SIMD3<Float>, redwood: Float, swing: SIMD2<Float> = .zero) -> FlyCamera {
+        let a = atan2f(light.x, light.z) - 0.6 + seconds * 0.03 + swing.x
+        return FlyCamera(eye: SIMD3(sinf(a) * 62, 8, cosf(a) * 62), target: SIMD3(0, redwood * 0.4 + 62 * tanf(swing.y), 0), fov: 58)
     }
 
     public var forward: SIMD3<Float> {

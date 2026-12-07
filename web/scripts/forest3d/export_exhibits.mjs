@@ -402,7 +402,7 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
     }
   });
 
-  const ex = { id: e.id, x: e.x, z: e.z, nodes, materials, lights, parts: [] };
+  const ex = { id: e.id, label: e.label, year: e.year, x: e.x, z: e.z, nodes, materials, lights, parts: [] };
   let k = 0, tris = 0;
   for (const part of parts.values()) {
     const name = `exhibit_${e.id}_${k++}`;

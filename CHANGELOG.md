@@ -89,6 +89,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   level reached. Shells climb and burst over the trees ahead.
 - **The Wayfarer's Wheel's view in the native forest.** C goes on from god's
   eye down to the Wheel, with its card, and then back to the cart.
+- **The timeline in the native forest.** T, or the clock beside the search,
+  grows the forest by literary date: each tree and exhibit appears in its
+  year, and the redwood grows with them. Play, pause or drag the slider, and
+  drag to look round. It needs a new export (`make mac-stage-native`).
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
