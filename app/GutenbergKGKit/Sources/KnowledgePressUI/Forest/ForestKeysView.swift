@@ -18,6 +18,7 @@
                 ]
             ),
             ("God's eye", [("Drag", "Move over the forest"), ("Scroll or pinch", "Zoom"), ("W A S D", "Back down to the cart")]),
+            ("Timeline", [("T", "Grow the forest by date, or stop"), ("C", "Round the redwood, or god's eye")]),
             ("Guided tour", [("Q", "Start or end it"), ("Z", "Read it aloud, or stop")]),
             (
                 "Books and plaques",

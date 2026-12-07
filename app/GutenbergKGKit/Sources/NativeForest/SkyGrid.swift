@@ -39,6 +39,8 @@ final class SkyGrid {
     private var next: (volume: MTLTexture, done: Int)?
     /// The season changed.
     var stale = true
+    /// The forest changed while a grid was being made: another follows it.
+    private var again = false
 
     init(device: MTLDevice, worldRadius: Float) {
         self.device = device
@@ -62,6 +64,10 @@ final class SkyGrid {
         let first: Bool
     }
 
+    /// The forest changed a little, as it does each year of the timeline. Never starts a grid over,
+    /// so one is finished however often this comes.
+    func refresh() { if next == nil { stale = true } else { again = true } }
+
     /// The directions to do this frame.
     func steps() -> [Step] {
         if stale {
@@ -79,7 +85,7 @@ final class SkyGrid {
         let steps = (n.done..<end).map { step($0, n.volume) }
         next!.done = end
         // Whole once this frame's steps are drawn, which comes before anything reads it.
-        if end == Self.directions { (volume, next) = (n.volume, nil) }
+        if end == Self.directions { (volume, next, stale, again) = (n.volume, nil, again, false) }
         return steps
     }
 

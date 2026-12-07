@@ -23,6 +23,8 @@ struct Options {
     var weather = ForestWeather.clear
     /// Books in the cart.
     var books = 0
+    /// The timeline's year.
+    var year: Int?
     /// Snapshot: seconds into a volley of fireworks.
     var fireworks: Float?
     var snapshot: URL?
@@ -86,6 +88,7 @@ struct Options {
             case "--weather":
                 guard let w = ForestWeather.pins[next()] else { fail("--weather: one of \(ForestWeather.pins.keys.sorted().joined(separator: ", "))") }
                 weather = w
+            case "--year": year = Int(next())
             case "--books": books = Int(next()) ?? 0
             case "--fireworks": fireworks = f()
             case "--snapshot": snapshot = URL(fileURLWithPath: next())
@@ -143,6 +146,10 @@ struct Options {
         r.weather = weather
         let genres = r.export.trails.map(\.genre)
         if !genres.isEmpty { r.show(load: (0..<books).map { (slug: "book-\($0)", genre: genres[$0 / 4 % genres.count]) }) }
+        if let year {
+            guard r.hasTimeline else { fail("--year: export the whole forest again, for its timeline") }
+            r.show(year: year)
+        }
         r.wind = wind
         if let windStrength { r.windStrength = windStrength }
         if let season, !r.applySeason(season) {

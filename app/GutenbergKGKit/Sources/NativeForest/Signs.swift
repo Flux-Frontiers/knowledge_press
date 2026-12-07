@@ -26,6 +26,8 @@ struct GenreMark {
 struct Plaque {
     let x: Float, z: Float, yaw: Float
     let title: String, byline: String, body: String
+    /// The year its exhibit comes into the timeline; nil stands throughout.
+    let year: Int?
 }
 
 /// Geometry in three.js's conventions, with uvs whose v runs down the image (Metal's), so a

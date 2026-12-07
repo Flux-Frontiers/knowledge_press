@@ -122,8 +122,8 @@ struct GPUMesh {
     let normal: MTLBuffer?
     let uv: MTLBuffer?
     let alpha: MTLBuffer?
-    let index: MTLBuffer
-    let indexCount: Int
+    var index: MTLBuffer
+    var indexCount: Int
     var texture: MTLTexture?
     var draw: MeshDraw
     var normalMap: MTLTexture? = nil
@@ -131,6 +131,8 @@ struct GPUMesh {
     var glow: MTLTexture? = nil
     /// What it gives off by day and with the lamps up (SkyLook.lamps), when they differ.
     var lamp: (day: SIMD3<Float>, night: SIMD3<Float>)? = nil
+    /// The year it comes into the timeline; nil stands throughout.
+    var year: Int? = nil
 }
 
 struct CullParams {
@@ -286,18 +288,19 @@ public final class ForestRenderer {
     private var cards: MTLBuffer?
     private var cardCount = 0
     /// The box round the needle cards, as the rays meet them; with none, a far point.
-    private lazy var cardBox: (SIMD3<Float>, SIMD3<Float>) = {
-        guard let p = export.cardMesh?.pos, !export.redwoodCards.isEmpty else { return (SIMD3(repeating: 1e6), SIMD3(repeating: 1e6)) }
+    private lazy var cardBox = box(export.redwoodCards.map { ($0.pos, $0.quat, $0.scale) })
+    private func box(_ cards: [(pos: SIMD3<Float>, quat: simd_quatf, scale: SIMD3<Float>)]) -> (SIMD3<Float>, SIMD3<Float>) {
+        guard let p = export.cardMesh?.pos, !cards.isEmpty else { return (SIMD3(repeating: 1e6), SIMD3(repeating: 1e6)) }
         let corners = stride(from: 0, to: p.count, by: 3).map { SIMD3(p[$0], p[$0 + 1], p[$0 + 2]) }
         var lo = SIMD3<Float>(repeating: 1e6), hi = SIMD3<Float>(repeating: -1e6)
-        for c in export.redwoodCards {
+        for c in cards {
             for p in corners {
                 let w = c.pos + c.quat.act(p * c.scale)
                 (lo, hi) = (simd_min(lo, w), simd_max(hi, w))
             }
         }
         return (lo - 0.01, hi + 0.01)
-    }()
+    }
     private var cardPos: MTLBuffer?
     private var cardUVs: MTLBuffer?
     private var cardIndex: MTLBuffer?
@@ -346,10 +349,10 @@ public final class ForestRenderer {
     /// True when a beacon blinks: at night, with a mast in the export. The window keeps drawing for it.
     public var blinking: Bool { sky.isNight && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
     /// The exhibits' point lights, the first four, packed for FrameUniforms; unused slots are off.
-    private lazy var pointLights: (pos: [SIMD4<Float>], color: [SIMD4<Float>]) = {
-        let l = Array(exhibits.flatMap(\.lights).prefix(4))
+    private lazy var pointLights: (pos: [SIMD4<Float>], color: [SIMD4<Float>], year: [Int?]) = {
+        let l = Array(exhibits.flatMap(\.lights).prefix(4)), years = exhibits.flatMap { e in e.lights.map { _ in e.year } }.prefix(4)
         let pad = Array(repeating: SIMD4<Float>.zero, count: 4 - l.count)
-        return (l.map { SIMD4($0.pos, $0.distance) } + pad, l.map { SIMD4($0.color * $0.intensity, 1) } + pad)
+        return (l.map { SIMD4($0.pos, $0.distance) } + pad, l.map { SIMD4($0.color * $0.intensity, 1) } + pad, years + pad.map { _ in nil })
     }()
     private var ground: GPUMesh
 
@@ -679,7 +682,7 @@ public final class ForestRenderer {
         jp.columns.2.y += 2 * jitter.y / Float(size.1)
         let jvp = jp * view
         let strength: Float = wind ? windStrength : 0
-        let point = pointLights, on: Float = sky.isNight ? 1 : 0
+        let point = pointLights, on = point.year.map { sky.isNight && stands($0) ? Float(1) : 0 }
         return FrameUniforms(
             viewProj: jvp, invViewProj: jvp.inverse,
             curViewProj: vp, prevViewProj: prevViewProj ?? vp,
@@ -703,13 +706,13 @@ public final class ForestRenderer {
             skyLook: SIMD4(sky.warmth, starOpacity, 6 - 12 * sky.daylight, 0),
             zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0),
             pointPos: (point.pos[0], point.pos[1], point.pos[2], point.pos[3]),
-            pointColor: (point.color[0] * on, point.color[1] * on, point.color[2] * on, point.color[3] * on),
+            pointColor: (point.color[0] * on[0], point.color[1] * on[1], point.color[2] * on[2], point.color[3] * on[3]),
             treeAt: litTree.tree.map { export.trees[$0] } ?? SIMD4(0, 0, 1, 1),
             // Trees.tsx treeLight: color times TREE_LIGHT_STRENGTH.
             treeGlow: SIMD4(ForestExport.hexColor("#ffe2c0") * 0.5 * litTree.amount, 0),
             // CorpusRedwood.tsx: color, strength, REDWOOD_REACH of its height, and the fog lifted.
             // 0.4 of the game's strength (0.8), which reads too bright here (Eric, 2026-12-06).
-            redwoodGlow: SIMD4(ForestExport.hexColor("#fff0dc") * 0.32 * sky.lamps, export.redwoodHeight * 1.4),
+            redwoodGlow: SIMD4(ForestExport.hexColor("#fff0dc") * 0.32 * sky.lamps, redwoodHeight * 1.4),
             redwoodFog: SIMD4(0.5 * sky.lamps, 0, 0, 0),
             // Cart.tsx's spot light, hung under the lantern and aimed down and a little ahead.
             lampPos: cart.map { $0.matrix * SIMD4(-0.2, 1.1, 0.84, 1) } ?? .zero,
@@ -828,7 +831,7 @@ public final class ForestRenderer {
         let reach: Float = 32, full: Float = 16
         var want: Int?, best = Float.infinity
         if sky.lamps > 0 {
-            for i in export.trees.indices where distance(i) < min(best, reach) { want = i; best = distance(i) }
+            for i in export.trees.indices where distance(i) < min(best, reach) && (year == nil || stands(export.growth[i].book.year)) { want = i; best = distance(i) }
             // Keep the lit tree unless another is clearly nearer, so walking between two does not flicker.
             if let cur = litTree.tree, cur != want, distance(cur) < min(reach, best + 2) { want = cur; best = distance(cur) }
         }
@@ -905,7 +908,8 @@ public final class ForestRenderer {
             signMeshes.append(mesh(gem.mesh, MeshDraw(color: lin(sg.color), mode: 0, uvScale: 1,
                                                       emissive: SIMD4(ForestExport.hexColor(sg.color) * 0.22, 0)), white, nil))
         }
-        for p in export.plaques {
+        // An exhibit's plaque comes into the timeline with it, so it has meshes of its own.
+        func lectern(_ p: Plaque) {
             let o = SIMD3<Float>(p.x, 0, p.z)
             wood.origin = o; wood.yaw = p.yaw; metal.origin = o; metal.yaw = p.yaw
             for px: Float in [-1.25, 1.25] { wood.cylinder(SIMD3(px, 0.65, 0), top: 0.07, bottom: 0.09, height: 1.3, segments: 6) }
@@ -916,14 +920,26 @@ public final class ForestRenderer {
             metal.signLamp(at: SIMD3(0, 2.42, -0.21), reach: 0.55, lens: &lens)
             spill(o, p.yaw, z: 1.2, width: 1.8)
         }
-        solid(wood, "#4a3a2a")
-        solid(rail, "#3a322c")
-        solid(metal, "#2b2d30")
-        // The lamps' lenses are unlit (meshBasicMaterial): all emission.
-        if !lens.index.isEmpty {
+        func finish() {
+            solid(wood, "#4a3a2a")
+            solid(rail, "#3a322c")
+            solid(metal, "#2b2d30")
+            (wood, rail, metal) = (Builder(), Builder(), Builder())
+            // The lamps' lenses are unlit (meshBasicMaterial): all emission.
+            guard !lens.index.isEmpty else { return }
             var l = mesh(lens.mesh, MeshDraw(color: SIMD4(0, 0, 0, 1), mode: 0, uvScale: 1), white, nil)
             l.lamp = (ForestExport.hexColor("#3a2c1c"), ForestExport.hexColor("#fff1d6"))
             signMeshes.append(l)
+            lens = Builder()
+        }
+        for p in export.plaques where p.year == nil { lectern(p) }
+        finish()
+        for p in export.plaques where p.year != nil {
+            let (signs, pools) = (signMeshes.count, spills.count)
+            lectern(p)
+            finish()
+            for i in signs..<signMeshes.count { signMeshes[i].year = p.year }
+            for i in pools..<spills.count { spills[i].year = p.year }
         }
         for m in export.marks {
             var disc = Builder()
@@ -1105,12 +1121,17 @@ public final class ForestRenderer {
             }
             let now = e.poses(f.wind.x)
             if let rs = rayScene {
-                for (n, index) in rs.exhibitInstances[i].enumerated() where index >= 0 { moves.append((index, now[n])) }
+                let there = stands(e.year)
+                for (n, index) in rs.exhibitInstances[i].enumerated() where index >= 0 { moves.append((index, there ? now[n] : RayScene.speck(now[n], at: e.center))) }
             }
             return (now, f.wind.y == f.wind.x ? now : e.poses(f.wind.y))
         }
+        if let grown, let rs = rayScene { rs.encodeRedwood(cb, grown) }
+        let aged = !yearMoves.isEmpty
+        moves += yearMoves
+        (grown, yearMoves) = (nil, [])
         // Still, the instances keep where they were last moved.
-        if f.wind.z > 0 || f.wind.w > 0 || cartMoved { rayScene?.encodeMoves(cb, moves, slot: slot, ring: ForestRenderer.ring) }
+        if f.wind.z > 0 || f.wind.w > 0 || cartMoved || aged { rayScene?.encodeMoves(cb, moves, slot: slot, ring: ForestRenderer.ring) }
         return poses
     }
 
@@ -1123,7 +1144,7 @@ public final class ForestRenderer {
         enc.setFragmentSamplerState(sampler, index: 0)
         for (i, e) in exhibits.enumerated() {
             // The cart's sphere goes where it does.
-            if e.isCart && cart == nil { continue }
+            if e.isCart && cart == nil || !stands(e.year) { continue }
             let at = e.isCart ? cart!.matrix * SIMD4(e.center, 1) : SIMD4(e.center, 1)
             guard FlyCamera.sphereVisible(planes, SIMD3(at.x, at.y, at.z), e.radius) else { continue }
             for p in exhibitParts[i] where p.additive == additive && p.draw.color.w > 0 && p.indexCount > 0 {
@@ -1226,7 +1247,7 @@ public final class ForestRenderer {
         }
         recolor(grass?.items, l.grass)
         recolor(rocks?.items, l.rocks)
-        recolor(cards, l.cards)
+        if year == nil { recolor(cards, l.cards) } else { growRedwood() }
         for k in bark.keys { bark[k]!.draw.color = SIMD4(l.barkTint, 1) }
         let fl = floorLooks[name] ?? Self.floorLook(name, textureLoader, export.texturesDir)
         floorLooks[name] = fl
@@ -1264,14 +1285,103 @@ public final class ForestRenderer {
     public func answer(_ slugs: Set<String>?) -> Bool {
         guard slugs != answering else { return false }
         answering = slugs
+        showLeaves()
+        leavesChanged()
+        return true
+    }
+
+    /// Gives each tree its leaves, or none when it does not answer the search or its year has not come.
+    private func showLeaves() {
         let sp = sprays.contents().bindMemory(to: GPUSpray.self, capacity: export.sprays.count)
-        for tree in export.treeSprays {
-            let bare = slugs?.contains(tree.slug) == false
+        for (t, tree) in export.treeSprays.enumerated() {
+            let bare = answering?.contains(tree.slug) == false || year != nil && !stands(export.growth[t].book.year)
             // No season shows a leaf whose keep is past 1.
             for i in tree.sprays { sp[i].color.w = bare ? 2 : export.sprays[i].color.w }
         }
-        leavesChanged()
-        return true
+    }
+
+    // --- the timeline (timeline.ts) ---
+
+    /// The timeline's year: trees and exhibits from after it are not there yet. Nil with it off.
+    public private(set) var year: Int?
+    public var hasTimeline: Bool { !export.growth.isEmpty && !export.treeSprays.isEmpty && redwood != nil }
+    private func stands(_ since: Int?, in now: Int?) -> Bool { now == nil || since == nil || since! <= now! }
+    private func stands(_ since: Int?) -> Bool { stands(since, in: year) }
+
+    /// The redwood as it stands, the exported one when full grown.
+    private lazy var redwoodHeight = export.redwoodHeight
+    private lazy var fullRedwood = (bark: redwood!, cards: cards, box: cardBox)
+    /// The redwood's eight shades of green in each season, from the exported sprays.
+    private lazy var shades: [String: [SIMD4<Float>]] = {
+        let full = Redwood(export.growth.map(\.book), full: Double(export.redwoodHeight), year: nil).sprays
+        return Dictionary(uniqueKeysWithValues: export.looks.map { name, look in
+            var of = Array(repeating: SIMD4<Float>(0, 0, 0, 1), count: 8)
+            for (s, c) in zip(full, look.cards) { of[s.shade] = SIMD4(c, 1) }
+            return (name, of)
+        })
+    }()
+    /// What the next frame tells the ray scene of a new year: the redwood's bark, and instances to move.
+    private var grown: MeshArrays?
+    private var yearMoves: [(index: Int, m: simd_float4x4)] = []
+
+    /// Shows the forest as it stood in a year.
+    ///
+    /// :param now: The year; nil shows all of it.
+    public func show(year now: Int?) {
+        guard hasTimeline, now != year else { return }
+        let before = year
+        year = now
+        func turned(_ since: Int?) -> Bool { stands(since, in: before) != stands(since) }
+        func move(_ instance: Int, _ there: Bool, _ at: SIMD3<Float>) {
+            if instance >= 0 { yearMoves.append((instance, there ? matrix_identity_float4x4 : RayScene.speck(matrix_identity_float4x4, at: at))) }
+        }
+        var groves: Set<Int> = []
+        for (t, tree) in export.growth.enumerated() where turned(tree.book.year) {
+            groves.insert(tree.grove)
+            if let rayScene { move(rayScene.trees[t], stands(tree.book.year), SIMD3(Float(tree.book.x), 5, Float(tree.book.z))) }
+        }
+        for g in export.groves where groves.contains(g.id) {
+            let index = export.growth.filter { $0.grove == g.id && stands($0.book.year) }.flatMap { g.bark!.index[$0.bark] }
+            bark[g.id]!.indexCount = index.count
+            if !index.isEmpty { bark[g.id]!.index = device.makeBuffer(bytes: index, length: index.count * 4, options: .storageModeShared)! }
+        }
+        if let rayScene {
+            for (i, e) in exhibits.enumerated() where turned(e.year) { move(rayScene.exhibitStill[i], stands(e.year), e.center) }
+        }
+        showLeaves()
+        growRedwood()
+        if now == nil || before == nil { return leavesChanged() }
+        reshapeRays = true
+        raysAtRest = false
+        shadowMaps?.refresh()
+        skyGrid?.refresh()
+    }
+
+    /// Grows the redwood from the books standing.
+    private func growRedwood() {
+        let full = fullRedwood
+        var sprays = export.redwoodCards.map { (pos: $0.pos, quat: $0.quat, scale: $0.scale) }
+        if year == nil {
+            (redwood, cards, cardCount, cardBox, redwoodHeight) = (full.bark, full.cards, export.redwoodCards.count, full.box, export.redwoodHeight)
+            grown = export.redwoodBark
+            if let cards, case let colors = look.cards, colors.count == cardCount {
+                let p = cards.contents().bindMemory(to: GPUCard.self, capacity: cardCount)
+                for i in colors.indices { p[i].color = SIMD4(colors[i], 1) }
+            }
+        } else {
+            let r = Redwood(export.growth.map(\.book), full: Double(export.redwoodHeight), year: year), green = shades[season]!
+            func buffer<T>(_ a: [T]) -> MTLBuffer { device.makeBuffer(bytes: a, length: a.count * MemoryLayout<T>.stride, options: .storageModeShared)! }
+            redwood = GPUMesh(pos: buffer(r.bark.pos), normal: buffer(r.bark.normal!), uv: buffer(r.bark.uv!), alpha: nil, index: buffer(r.bark.index),
+                              indexCount: r.bark.index.count, texture: full.bark.texture, draw: full.bark.draw, normalMap: full.bark.normalMap)
+            sprays = r.sprays.map { (SIMD3<Float>($0.pos), simd_quatf(vector: SIMD4<Float>($0.quat)), SIMD3<Float>($0.scale)) }
+            cards = buffer(zip(sprays, r.sprays).map { GPUCard(pos: SIMD4($0.pos, 1), quat: $0.quat.vector, scale: SIMD4($0.scale, 0), color: green[$1.shade]) })
+            (cardCount, cardBox, redwoodHeight, grown) = (sprays.count, box(sprays), Float(r.height), r.bark)
+        }
+        for (k, instance) in (rayScene?.cards ?? 0..<0).enumerated() {
+            guard k < sprays.count else { yearMoves.append((instance, RayScene.noCard)); continue }
+            let s = sprays[k]
+            yearMoves.append((instance, Builder.translate(s.pos) * simd_float4x4(s.quat) * simd_float4x4(diagonal: SIMD4(s.scale, 1))))
+        }
     }
 
     /// Shows another of the export's times of day, as the game's HUD clock does: the light, sky
@@ -1478,7 +1588,7 @@ public final class ForestRenderer {
         for r in rings { drawMesh(enc, r.genre == trailGrove ? r.picked : r.plain, &f) }
         if sky.lamps > 0.01 {
             enc.setRenderPipelineState(pipes.addPipeline)
-            for m in spills { drawMesh(enc, m, &f) }
+            for m in spills where stands(m.year) { drawMesh(enc, m, &f) }
         }
         enc.setRenderPipelineState(pipes.exhibitAddPipeline)
         drawExhibits(enc, exPoses, planes, additive: true, &f)
@@ -1487,7 +1597,7 @@ public final class ForestRenderer {
         enc.setRenderPipelineState(pipes.meshPipeline)
         enc.setCullMode(.back)
         for g in export.groves where FlyCamera.sphereVisible(planes, g.center, g.radius + 40) {
-            if let b = bark[g.id] { drawMesh(enc, b, &f) }
+            if let b = bark[g.id], b.indexCount > 0 { drawMesh(enc, b, &f) }
         }
         if let r = redwood { drawMesh(enc, r, &f) }
         if let rocks { drawLitter(enc, rocks, grass: false, &f) }
@@ -1495,7 +1605,7 @@ public final class ForestRenderer {
         drawExhibits(enc, exPoses, planes, additive: false, &f)
         enc.setCullMode(.none)
         enc.setRenderPipelineState(pipes.meshPipeline)
-        for m in signMeshes { drawMesh(enc, m, &f) }
+        for m in signMeshes where stands(m.year) { drawMesh(enc, m, &f) }
         // No grass stands above the snow.
         if let grass, season != "winter" { drawLitter(enc, grass, grass: true, &f) }
         if let cards, let cardPos, let cardUVs, let cardIndex {
@@ -1590,7 +1700,7 @@ public final class ForestRenderer {
     /// Draws the exhibits' parts that cast (RayScene's): the still ones, or the moving ones.
     private func drawExhibitShadows(_ enc: MTLRenderCommandEncoder, _ vp: simd_float4x4, moving: Bool, pose: (Int, Int) -> simd_float4x4?) {
         enc.setRenderPipelineState(pipes.shadowMesh)
-        for (i, parts) in exhibitParts.enumerated() {
+        for (i, parts) in exhibitParts.enumerated() where stands(exhibits[i].year) {
             for p in parts where !p.additive && p.casts && p.indexCount > 0 && (p.node >= 0) == moving {
                 guard var m = moving ? pose(i, p.node).map({ vp * $0 }) : vp else { continue }
                 enc.setVertexBuffer(p.pos, offset: 0, index: 0)

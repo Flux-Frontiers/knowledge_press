@@ -73,6 +73,8 @@ struct ExhibitLight {
 
 struct Exhibit {
     let id: String
+    /// The year it comes into the timeline; nil stands throughout.
+    let year: Int?
     let x: Float, z: Float
     let nodes: [ExhibitNode]
     let materials: [ExhibitMaterial]
@@ -206,7 +208,7 @@ extension ForestExport {
                                       uv: p["uv"] as? Bool == true ? try array("\(name)_uv") : nil, index: try array("\(name)_index"))
                 return ExhibitPart(mesh: mesh, node: p["node"] as! Int, material: p["material"] as! Int)
             }
-            let ex0 = Exhibit(id: id, x: f(e["x"]), z: f(e["z"]), nodes: nodes, materials: materials, parts: parts, lights: [],
+            let ex0 = Exhibit(id: id, year: e["year"] as? Int, x: f(e["x"]), z: f(e["z"]), nodes: nodes, materials: materials, parts: parts, lights: [],
                               center: .zero, radius: 0)
             let rest = ex0.poses(0)
             for p in parts {
@@ -219,7 +221,7 @@ extension ForestExport {
             let lights = (e["lights"] as? [[String: Any]] ?? []).map {
                 ExhibitLight(pos: v3($0["pos"]), color: lin($0["color"]), intensity: f($0["intensity"]), distance: f($0["distance"]))
             }
-            out.append(Exhibit(id: id, x: ex0.x, z: ex0.z, nodes: nodes, materials: materials, parts: parts, lights: lights,
+            out.append(Exhibit(id: id, year: ex0.year, x: ex0.x, z: ex0.z, nodes: nodes, materials: materials, parts: parts, lights: lights,
                                center: (lo + hi) / 2, radius: simd_length(hi - lo) / 2))
         }
         return out

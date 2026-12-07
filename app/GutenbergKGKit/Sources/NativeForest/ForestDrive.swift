@@ -6,6 +6,7 @@
 //
 //   W S  drive     A D  steer     Shift  boost     Space  brake     arrows, drag  look
 //   C  next view, the last of them god's eye and the Wheel   H  home   Q  guided tour   Z  the tour reads aloud
+//   T  timeline, in which C goes between the circle round the redwood and god's eye
 //   1 2 3 4  picture level        0  automatic
 //
 // Every other key goes to `onKey`. Idle, it paces itself as app/ForestViewer does: 30 frames a
@@ -56,6 +57,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
     }
     private var circled: Float = 0
+    /// How far the reader has turned the timeline's circle, round and up.
+    private var swing = SIMD2<Float>.zero
     /// The light as the circle set off, so it does not jump when the moon takes over from the sun.
     private var circleLight = SIMD3<Float>(0, 1, 0)
     /// The ? key.
@@ -85,7 +88,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         })
     }()
     /// The view is not the cart's: the forest from above, the Wheel, or the camera on its way between.
-    public var overhead: Bool { god != nil || atWheel || dive != nil }
+    public var overhead: Bool { god != nil || atWheel || dive != nil || inTimeline }
+    /// The forest is shown as it stood in some year: the camera circles the redwood or stays in god's
+    /// eye, and the cart waits. Driving off ends it.
+    private var inTimeline: Bool { renderer.year != nil }
+    public var hasTimeline: Bool { renderer.hasTimeline }
+    /// Told when driving, the tour or a jump ends the timeline.
+    public var onTimelineOver: (() -> Void)?
     /// Told when `overhead` or `atWheel` changes.
     public var onOverhead: ((Bool) -> Void)?
     private var cartView = Cart.View.behind
@@ -202,6 +211,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// Puts the cart down somewhere, at rest, with the camera behind it. Ends a tour. From god's
     /// eye the camera dives down to it.
     public func jump(x: Float, z: Float, yaw: Float) {
+        endTimeline()
         renderer.endTour()
         renderer.placeCart(x, z, yaw)
         renderer.cart?.carry(&ground, cartView, dt: .infinity)
@@ -245,6 +255,39 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         wake()
     }
 
+    /// Shows the forest as it stood in a year.
+    ///
+    /// :param year: The timeline's year; nil ends it, back at the cart or still in god's eye.
+    public func show(year: Int?) {
+        let was = inTimeline
+        if !was, year != nil {
+            renderer.endTour()
+            (atWheel, dive, swing, circleLight) = (false, nil, .zero, renderer.sky.lightDir)
+            // The near shadow maps go where the camera looks.
+            renderer.rider = .zero
+        }
+        renderer.show(year: year)
+        wake()
+        guard was != inTimeline else { return }
+        if god == nil { cut() }
+        // Another forest to draw: its frames say nothing of the speed at the cart.
+        pace = ForestPace()
+        upscaler.reset = true
+        onOverhead?(overhead)
+    }
+
+    private func endTimeline() {
+        guard inTimeline else { return }
+        show(year: nil)
+        onTimelineOver?()
+    }
+
+    /// The next frame is seen from elsewhere, with no flight between.
+    private func cut() {
+        renderer.forgetHistory()
+        upscaler.reset = true
+    }
+
     /// Sends up fireworks, once the reader can see them.
     public func celebrate(shells: Int) {
         self.shells = max(self.shells, shells)
@@ -271,7 +314,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         switch code {
         case 8:   // C
             let all = Cart.View.allCases, i = all.firstIndex(of: cartView)!
-            if god != nil {
+            if inTimeline {
+                if god == nil { rise() } else { (god, names.isHidden) = (nil, true); cut() }
+            } else if god != nil {
                 visitWheel()
             } else if atWheel {
                 land()
@@ -294,6 +339,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// Sets off on the guided tour, or ends it.
     public func toggleTour() {
         if touring { return renderer.endTour() }
+        endTimeline()
         land()
         tourSeen = renderer.visited.count
         renderer.startTour()
@@ -400,6 +446,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// Moves the camera shown: the cart's, god's eye, the Wheel's, or a dive between them.
     private func look(dt: Float) {
         let driving = !held && !view.keys.isDisjoint(with: [0, 1, 2, 13])   // A S D W
+        if driving { endTimeline() }
         if circling {
             circled += dt
             camera = .circling(circled, light: circleLight, redwood: renderer.export.redwoodHeight)
@@ -408,6 +455,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             if driving { return land() }
             god!.carry(&camera, dt: dt)
             names.follow(camera)
+        } else if inTimeline {
+            circled += dt
+            let turn = view.cartInput(dragged: dragged)
+            swing.x += turn.look * 0.8 * dt + turn.dragLook
+            swing.y = min(0.75, max(-0.45, swing.y + turn.pitch * 1.1 * dt + turn.dragPitch))
+            camera = .circling(circled, light: circleLight, redwood: renderer.export.redwoodHeight, swing: swing)
         } else if atWheel, let table = renderer.wheelTable {
             if driving { return land() }
             let size = view.bounds.size, to = FlyCamera.wheel(table, aspect: Float(size.width / max(size.height, 1)))
@@ -453,7 +506,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.cloudTime += dt
         last = now
         let before = camera.position, yaw = camera.yaw
-        if !held, !circling { renderer.ride(cartView, self.view.cartInput(dragged: dragged), &ground, dt: dt, busy: guide.speaking) }
+        if !held, !circling, !inTimeline { renderer.ride(cartView, self.view.cartInput(dragged: dragged), &ground, dt: dt, busy: guide.speaking) }
         look(dt: dt)
         dragged = .zero
         // On the tour, coasting, or the view still gliding: not idle yet.

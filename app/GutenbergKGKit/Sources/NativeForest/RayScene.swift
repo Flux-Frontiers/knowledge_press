@@ -24,6 +24,12 @@ final class RayScene {
     let instances: MTLBuffer
     /// Per exhibit, per moving node: its instance's index, or -1 when it has nothing that casts.
     let exhibitInstances: [[Int]]
+    /// Per exhibit, its still parts' instance, or -1.
+    let exhibitStill: [Int]
+    /// Each tree's bark, in the order of `ForestExport.growth`; the redwood's needle cards, with room for a few more.
+    let trees: [Int]
+    let cards: Range<Int>
+    private var redwoodParts: (MTLPrimitiveAccelerationStructureDescriptor, MTLAccelerationStructure)?
     /// The cart's load: its instance, or -1 with no cart, and its structure, big enough for a full cart.
     let load: Int
     private var loadParts: (MTLPrimitiveAccelerationStructureDescriptor, MTLAccelerationStructure)?
@@ -42,9 +48,10 @@ final class RayScene {
         }
         // Collected, then built in one command buffer.
         var pending: [(MTLPrimitiveAccelerationStructureDescriptor, MTLAccelerationStructure)] = []
-        func primitive(pos: [Float], index: [UInt32], opaque: Bool = true) -> Int {
+        func primitive(pos: [Float], index: [UInt32], opaque: Bool = true) -> Int { primitive(vertices: buffer(pos), index: index, opaque: opaque) }
+        func primitive(vertices: MTLBuffer, index: [UInt32], opaque: Bool = true) -> Int {
             let g = MTLAccelerationStructureTriangleGeometryDescriptor()
-            g.vertexBuffer = buffer(pos)
+            g.vertexBuffer = vertices
             g.vertexStride = 12
             g.vertexFormat = .float3
             g.indexBuffer = buffer(index)
@@ -105,10 +112,22 @@ final class RayScene {
         }
         // Bark, in world space already.
         for g in export.groves {
-            guard let b = g.bark, !b.index.isEmpty else { continue }
+            guard export.growth.isEmpty, let b = g.bark, !b.index.isEmpty else { continue }
             instance(matrix_identity_float4x4, primitive(pos: b.pos, index: b.index))
         }
-        if let r = export.redwoodBark { instance(matrix_identity_float4x4, primitive(pos: r.pos, index: r.index)) }
+        // A tree at a time, so the timeline can hide one.
+        let vertices = export.growth.isEmpty ? [:] : Dictionary(uniqueKeysWithValues: export.groves.compactMap { g in g.bark.map { (g.id, ($0, buffer($0.pos))) } })
+        trees = export.growth.map { t in
+            let (b, pos) = vertices[t.grove]!
+            instance(matrix_identity_float4x4, primitive(vertices: pos, index: Array(b.index[t.bark])))
+            return descriptors.count - 1
+        }
+        if let r = export.redwoodBark {
+            // Room for a few more triangles than the full redwood's: a younger one's limbs can divide finer.
+            let room = Array(repeating: UInt32(0), count: export.growth.isEmpty ? 0 : r.index.count / 30 * 3)
+            instance(matrix_identity_float4x4, primitive(pos: r.pos, index: r.index + room))
+            redwoodParts = pending.last
+        }
         // Rocks cast shadows, as in the game; grass does not.
         if let rock = export.rockMesh, !export.rocks.isEmpty {
             let ri = primitive(pos: rock.pos, index: rock.index)
@@ -120,6 +139,7 @@ final class RayScene {
             }
         }
         // The redwood's needle cards: not opaque, so the shadow query tests their texture's alpha.
+        let firstCard = descriptors.count
         if let card = export.cardMesh, !export.redwoodCards.isEmpty {
             let ci = primitive(pos: card.pos, index: card.index, opaque: false)
             for c in export.redwoodCards {
@@ -128,14 +148,17 @@ final class RayScene {
                 m.columns.3 = SIMD4(c.pos, 1)
                 instance(m, ci, opaque: false)
             }
+            for _ in 0..<(export.growth.isEmpty ? 0 : export.redwoodCards.count / 10) { instance(Self.noCard, ci, opaque: false) }
         }
+        cards = firstCard..<descriptors.count
 
         // The exhibits, as the game's castShadow would have them: everything but added light.
-        var exhibitInstances: [[Int]] = []
+        var exhibitInstances: [[Int]] = [], exhibitStill: [Int] = []
         for e in exhibits {
             // The cart waits under the ground until it is driven.
             let rest = e.isCart ? e.poses(0).map { ForestRenderer.cartAway * $0 } : e.poses(0)
             var nodeIndex = Array(repeating: -1, count: e.nodes.count)
+            exhibitStill.append(-1)
             for node in -1..<e.nodes.count {
                 var pos: [Float] = [], index: [UInt32] = []
                 for (k, p) in e.parts.enumerated() where p.node == node && !e.materials[p.material].additive {
@@ -148,12 +171,12 @@ final class RayScene {
                 }
                 guard !index.isEmpty else { continue }
                 let blas = primitive(pos: pos, index: index)
-                if node >= 0 { nodeIndex[node] = descriptors.count }
+                if node >= 0 { nodeIndex[node] = descriptors.count } else { exhibitStill[exhibitStill.count - 1] = descriptors.count }
                 instance(node >= 0 ? rest[node] : matrix_identity_float4x4, blas)
             }
             exhibitInstances.append(nodeIndex)
         }
-        self.exhibitInstances = exhibitInstances
+        (self.exhibitInstances, self.exhibitStill) = (exhibitInstances, exhibitStill)
         if exhibits.contains(where: \.isCart) {
             load = descriptors.count
             let corners = CartBook.capacity * 36
@@ -195,6 +218,14 @@ final class RayScene {
         refitScratch = device.makeBuffer(length: max(topSizes.refitScratchBufferSize, 16), options: .storageModePrivate)!
     }
 
+    /// Where a needle card no limb holds waits: a speck under the ground.
+    static let noCard = speck(ForestRenderer.cartAway, at: .zero)
+
+    /// An instance put out of the way where it stands: a speck, not nothing, which would spoil the refit (swaySprays).
+    static func speck(_ m: simd_float4x4, at p: SIMD3<Float>) -> simd_float4x4 {
+        Builder.translate(p) * simd_float4x4(diagonal: SIMD4(0.001, 0.001, 0.001, 1)) * Builder.translate(-p) * m
+    }
+
     /// The moving exhibit groups' transforms, one buffer per frame in flight: written on the CPU,
     /// copied into the instance descriptors inside the frame's command buffer, so a refit still
     /// queued for an earlier frame never sees this frame's poses.
@@ -234,6 +265,21 @@ final class RayScene {
         flat += Array(repeating: 0, count: CartBook.capacity * 108 - flat.count)
         let device = instances.device
         g.vertexBuffer = device.makeBuffer(bytes: flat, length: flat.count * 4, options: .storageModeShared)!
+        rebuild(cb, d, a)
+    }
+
+    /// Encodes a rebuild of the redwood's bark; call before the refit.
+    func encodeRedwood(_ cb: MTLCommandBuffer, _ bark: MeshArrays) {
+        guard let (d, a) = redwoodParts, let g = d.geometryDescriptors?.first as? MTLAccelerationStructureTriangleGeometryDescriptor,
+              bark.index.count <= g.triangleCount * 3 else { return }
+        let index = bark.index + Array(repeating: 0, count: g.triangleCount * 3 - bark.index.count), device = instances.device
+        g.vertexBuffer = device.makeBuffer(bytes: bark.pos, length: bark.pos.count * 4, options: .storageModeShared)!
+        g.indexBuffer = device.makeBuffer(bytes: index, length: index.count * 4, options: .storageModeShared)!
+        rebuild(cb, d, a)
+    }
+
+    private func rebuild(_ cb: MTLCommandBuffer, _ d: MTLPrimitiveAccelerationStructureDescriptor, _ a: MTLAccelerationStructure) {
+        let device = instances.device
         let scratch = device.makeBuffer(length: device.accelerationStructureSizes(descriptor: d).buildScratchBufferSize, options: .storageModePrivate)!
         let e = cb.makeAccelerationStructureCommandEncoder()!
         e.build(accelerationStructure: a, descriptor: d, scratchBuffer: scratch, scratchBufferOffset: 0)

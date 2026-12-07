@@ -53,6 +53,7 @@ $V /tmp/forest-sprays --k 128
 | `--time NAME` | Start at dawn, day, noon, dusk, twilight or night, the export's own sunrise or sunset, or any ISO time, such as `2026-12-07T16:30:00-05:00`, seen from your time zone (default: the export's `--time`) |
 | `--grove GENRE` | Lead the lantern trail to this grove, such as `diaries` (default: no trail) |
 | `--books N` | Books in the cart, up to 277 (default 0) |
+| `--year N` | The app's timeline: the forest as it stood in that year; below 0 is BC |
 | `--fireworks SECONDS` | Snapshot: the app's fireworks, this far into a volley |
 | `--meteors RATE` | The game's `?meteors=`: `10` for ten times the real rates, `perseids` for a shower at its peak, `perseids:20` for twenty times that (default: the real rates) |
 | `--ride VIEW` | Start in the cart, seen from `behind`, `seat` or `high`, at the start spot or under `--eye` (default: fly) |
