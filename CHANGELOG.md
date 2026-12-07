@@ -247,6 +247,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **The web forest's timeline no longer drops a frame at every year in
+  WebKit** (Safari, and every browser on iPhone and iPad). Each year the
+  timeline played, the redwood's plaque was redrawn with the new count of
+  books and its two textures sent to the GPU again: about 16 ms in WebKit
+  on a Mac, where it was measured. The plaque now waits until the year has
+  rested for about half a second, so while the timeline plays it shows the
+  count from before. In a full play, frames over 25 ms fell from 167 to 8,
+  all 8 on years an exhibit arrives. On an iPad mini (A20 Pro) the frame
+  rate while the timeline played went from 56 to 60. Chrome was not
+  affected.
 - **Native forest: winter's leaves cast ray-traced shadows.** Most of the
   leaves winter keeps had lost theirs.
 - **Forest export: conifer and maple colors.** The export gave every
