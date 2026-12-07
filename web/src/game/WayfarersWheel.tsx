@@ -197,6 +197,7 @@ export function WayfarersWheel({ forest }: { forest: Forest }) {
       {!day ? <pointLight position={[0, LAMP_Y - 0.06, -LAMP_REACH]} color="#ffd99a" intensity={2.2} distance={6} decay={2} /> : null}
       <mesh geometry={parts.rim} material={materials.rim} />
       <mesh geometry={parts.pin} material={materials.pin} />
+      {/* The native forest finds the rim, pin and studs by this order (Wheel.swift). */}
       {/* Allocated for every grove once; `count` says how many of each are shown. */}
       <instancedMesh ref={litRef} args={[parts.stud, materials.lit, n]} frustumCulled={false} />
       <instancedMesh ref={darkRef} args={[parts.stud, materials.dark, n]} frustumCulled={false} />

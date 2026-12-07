@@ -9,6 +9,9 @@ import Testing
 
 @testable import GutenbergKGKit
 @testable import KnowledgePressUI
+#if os(macOS)
+    @testable import NativeForest
+#endif
 
 struct ForestAwardsTests {
     private struct Fixture: Decodable {
@@ -55,6 +58,23 @@ struct ForestAwardsTests {
     }
 
     #if os(macOS)
+        /// Every lap shows until it is full grown.
+        @Test func theWheelsRedwoodGrowsWithEachLap() {
+            let heights = (0...13).map { WheelLook.redwoodHeight($0, full: 0.386) }
+            #expect(zip(heights, heights.dropFirst().dropLast()).allSatisfy { $1 - $0 > 0.01 })
+            #expect(heights[12] == heights[13] && abs(heights[12] - 0.386) < 1e-5)
+            let tree = WheelLook.redwood(height: 0.2, at: .zero)
+            #expect(tree.pos.allSatisfy { $0.y >= 0 && $0.y <= 0.2001 } && tree.normal.allSatisfy { $0.x.isFinite })
+        }
+
+        /// wheelMap.ts studSize: 2 cm flat, 14 cm at the most.
+        @Test func studsGrowAsTheGames() {
+            let sizes = [0, 4, 100, 900].map(WheelLook.studScale)
+            for (size, want) in zip(sizes, [(1, 0.02), (1.16, 0.044), (1.8, 0.14), (1.8, 0.14)] as [(Float, Float)]) {
+                #expect(abs(size.r - want.0) < 1e-5 && abs(size.h * 0.02 - want.1) < 1e-5)
+            }
+        }
+
         @MainActor
         @Test func earningShowsOnceAndAnImportShowsNothing() async throws {
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -84,6 +104,11 @@ struct ForestAwardsTests {
             #expect(played.progress.quests == ["three", "hamlet"])
             #expect(played.award == nil && played.questDone == nil)
             #expect(played.hint?.id == "stoic")
+
+            // Two visits and a reading; a book with no tree here counts for no grove.
+            let read = try host(web: #"{"groveVisits": {"g": 2}, "reads": {"a": 1, "gone": 5}}"#)
+            await read.importWeb()
+            #expect(read.awards.tally(read.progress) == ["g": 3])
 
             // One kind of tree here, so the first book is Botanist's gold.
             let new = try host(web: "")

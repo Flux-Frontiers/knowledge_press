@@ -28,7 +28,11 @@
         private(set) var failed = false
         /// What the reader has done here, saved on every change.
         private(set) var progress: ForestProgress {
-            didSet { if progress != oldValue { save() } }
+            didSet {
+                guard progress != oldValue else { return }
+                save()
+                showWheel()
+            }
         }
 
         /// A level just reached, until its card goes.
@@ -95,6 +99,7 @@
                 self.drive = drive
                 resumeLap()
                 update(quietly: true) { _ in }
+                showWheel()
                 if let requestedTree { show(tree: requestedTree) }
                 onEvent(.ready)
             } catch {
@@ -213,6 +218,13 @@
             case .stop(let grove): update { $0.stop(at: grove) }
             case .home: if let drive { update { $0.finishLap(groves: drive.circuit, season: drive.season) } }
             }
+        }
+
+        private func showWheel() {
+            let tier = awards.tracks(progress).first { $0.id == "ring" }?.tier ?? .none
+            drive?.show(
+                wheel: WheelLook(
+                    stops: progress.ring.stops, tally: awards.tally(progress), tier: tier.rawValue, laps: progress.ring.laps))
         }
 
         private func resumeLap() { if !progress.ring.lapDone { drive?.resumeLap(progress.ring.stops) } }

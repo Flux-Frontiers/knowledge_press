@@ -105,9 +105,10 @@ struct ExhibitGPU {
     let node: Int
     let cull: MTLCullMode
     let additive: Bool
+    var casts = true
     /// Its constants for the time of day shown; applyTime sets the lamps' share from `material`.
     var draw: ExhibitDraw
-    let material: ExhibitMaterial
+    var material: ExhibitMaterial
     var map: MTLTexture?
     var normalMap: MTLTexture?
     var metalRough: MTLTexture?
@@ -952,8 +953,59 @@ public final class ForestRenderer {
                     material: m, map: map, normalMap: nmap, metalRough: mr)
             }
         }
+        // The Wheel's studs each get a color and a height of their own (show(wheel:)).
+        let groves = export.tour?.stops.count ?? 0
+        for i in exhibits.indices where exhibits[i].hasStuds(groves) {
+            exhibitParts[i].append(contentsOf: exhibitParts[i].removeLast().split(groves, device))
+        }
+        if exhibits.contains(where: { $0.id == "wayfarer" && !$0.hasStuds(groves) }) { print("the Wayfarer's Wheel is not as Wheel.swift knows it: it stays dark") }
+        show(wheel: WheelLook(stops: [], tally: [:], tier: 0, laps: 0))
         print(String(format: "exhibits %d, %d parts, %.0fk triangles", exhibits.count, exhibitParts.reduce(0) { $0 + $1.count },
                      Double(triangles) / 1e3) + (skipped > 0 ? ", \(skipped) canvas-painted parts not drawn" : ""))
+    }
+
+    /// Stands the Wheel's redwood where its pin was, on the boss at its center.
+    private func growWheelRedwood(_ i: Int, laps: Int) {
+        let e = exhibits[i], stop = export.tour!.stops[0], first = e.parts[Exhibit.Wheel.studs].mesh.pos
+        // Full grown, as tall as the redwood is on the Wheel's map: by how far out the first stud is.
+        let run = first.count / export.tour!.stops.count, n = Float(run / 3)
+        let x = stride(from: 0, to: run, by: 3).reduce(0) { $0 + first[$1] } / n - e.x
+        let z = stride(from: 2, to: run, by: 3).reduce(0) { $0 + first[$1] } / n - e.z
+        let full = export.redwoodHeight * hypotf(x, z) / hypotf(Float(stop.at.x), Float(stop.at.y))
+        let tree = WheelLook.redwood(height: WheelLook.redwoodHeight(laps, full: full), at: SIMD3(e.x, 0.975, e.z))
+        exhibitParts[i][Exhibit.Wheel.pin] = exhibitParts[i][Exhibit.Wheel.pin].with(tree, device)
+    }
+
+    /// Shows the rider's progress on the Wayfarer's Wheel.
+    public func show(wheel look: WheelLook) {
+        guard let map = export.tour, let i = exhibits.firstIndex(where: { $0.hasStuds(map.stops.count) }) else { return }
+        exhibitParts[i][Exhibit.Wheel.rim].paint(WheelLook.rim[look.tier], metalness: 0.85, roughness: 0.3)
+        growWheelRedwood(i, laps: look.laps)
+        let gold = look.laps > 0
+        exhibitParts[i][Exhibit.Wheel.pin].paint(gold ? "#e2b83f" : "#4a3a26", glow: gold ? "#3a2804" : "#000000",
+                                                 metalness: 0.9, roughness: 0.25)
+        let studs = exhibits[i].parts[Exhibit.Wheel.studs].mesh.pos
+        let run = studs.count / map.stops.count
+        for (s, stop) in map.stops.enumerated() {
+            let part = Exhibit.Wheel.studs + s
+            if look.stops.contains(stop.genre) {
+                // Enamel in the grove's color.
+                let color = map.groves.first { $0.genre == stop.genre }?.color ?? "#ffffff"
+                exhibitParts[i][part].paint(color, metalness: 0.15, roughness: 0.45)
+            } else {
+                exhibitParts[i][part].paint("#5a4128", metalness: 0.6, roughness: 0.45)
+            }
+            // Scaled about the middle of its base.
+            var lo = SIMD3<Float>(repeating: .infinity), hi = -lo
+            for v in stride(from: s * run, to: (s + 1) * run, by: 3) {
+                let p = SIMD3(studs[v], studs[v + 1], studs[v + 2])
+                lo = simd_min(lo, p); hi = simd_max(hi, p)
+            }
+            let base = SIMD3((lo.x + hi.x) / 2, lo.y, (lo.z + hi.z) / 2), size = WheelLook.studScale(look.tally[stop.genre] ?? 0)
+            let scale = simd_float4x4(diagonal: SIMD4(size.r, size.h, size.r, 1))
+            let m = Builder.translate(base) * scale * Builder.translate(-base)
+            (exhibitParts[i][part].draw.model, exhibitParts[i][part].draw.prevModel) = (m, m)
+        }
     }
 
     /// The exhibits' moving groups this frame and last (Exhibit.poses), and the copies that move
@@ -1416,7 +1468,7 @@ public final class ForestRenderer {
     private func drawExhibitShadows(_ enc: MTLRenderCommandEncoder, _ vp: simd_float4x4, moving: Bool, pose: (Int, Int) -> simd_float4x4?) {
         enc.setRenderPipelineState(pipes.shadowMesh)
         for (i, parts) in exhibitParts.enumerated() {
-            for p in parts where !p.additive && p.indexCount > 0 && (p.node >= 0) == moving {
+            for p in parts where !p.additive && p.casts && p.indexCount > 0 && (p.node >= 0) == moving {
                 guard var m = moving ? pose(i, p.node).map({ vp * $0 }) : vp else { continue }
                 enc.setVertexBuffer(p.pos, offset: 0, index: 0)
                 enc.setVertexBytes(&m, length: 64, index: 3)

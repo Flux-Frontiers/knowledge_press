@@ -885,7 +885,9 @@ vertex ExhibitOut exhibitVertex(uint vid [[vertex_id]],
     o.world = (d.model * p).xyz;
     o.prev = (d.prevModel * p).xyz;
     o.position = f.viewProj * float4(o.world, 1.0);
-    o.normal = (d.model * float4(float3(normal[vid]), 0.0)).xyz;
+    // Divided by the squared scale, as three.js does its instances: right for the Wheel's stretched studs.
+    float3 scale2 = float3(length_squared(d.model[0].xyz), length_squared(d.model[1].xyz), length_squared(d.model[2].xyz));
+    o.normal = (d.model * float4(float3(normal[vid]) / scale2, 0.0)).xyz;
     o.uv = d.flags & 7 ? uv[vid] : float2(0.0);
     return o;
 }
