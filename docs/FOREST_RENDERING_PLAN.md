@@ -3,7 +3,7 @@
 **Status:** Draft (assessment-backed implementation plan)  
 **Baseline:** `develop` @ `05c563b` · `web` v1.60.0 (`three ^0.187.0`, `@react-three/fiber ^9.7.0`, `react ~19.2.0`)  
 **Analysis Basis:** `tscodekg` 0.8.2 (786 nodes, 2,389 edges, 106 modules), `swiftkg` 0.5.1 (2,969 nodes, 6,555 edges, 109 modules), and direct source audit of the WebGL/R3F rendering pipeline and Swift `WKWebView` host.  
-**Status Review:** 2026-12-07 against `develop` @ `e89eae8`, `web` v1.61.0: 1 of 8 items done, 1 tested with nothing to build, 2 merged in PR #270, 1 merged in PR #273, 1 merged in PR #275, 1 merged in PR #280, 1 done on a branch, none open. See [Current Status](#current-status-2026-12-07).
+**Status Review:** 2026-12-07 against `develop` @ `e89eae8`, `web` v1.61.0: 1 of 8 items done, 1 tested with nothing to build, 2 merged in PR #270, 1 merged in PR #273, 1 merged in PR #275, 1 merged in PR #280, 1 done in PR #283, none open. See [Current Status](#current-status-2026-12-07).
 
 ---
 
@@ -24,7 +24,7 @@ No structural rewrite is needed. The items below are ordered strictly by user-vi
 | **P2.1** | Stop per-frame `URLSearchParams` parsing and `trees.indexOf()` scans in `useFrame` | `World.tsx`, `Trees.tsx`, `forest.ts` | Eliminates 60 Hz GC churn & $O(N)$ night-time scans | Low | Merged, PR #270 |
 | **P2.2** | Isolate 5-second `sky` store updates from static `World` subtrees | `World.tsx`, `Uplights.tsx` | Stops full-scene React re-renders every 5 s | Medium | Done smaller, merged PR #275 |
 | **P3.1** | Add Three.js shader-patch contract tests (`fadeShadowChunk` & `onBeforeCompile`) | `web/tests/` (via `make web-test`), `shadowFade.ts`, `Trees.tsx`, `Uplights.tsx` | Turns Three.js upgrade breakages into immediate CI failures | Low | Merged, PR #270 |
-| **P3.2** | Tighten `ForestFloor` buffer sizing, share `UplightFixtures` & grove ring geometry, fix empty-grove `mesh.count` | `Environment.tsx`, `Uplights.tsx`, `World.tsx`, `Trees.tsx` | Reduces GPU buffer waste and ~12+ draw calls per exhibit | Low | Done on branch |
+| **P3.2** | Tighten `ForestFloor` buffer sizing, share `UplightFixtures` & grove ring geometry, fix empty-grove `mesh.count` | `Environment.tsx`, `Uplights.tsx`, `World.tsx`, `Trees.tsx` | Reduces GPU buffer waste and ~12+ draw calls per exhibit | Low | Done, PR #283 |
 
 ### Current Status (2026-12-07)
 
@@ -37,7 +37,7 @@ Checked by reading the source at `develop` @ `e89eae8` (`web` v1.61.0). No tests
   2. P2.1 and the rest of P3.1: merged in PR #270 (`15c3f18`).
   3. P1.2: merged in PR #273 (the plaque, not the tree). P2.2: done a smaller way in PR #275.
   4. P1.1: done, for browsers only, in PR #280.
-  5. P3.2: done on branch `perf/forest-draw-calls`. Nothing is left open.
+  5. P3.2: done in PR #283. Nothing is left open.
 
 ---
 
@@ -162,7 +162,7 @@ Checked by reading the source at `develop` @ `e89eae8` (`web` v1.61.0). No tests
 
 ### P3.2 Tighten Buffers, Batch Fixtures & Clean Up Minor Render Edge Cases
 
-- **Status (2026-12-07): Done on branch `perf/forest-draw-calls`, the two parts worth doing.** `UplightFixtures` draws each ring's housings and lenses as two instanced meshes: 60 meshes become 18, and the hub view goes from 260 draw calls to 238 by day. `ForestFloor` sizes its buffers from the litter's own counts (4,754 tufts and 1,593 rocks, from 6,360 each), about 0.5 MB less. Screenshots before and after match by day and night, in summer and winter. Not done: the bare winter grove (no grove draws a single leaf in winter, so it does not happen), the shared grove ring geometry (it saves no draw calls), and dropping the rocks' shadows (it would show).
+- **Status (2026-12-07): Done in PR #283, the two parts worth doing.** `UplightFixtures` draws each ring's housings and lenses as two instanced meshes: 60 meshes become 18, and the hub view goes from 260 draw calls to 238 by day. `ForestFloor` sizes its buffers from the litter's own counts (4,754 tufts and 1,593 rocks, from 6,360 each), about 0.5 MB less. Screenshots before and after match by day and night, in summer and winter. Not done: the bare winter grove (no grove draws a single leaf in winter, so it does not happen), the shared grove ring geometry (it saves no draw calls), and dropping the rocks' shadows (it would show).
 
 - **Problem:**
   1. `ForestFloor` (`Environment.tsx` lines 447–448) allocates `forest.trees.length * 24` instances for **both** `grass` and `rocks`, even though rocks are ~25% of litter (~4× over-allocated GPU matrix/color buffers), and every pebble has `castShadow` enabled.
