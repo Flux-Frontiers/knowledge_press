@@ -10,7 +10,7 @@ const AWARD_MS = 9000;
 
 /** What a level is for, said and shown on the card. */
 function awardLine(t: Track, tier: Tier): string {
-  if (t.id === "ring" && tier === 1) return "You rode the whole ring, every grove, home to the redwood. Every stud and the gold pin are lit on the Wayfarer's Wheel, by the redwood.";
+  if (t.id === "ring" && tier === 1) return "You rode the whole ring, every grove, home to the redwood. Every stud is lit on the Wayfarer's Wheel, and its little redwood has turned to gold.";
   return `${t.steps[tier - 1]}: done.`;
 }
 

@@ -81,3 +81,17 @@ test("setting off on the guided tour from the Wheel's view takes the cart's own 
   assert.equal(st().preferences.camera, "high");
   st().toggleCircuit();
 });
+
+test("the Wheel's redwood grows with each lap home until it is full grown, and faces outward", () => {
+  const { wheelRedwood, wheelRedwoodHeight } = require(`${process.env.FOREST_TEST_BUILD}/wheelMap.js`);
+  const h = Array.from({ length: 14 }, (_, n) => wheelRedwoodHeight(n, 0.386));
+  for (let n = 1; n <= 12; n++) assert.ok(h[n] - h[n - 1] > 0.01, `lap ${n} shows`);
+  assert.ok(Math.abs(h[12] - 0.386) < 1e-9);
+  assert.equal(h[13], h[12]);
+  const pos = wheelRedwood(0.2);
+  assert.equal(pos.length % 9, 0);
+  assert.ok(pos.every((v) => Number.isFinite(v)));
+  // Trunk faces turn away from the axis.
+  const [ax, , az, bx, , bz] = pos;
+  assert.ok(az * bx - ax * bz > 0);
+});

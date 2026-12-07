@@ -38,8 +38,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   the next quest, and an Achievements button that lists them all.
 - **The Wayfarer's Wheel lights up in the native forest.** Studs light for
   each grove the tour has stopped at and rise with visits and readings. The
-  rim shows the Wayfarer level. At the center a small redwood turns gold
-  after the first ride home and grows with every one, up to 12.
+  rim shows the Wayfarer level.
+- **A redwood at the center of the Wayfarer's Wheel.** In place of the plain
+  pin, a small redwood turns gold after the first ride home and grows with
+  every one, up to 12. In the web forest, iPhone and iPad too.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its
