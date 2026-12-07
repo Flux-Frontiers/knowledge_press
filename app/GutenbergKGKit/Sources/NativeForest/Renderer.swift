@@ -229,6 +229,10 @@ public final class ForestRenderer {
     /// The grove the lantern trail leads to, one of export.trails; nil draws no trail, as the game
     /// with no grove picked.
     public var trailGrove: String? { didSet { prevTrail = nil } }
+    /// Where the trail leads with no grove picked and no tour: the search's nearest answer.
+    public var trailTo: SIMD2<Float>? { didSet { if trailTo != oldValue { prevTrail = nil } } }
+    /// The trees answering a search; nil with none under way.
+    private var answering: Set<String>?
     /// World.tsx LanternTrail: TRAIL_N lanterns from the camera, which stands in for the cart.
     private static let trailCount = 20
     private let lantern: (pos: MTLBuffer, index: MTLBuffer, indexCount: Int)
@@ -729,13 +733,18 @@ public final class ForestRenderer {
         tour = Tour(map, x: Double(c.x), z: Double(c.z), yaw: Double(c.yaw), visited: visited)
     }
 
-    public func endTour() { tour = nil }
+    /// Ends the tour and puts its trail away.
+    public func endTour() {
+        guard tour != nil else { return }
+        tour = nil
+        trailGrove = nil
+    }
 
     /// The tour's hands on the cart (Player.tsx). The rider may add throttle; steering, braking or
     /// reversing takes the cart back.
     private func steerTour(_ input: inout CartInput, dt: Float, busy: Bool) {
         // The frame it came home was the last.
-        if tour?.done == true || abs(input.steer) > 0.38 || input.brake || input.throttle < 0 { tour = nil }
+        if tour?.done == true || abs(input.steer) > 0.38 || input.brake || input.throttle < 0 { endTour() }
         guard tour != nil, let c = cart else { return }
         let t = tour!.drive(x: Double(c.x), z: Double(c.z), yaw: Double(c.yaw), speed: Double(c.speed), dt: Double(dt), busy: busy)
         input.steer = Float(t.steer)
@@ -1164,12 +1173,35 @@ public final class ForestRenderer {
             floored(&flats[groveFlatStart + i], Self.groveTint(c, name, fl.gain))
         }
         floored(&ground, Self.groundTint(name, fl.gain))
+        leavesChanged()
+        return true
+    }
+
+    /// Other leaves show than before.
+    private func leavesChanged() {
         // The sway pass puts the dropped leaves' shadows away and brings the kept ones' back.
         reshapeRays = true
         raysAtRest = false
         shadowMaps?.stale = true
         skyGrid?.stale = true
         forgetHistory()
+    }
+
+    /// Bares every book tree but these, as the game's search does (Trees.tsx `match`).
+    ///
+    /// :param slugs: The books whose trees keep their leaves; nil gives every tree its leaves back.
+    /// :returns: Whether that changed anything.
+    @discardableResult
+    public func answer(_ slugs: Set<String>?) -> Bool {
+        guard slugs != answering else { return false }
+        answering = slugs
+        let sp = sprays.contents().bindMemory(to: GPUSpray.self, capacity: export.sprays.count)
+        for tree in export.treeSprays {
+            let bare = slugs?.contains(tree.slug) == false
+            // No season shows a leaf whose keep is past 1.
+            for i in tree.sprays { sp[i].color.w = bare ? 2 : export.sprays[i].color.w }
+        }
+        leavesChanged()
         return true
     }
 
@@ -1629,11 +1661,11 @@ public final class ForestRenderer {
     }
 
     /// The lantern trail (World.tsx LanternTrail): unlit, see-through lanterns on a straight line
-    /// from `from` to the picked grove's approach, or along the tour's road ahead, every third one
+    /// from `from` to the picked grove's approach or the search's answer, or along the tour's road ahead, every third one
     /// bigger.
     private func drawTrail(_ enc: MTLRenderCommandEncoder, _ from: SIMD2<Float>, _ f: inout FrameUniforms) {
         let road = tour?.ahead(Self.trailCount, spacing: 2.5).map { SIMD2<Float>($0) }
-        guard let to = road?.last ?? export.trails.first(where: { $0.genre == trailGrove })?.at else {
+        guard let to = road?.last ?? export.trails.first(where: { $0.genre == trailGrove })?.at ?? trailTo else {
             prevTrail = nil
             return
         }

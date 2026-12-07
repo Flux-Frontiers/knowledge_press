@@ -35,6 +35,12 @@
             }
         }
 
+        /// What the reader is searching the forest for.
+        var query = "" { didSet { if query != oldValue { search() } } }
+        /// The trees answering, nearest first from where the cart was when the query changed.
+        private(set) var answers: [ForestTree] = []
+        var searching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
         /// A level just reached, until its card goes.
         private(set) var award: ForestTrack?
         /// A quest just done, until its line goes.
@@ -102,6 +108,7 @@
                 resumeLap()
                 update(quietly: true) { _ in }
                 showWheel()
+                search()
                 if let requestedTree { show(tree: requestedTree) }
                 onEvent(.ready)
             } catch {
@@ -120,12 +127,39 @@
                 return
             }
             guard let tree = tree(slug) else { return }
-            let pose = tree.approach(fromX: drive.home.x, fromZ: drive.home.z)
-            nearby.pin(slug)
+            go(to: tree, from: SIMD2(drive.home.x, drive.home.z))
+        }
+
+        /// Puts the cart beside a tree the search found, on the side it comes from, and ends the search.
+        func jump(to tree: ForestTree) {
+            query = ""
+            go(to: tree, from: at)
+            drive?.takeKeys()
+        }
+
+        private func go(to tree: ForestTree, from: SIMD2<Float>) {
+            guard let drive else { return }
+            let pose = tree.approach(fromX: from.x, fromZ: from.y)
+            nearby.pin(tree.book.slug)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
             at = SIMD2(pose.x, pose.z)
             refresh()
         }
+
+        private func search() {
+            answers = ForestTree.search(trees, query, x: at.x, z: at.y)
+            drive?.show(answers: searching ? Set(answers.map(\.book.slug)) : nil)
+            leadOn()
+        }
+
+        /// Leads the lantern trail to the nearest answer, unless the cart stands at it (World.tsx).
+        private func leadOn() {
+            let nearest = answers.min { $0.distance(at.x, at.y) < $1.distance(at.x, at.y) }
+            drive?.trail(to: nearest.flatMap { $0.distance(at.x, at.y) < 9 ? nil : SIMD2($0.x, $0.z) })
+        }
+
+        /// Meters from the cart to a tree.
+        func distance(to tree: ForestTree) -> Int { Int(tree.distance(at.x, at.y).rounded()) }
 
         /// Stops the tour's voice: the app's reader is about to speak.
         func quiet() { drive?.guide.hush() }
@@ -205,6 +239,7 @@
 
         private func moved(_ x: Float, _ z: Float, _ speed: Float) {
             at = SIMD2(x, z)
+            if !answers.isEmpty { leadOn() }
             if let genre = groves.arrival(x, z) { update { $0.enter(grove: genre) } }
             let nearest = trees.min { $0.distance(x, z) < $1.distance(x, z) }
             let distance = nearest?.distance(x, z) ?? .infinity
@@ -284,6 +319,9 @@
                     ForestControls(drive: drive, settings: drive.settings, picture: drive.picture)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    ForestSearch(host: host, drive: drive)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 } else {
                     ProgressView("Growing the forest")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
