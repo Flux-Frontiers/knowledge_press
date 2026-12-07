@@ -51,6 +51,20 @@ you left off, until you quit.
 
 ## Picture
 
+The panel at the top right shows the level in force and the speed. Click a
+level or press its number.
+
+| Key | Action |
+|---|---|
+| 1 | Best: ray-traced shadows and sky shading |
+| 2 | High: ray-traced shadows, soft sky shading |
+| 3 | Balanced: mapped shadows, soft sky shading (no rays; what M1 and M2 get) |
+| 4 | Fast: like Balanced, with fewer distant leaves |
+| Tab | Hide or show the panel |
+
+On M1 and M2 only Balanced and Fast are there, as 1 and 2. These keys change
+one thing at a time, and the panel then says "your own settings":
+
 | Key | Action |
 |---|---|
 | O | Shadows on or off |

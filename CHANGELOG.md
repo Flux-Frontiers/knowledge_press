@@ -20,6 +20,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   forest holds how much sky each place sees, so crowns and grove floors
   darken as they do with ray tracing, without rays. The Forest Viewer's
   `--sky-grid` uses it with ray-traced shadows too.
+- **Forest Viewer: picture levels.** Best, High, Balanced and Fast each set
+  the shadows, sky shading and leaves together. Switch live with keys 1 to
+  4 or in the panel on screen, which also shows the speed; Tab hides it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its

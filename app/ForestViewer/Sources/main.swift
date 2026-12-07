@@ -31,6 +31,8 @@ struct Options {
     var shadows = true
     var aoRays = 1
     var skyGrid = false
+    /// A picture level, which sets the lighting, the sky shading and the leaves over the flags for them.
+    var quality: ForestQuality?
     var aoRange: Float = 100
     /// Render resolution over the output's; below 1, MetalFX upscales.
     var scale: Float = 0.5
@@ -88,6 +90,10 @@ struct Options {
             case "--lod": lod = f()
             case "--no-shadows": shadows = false
             case "--ao": aoRays = Int(next()) ?? aoRays
+            case "--quality":
+                let name = next()
+                guard let q = ForestQuality(rawValue: name) else { fail("--quality \(name): best, high, balanced or fast") }
+                quality = q
             case "--sky-grid": skyGrid = true
             case "--ao-range": aoRange = f()
             case "--scale": scale = f(); scaleSet = true
