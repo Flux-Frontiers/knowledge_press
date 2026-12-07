@@ -13,6 +13,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **`web/scripts/contextLoss.mjs`** checks that the web forest comes back
+  after its WebGL context is lost and restored. It forces a loss and a
+  restore in headless Chromium and WebKit (start screen, day, night, and a
+  touch screen) and compares the frame after with the frame before: draw
+  calls, triangles and colors. three's renderer already recovers the
+  context; all seven cases pass with no change to the forest. A forced loss
+  is not a real one, so it cannot show what a phone does.
+- **A test for the forest's shader patches.** The web forest replaces lines
+  of three's own shaders by exact text. `make web-test` now checks that each
+  of those lines, and each name the patches use, is still in three, so an
+  upgrade that moves one fails the tests and not the picture.
 - **The native forest has shadows on M1 and M2.** Those chips have no
   ray-tracing hardware, so they get shadow maps; M3 and later keep ray
   tracing. The Forest Viewer's `--lighting rays|maps` picks one.
@@ -204,6 +215,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **Less work each frame in the web forest.** A weather pinned in the
+  address (`?weather=`) is read once, not parsed again every frame. At
+  night the tree light finds its tree by the tree's own number, not by
+  searching the whole list. Nothing looks different.
 - **The native forest is part of the app's package.** The Forest Viewer's
   renderer, cart and tour are now the `NativeForest` target of
   `GutenbergKGKit`, the first step to a native forest in the Mac app. The

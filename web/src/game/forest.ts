@@ -34,6 +34,8 @@ export type Grove = {
 };
 
 export type TreeSite = {
+  /** Its place in forest.trees. */
+  index: number;
   book: Book;
   x: number;
   z: number;
@@ -472,6 +474,7 @@ export function buildForest(leafMultiplier: number): Forest {
         leafSpecies.push(species);
       }
       trees.push({
+        index: treeIndex,
         book,
         x,
         z,

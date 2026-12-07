@@ -33,6 +33,8 @@ import { DarrieusSculpture, DnaSculpture, HelixSculpture, SavoniusSculpture, Wea
 const dummy = new Object3D();
 const gray = new Color();
 const CLEAR = { fogDensity: 0, cloud: 0, kind: "clear" as const };
+/** `?weather=soup` pins the weather (weather.ts weatherOverride): read once, not every frame. */
+const PINNED_WEATHER = typeof window !== "undefined" ? weatherOverride(window.location.search) : null;
 
 const EXHIBIT_VIEWS: Record<string, ComponentType<{ exhibit: Exhibit; forest: Forest }>> = {
   mysterium: Mysterium,
@@ -74,8 +76,7 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
   const base = useRef({ density: fogDensity, color: fogColor, daylight: t });
   base.current = { density: fogDensity, color: fogColor, daylight: t };
   useFrame((_, dt) => {
-    const pinned = weatherOverride(window.location.search);
-    stepWeather(pinned ?? (weatherOn ? weatherAt(Date.now(), morning) : CLEAR), Math.min(dt, 5));
+    stepWeather(PINNED_WEATHER ?? (weatherOn ? weatherAt(Date.now(), morning) : CLEAR), Math.min(dt, 5));
     if (!fog.current) return;
     const b = base.current;
     const mix = fogMix(weather);
