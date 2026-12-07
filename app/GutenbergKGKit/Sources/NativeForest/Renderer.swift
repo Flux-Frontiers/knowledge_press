@@ -187,6 +187,8 @@ public final class ForestRenderer {
     /// Overrides the exposure, which is 1 by day. The night needs the eye's adaptation: up to 1.5x
     /// as the light goes. Higher, the fog lit by a full moon washes the night out to dusk.
     public var exposure: Float?
+    /// The start screen's picture, brighter, the more so by night (Player.tsx).
+    var lifted = false
     public var drawSprays = true
     /// Sun and moon shadows.
     public var shadows = true
@@ -666,7 +668,7 @@ public final class ForestRenderer {
             sunColor: SIMD4(sky.lightColor * sky.lightIntensity, 0),
             skyColor: SIMD4(skyLight, 1),
             groundColor: SIMD4(look.ground, 1),
-            params: SIMD4(fogDensity, exposure ?? 1 + 0.5 * (1 - sky.daylight), shadows && sky.lightCasts ? 1 : 0, 0),
+            params: SIMD4(fogDensity, exposure ?? (lifted ? 1.25 + 1 - sky.daylight : 1 + 0.5 * (1 - sky.daylight)), shadows && sky.lightCasts ? 1 : 0, 0),
             ao: SIMD4(!usesSkyGrid ? Float(aoRays) : skyGrid?.volume != nil ? -1 : 0, aoRange, aoStrength, frameNumber),
             camRight: SIMD4(right, tanY * aspect), camUp: SIMD4(up, tanY), camFwd: SIMD4(fwd, 0),
             fog: SIMD4(fogDensity, fogFalloff, fogAnisotropy, fogFar),
