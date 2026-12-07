@@ -303,7 +303,7 @@ public final class AppModel {
     /// speak at once. Starting it quiets the forest's own reading.
     @ObservationIgnored private(set) lazy var reading: ReadAloud = {
         let reading = ReadAloud()
-        reading.onStart = { [weak self] in self?.forest.quiet() }
+        reading.onStart = { [weak self] in self?.quietForest() }
         return reading
     }()
 
@@ -600,13 +600,53 @@ public final class AppModel {
         return host
     }()
 
+    #if os(macOS)
+        /// The forest drawn with Metal, when this build carries its data. It
+        /// takes the web forest's place unless it fails to build.
+        @ObservationIgnored private(set) lazy var nativeForest: NativeForestHost? = {
+            let host = NativeForestHost()
+            host?.onEvent = { [weak self] event in self?.forestDid(event) }
+            host?.onRead = { [weak self] book in
+                self?.openBook(genre: book.genre, book: book.book, title: book.title)
+            }
+            host?.onFailure = { [weak self] slug in if let slug { self?.forest.show(tree: slug) } }
+            return host
+        }()
+    #endif
+
+    /// The trees of the forest the tab shows.
+    private var forestCatalog: ForestCatalog? {
+        #if os(macOS)
+            if let nativeForest, !nativeForest.failed { return nativeForest.catalog }
+        #endif
+        return forest.server?.catalog
+    }
+
+    /// The tree for a book, when the forest has one.
+    ///
+    /// :param genre: The book's genre key.
+    /// :param book: The corpus folder name (a diary's title).
+    /// :returns: The catalog slug, or nil when there is nothing to open.
+    func treeSlug(genre: String, book: String) -> String? {
+        forestCatalog?.slug(genre: genre, book: book)
+    }
+
+    /// Stop the forest's own voice.
+    private func quietForest() {
+        #if os(macOS)
+            if let nativeForest, !nativeForest.failed { return nativeForest.quiet() }
+        #endif
+        forest.quiet()
+    }
+
     /// A part of the app something asked to bring forward: the Forest tab for
-    /// a book's tree. Each shell owns its own tab or sidebar selection and
+    /// a book's tree, or Browse for a book opened from its tree. Each shell owns its own tab or sidebar selection and
     /// follows this; a fresh `id` per request means asking twice for the same
     /// place still moves there.
     struct SectionRequest: Equatable {
         enum Section: Equatable {
             case chat
+            case browse
             case forest
         }
         let id = UUID()
@@ -621,12 +661,26 @@ public final class AppModel {
     /// clears it.
     var chatDraft: String?
 
+    /// Where Browse should open, put there by something other than the reader
+    /// browsing (the native forest's Open the book). Browse takes it and
+    /// clears it.
+    var browseRequest: [BrowseStep]?
+
+    /// Open one book's chapters in Browse.
+    func openBook(genre: String, book: String, title: String) {
+        browseRequest = [.books(genre), .chapters(genre: genre, book: book, title: title)]
+        sectionRequest = SectionRequest(section: .browse)
+    }
+
     /// Show the forest, beside one book's tree with its card open.
     ///
-    /// :param slug: The tree's catalog slug, from `ForestHost.slug(genre:book:)`.
+    /// :param slug: The tree's catalog slug, from `treeSlug(genre:book:)`.
     func showForest(tree slug: String) {
-        forest.show(tree: slug)
         sectionRequest = SectionRequest(section: .forest)
+        #if os(macOS)
+            if let nativeForest, !nativeForest.failed { return nativeForest.show(tree: slug) }
+        #endif
+        forest.show(tree: slug)
     }
 
     /// What the app does when the forest says something.
@@ -661,7 +715,7 @@ public final class AppModel {
     /// :param slug: The tree's catalog slug. One the catalog does not know
     ///     does nothing.
     func askAbout(tree slug: String) {
-        guard let location = forest.server?.catalog.location(of: slug) else { return }
+        guard let location = forestCatalog?.location(of: slug) else { return }
         newConversation()
         scopeConversation(to: "\(location.genre)/\(location.book)")
         chatDraft = "In \(location.book), "

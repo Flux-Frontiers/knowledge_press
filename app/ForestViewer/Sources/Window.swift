@@ -29,60 +29,6 @@ import MetalKit
 import NativeForest
 import simd
 
-final class ForestView: MTKView {
-    var keys = Set<UInt16>()
-    var onKey: ((String) -> Void)?
-    var onDrag: ((CGFloat, CGFloat) -> Void)?
-    var onScroll: ((CGFloat) -> Void)?
-    var onSwipe: ((CGFloat, CGFloat) -> Void)?
-    /// Any key, mouse or scroll event, to wake the view from idle.
-    var onInput: (() -> Void)?
-    /// Mouse-look: the cursor is hidden and held still, and every move turns the camera.
-    var mouseLook = false {
-        didSet {
-            guard mouseLook != oldValue else { return }
-            if mouseLook { NSCursor.hide() } else { NSCursor.unhide() }
-            CGAssociateMouseAndMouseCursorPosition(mouseLook ? 0 : 1)
-        }
-    }
-
-    /// Lets go of every key and leaves mouse-look, as the game's input.ts does on blur. A key
-    /// released while the window is not key, or while Command is down, sends no keyUp here.
-    func releaseAll() {
-        keys.removeAll()
-        mouseLook = false
-    }
-
-    override var acceptsFirstResponder: Bool { true }
-    override func keyDown(with e: NSEvent) {
-        onInput?()
-        if e.keyCode == 53 { releaseAll(); return }   // Esc: let go of every key, leave mouse-look
-        // Command shortcuts are the menu's, and their keys' keyUp never comes.
-        if e.modifierFlags.contains(.command) { return }
-        keys.insert(e.keyCode)
-        if !e.isARepeat, let c = e.charactersIgnoringModifiers?.lowercased() { onKey?(c) }
-    }
-    override func keyUp(with e: NSEvent) { keys.remove(e.keyCode); onInput?() }
-    override func flagsChanged(with e: NSEvent) {
-        onInput?()
-        // With Command down, keys let go send no keyUp: stop rather than run on.
-        if e.modifierFlags.contains(.command) { keys.removeAll() }
-        if e.modifierFlags.contains(.shift) { keys.insert(56) } else { keys.remove(56) }
-    }
-    override func mouseDragged(with e: NSEvent) { onInput?(); onDrag?(e.deltaX, e.deltaY) }
-    override func mouseMoved(with e: NSEvent) { if mouseLook { onInput?(); onDrag?(e.deltaX, e.deltaY) } }
-    override func viewDidMoveToWindow() { window?.acceptsMouseMovedEvents = true }
-    /// A trackpad's two-finger scroll turns the camera, like a drag; a mouse wheel changes speed.
-    override func scrollWheel(with e: NSEvent) {
-        onInput?()
-        if e.hasPreciseScrollingDeltas {
-            if e.momentumPhase.isEmpty { onSwipe?(-e.scrollingDeltaX, -e.scrollingDeltaY) }
-        } else {
-            onScroll?(e.scrollingDeltaY)
-        }
-    }
-}
-
 final class ViewerController: NSObject, MTKViewDelegate {
     let renderer: ForestRenderer
     let queue: MTLCommandQueue
@@ -103,7 +49,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
     var upscaleMode = UpscaleMode.temporal
     /// The scale the last frame actually rendered at (1 when MetalFX could not scale).
     private var shownScale: Float = 1
-    weak var view: ForestView?
+    weak var view: ForestMetalView?
     weak var window: NSWindow?
     private var last = CACurrentMediaTime()
     private var gpuMs: Double = 0
@@ -112,7 +58,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
     private var stats = FrameStats()
     /// When the last input came; the view idles once it is old enough.
     private var lastInput = CACurrentMediaTime()
-    static let fullRate = 120, idleRate = 30
+    static let fullRate = ForestMetalView.fullRate, idleRate = ForestMetalView.idleRate
 
     init(renderer: ForestRenderer, camera: FlyCamera, device: MTLDevice) {
         self.renderer = renderer
@@ -228,15 +174,9 @@ final class ViewerController: NSObject, MTKViewDelegate {
         renderer.startTour()
     }
 
-    /// The held keys as the game reads them (input.ts): W/S drive, A/D steer, Shift boosts, Space
-    /// brakes, the arrows look around.
     private func cartInput() -> CartInput {
-        let keys = view?.keys ?? []
-        func axis(_ plus: UInt16, _ minus: UInt16) -> Float { (keys.contains(plus) ? 1 : 0) - (keys.contains(minus) ? 1 : 0) }
         defer { dragged = .zero }
-        return CartInput(throttle: axis(13, 1), steer: axis(0, 2), boost: keys.contains(56), brake: keys.contains(49),
-                         look: axis(123, 124), pitch: axis(126, 125), dragLook: dragged.x, dragPitch: dragged.y,
-                         dragging: view?.mouseLook == true || NSEvent.pressedMouseButtons & 1 != 0)
+        return view?.cartInput(dragged: dragged) ?? CartInput()
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { wake() }
@@ -260,12 +200,6 @@ final class ViewerController: NSObject, MTKViewDelegate {
         } else if view.preferredFramesPerSecond != Self.idleRate {
             view.preferredFramesPerSecond = Self.idleRate
         }
-    }
-
-    /// A hidden window, minimized or covered, draws nothing.
-    func occlusionChanged() {
-        guard let view, let window else { return }
-        if window.occlusionState.contains(.visible) { wake() } else { view.isPaused = true }
     }
 
     func draw(in view: MTKView) {
@@ -365,12 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        let view = ForestView(frame: NSRect(x: 0, y: 0, width: 1600, height: 900), device: device)
-        view.colorPixelFormat = .bgra8Unorm_srgb
-        view.depthStencilPixelFormat = .invalid   // the forest renders offscreen with its own depth
-        view.clearDepth = 0
-        view.preferredFramesPerSecond = ViewerController.fullRate
-        view.framebufferOnly = false   // the upscaler copies into the drawable
+        let view = ForestMetalView(frame: NSRect(x: 0, y: 0, width: 1600, height: 900), device: device)
         let renderer: ForestRenderer
         do {
             renderer = try ForestRenderer(device: device, export: export, k: options.k, lighting: options.lighting)
@@ -398,11 +327,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.autoresizingMask = [.width, .height]
         view.addSubview(overlay)
         view.delegate = controller
-        view.onKey = { [weak self] in self?.controller.key($0) }
+        view.onKey = { [weak self] c, _ in self?.controller.key(c) }
         view.onDrag = { [weak self] in self?.controller.drag($0, $1) }
         view.onScroll = { [weak self] in self?.controller.scroll($0) }
         view.onSwipe = { [weak self] in self?.controller.drag($0, $1) }
         view.onInput = { [weak self] in self?.controller.wake() }
+        view.onShown = { [weak self] shown in if shown { self?.controller.wake() } }
 
         window = NSWindow(contentRect: view.frame, styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
@@ -411,10 +341,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(view)
         controller.window = window
-        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window,
-                                               queue: .main) { [weak self] _ in self?.controller.occlusionChanged() }
-        NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window,
-                                               queue: .main) { _ in view.releaseAll() }
         NSApp.activate(ignoringOtherApps: true)
     }
 

@@ -93,15 +93,6 @@ final class ForestHost: NSObject {
         return view
     }
 
-    /// The tree for a book, when a forest is staged and it has one.
-    ///
-    /// :param genre: The book's genre key.
-    /// :param book: The corpus folder name (a diary's title).
-    /// :returns: The catalog slug, or nil when there is nothing to open.
-    func slug(genre: String, book: String) -> String? {
-        server?.catalog.slug(genre: genre, book: book)
-    }
-
     /// Open the forest beside one tree, with its card up.
     ///
     /// Before the web view exists the slug waits for the first load as
@@ -396,7 +387,7 @@ struct ForestTreeButton: View {
     let book: String
 
     var body: some View {
-        if let slug = model.forest.slug(genre: genre, book: book) {
+        if let slug = model.treeSlug(genre: genre, book: book) {
             Button {
                 model.showForest(tree: slug)
             } label: {
@@ -409,8 +400,26 @@ struct ForestTreeButton: View {
     }
 }
 
-/// The Forest tab: the forest when one is staged, how to stage it when not.
+/// The Forest tab: on a Mac build that carries one, the native forest; else
+/// the web forest.
 struct ForestView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        #if os(macOS)
+            if let native = model.nativeForest, !native.failed {
+                NativeForestView(host: native)
+            } else {
+                WebForestView()
+            }
+        #else
+            WebForestView()
+        #endif
+    }
+}
+
+/// The web forest when one is staged, how to stage it when not.
+private struct WebForestView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
