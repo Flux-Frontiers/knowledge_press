@@ -3,7 +3,7 @@
 **Status:** Draft (assessment-backed implementation plan)  
 **Baseline:** `develop` @ `05c563b` · `web` v1.60.0 (`three ^0.187.0`, `@react-three/fiber ^9.7.0`, `react ~19.2.0`)  
 **Analysis Basis:** `tscodekg` 0.8.2 (786 nodes, 2,389 edges, 106 modules), `swiftkg` 0.5.1 (2,969 nodes, 6,555 edges, 109 modules), and direct source audit of the WebGL/R3F rendering pipeline and Swift `WKWebView` host.  
-**Status Review:** 2026-12-07 against `develop` @ `e89eae8`, `web` v1.61.0: 1 of 8 items done, 1 tested with nothing to build, 2 merged in PR #270, 1 merged in PR #273, 1 merged in PR #275, 1 done in PR #280, 1 open. See [Current Status](#current-status-2026-12-07).
+**Status Review:** 2026-12-07 against `develop` @ `e89eae8`, `web` v1.61.0: 1 of 8 items done, 1 tested with nothing to build, 2 merged in PR #270, 1 merged in PR #273, 1 merged in PR #275, 1 merged in PR #280, 1 done in PR #283, none open. See [Current Status](#current-status-2026-12-07).
 
 ---
 
@@ -24,7 +24,7 @@ No structural rewrite is needed. The items below are ordered strictly by user-vi
 | **P2.1** | Stop per-frame `URLSearchParams` parsing and `trees.indexOf()` scans in `useFrame` | `World.tsx`, `Trees.tsx`, `forest.ts` | Eliminates 60 Hz GC churn & $O(N)$ night-time scans | Low | Merged, PR #270 |
 | **P2.2** | Isolate 5-second `sky` store updates from static `World` subtrees | `World.tsx`, `Uplights.tsx` | Stops full-scene React re-renders every 5 s | Medium | Done smaller, merged PR #275 |
 | **P3.1** | Add Three.js shader-patch contract tests (`fadeShadowChunk` & `onBeforeCompile`) | `web/tests/` (via `make web-test`), `shadowFade.ts`, `Trees.tsx`, `Uplights.tsx` | Turns Three.js upgrade breakages into immediate CI failures | Low | Merged, PR #270 |
-| **P3.2** | Tighten `ForestFloor` buffer sizing, share `UplightFixtures` & grove ring geometry, fix empty-grove `mesh.count` | `Environment.tsx`, `Uplights.tsx`, `World.tsx`, `Trees.tsx` | Reduces GPU buffer waste and ~12+ draw calls per exhibit | Low | Open |
+| **P3.2** | Tighten `ForestFloor` buffer sizing, share `UplightFixtures` & grove ring geometry, fix empty-grove `mesh.count` | `Environment.tsx`, `Uplights.tsx`, `World.tsx`, `Trees.tsx` | Reduces GPU buffer waste and ~12+ draw calls per exhibit | Low | Done, PR #283 |
 
 ### Current Status (2026-12-07)
 
@@ -37,7 +37,7 @@ Checked by reading the source at `develop` @ `e89eae8` (`web` v1.61.0). No tests
   2. P2.1 and the rest of P3.1: merged in PR #270 (`15c3f18`).
   3. P1.2: merged in PR #273 (the plaque, not the tree). P2.2: done a smaller way in PR #275.
   4. P1.1: done, for browsers only, in PR #280.
-  5. P3.2.
+  5. P3.2: done in PR #283. Nothing is left open.
 
 ---
 
@@ -79,7 +79,7 @@ Checked by reading the source at `develop` @ `e89eae8` (`web` v1.61.0). No tests
 
 ### P1.1 Refine Desktop Shadow Caching & GPU Tier Selection
 
-- **Status (2026-12-07): Done in PR #280, for browsers only.** Desktop browsers now take the touch screens' rules: a shadow map 60 m each way round the cart, redrawn only when stale, and leaves thinned past 60 m. The map is 4096 (texels 2.9 cm, about 64 MB) with a normal bias of 0.02 m, which brings back the cart's thin shadows. The Mac app (`MAC_APP` in `Environment.tsx`) keeps the 8192 whole-world map, redrawn every frame, and every leaf. Triangles at the hub, High leaves: 11.6M to 6.2M in a frame that redraws shadows, 3.9M to 2.6M in others. Also tried: the whole world on 4096 (11.6M, the same) and 120 m on 4096 (11.5M at the hub), so a smaller map alone saves little. In software WebGL, thinning alone cut a frame with shadows off from 2.1 s to 1.3 s. Not measured on a weak laptop GPU; an M5 Max is too fast to separate the settings by time.
+- **Status (2026-12-07): Done, for browsers only; merged in PR #280.** Desktop browsers now take the touch screens' rules: a shadow map 60 m each way round the cart, redrawn only when stale, and leaves thinned past 60 m. The map is 4096 (texels 2.9 cm, about 64 MB) with a normal bias of 0.02 m, which brings back the cart's thin shadows. The Mac app (`MAC_APP` in `Environment.tsx`) keeps the 8192 whole-world map, redrawn every frame, and every leaf. Triangles at the hub, High leaves: 11.6M to 6.2M in a frame that redraws shadows, 3.9M to 2.6M in others. Also tried: the whole world on 4096 (11.6M, the same) and 120 m on 4096 (11.5M at the hub), so a smaller map alone saves little. In software WebGL, thinning alone cut a frame with shadows off from 2.1 s to 1.3 s. Not measured on a weak laptop GPU; an M5 Max is too fast to separate the settings by time.
 
 - **Problem:** In `web/src/game/Environment.tsx` (lines 281–296, 320–329) and `web/src/game/Trees.tsx` (line 113):
   - `whole = !COARSE_POINTER && gl.capabilities.maxTextureSize >= WORLD_MAP` allocates an 8192×8192 shadow map (~256 MB VRAM) on **any** non-touch browser whose driver reports 8K textures (including integrated laptop GPUs), not just the known-GPU Mac app.
@@ -162,7 +162,7 @@ Checked by reading the source at `develop` @ `e89eae8` (`web` v1.61.0). No tests
 
 ### P3.2 Tighten Buffers, Batch Fixtures & Clean Up Minor Render Edge Cases
 
-- **Status (2026-12-07): Open.** All four sub-items are unchanged (`Environment.tsx` lines 447-448, `Uplights.tsx` lines 90-106, `World.tsx` line 137, `Trees.tsx` line 325).
+- **Status (2026-12-07): Done in PR #283, the two parts worth doing.** `UplightFixtures` draws each ring's housings and lenses as two instanced meshes: 60 meshes become 18, and the hub view goes from 260 draw calls to 238 by day. `ForestFloor` sizes its buffers from the litter's own counts (4,754 tufts and 1,593 rocks, from 6,360 each), about 0.5 MB less. Screenshots before and after match by day and night, in summer and winter. Not done: the bare winter grove (no grove draws a single leaf in winter, so it does not happen), the shared grove ring geometry (it saves no draw calls), and dropping the rocks' shadows (it would show).
 
 - **Problem:**
   1. `ForestFloor` (`Environment.tsx` lines 447–448) allocates `forest.trees.length * 24` instances for **both** `grass` and `rocks`, even though rocks are ~25% of litter (~4× over-allocated GPU matrix/color buffers), and every pebble has `castShadow` enabled.
