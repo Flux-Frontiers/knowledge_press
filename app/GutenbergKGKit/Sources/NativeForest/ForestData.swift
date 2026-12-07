@@ -100,9 +100,13 @@ public struct SkyLook {
     /// How much this is a morning and an evening sky, 0 to 1 (SkyMoment).
     var morning = 0.0, evening = 0.0
 
-    /// How far the lamps are up (Uplights.tsx nightLamps): off by day, full once the sky is dark.
-    var lamps: Float { min(1, max(0, (0.6 - daylight) / 0.45)) }
-    /// The game's timeOfDay (store.ts readSky): point lights, beacons and glowing brass are on.
+    /// How far the lamps are up: off by day, full once the sky is dark (Uplights.tsx nightLamps). In
+    /// the evening they come on sooner, from the sun 6 degrees up to full at 4, where Dusk starts.
+    var lamps: Float { max(min(1, max(0, (0.6 - daylight) / 0.45)), dusk) }
+    private var dusk: Float { evening > 0 ? min(1, max(0, (0.96 - daylight) / 0.1)) : 0 }
+    /// Point lights, beacons and glowing brass are on.
+    var isLit: Bool { isNight || dusk > 0.5 }
+    /// The game's timeOfDay (store.ts readSky), which Night Owl goes by.
     var isNight: Bool { daylight < 0.3 }
 }
 

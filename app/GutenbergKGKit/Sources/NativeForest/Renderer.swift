@@ -348,8 +348,8 @@ public final class ForestRenderer {
     private var exhibitParts: [[ExhibitGPU]] = []
     private let started = Date()
     public var isNight: Bool { sky.isNight }
-    /// True when a beacon blinks: at night, with a mast in the export. The window keeps drawing for it.
-    public var blinking: Bool { sky.isNight && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
+    /// True when a beacon blinks: with the lights on and a mast in the export. The window keeps drawing for it.
+    public var blinking: Bool { sky.isLit && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
     /// The exhibits' point lights, the first four, packed for FrameUniforms; unused slots are off.
     private lazy var pointLights: (pos: [SIMD4<Float>], color: [SIMD4<Float>], year: [Int?]) = {
         let l = Array(exhibits.flatMap(\.lights).prefix(4)), years = exhibits.flatMap { e in e.lights.map { _ in e.year } }.prefix(4)
@@ -684,7 +684,7 @@ public final class ForestRenderer {
         jp.columns.2.y += 2 * jitter.y / Float(size.1)
         let jvp = jp * view
         let strength: Float = wind ? windStrength : 0
-        let point = pointLights, on = point.year.map { sky.isNight && stands($0) ? Float(1) : 0 }
+        let point = pointLights, on = point.year.map { sky.isLit && stands($0) ? Float(1) : 0 }
         return FrameUniforms(
             viewProj: jvp, invViewProj: jvp.inverse,
             curViewProj: vp, prevViewProj: prevViewProj ?? vp,
@@ -1141,7 +1141,7 @@ public final class ForestRenderer {
                               _ planes: [SIMD4<Float>], additive: Bool, _ f: inout FrameUniforms) {
         // The beacons blink at night, a quarter second in every second and a half, by the clock
         // rather than the wind's (WindSculptures.tsx Beacon).
-        let beaconOn = sky.isNight && fmod(Date().timeIntervalSince(started), 1.5) < 0.25
+        let beaconOn = sky.isLit && fmod(Date().timeIntervalSince(started), 1.5) < 0.25
         enc.setFragmentTexture(moonMap, index: 3)
         enc.setFragmentSamplerState(sampler, index: 0)
         for (i, e) in exhibits.enumerated() {
@@ -1434,7 +1434,7 @@ public final class ForestRenderer {
             for j in exhibitParts[i].indices {
                 let m = exhibitParts[i][j].material, up = m.uplight ?? SIMD4(0, 0, 0, 1)
                 exhibitParts[i][j].draw.color = m.dayColor + (m.color - m.dayColor) * lamps
-                exhibitParts[i][j].draw.emissive = SIMD4(s.isNight ? m.emissive : m.dayEmissive, 0)
+                exhibitParts[i][j].draw.emissive = SIMD4(s.isLit ? m.emissive : m.dayEmissive, 0)
                 exhibitParts[i][j].draw.uplight = SIMD4(up.x * lamps, up.y * lamps, up.z * lamps, up.w)
             }
         }

@@ -57,6 +57,7 @@
                     host.clean.toggle()
                     drive.takeKeys()
                 }
+                button("Screenshot", "camera") { host.screenshot() }
                 button("Next view · C", "video") { drive.nextView() }
                 if !host.clean {
                     button("Home to the redwood · H", "house") { host.goHome() }
@@ -119,6 +120,8 @@
                 if host.map != nil {
                     row("Minimap · \(settings.now.minimap ? "on" : "off")", "map") { settings.now.minimap.toggle() }
                 }
+                row("Silent mode · \(settings.now.silent ? "on" : "off")", settings.now.silent ? "bell.slash" : "bell") { settings.now.silent.toggle() }
+                    .help("No cards that come up by themselves, no sounds and no voice")
                 if host.hasMoots {
                     row("Moots · M", "bubble.left.and.bubble.right") {
                         host.panel = nil

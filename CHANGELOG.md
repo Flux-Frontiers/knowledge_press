@@ -109,8 +109,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The web forest's buttons in the native forest.** A title card at the top
   left; at the top right, clean view, the next view, home and a three-dot
   menu with everything else; the search at the bottom center and the guided
-  tour at the bottom right. Clean view hides all but two buttons, and the
-  timeline turns it on.
+  tour at the bottom right. Clean view hides all but three buttons, and
+  the timeline turns it on.
+- **A screenshot button in the native forest** saves the view, without the
+  buttons and cards, at the window's full resolution.
+- **Silent mode in the native forest,** in the three-dot menu: no cards that
+  come up by themselves, no sounds and no voice. A tree you click still shows
+  its card.
+- **The native forest's lights come on at dusk:** the sign lamps, floodlights,
+  beacons and exhibit lights, from the sun 6 degrees up. They were off until
+  after sunset.
 - **Browse in the native forest.** A button at the top right, or G, B and L:
   the groves and exhibits, every book with a filter, and your press, each a
   jump away. A click on the redwood's trunk opens the books. The press can be
