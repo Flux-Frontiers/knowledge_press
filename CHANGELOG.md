@@ -60,6 +60,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The native forest's start screen.** The camera circles the redwood
   behind the title until you start driving (Return) or take the guided tour
   (Q). It comes up once a run; a book's Tree button goes straight to its tree.
+- **The Mac app's window opens at 1440 x 900** the first time, and then at
+  the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its
