@@ -17,6 +17,7 @@ import {
 } from "three";
 import type { Exhibit } from "./exhibits";
 import { ExhibitPlaque } from "./Signposts";
+import { lamps } from "./sky";
 import { useGame } from "./store";
 
 /**
@@ -113,7 +114,7 @@ const KEPLER_BODY =
 
 export function Mysterium({ exhibit }: { exhibit: Exhibit }) {
   const R = exhibit.obstacle;
-  const day = useGame((s) => s.timeOfDay === "day");
+  const day = useGame((s) => !lamps(s.sky).lit);
   const materials = useMemo(() => ({
     brass: new MeshStandardMaterial({ color: "#c9a24a", metalness: 0.65, roughness: 0.32 }),
     silver: new MeshStandardMaterial({ color: "#cfd6dc", metalness: 0.6, roughness: 0.3 }),

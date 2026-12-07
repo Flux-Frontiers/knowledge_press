@@ -174,7 +174,7 @@ export type GameStore = {
   resetSettings: () => void;
   paused: boolean;
   season: SeasonName;
-  /** Night or day as the sky now looks, derived from `sky`: what the lamps and glows switch on. */
+  /** Night or day as the sky now looks, derived from `sky`: what Night Owl goes by. The lamps have their own rule (sky.ts lamps). */
   timeOfDay: TimeOfDay;
   timeMode: TimeMode;
   /**

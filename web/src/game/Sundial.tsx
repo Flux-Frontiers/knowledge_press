@@ -4,6 +4,7 @@ import { BackSide, CanvasTexture, DoubleSide, type Mesh, MeshBasicMaterial, Mesh
 import { textureAnisotropy } from "./Environment";
 import type { Exhibit } from "./exhibits";
 import { ExhibitPlaque } from "./Signposts";
+import { lamps } from "./sky";
 import { useGame } from "./store";
 import { UplightFixtures } from "./Uplights";
 import { overcast, weather } from "./weather";
@@ -153,7 +154,7 @@ const smooth = (a: number, b: number, x: number) => {
 
 export function Sundial({ exhibit }: { exhibit: Exhibit }) {
   const R = exhibit.obstacle;
-  const day = useGame((s) => s.timeOfDay === "day");
+  const day = useGame((s) => !lamps(s.sky).lit);
   const m = useMemo(() => {
     const ring = canvasTexture(RING_PX, BAND_PX, drawRing);
     const horizon = canvasTexture(2048, 2048, (ctx) => drawHorizon(ctx, 2048));

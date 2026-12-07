@@ -413,8 +413,8 @@ up), day (the place's solar noon), noon (the sun overhead), twilight and
 night. An export made with `--time sunrise`, `--time sunset` or an ISO time
 has that one too, and starts on it. The time changes the light, sky dome,
 moon, stars, planets, meteors and exposure. It also changes the sign lamps and floodlights
-(`Uplights.tsx` `nightLamps`), and the point lights, beacons and glowing
-brass, which come on when the sky's daylight is under 0.3, as in the game.
+and the point lights, beacons and glowing brass, by the game's rule (`sky.ts`
+`lamps`).
 `export_exhibits.mjs` writes each exhibit as it is at night, with what the
 day changes. Views of six places match the one-time exports to render
 noise, at sunset and at night. It costs nothing measurable: the oak grove at

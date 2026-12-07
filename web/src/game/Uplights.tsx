@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, CanvasTexture, Color, type InstancedMesh, Matrix4, type MeshStandardMaterial } from "three";
+import { lamps } from "./sky";
 import { useGame } from "./store";
 
 /**
@@ -11,14 +12,9 @@ import { useGame } from "./store";
  * of spotlights would cost the frame everywhere, not just here.
  */
 
-/** How far the lamps are up: off by day, fading in through dusk, full once the sky is dark. */
+/** How far the lamps are up (sky.ts lamps). */
 export function useNightLamps(): number {
-  return useGame((s) => nightLamps(s.sky.daylight));
-}
-
-/** useNightLamps for a given daylight, for frame loops that read the store directly. */
-export function nightLamps(daylight: number): number {
-  return Math.min(1, Math.max(0, (0.6 - daylight) / 0.45));
+  return useGame((s) => lamps(s.sky).up);
 }
 
 /**

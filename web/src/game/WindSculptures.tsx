@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { BackSide, BufferAttribute, BufferGeometry, DoubleSide, Group, MeshStandardMaterial } from "three";
 import type { Exhibit } from "./exhibits";
 import { ExhibitPlaque } from "./Signposts";
+import { lamps } from "./sky";
 import { useGame } from "./store";
 import { UplightFixtures, useUplitMaterials } from "./Uplights";
 import {
@@ -127,7 +128,7 @@ function Rod({ y0, y1, r, material }: { y0: number; y1: number; r: number; mater
 
 /** A red obstruction light on the mast top, blinking at night as on any tall structure. */
 function Beacon({ y }: { y: number }) {
-  const day = useGame((s) => s.timeOfDay === "day");
+  const day = useGame((s) => !lamps(s.sky).lit);
   const mat = useMemo(() => new MeshStandardMaterial({ color: "#5a1410", emissive: "#ff2a1a", emissiveIntensity: 0, roughness: 0.4 }), []);
   useEffect(() => () => mat.dispose(), [mat]);
   useFrame(({ clock }) => {

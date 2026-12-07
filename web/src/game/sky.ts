@@ -290,6 +290,17 @@ export function mixHex(a: string, b: string, t: number): string {
   return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, "0")}`;
 }
 
+/**
+ * The forest's lamps: how far `up` they are, 0 to 1, and whether the point lights, beacons and glowing
+ * brass are `lit`. Off by day and full once the sky is dark. In the evening they come on sooner, from
+ * the sun 6 degrees up to full at 4, where Dusk starts. SkyLook in ForestData.swift has the same rule.
+ */
+export function lamps({ daylight, evening }: Pick<SkyState, "daylight" | "evening">): { up: number; lit: boolean } {
+  const ramp = (from: number, over: number) => Math.min(1, Math.max(0, (from - daylight) / over));
+  const dusk = evening > 0 ? ramp(0.96, 0.1) : 0;
+  return { up: Math.max(ramp(0.6, 0.45), dusk), lit: daylight < 0.3 || dusk > 0.5 };
+}
+
 export type SkyState = {
   /** 0 at night, 1 in full day, easing through twilight. */
   daylight: number;
