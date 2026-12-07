@@ -33,8 +33,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private var soundTimer: Timer?
     /// Told when the season changes.
     public var onSeason: (() -> Void)?
-    /// The cart's x, z and speed, told about every 0.08 s while the forest is drawn, as the game does.
-    public var onPose: ((Float, Float, Float) -> Void)?
+    /// The cart's x, z, yaw and speed, told about every 0.08 s while the forest is drawn, as the game does.
+    public var onPose: ((Float, Float, Float, Float) -> Void)?
     /// What the guided tour has come to.
     public enum Ride: Equatable { case setOff, stop(grove: String), home }
     public var onRide: ((Ride) -> Void)?
@@ -316,7 +316,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// :param stops: The groves already stopped at on it.
     public func resumeLap(_ stops: [String]) { renderer.visited = stops.filter(circuit.contains) }
 
-    private func goHome() {
+    public func goHome() {
         renderer.trailGrove = nil
         jump(x: home.x, z: home.z, yaw: home.yaw)
     }
@@ -535,7 +535,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             renderer.lightTree(near: SIMD2(c.x, c.z), dt: dt)
             if !circling, now - poseAt > 0.08 {
                 poseAt = now
-                onPose?(c.x, c.z, c.speed)
+                onPose?(c.x, c.z, c.yaw, c.speed)
             }
         }
         renderer.stepMeteors(dt)

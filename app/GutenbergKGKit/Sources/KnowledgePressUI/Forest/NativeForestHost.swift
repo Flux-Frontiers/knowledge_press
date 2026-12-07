@@ -83,6 +83,13 @@
         /// Why the moot picked would not open.
         private(set) var mootProblem: String?
 
+        /// The minimap; nil for an export from before it.
+        @ObservationIgnored let map: ForestMap?
+        /// The cart as the minimap shows it, changed only when that would look different.
+        private(set) var pose = ForestMap.Stand(x: 0, z: 0, yaw: 0)
+        /// The grove whose books the minimap lists.
+        var grove: ForestMap.Grove?
+
         @ObservationIgnored let timeline: ForestTimeline
         /// The timeline's stop, while it is open.
         private(set) var stop: Int?
@@ -147,6 +154,7 @@
             self.groves = groves
             self.plaques = plaques
             self.timeline = timeline
+            map = try? ForestMap(manifest: manifest)
             mootFolder = MootFolder(url: root.appendingPathComponent("moots"))
             moots = mootFolder.list()
             awards = ForestAwards(trees: trees, groves: groves)
@@ -167,7 +175,10 @@
             do {
                 let drive = try await ForestDrive.load(dir: root)
                 ForestHost.log(String(format: "native forest built in %.1f s", Date().timeIntervalSince(start)))
-                drive.onPose = { [weak self] x, z, speed in self?.moved(x, z, speed) }
+                drive.onPose = { [weak self] x, z, yaw, speed in
+                    self?.turned(x, z, yaw)
+                    self?.moved(x, z, speed)
+                }
                 drive.onKey = { [weak self] code in self?.key(code) }
                 drive.onHelp = { [weak self] in
                     guard let self, !mooting else { return }
@@ -226,13 +237,38 @@
             drive?.takeKeys()
         }
 
+        /// Puts the cart at a place on the minimap.
+        func jump(to stand: ForestMap.Stand) {
+            nearby.pin(nil)
+            go(to: stand)
+        }
+
+        /// Back to the redwood, as H does.
+        func goHome() {
+            grove = nil
+            drive?.goHome()
+            drive?.takeKeys()
+        }
+
+        func trees(in grove: ForestMap.Grove) -> [ForestTree] {
+            trees.filter { $0.book.genre == grove.genre }.sorted { $0.book.title.localizedStandardCompare($1.book.title) == .orderedAscending }
+        }
+
+        private func turned(_ x: Float, _ z: Float, _ yaw: Float) {
+            if hypotf(x - pose.x, z - pose.z) > 0.5 || abs(yaw - pose.yaw) > 0.03 { pose = .init(x: x, z: z, yaw: yaw) }
+        }
+
         private func go(to tree: ForestTree, from: SIMD2<Float>) {
+            let pose = tree.approach(fromX: from.x, fromZ: from.y)
+            nearby.pin(tree.book.slug)
+            go(to: ForestMap.Stand(x: pose.x, z: pose.z, yaw: pose.yaw))
+        }
+
+        private func go(to pose: ForestMap.Stand) {
             guard let drive else { return }
             closeTimeline()
             closeMoots()
-            (starting, reading, showsKeys, flying) = (false, nil, false, overhead)
-            let pose = tree.approach(fromX: from.x, fromZ: from.y)
-            nearby.pin(tree.book.slug)
+            (starting, reading, showsKeys, flying, grove) = (false, nil, false, overhead, nil)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
             at = SIMD2(pose.x, pose.z)
             refresh()
@@ -314,7 +350,7 @@
         /// Opens the timeline and plays it from the first year.
         func openTimeline() {
             guard hasTimeline, stop == nil, !starting else { return }
-            query = ""
+            (query, grove) = ("", nil)
             show(stop: 0)
             play(true)
         }
@@ -476,6 +512,7 @@
         /// Going up to god's eye or to the Wheel puts the cards away.
         private func look(_ up: Bool) {
             (overhead, atWheel, flying) = (up, drive?.atWheel == true, flying && up)
+            if up { grove = nil }
             if up, !flying {
                 nearby.pin(nil)
                 nearby.dismiss()
@@ -525,7 +562,7 @@
             case 17: if stop == nil { openTimeline() } else { closeTimeline() }  // T
             case 46: openMoots()  // M
             case 53:  // Esc
-                if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
+                if grove != nil { grove = nil } else if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
             default: break
             }
         }
@@ -637,7 +674,7 @@
                     Earned(host: host)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    ForestControls(drive: drive, settings: drive.settings, picture: drive.picture)
+                    ForestControls(host: host, drive: drive, settings: drive.settings, picture: drive.picture)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     Group {
@@ -658,8 +695,10 @@
         }
     }
 
-    /// The settings and the picture levels, one unfolded at a time so both fit a small window.
+    /// The settings and the picture levels, one unfolded at a time so both fit a small window, and
+    /// the minimap with both folded. God's eye is already a map, and the timeline has the view to itself.
     private struct ForestControls: View {
+        let host: NativeForestHost
         let drive: ForestDrive
         @ObservedObject var settings: ForestSettingsModel
         @ObservedObject var picture: ForestQualityModel
@@ -668,6 +707,7 @@
             VStack(alignment: .trailing, spacing: 8) {
                 ForestSettingsPanel(model: settings, tour: drive.toggleTour)
                 ForestQualityPanel(model: picture, folds: true)
+                if let map = host.map, !settings.open, !picture.open, !host.overhead, host.stop == nil { ForestMinimap(host: host, map: map) }
             }
             .onChange(of: settings.open) { if settings.open { picture.open = false } }
             .onChange(of: picture.open) { if picture.open { settings.open = false } }
