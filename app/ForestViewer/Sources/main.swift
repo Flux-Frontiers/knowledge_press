@@ -25,6 +25,8 @@ struct Options {
     var frames = 30
     var check: URL?
     var keepCover = true
+    /// Shadows by ray tracing or shadow maps; the GPU's best by default.
+    var lighting: ForestLighting?
     var lod: Float = 30
     var shadows = true
     var aoRays = 1
@@ -78,6 +80,10 @@ struct Options {
             case "--frames": frames = Int(next()) ?? frames
             case "--check": check = URL(fileURLWithPath: next())
             case "--thin": keepCover = false
+            case "--lighting":
+                let name = next()
+                guard let l = ForestLighting(rawValue: name) else { fail("--lighting \(name): rays or maps") }
+                lighting = l
             case "--lod": lod = f()
             case "--no-shadows": shadows = false
             case "--ao": aoRays = Int(next()) ?? aoRays

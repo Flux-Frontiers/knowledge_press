@@ -373,7 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         view.framebufferOnly = false   // the upscaler copies into the drawable
         let renderer: ForestRenderer
         do {
-            renderer = try ForestRenderer(device: device, export: export, k: options.k)
+            renderer = try ForestRenderer(device: device, export: export, k: options.k, lighting: options.lighting)
         } catch { fail("renderer: \(error)") }
         options.apply(renderer)
         renderer.keepCover = options.keepCover
