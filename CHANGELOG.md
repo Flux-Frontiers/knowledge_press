@@ -117,6 +117,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Silent mode in the native forest,** in the three-dot menu: no cards that
   come up by themselves, no sounds and no voice. A tree you click still shows
   its card.
+- **Brighter nights in the native forest.** The ground, trees and cart now
+  show on a night with no moon. Moonlit nights are still brighter.
 - **The forest's lights come on at dusk,** in the web forest and the native
   one: the sign lamps, floodlights, beacons and exhibit lights, from the sun 6
   degrees up. They began only at about sunset.

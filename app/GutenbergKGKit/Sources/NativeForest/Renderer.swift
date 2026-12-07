@@ -374,6 +374,8 @@ public final class ForestRenderer {
     /// The daytime sky's light, for the ambient term and the fog: the look the viewer was
     /// tuned to at daylight 1. At night it goes to the game's night sky dome, much darker.
     let skyColor = SIMD3<Float>(0.32, 0.50, 0.80)
+    /// Light on the forest in full dark, over the night sky's own.
+    let nightLight: Float = 0.35
     /// How strongly the stars show: 0.9 at night, gone by full day.
     var starOpacity: Float { 0.9 * powf((1 - sky.daylight) * clearAir, 2) }
     /// Where the cart is while it is ridden; the trail starts there, not at the camera.
@@ -705,7 +707,7 @@ public final class ForestRenderer {
             skySun: SIMD4(sky.sunDir, sky.daylight),
             moon: SIMD4(sky.moonDir, sky.moonFraction),
             // Stars come out as the sky darkens, the brightest first (Environment.tsx).
-            skyLook: SIMD4(sky.warmth, starOpacity, 6 - 12 * sky.daylight, 0),
+            skyLook: SIMD4(sky.warmth, starOpacity, 6 - 12 * sky.daylight, nightLight * powf(1 - sky.daylight, 2)),
             zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0),
             pointPos: (point.pos[0], point.pos[1], point.pos[2], point.pos[3]),
             pointColor: (point.color[0] * on[0], point.color[1] * on[1], point.color[2] * on[2], point.color[3] * on[3]),
