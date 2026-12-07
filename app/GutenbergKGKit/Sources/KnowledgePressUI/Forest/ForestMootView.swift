@@ -20,7 +20,7 @@
         @State private var deleting: Moot.Entry?
 
         var body: some View {
-            MootFrame(close: host.closeMoots) {
+            ForestDialog(close: host.closeMoots) {
                 MootHeader(over: "Books that talk to each other", title: Text("Moots"), close: host.closeMoots)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
@@ -186,7 +186,7 @@
         let live: LiveMoot
 
         var body: some View {
-            MootFrame(close: host.closeMoots) {
+            ForestDialog(close: host.closeMoots) {
                 MootHeader(over: "Live", title: Text("A new moot"), close: host.closeMoots)
                 if let problem = live.problem {
                     Text("The moot could not start: \(problem)")
@@ -214,7 +214,7 @@
         }
 
         var body: some View {
-            MootFrame(close: host.closeMoots) {
+            ForestDialog(close: host.closeMoots) {
                 MootHeader(
                     over: "A moot\(moot.topic.map { " on \($0)" } ?? "")", title: Text("\(name(0)) and \(name(1))"), under: about,
                     close: host.closeMoots)
@@ -347,7 +347,8 @@
     }
 
     /// A card over the dimmed forest; a click outside closes it.
-    private struct MootFrame<Content: View>: View {
+    struct ForestDialog<Content: View>: View {
+        var width: CGFloat = 720
         let close: () -> Void
         @ViewBuilder let content: Content
 
@@ -358,7 +359,7 @@
                     .onTapGesture(perform: close)
                 VStack(alignment: .leading, spacing: 12) { content }
                     .padding(8)
-                    .forestPanel(width: 720)
+                    .forestPanel(width: width)
                     .onTapGesture {}
                     .accessibilityAddTraits(.isModal)
                     .padding(24)

@@ -111,6 +111,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   menu with everything else; the search at the bottom center and the guided
   tour at the bottom right. Clean view hides all but two buttons, and the
   timeline turns it on.
+- **Browse in the native forest.** A button at the top right, or G, B and L:
+  the groves and exhibits, every book with a filter, and your press, each a
+  jump away. A click on the redwood's trunk opens the books. The press can be
+  emptied there. The names of each grove's trees need a new export
+  (`make mac-stage-native`).
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.

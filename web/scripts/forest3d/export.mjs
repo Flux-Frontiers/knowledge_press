@@ -656,7 +656,10 @@ const manifest = {
   // The minimap (HUD.tsx), and where a jump from it lands.
   map: {
     rings: forest.roadLines.filter((l) => l.kind === "ring").map((l) => Math.hypot(...l.pts[0])),
-    groves: forest.groves.map((g) => ({ genre: g.genre, label: g.label, color: g.color, x: g.x, z: g.z, radius: g.radius, stand: groveApproach(g) })),
+    groves: forest.groves.map((g) => {
+      const { common, latin } = SPECIES[speciesFor(g.genre)];
+      return { genre: g.genre, label: g.label, color: g.color, tree: { common, latin }, x: g.x, z: g.z, radius: g.radius, stand: groveApproach(g) };
+    }),
     exhibits: forest.exhibits.map((e) => ({ id: e.id, label: e.label, x: e.x, z: e.z, stand: exhibitApproach(e) })),
   },
   rings: forest.groves.filter((g) => within(g.x, g.z)).map((g) => ({ genre: g.genre, x: g.x, z: g.z, color: g.color })),

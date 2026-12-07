@@ -1190,6 +1190,48 @@
      "hamlet": 2
     }
    }
+  },
+  {
+   "step": {
+    "do": "empty"
+   },
+   "want": {
+    "version": 1,
+    "library": [],
+    "grovesVisited": [
+     "drama"
+    ],
+    "plaques": [
+     "sundial"
+    ],
+    "quests": [],
+    "moots": [
+     "a-b-sea",
+     "yours-1"
+    ],
+    "ring": {
+     "stops": [
+      "letters",
+      "drama"
+     ],
+     "laps": 2,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": true
+    },
+    "nightBooks": [
+     "emma",
+     "hamlet"
+    ],
+    "groveVisits": {
+     "drama": 5,
+     "letters": 2
+    },
+    "reads": {
+     "hamlet": 2
+    }
+   }
   }
  ]
 }

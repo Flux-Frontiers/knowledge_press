@@ -70,6 +70,9 @@ public struct ForestProgress: Codable, Equatable, Sendable {
         return true
     }
 
+    /// Takes every book out of the press. Quests done stay done.
+    public mutating func emptyPress() { library = [] }
+
     /// Counts a book opened to read.
     public mutating func read(_ slug: String, night: Bool) {
         reads[slug, default: 0] += 1

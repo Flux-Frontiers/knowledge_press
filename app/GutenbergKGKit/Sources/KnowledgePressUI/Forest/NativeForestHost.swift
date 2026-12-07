@@ -102,6 +102,11 @@
         var clean = false
         @ObservationIgnored private var cleanBefore = false
 
+        /// Browse's tabs (HUD.tsx BrowsePanel).
+        enum Browse { case groves, books, press }
+        /// Browse is up, at this tab; the cart waits.
+        private(set) var browse: Browse? { didSet { hold() } }
+
         @ObservationIgnored let timeline: ForestTimeline
         /// The timeline's stop, while it is open.
         private(set) var stop: Int?
@@ -193,7 +198,7 @@
                 }
                 drive.onKey = { [weak self] code in self?.key(code) }
                 drive.onHelp = { [weak self] in
-                    guard let self, !mooting else { return }
+                    guard let self, !mooting, browse == nil else { return }
                     showsKeys.toggle()
                 }
                 drive.onHidden = { [weak self] in self?.mootPlayer?.pause() }
@@ -263,8 +268,12 @@
             drive?.takeKeys()
         }
 
-        func trees(in grove: ForestMap.Grove) -> [ForestTree] {
-            trees.filter { $0.book.genre == grove.genre }.sorted { $0.book.title.localizedStandardCompare($1.book.title) == .orderedAscending }
+        /// A grove's trees by title.
+        ///
+        /// :param query: Only those answering it, unless it is blank.
+        func trees(in grove: ForestMap.Grove, answering query: String = "") -> [ForestTree] {
+            let blank = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return (blank ? trees : ForestTree.search(trees, query, x: 0, z: 0)).filter { $0.book.genre == grove.genre }.sorted { $0.book.title.localizedStandardCompare($1.book.title) == .orderedAscending }
         }
 
         private func turned(_ x: Float, _ z: Float, _ yaw: Float) {
@@ -281,6 +290,7 @@
             guard let drive else { return }
             closeTimeline()
             closeMoots()
+            browse = nil
             (starting, reading, showsKeys, flying, grove) = (false, nil, false, overhead, nil)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
             at = SIMD2(pose.x, pose.z)
@@ -357,6 +367,24 @@
             if showsMoots { showsMoots = false }
             drive?.takeKeys()
         }
+
+        func open(_ tab: Browse) {
+            guard map != nil, !starting else { return }
+            closeTimeline()
+            (panel, grove, reading, browse) = (nil, nil, nil, tab)
+            // From the filter's field; Books takes them again.
+            drive?.takeKeys()
+        }
+
+        func closeBrowse() {
+            browse = nil
+            drive?.takeKeys()
+        }
+
+        /// The books pressed, in that order.
+        var pressed: [ForestTree] { progress.library.compactMap(tree) }
+
+        func emptyPress() { update { $0.emptyPress() } }
 
         var hasTimeline: Bool { !timeline.stops.isEmpty && drive?.hasTimeline == true }
 
@@ -502,7 +530,7 @@
             if let exhibit = plaque.exhibit { update { $0.read(plaque: exhibit) } }
         }
 
-        private func hold() { drive?.held = reading != nil || showsKeys || mooting }
+        private func hold() { drive?.held = reading != nil || showsKeys || mooting || browse != nil }
 
         func closePlaque() { reading = nil }
 
@@ -544,6 +572,7 @@
             let hits = stop == nil ? plaques.compactMap { p in p.hit(from: eye, along: way).map { (p, $0) } } : []
             let tree = ForestTree.pick(trees.filter { $0.book.stands(in: year) }, from: eye, along: way)
             if let hit = hits.min(by: { $0.1 < $1.1 }), hit.1 < min(30, tree?.away ?? .infinity) { return open(hit.0) }
+            if stop == nil, let trunk = map?.redwoodHit(from: eye, along: way), trunk < tree?.away ?? .infinity { return open(.books) }
             if let tree { nearby.pin(tree.tree.book.slug) } else if card != nil { nearby.dismiss() }
             refresh()
         }
@@ -565,8 +594,13 @@
                 if code == 49 { mootPlayer?.toggle() }  // Space
                 return
             }
+            let tab: Browse? = [5: .groves, 11: .books, 37: .press][code]  // G, B, L
+            if let browse {
+                if code == 53 || tab == browse { closeBrowse() } else if let tab { open(tab) }
+                return
+            }
             if reading != nil {
-                if code == 14 || code == 53 { closePlaque() }  // E, Esc
+                if code == 14 || code == 53 { closePlaque() } else if let tab { open(tab) }  // E, Esc
                 return
             }
             switch code {
@@ -577,7 +611,7 @@
             case 46: openMoots()  // M
             case 53:  // Esc
                 if panel != nil { panel = nil } else if grove != nil { grove = nil } else if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
-            default: break
+            default: if let tab { open(tab) }
             }
         }
 
@@ -683,10 +717,12 @@
                     }
                     ForestBar(host: host, drive: drive, settings: drive.settings, picture: drive.picture)
                     if let plaque = host.reading { PlaqueReader(host: host, plaque: plaque) }
-                    if host.showsKeys { ForestKeys { host.showsKeys = false } }
                     Earned(host: host)
-                        .padding(16)
+                        // Under the buttons, which a small window has across its middle.
+                        .padding(.top, 76)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    if let tab = host.browse, let map = host.map { ForestBrowse(host: host, drive: drive, map: map, tab: tab) }
+                    if host.showsKeys { ForestKeys { host.showsKeys = false } }
                     if let player = host.mootPlayer {
                         MootView(host: host, player: player, live: host.live)
                     } else if let live = host.live {

@@ -33,12 +33,13 @@ struct ForestProgressTests {
     @Test func playsAsTheGameDoes() throws {
         var p = ForestProgress()
         let play = try #require(try fixture()["play"])
-        #expect(play.count == 25)
+        #expect(play.count == 26)
         for (i, move) in play.enumerated() {
             let step = try #require(move["step"] as? [String: Any])
             let slug = step["slug"] as? String ?? "", grove = step["grove"] as? String ?? ""
             let night = step["night"] as? Bool ?? false
             switch step["do"] as? String {
+            case "empty": p.emptyPress()
             case "press": p.press(slug, night: night)
             case "read": p.read(slug, night: night)
             case "plaque": p.read(plaque: step["exhibit"] as? String ?? "")
