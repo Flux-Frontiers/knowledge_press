@@ -13,6 +13,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **`web/scripts/contextLoss.mjs`** checks that the web forest comes back
+  after its WebGL context is lost and restored. It forces a loss and a
+  restore in headless Chromium and WebKit (start screen, day, night, and a
+  touch screen) and compares the frame after with the frame before: draw
+  calls, triangles and colors. three's renderer already recovers the
+  context; all seven cases pass with no change to the forest. A forced loss
+  is not a real one, so it cannot show what a phone does.
 - **A test for the forest's shader patches.** The web forest replaces lines
   of three's own shaders by exact text. `make web-test` now checks that each
   of those lines, and each name the patches use, is still in three, so an
