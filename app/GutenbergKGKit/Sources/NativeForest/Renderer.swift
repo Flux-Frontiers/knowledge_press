@@ -195,7 +195,6 @@ public final class ForestRenderer {
     public var skyFromGrid = false
     private var usesSkyGrid: Bool { aoRays > 0 && (skyFromGrid || rayScene == nil) }
     private var skyGrid: SkyGrid?
-    private let addSky: MTLComputePipelineState
     public var aoRange: Float = 100
     var aoStrength: Float = 1
     /// The Forest's leaf wind: crowns sway, leaves flap, and the shadows follow the sway.
@@ -205,11 +204,25 @@ public final class ForestRenderer {
     public var windStrength: Float = 0.6
     /// The wind's clock in seconds; the caller advances it while the wind blows.
     public var windTime: Float = 0
-    public let lighting: ForestLighting
-    let rayScene: RayScene?
-    private let shadowMaps: ShadowMaps?
-    private let shadowSpray: MTLRenderPipelineState, shadowMesh: MTLRenderPipelineState
-    private let shadowRock: MTLRenderPipelineState, shadowCard: MTLRenderPipelineState
+    /// How shadows are found; set it any time, to one of `lightings`.
+    public var lighting: ForestLighting {
+        didSet {
+            guard lighting != oldValue else { return }
+            // What the other way did not keep up with: the maps, and where the ray instances stand.
+            shadowMaps?.stale = true
+            reshapeRays = true
+            raysAtRest = false
+            forgetHistory()
+        }
+    }
+    /// The ways this GPU has the hardware for.
+    public let lightings: [ForestLighting]
+    private let pipelines: [ForestLighting: ForestPipelines]
+    private var pipes: ForestPipelines { pipelines[lighting]! }
+    private let builtRays: RayScene?
+    var rayScene: RayScene? { lighting == .rays ? builtRays : nil }
+    private lazy var builtMaps = ShadowMaps(device: device, worldRadius: export.worldRadius)
+    private var shadowMaps: ShadowMaps? { lighting == .maps ? builtMaps : nil }
     private let shadowDepth: MTLDepthStencilState
     private let shadowArgs: MTLBuffer, shadowVisible: MTLBuffer
     /// The grove the lantern trail leads to, one of export.trails; nil draws no trail, as the game
@@ -217,7 +230,6 @@ public final class ForestRenderer {
     public var trailGrove: String? { didSet { prevTrail = nil } }
     /// World.tsx LanternTrail: TRAIL_N lanterns from the camera, which stands in for the cart.
     private static let trailCount = 20
-    private let trailPipeline: MTLRenderPipelineState
     private let lantern: (pos: MTLBuffer, index: MTLBuffer, indexCount: Int)
     /// Where the trail started last frame, for motion vectors.
     private var prevTrail: SIMD2<Float>?
@@ -231,24 +243,14 @@ public final class ForestRenderer {
     /// Frames in flight, each with its own indirect arguments and visible list.
     static let ring = 3
 
-    private let sprayPipeline: MTLRenderPipelineState
-    private let meshPipeline: MTLRenderPipelineState
-    private let blendPipeline: MTLRenderPipelineState
     /// Light added on top, as the game's additive spill of the sign lamps on the ground.
-    private let addPipeline: MTLRenderPipelineState
-    /// Meshes drawn with addPipeline, after the flats.
+    /// Meshes drawn with pipes.addPipeline, after the flats.
     private var spills: [GPUMesh] = []
-    private let skyPipeline: MTLRenderPipelineState
-    private let starPipeline: MTLRenderPipelineState
-    private let meteorPipeline: MTLRenderPipelineState
     /// The stars where they stand at the time of day shown (SkyLook.stars), and their colors.
     private var starDirs: MTLBuffer
     private let starColors: MTLBuffer
     /// NASA's LRO color map of the moon, from the game's textures; gray if it is missing.
     private var moonMap: MTLTexture
-    private let cardPipeline: MTLRenderPipelineState
-    private let litterPipeline: MTLRenderPipelineState
-    private let twigPipeline: MTLRenderPipelineState
     /// Every prototype's twig tubes, each padded to `twigProtoVerts` vertices; one index buffer
     /// (local to a prototype) for all.
     private var twigPos: MTLBuffer?, twigNormal: MTLBuffer?, twigUV: MTLBuffer?, twigIndex: MTLBuffer?
@@ -296,8 +298,6 @@ public final class ForestRenderer {
     public var fogAmbient: Float = 0.2
     /// Froxels: one per 8 x 8 render pixels, 64 slices deep.
     static let fogPixels = 8, fogSlices = 64
-    private let fogInject: MTLComputePipelineState
-    private let fogIntegrate: MTLComputePipelineState
     /// Two scatter volumes, this frame's and last frame's, swapping each frame.
     private var fogScatter: [MTLTexture] = []
     private var fogFlip = 0
@@ -324,8 +324,6 @@ public final class ForestRenderer {
     /// The exhibits (Exhibits.swift) and their parts on the GPU, exhibit by exhibit.
     let exhibits: [Exhibit]
     private var exhibitParts: [[ExhibitGPU]] = []
-    private let exhibitPipeline: MTLRenderPipelineState
-    private let exhibitAddPipeline: MTLRenderPipelineState
     private let started = Date()
     /// True when a beacon blinks: at night, with a mast in the export. The window keeps drawing for it.
     public var blinking: Bool { sky.isNight && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
@@ -337,7 +335,6 @@ public final class ForestRenderer {
     }()
     private var ground: GPUMesh
 
-    private let cullPipeline: MTLComputePipelineState
     private let tiers: Int
     /// Per (species, tier) bucket: where its list starts in `visible`.
     private let listBase: MTLBuffer
@@ -394,7 +391,6 @@ public final class ForestRenderer {
     private var frameNumber: Float = 0
     /// Last frame's wind time and strength, for motion vectors; nil drops the history.
     private var prevWind: (time: Float, strength: Float)?
-    private let swayPipeline: MTLComputePipelineState
     /// Each spray's wind this frame (Shaders.metal SprayWind), from swaySprays.
     private let sprayWind: MTLBuffer
     /// The ray scene holds every spray at rest, so a still frame need not refit it.
@@ -407,99 +403,17 @@ public final class ForestRenderer {
         self.device = device
         let lighting = lighting ?? .best(for: device)
         self.lighting = lighting
+        lightings = lighting == .rays || ForestLighting.best(for: device) == .rays ? [.rays, .maps] : [.maps]
+        pipelines = try Dictionary(uniqueKeysWithValues: lightings.map { ($0, try ForestPipelines(device: device, lighting: $0)) })
         self.export = export
         self.k = max(1, min(k, export.perLeaf))
 
-        let lib = try device.makeDefaultLibrary(bundle: .module)
-        let constants = MTLFunctionConstantValues()
-        var rays = lighting == .rays
-        constants.setConstantValue(&rays, type: .bool, index: 0)
-        func function(_ name: String) throws -> MTLFunction { try lib.makeFunction(name: name, constantValues: constants) }
-        func pipeline(_ v: String, _ f: String, blend: Bool) throws -> MTLRenderPipelineState {
-            let d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = try function(v)
-            d.fragmentFunction = try function(f)
-            d.colorAttachments[0].pixelFormat = Upscaler.colorFormat
-            d.colorAttachments[1].pixelFormat = Upscaler.motionFormat
-            d.depthAttachmentPixelFormat = .depth32Float
-            if blend {
-                let c = d.colorAttachments[0]!
-                c.isBlendingEnabled = true
-                c.sourceRGBBlendFactor = .sourceAlpha
-                c.destinationRGBBlendFactor = .oneMinusSourceAlpha
-                c.sourceAlphaBlendFactor = .one
-                c.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-            }
-            return try device.makeRenderPipelineState(descriptor: d)
-        }
-        sprayPipeline = try pipeline("sprayVertex", "leafFragment", blend: false)
-        meshPipeline = try pipeline("meshVertex", "meshFragment", blend: false)
-        blendPipeline = try pipeline("meshVertex", "meshFragment", blend: true)
-        do {
-            let d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = try function("meshVertex")
-            d.fragmentFunction = try function("meshFragment")
-            d.colorAttachments[0].pixelFormat = Upscaler.colorFormat
-            d.colorAttachments[1].pixelFormat = Upscaler.motionFormat
-            d.colorAttachments[1].writeMask = []
-            d.depthAttachmentPixelFormat = .depth32Float
-            let c = d.colorAttachments[0]!
-            c.isBlendingEnabled = true
-            c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one
-            c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
-            addPipeline = try device.makeRenderPipelineState(descriptor: d)
-        }
-        skyPipeline = try pipeline("skyVertex", "skyFragment", blend: false)
-        exhibitPipeline = try pipeline("exhibitVertex", "exhibitFragment", blend: false)
-        trailPipeline = try pipeline("exhibitVertex", "exhibitFragment", blend: true)
-        do {
-            // Added light (the uplights' pools): no depth, no motion.
-            let d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = try function("exhibitVertex")
-            d.fragmentFunction = try function("exhibitFragment")
-            d.colorAttachments[0].pixelFormat = Upscaler.colorFormat
-            d.colorAttachments[1].pixelFormat = Upscaler.motionFormat
-            d.colorAttachments[1].writeMask = []
-            d.depthAttachmentPixelFormat = .depth32Float
-            let c = d.colorAttachments[0]!
-            c.isBlendingEnabled = true
-            c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one
-            c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
-            exhibitAddPipeline = try device.makeRenderPipelineState(descriptor: d)
-        }
         exhibits = try export.loadExhibits()
-        do {
-            // Stars add their light to the sky's color and leave its motion alone.
-            let d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = try function("starVertex")
-            d.fragmentFunction = try function("starFragment")
-            d.colorAttachments[0].pixelFormat = Upscaler.colorFormat
-            d.colorAttachments[1].pixelFormat = Upscaler.motionFormat
-            d.colorAttachments[1].writeMask = []
-            d.depthAttachmentPixelFormat = .depth32Float
-            let c = d.colorAttachments[0]!
-            c.isBlendingEnabled = true
-            c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one
-            c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
-            starPipeline = try device.makeRenderPipelineState(descriptor: d)
-            d.vertexFunction = try function("meteorVertex")
-            d.fragmentFunction = try function("meteorFragment")
-            d.colorAttachments[1].writeMask = .all
-            meteorPipeline = try device.makeRenderPipelineState(descriptor: d)
-        }
         time = export.time
         sky = export.sky(export.time) ?? export.skies[0].sky
         (zenith, horizon) = Self.skyDome(export.season, sky.daylight)
         season = export.season
         look = export.look(export.season) ?? export.looks[0].look
-        cardPipeline = try pipeline("cardVertex", "cardFragment", blend: false)
-        litterPipeline = try pipeline("litterVertex", "litterFragment", blend: false)
-        twigPipeline = try pipeline("twigVertex", "twigFragment", blend: false)
-        cullPipeline = try device.makeComputePipelineState(function: function("cullSprays"))
-        swayPipeline = try device.makeComputePipelineState(function: function("swaySprays"))
-        addSky = try device.makeComputePipelineState(function: function("addSky"))
-        fogInject = try device.makeComputePipelineState(function: function("fogInject"))
-        fogIntegrate = try device.makeComputePipelineState(function: function("fogIntegrate"))
         let nd = MTLTextureDescriptor()
         nd.textureType = .type3D
         nd.pixelFormat = .rgba16Float
@@ -523,22 +437,10 @@ public final class ForestRenderer {
         sampler = device.makeSamplerState(descriptor: sd)!
         dummy = device.makeBuffer(length: 16)!
 
-        func shadow(_ v: String, _ f: String? = nil) throws -> MTLRenderPipelineState {
-            let d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = try function(v)
-            d.fragmentFunction = try f.map(function)
-            d.depthAttachmentPixelFormat = .depth16Unorm
-            return try device.makeRenderPipelineState(descriptor: d)
-        }
-        shadowSpray = try shadow("shadowSprayVertex")
-        shadowMesh = try shadow("shadowMeshVertex")
-        shadowRock = try shadow("shadowCardVertex")
-        shadowCard = try shadow("shadowCardVertex", "shadowCardFragment")
         let ds = MTLDepthStencilDescriptor()
         ds.depthCompareFunction = .less
         ds.isDepthWriteEnabled = true
         shadowDepth = device.makeDepthStencilState(descriptor: ds)!
-        shadowMaps = lighting == .maps ? ShadowMaps(device: device, worldRadius: export.worldRadius) : nil
 
         func buffer<T>(_ a: [T]) -> MTLBuffer {
             a.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: max($0.count, 16), options: .storageModeShared)! }
@@ -719,15 +621,16 @@ public final class ForestRenderer {
             cardTexture = tex
         }
 
-        if lighting == .rays {
+        if lightings.contains(.rays) {
             let start = Date()
-            rayScene = try RayScene(device: device, queue: device.makeCommandQueue()!, export: export, exhibits: exhibits)
+            let rs = try RayScene(device: device, queue: device.makeCommandQueue()!, export: export, exhibits: exhibits)
             print(String(format: "ray scene: %d primitive structures, %.0fM triangles, %d instances, built in %.1f s",
-                         rayScene!.blas.count, Double(rayScene!.triangles) / 1e6, export.sprays.count + bark.count + 1 + export.rocks.count,
+                         rs.blas.count, Double(rs.triangles) / 1e6, export.sprays.count + bark.count + 1 + export.rocks.count,
                          Date().timeIntervalSince(start)))
+            builtRays = rs
         } else {
-            rayScene = nil
-            print("no ray-tracing hardware, or told not to use it: shadow maps")
+            builtRays = nil
+            print("no ray-tracing hardware: shadow maps")
         }
         buildSigns(mesh: mesh)
         buildExhibits(loader)
@@ -1303,7 +1206,7 @@ public final class ForestRenderer {
                                lodDistance: lodDistance, wind: max(f.wind.z, f.wind.w),
                                twigDistance: twigPos != nil ? twigDistance : 0, density: look.density)
             let ce = cb.makeComputeCommandEncoder()!
-            ce.setComputePipelineState(cullPipeline)
+            ce.setComputePipelineState(pipes.cullPipeline)
             ce.setBuffer(sprays, offset: 0, index: 0)
             ce.setBytes(&c, length: MemoryLayout<CullParams>.stride, index: 1)
             ce.setBuffer(args[s], offset: 0, index: 2)
@@ -1314,7 +1217,7 @@ public final class ForestRenderer {
             ce.setBuffer(twigVisible[s], offset: 0, index: 7)
             ce.setBuffer(twigBase, offset: 0, index: 8)
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
-                               threadsPerThreadgroup: MTLSize(width: cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
+                               threadsPerThreadgroup: MTLSize(width: pipes.cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
         }
 
@@ -1327,7 +1230,7 @@ public final class ForestRenderer {
         if f.wind.z > 0 || f.wind.w > 0 || !raysAtRest {
             var countRays = SIMD2<UInt32>(UInt32(export.sprays.count), rayScene != nil ? 1 : 0)
             let ce = cb.makeComputeCommandEncoder()!
-            ce.setComputePipelineState(swayPipeline)
+            ce.setComputePipelineState(pipes.swayPipeline)
             ce.setBuffer(sprays, offset: 0, index: 0)
             ce.setBuffer(rayScene?.instances ?? dummy, offset: 0, index: 1)
             ce.setBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
@@ -1337,7 +1240,7 @@ public final class ForestRenderer {
             ce.setBytes(&seasonArgs, length: 8, index: 5)
             reshapeRays = false
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
-                               threadsPerThreadgroup: MTLSize(width: swayPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
+                               threadsPerThreadgroup: MTLSize(width: pipes.swayPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
             rayScene?.encodeRefit(cb)
             raysAtRest = f.wind.z == 0
@@ -1360,12 +1263,12 @@ public final class ForestRenderer {
             if let sm = shadowMaps { ce.setTextures(sm.maps + [sm.movers], range: 7..<12) }
             ce.setBuffer(cardCornerUV, offset: 0, index: 3)
             ce.setTexture(cardTexture, index: 1)
-            ce.setComputePipelineState(fogInject)
+            ce.setComputePipelineState(pipes.fogInject)
             ce.setTexture(scatter, index: 0)
             ce.setTexture(history, index: 2)
             ce.dispatchThreads(MTLSize(width: fogGrid.0, height: fogGrid.1, depth: fogGrid.2),
                                threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
-            ce.setComputePipelineState(fogIntegrate)
+            ce.setComputePipelineState(pipes.fogIntegrate)
             ce.setTexture(scatter, index: 0)
             ce.setTexture(volume, index: 1)
             ce.dispatchThreads(MTLSize(width: fogGrid.0, height: fogGrid.1, depth: 1),
@@ -1390,12 +1293,12 @@ public final class ForestRenderer {
 
         // Sky and ground first, writing no depth: everything else stands in front of them.
         enc.setDepthStencilState(depthNone)
-        enc.setRenderPipelineState(skyPipeline)
+        enc.setRenderPipelineState(pipes.skyPipeline)
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
         enc.setFragmentTexture(moonMap, index: 3)
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         if starOpacity > 0.01 {
-            enc.setRenderPipelineState(starPipeline)
+            enc.setRenderPipelineState(pipes.starPipeline)
             enc.setVertexBuffer(starDirs, offset: 0, index: 0)
             enc.setVertexBuffer(starColors, offset: 0, index: 1)
             enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
@@ -1403,40 +1306,40 @@ public final class ForestRenderer {
         }
         let falling = meteorsFall ? meteors.draws(opacity: meteorOpacity) : []
         if !falling.isEmpty {
-            enc.setRenderPipelineState(meteorPipeline)
+            enc.setRenderPipelineState(pipes.meteorPipeline)
             enc.setVertexBytes(falling, length: falling.count * MemoryLayout<MeteorDraw>.stride, index: 0)
             enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
             enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: 64, instanceCount: falling.count)
         }
 
-        enc.setRenderPipelineState(meshPipeline)
+        enc.setRenderPipelineState(pipes.meshPipeline)
         drawMesh(enc, ground, &f)
-        enc.setRenderPipelineState(blendPipeline)
+        enc.setRenderPipelineState(pipes.blendPipeline)
         for m in flats { drawMesh(enc, m, &f) }
         for r in rings { drawMesh(enc, r.genre == trailGrove ? r.picked : r.plain, &f) }
         if sky.lamps > 0.01 {
-            enc.setRenderPipelineState(addPipeline)
+            enc.setRenderPipelineState(pipes.addPipeline)
             for m in spills { drawMesh(enc, m, &f) }
         }
-        enc.setRenderPipelineState(exhibitAddPipeline)
+        enc.setRenderPipelineState(pipes.exhibitAddPipeline)
         drawExhibits(enc, exPoses, planes, additive: true, &f)
 
         enc.setDepthStencilState(depthWrite)
-        enc.setRenderPipelineState(meshPipeline)
+        enc.setRenderPipelineState(pipes.meshPipeline)
         enc.setCullMode(.back)
         for g in export.groves where FlyCamera.sphereVisible(planes, g.center, g.radius + 40) {
             if let b = bark[g.id] { drawMesh(enc, b, &f) }
         }
         if let r = redwood { drawMesh(enc, r, &f) }
         if let rocks { drawLitter(enc, rocks, grass: false, &f) }
-        enc.setRenderPipelineState(exhibitPipeline)
+        enc.setRenderPipelineState(pipes.exhibitPipeline)
         drawExhibits(enc, exPoses, planes, additive: false, &f)
         enc.setCullMode(.none)
-        enc.setRenderPipelineState(meshPipeline)
+        enc.setRenderPipelineState(pipes.meshPipeline)
         for m in signMeshes { drawMesh(enc, m, &f) }
         if let grass { drawLitter(enc, grass, grass: true, &f) }
         if let cards, let cardPos, let cardUVs, let cardIndex {
-            enc.setRenderPipelineState(cardPipeline)
+            enc.setRenderPipelineState(pipes.cardPipeline)
             enc.setVertexBuffer(cardPos, offset: 0, index: 0)
             enc.setVertexBuffer(cardUVs, offset: 0, index: 1)
             enc.setVertexBuffer(cards, offset: 0, index: 2)
@@ -1450,7 +1353,7 @@ public final class ForestRenderer {
         guard drawSprays else { return s }
         if let twigPos, let twigNormal, let twigUV, let twigIndex {
             enc.setCullMode(.back)
-            enc.setRenderPipelineState(twigPipeline)
+            enc.setRenderPipelineState(pipes.twigPipeline)
             enc.setVertexBuffer(twigPos, offset: 0, index: 0)
             enc.setVertexBuffer(twigNormal, offset: 0, index: 1)
             enc.setVertexBuffer(twigUV, offset: 0, index: 2)
@@ -1471,7 +1374,7 @@ public final class ForestRenderer {
             }
             enc.setCullMode(.none)
         }
-        enc.setRenderPipelineState(sprayPipeline)
+        enc.setRenderPipelineState(pipes.sprayPipeline)
         enc.setVertexBuffer(sprays, offset: 0, index: 1)
         enc.setVertexBuffer(protos, offset: 0, index: 2)
         enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 3)
@@ -1510,7 +1413,7 @@ public final class ForestRenderer {
 
     /// Draws the exhibits' parts that cast (RayScene's): the still ones, or the moving ones.
     private func drawExhibitShadows(_ enc: MTLRenderCommandEncoder, _ vp: simd_float4x4, moving: Bool, pose: (Int, Int) -> simd_float4x4?) {
-        enc.setRenderPipelineState(shadowMesh)
+        enc.setRenderPipelineState(pipes.shadowMesh)
         for (i, parts) in exhibitParts.enumerated() {
             for p in parts where !p.additive && p.indexCount > 0 && (p.node >= 0) == moving {
                 guard var m = moving ? pose(i, p.node).map({ vp * $0 }) : vp else { continue }
@@ -1536,7 +1439,7 @@ public final class ForestRenderer {
             drawShadows(cb, step.pass)
             var c = step.cells, first = step.first
             let ce = cb.makeComputeCommandEncoder()!
-            ce.setComputePipelineState(addSky)
+            ce.setComputePipelineState(pipes.addSky)
             ce.setBytes(&c, length: MemoryLayout<SkyCellParams>.stride, index: 0)
             ce.setBytes(&first, length: 1, index: 1)
             ce.setTexture(step.pass.target, index: 0)
@@ -1559,7 +1462,7 @@ public final class ForestRenderer {
                                tiers: UInt32(tiers), firstTier: UInt32(tier), protoN: UInt32(export.perLeaf),
                                lodDistance: 0, wind: 0, twigDistance: 0, density: look.density)
             let ce = cb.makeComputeCommandEncoder()!
-            ce.setComputePipelineState(cullPipeline)
+            ce.setComputePipelineState(pipes.cullPipeline)
             ce.setBuffer(sprays, offset: 0, index: 0)
             ce.setBytes(&c, length: MemoryLayout<CullParams>.stride, index: 1)
             ce.setBuffer(shadowArgs, offset: 0, index: 2)
@@ -1571,7 +1474,7 @@ public final class ForestRenderer {
             ce.setBuffer(twigVisible[slot], offset: 0, index: 7)
             ce.setBuffer(twigBase, offset: 0, index: 8)
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
-                               threadsPerThreadgroup: MTLSize(width: cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
+                               threadsPerThreadgroup: MTLSize(width: pipes.cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
         }
 
@@ -1583,7 +1486,7 @@ public final class ForestRenderer {
                 drawExhibitShadows(enc, vp, moving: true) { i, n in self.exhibits[i].isCart ? nil : self.exhibits[i].poses(0)[n] }
             }
         }
-        enc.setRenderPipelineState(shadowMesh)
+        enc.setRenderPipelineState(pipes.shadowMesh)
         enc.setVertexBytes(&vp, length: 64, index: 3)
         let near = export.groves.filter { FlyCamera.sphereVisible(pass.whole, $0.center, $0.radius + 40) }
         for m in near.compactMap({ bark[$0.id] }) + [redwood].compactMap({ $0 }) {
@@ -1594,7 +1497,7 @@ public final class ForestRenderer {
                                       indexBufferOffset: part.lowerBound * 4)
         }
         if let rocks, case let part = pass.share(rocks.count), !part.isEmpty {
-            enc.setRenderPipelineState(shadowRock)
+            enc.setRenderPipelineState(pipes.shadowRock)
             enc.setVertexBuffer(rocks.mesh.pos, offset: 0, index: 0)
             enc.setVertexBuffer(rocks.mesh.uv ?? dummy, offset: 0, index: 1)
             enc.setVertexBuffer(rocks.items, offset: part.lowerBound * MemoryLayout<GPUCard>.stride, index: 2)
@@ -1602,7 +1505,7 @@ public final class ForestRenderer {
                                       indexBufferOffset: 0, instanceCount: part.count)
         }
         if let cards, let cardPos, let cardUVs, let cardIndex, case let part = pass.share(cardCount), !part.isEmpty {
-            enc.setRenderPipelineState(shadowCard)
+            enc.setRenderPipelineState(pipes.shadowCard)
             enc.setVertexBuffer(cardPos, offset: 0, index: 0)
             enc.setVertexBuffer(cardUVs, offset: 0, index: 1)
             enc.setVertexBuffer(cards, offset: part.lowerBound * MemoryLayout<GPUCard>.stride, index: 2)
@@ -1610,7 +1513,7 @@ public final class ForestRenderer {
             enc.drawIndexedPrimitives(type: .triangle, indexCount: 6, indexType: .uint32, indexBuffer: cardIndex,
                                       indexBufferOffset: 0, instanceCount: part.count)
         }
-        enc.setRenderPipelineState(shadowSpray)
+        enc.setRenderPipelineState(pipes.shadowSpray)
         enc.setVertexBuffer(sprays, offset: 0, index: 1)
         enc.setVertexBuffer(protos, offset: 0, index: 2)
         enc.setVertexBytes(&vp, length: 64, index: 3)
@@ -1656,7 +1559,7 @@ public final class ForestRenderer {
 
     private func drawLitter(_ enc: MTLRenderCommandEncoder, _ l: Litter, grass: Bool, _ f: inout FrameUniforms) {
         var g: UInt32 = grass ? 1 : 0
-        enc.setRenderPipelineState(litterPipeline)
+        enc.setRenderPipelineState(pipes.litterPipeline)
         enc.setVertexBuffer(l.mesh.pos, offset: 0, index: 0)
         enc.setVertexBuffer(l.mesh.normal ?? dummy, offset: 0, index: 1)
         enc.setVertexBuffer(l.mesh.uv ?? dummy, offset: 0, index: 2)
@@ -1683,7 +1586,7 @@ public final class ForestRenderer {
         }
         let before = prevTrail ?? from
         prevTrail = road == nil ? from : nil
-        enc.setRenderPipelineState(trailPipeline)
+        enc.setRenderPipelineState(pipes.trailPipeline)
         enc.setCullMode(.back)
         enc.setVertexBuffer(lantern.pos, offset: 0, index: 0)
         // A unit sphere's normals are its positions.

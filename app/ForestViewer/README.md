@@ -61,6 +61,7 @@ $V /tmp/forest-sprays --k 128
 | `--ao N [--ao-range M]` | Ray-traced ambient occlusion, N rays a pixel each frame within M meters (default 1 ray, 100 m; 0 is off) |
 | `--upscale native\|spatial\|temporal` | MetalFX scaler (default temporal; it falls back to spatial, then native, if refused) |
 | `--dolly M --pan DEG` | Snapshot: move and turn the camera each frame, to check motion vectors |
+| `--quality best\|high\|balanced\|fast` | Start at a picture level, over the flags for what it sets |
 | `--sky-grid` | Ambient occlusion from the sky grid instead of rays; with shadow maps it always is |
 | `--scale S` | Render at S times the output resolution and upscale with MetalFX. The window defaults to the display's point resolution (0.5 on Retina); snapshots default to 1 |
 | `--exposure E` | Exposure (default 1 by day, rising to 1.5 at night) |
@@ -84,6 +85,8 @@ In the window:
 | `[` `]` | Halve or double `k` |
 | `,` `.` `0` | Shrink or grow the full-density distance; distance tiers off |
 | T / F / V / O | Keep cover on or off; fog 0.01, 0.02, 0.04, off; sprays on or off; shadows on or off |
+| 1 2 3 4 | Picture level: best, high, balanced, fast (on M1 and M2, 1 is balanced and 2 is fast) |
+| Tab | Hide or show the panel of picture levels |
 | B | Ambient occlusion: 1, 2, 4 rays a pixel, off. From the sky grid, the first three are the same |
 | G | Wind on or off; its clock stops while it is off |
 | N | Next season: spring, summer, autumn, winter, as the game's HUD season button does |
@@ -145,6 +148,13 @@ The input contract is the "Twig sprays" section of
   between frames and redrawn in 24 parts as the rider moves, so they cost
   about 1 ms a frame (M4 Pro). The fog reads them too. Swaying crowns'
   shadows hold still; the cart's and the rotors' move.
+- **Picture levels** (`ForestQuality.swift`) set the shadows, the sky
+  shading and the leaves together, and switch live. Best is all ray tracing;
+  High takes the sky from the grid; Balanced has shadow maps too; Fast also
+  thins leaves past 10 m instead of 30. GPU time at home and inside a grove
+  (M4 Pro with 20 GPU cores, 3200x1800 from 50%, k 1024, fog 0.01, wind on,
+  sunset): Best 33.9 and 73.2 ms, High 21.5 and 57.8, Balanced 12.7 and
+  40.4, Fast 6.6 and 12.7.
 - **The sky grid: ambient occlusion without rays** (`SkyGrid.swift`), used
   with shadow maps, or with `--sky-grid`. A grid of 1.5 m cells over the
   forest holds how much sky each cell sees and from which way. It is filled

@@ -52,6 +52,10 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     renderer.aoRays = o.aoRays
     renderer.skyFromGrid = o.skyGrid
     renderer.aoRange = o.aoRange
+    if let q = o.quality {
+        guard renderer.qualities.contains(q) else { fail("--quality \(q.rawValue): this GPU has no ray-tracing hardware") }
+        renderer.apply(q)
+    }
     var camera = o.camera(export)
     if let ride = o.ride {
         guard renderer.hasCart else { fail("--ride: no cart in this export; make it again") }

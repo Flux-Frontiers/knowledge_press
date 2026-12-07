@@ -10,6 +10,7 @@
 //   T         toggle keeping cover when k is small     F  fog: 0.01, 0.02, 0.04, off     V  sprays on / off
 //   U         render scale: 50, 67, 75, 100% (MetalFX upscales the rest)
 //   Y         upscaler: native, spatial, temporal (default temporal)
+//   1 2 3 4   picture level: best, high, balanced, fast     Tab  its panel on / off
 //   O         sun shadows on / off     B  ambient occlusion rays: 1, 2, 4, off
 //   G         wind on / off (the clock stops while it is off)
 //   N         next season: spring, summer, autumn, winter (the game's HUD season button)
@@ -27,6 +28,7 @@
 import AppKit
 import MetalKit
 import NativeForest
+import SwiftUI
 import simd
 
 final class ViewerController: NSObject, MTKViewDelegate {
@@ -39,6 +41,9 @@ final class ViewerController: NSObject, MTKViewDelegate {
     private var ride: Cart.View?
     private var rideView = Cart.View.behind
     let guide: TourGuide
+    private(set) lazy var picture = ForestQualityModel(choices: renderer.qualities, current: renderer.quality) { [weak self] in self?.pick($0) }
+    /// The quality panel; Tab hides and shows it.
+    weak var panel: NSView?
     /// The groves already visited when the tour under way set off.
     private var tourSeen = 0
     /// Radians dragged since the last frame, for the cart's view.
@@ -76,6 +81,10 @@ final class ViewerController: NSObject, MTKViewDelegate {
         case ",": renderer.lodDistance = max(0, renderer.lodDistance / 1.5)
         case ".": renderer.lodDistance = renderer.lodDistance == 0 ? 5 : renderer.lodDistance * 1.5
         case "0": renderer.lodDistance = 0
+        case "1", "2", "3", "4":
+            let i = Int(c)! - 1
+            if i < renderer.qualities.count { pick(renderer.qualities[i]) }
+        case "\t": panel?.isHidden.toggle()
         case "v": renderer.drawSprays.toggle()
         case "o": renderer.shadows.toggle()
         case "g": renderer.wind.toggle()
@@ -135,6 +144,13 @@ final class ViewerController: NSObject, MTKViewDelegate {
             print(String(format: "--eye %.2f %.2f %.2f --target %.2f %.2f %.2f --fov %.0f", p.x, p.y, p.z, t.x, t.y, t.z, camera.fov))
         default: break
         }
+    }
+
+    private func pick(_ q: ForestQuality) {
+        renderer.apply(q)
+        upscaler?.reset = true
+        picture.current = q
+        wake()
     }
 
     /// Opens in the cart (`--ride`).
@@ -240,6 +256,9 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
         if now - titleAt > 0.25 {
             titleAt = now
+            picture.current = renderer.quality
+            picture.speed = String(format: "%.0f frames a second, GPU %.1f ms", 1000 / max(frameMs, 0.01), gpuMs)
+                + (view.preferredFramesPerSecond == Self.idleRate ? " (idling)" : "")
             window?.title = String(format: "Forest  %@  %@%@%@  %@  %.0f fps  GPU %.1f ms  %.1f m/s  k=%d%@  lod %gm  shadows %@  AO %d  wind %@  %.1fM leaves  %.0fM tris  fog %g  %.0fx%.0f at %.0f%% %@",
                                    renderer.season, renderer.time, renderer.trailGrove.map { "  to \($0)" } ?? "", renderer.meteorPin == MeteorPin() ? "" : "  meteors \(renderer.meteorPin.label)", (renderer.tour == nil ? "" : "  tour") + (guide.narrate ? "  voice on" : ""), 1000 / max(frameMs, 0.01), gpuMs, ride == nil ? speed : abs(renderer.cart?.speed ?? 0), renderer.k, renderer.keepCover ? "" : " thin", renderer.lodDistance, renderer.shadows ? "on" : "off", renderer.aoRays, renderer.wind ? "on" : "off",
                                    Double(stats.leaves) / 1e6, Double(stats.triangles) / 1e6, renderer.fogDensity,
@@ -311,6 +330,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         renderer.aoRays = options.aoRays
         renderer.skyFromGrid = options.skyGrid
         renderer.aoRange = options.aoRange
+        if let q = options.quality {
+            guard renderer.qualities.contains(q) else { fail("--quality \(q.rawValue): this GPU has no ray-tracing hardware") }
+            renderer.apply(q)
+        }
         controller = ViewerController(renderer: renderer, camera: options.camera(export), device: device)
         controller.view = view
         // By default render at the display's point resolution: half on a Retina screen, full on a 1x one.
@@ -326,6 +349,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.frame = view.bounds
         overlay.autoresizingMask = [.width, .height]
         view.addSubview(overlay)
+        let panel = NSHostingView(rootView: ForestQualityPanel(model: controller.picture))
+        panel.frame = NSRect(origin: .zero, size: panel.fittingSize)
+        panel.setFrameOrigin(NSPoint(x: view.bounds.maxX - panel.frame.width - 16, y: view.bounds.maxY - panel.frame.height - 16))
+        panel.autoresizingMask = [.minXMargin, .minYMargin]
+        view.addSubview(panel)
+        controller.panel = panel
         view.delegate = controller
         view.onKey = { [weak self] c, _ in self?.controller.key(c) }
         view.onDrag = { [weak self] in self?.controller.drag($0, $1) }
