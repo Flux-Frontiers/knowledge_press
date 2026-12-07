@@ -13,7 +13,7 @@ import { useGame } from "./store";
 
 /** How far the lamps are up: off by day, fading in through dusk, full once the sky is dark. */
 export function useNightLamps(): number {
-  return nightLamps(useGame((s) => s.sky.daylight));
+  return useGame((s) => nightLamps(s.sky.daylight));
 }
 
 /** useNightLamps for a given daylight, for frame loops that read the store directly. */
