@@ -160,6 +160,17 @@ public final class ForestExport {
     var plaques: [Plaque] = []
     /// The book trees: trunk x and z, then the reach and height of the tree's night light.
     var trees: [SIMD4<Float>] = []
+    /// Each book's sprays, one a passage; empty in an export of part of the forest.
+    private(set) lazy var treeSprays: [(slug: String, sprays: Range<Int>)] = {
+        // The export writes the trees, and the leaves, grove by grove in the same order.
+        var at = 0
+        let all = (manifest["trees"] as? [[String: Any]] ?? []).compactMap { t -> (slug: String, sprays: Range<Int>)? in
+            guard let book = t["book"] as? [String: Any], let slug = book["slug"] as? String, let n = book["chunks"] as? Int else { return nil }
+            defer { at += n }
+            return (slug, at..<(at + n))
+        }
+        return at == sprays.count ? all : []
+    }()
     let redwoodHeight: Float
     /// Where the lantern trail leads for each grove, in the tour's order.
     public var trails: [(genre: String, at: SIMD2<Float>)] = []

@@ -30,6 +30,22 @@ struct ForestTreesTests {
         #expect(tree.distance(pose.x, pose.z) < ForestNearby.readRange)
     }
 
+    /// As web/tests/search.test.mjs holds the game to.
+    @Test func searchIsNearestFirst() {
+        func tree(_ slug: String, _ title: String, _ x: Float) -> ForestTree {
+            ForestTree(
+                x: x, z: 0, trunk: 0.6,
+                book: .init(
+                    slug: slug, title: title, book: title, author: "Plato", genre: "g", genreLabel: "G", chunks: 1,
+                    excerpt: "", year: nil, tags: ["stoic"]))
+        }
+        let trees = [tree("far", "Fire Far", 100), tree("none", "Ice", 1), tree("near", "Fire Near", 10)]
+        func found(_ q: String) -> [String] { ForestTree.search(trees, q, x: 0, z: 0).map(\.book.slug) }
+        #expect(found(" FIRE ") == ["near", "far"])
+        #expect(found("plato") == ["none", "near", "far"] && found("stoic").count == 3)
+        #expect(found("  ").isEmpty && found("water").isEmpty)
+    }
+
     @Test func cardWaitsForTheCartToSlow() {
         var near = ForestNearby()
         near.update(nearest: "a", distance: 3, speed: 4, pinnedDistance: .infinity)

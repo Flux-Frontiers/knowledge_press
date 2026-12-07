@@ -46,6 +46,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   at the top right opens them: season, time, fog, pace, wind, reading the
   tour aloud, and the guided tour. The forest opens on the date's season.
   Fog, pace, wind and reading aloud are kept.
+- **Search in the native forest.** Type a title, author, genre or word at
+  the bottom right. The trees that answer keep their leaves and the rest go
+  bare, lanterns lead to the nearest, and the list jumps to any of them.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its

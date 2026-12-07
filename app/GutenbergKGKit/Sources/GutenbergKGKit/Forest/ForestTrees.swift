@@ -27,6 +27,13 @@ public struct ForestTree: Decodable, Sendable, Equatable {
         public var yearLabel: String? {
             year.map { $0 < 0 ? "\(-$0) BC" : $0 < 1000 ? "AD \($0)" : String($0) }
         }
+
+        /// Whether the book answers a search (forest.ts bookMatchesQuery).
+        ///
+        /// :param q: Trimmed, lower case and not empty.
+        func answers(_ q: String) -> Bool {
+            [title, author, genreLabel, genre, excerpt].contains { $0.lowercased().contains(q) } || tags.contains { $0.contains(q) }
+        }
     }
 
     public let x: Float
@@ -42,6 +49,13 @@ public struct ForestTree: Decodable, Sendable, Equatable {
     }
 
     public func distance(_ x: Float, _ z: Float) -> Float { hypotf(self.x - x, self.z - z) }
+
+    /// The trees answering a search, nearest to a point first (forest.ts searchTrees).
+    public static func search(_ trees: [ForestTree], _ query: String, x: Float, z: Float) -> [ForestTree] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return [] }
+        return trees.filter { $0.book.answers(q) }.sorted { $0.distance(x, z) < $1.distance(x, z) }
+    }
 
     /// A pose a few meters from the tree on the side facing a point, looking at the trunk.
     public func approach(fromX: Float, fromZ: Float) -> (x: Float, z: Float, yaw: Float) {

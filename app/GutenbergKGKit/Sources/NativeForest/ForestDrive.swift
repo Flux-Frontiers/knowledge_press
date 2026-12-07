@@ -110,6 +110,26 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         wake()
     }
 
+    /// Shows a search: only the trees answering it keep their leaves.
+    ///
+    /// :param slugs: Their books; nil with no search.
+    public func show(answers slugs: Set<String>?) {
+        guard renderer.answer(slugs) else { return }
+        upscaler.reset = true
+        pace = ForestPace()
+        wake()
+    }
+
+    /// Leads the lantern trail to a place, or with nil puts it away. A tour's own trail comes first.
+    public func trail(to: SIMD2<Float>?) {
+        guard renderer.trailTo != to else { return }
+        renderer.trailTo = to
+        wake()
+    }
+
+    /// Takes the keys back from a text field.
+    public func takeKeys() { view.window?.makeFirstResponder(view) }
+
     /// Every grove on the ring.
     public var circuit: [String] { renderer.export.tour?.stops.map(\.genre) ?? [] }
 
