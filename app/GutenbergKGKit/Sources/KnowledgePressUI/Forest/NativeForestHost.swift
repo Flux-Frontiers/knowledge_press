@@ -408,12 +408,18 @@
     struct NativeForestView: View {
         let host: NativeForestHost
 
+        // Overlays, so nothing over the forest sizes it or the window: squeezed, a panel's text
+        // wraps to thousands of points.
         var body: some View {
+            Color.black
+                .overlay { if let drive = host.drive { MetalForest(view: drive.view) } }
+                .overlay(alignment: .bottomLeading) { panels }
+                .environment(\.colorScheme, .dark)
+                .task { await host.load() }
+        }
+
+        private var panels: some View {
             ZStack(alignment: .bottomLeading) {
-                Color.black
-                if let drive = host.drive {
-                    MetalForest(view: drive.view)
-                }
                 if host.starting {
                     ForestStart(host: host)
                     if host.showsKeys { ForestKeys { host.showsKeys = false } }
@@ -438,8 +444,6 @@
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .environment(\.colorScheme, .dark)
-            .task { await host.load() }
         }
     }
 
