@@ -43,6 +43,29 @@
             #expect(camera.position == to.position && camera.yaw == to.yaw && (140...146).contains(frames))
         }
 
+        /// The whole table is in the picture, north up, in a wide window and a narrow one.
+        @Test func wheelViewShowsTheTable() throws {
+            let table = SIMD3<Float>(-6.9, 0.95, 1.7)
+            for aspect: Float in [0.6, 1.6, 2.4] {
+                let camera = FlyCamera.wheel(table, aspect: aspect)
+                for i in 0..<12 {
+                    let a = Float(i) * .pi / 6, p = try #require(camera.screen(table + SIMD3(sinf(a), 0, -cosf(a)) * 0.82))
+                    #expect(abs(p.x) < aspect && abs(p.y) < 1)
+                }
+                #expect(try #require(camera.screen(table - SIMD3(0, 0, 0.82))).y > 0.3)
+            }
+        }
+
+        /// From the Wheel to a far cart the flight goes over the trees.
+        @Test func diveFromTheWheelClearsTheTrees() {
+            let table = SIMD3<Float>(-6.9, 0.95, 1.7)
+            var camera = FlyCamera.wheel(table, aspect: 1.6), to = FlyCamera(), top: Float = 0
+            to.position = SIMD3(150, 2.5, 90)
+            var dive = GodsEye.Dive(from: camera, look: table, arc: 0.3)
+            while dive.carry(&camera, to: to, dt: 1 / 60) { top = max(top, camera.position.y) }
+            #expect(camera.position == to.position && top > 40)
+        }
+
         @Test func startCircleKeepsTheRedwoodInTheMiddle() throws {
             for seconds: Float in [0, 50, 150] {
                 let camera = FlyCamera.circling(seconds, light: SIMD3(-0.9, 0.1, 0.4), redwood: 63)

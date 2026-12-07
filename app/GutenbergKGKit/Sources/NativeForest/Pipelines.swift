@@ -20,6 +20,7 @@ final class ForestPipelines {
     let skyPipeline: MTLRenderPipelineState
     let starPipeline: MTLRenderPipelineState
     let meteorPipeline: MTLRenderPipelineState
+    let sparkPipeline: MTLRenderPipelineState
     let cardPipeline: MTLRenderPipelineState
     let litterPipeline: MTLRenderPipelineState
     let twigPipeline: MTLRenderPipelineState
@@ -106,6 +107,9 @@ final class ForestPipelines {
             d.fragmentFunction = try function("meteorFragment")
             d.colorAttachments[1].writeMask = .all
             meteorPipeline = try device.makeRenderPipelineState(descriptor: d)
+            d.vertexFunction = try function("sparkVertex")
+            d.fragmentFunction = try function("sparkFragment")
+            sparkPipeline = try device.makeRenderPipelineState(descriptor: d)
         }
         cardPipeline = try pipeline("cardVertex", "cardFragment", blend: false)
         litterPipeline = try pipeline("litterVertex", "litterFragment", blend: false)

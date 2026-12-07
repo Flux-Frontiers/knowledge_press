@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { cartLoad, cartBookHalfExtents, BED_FLOOR, CART_CAPACITY, LOAD_CAP } = require(`${process.env.FOREST_TEST_BUILD}/cartLoad.js`);
@@ -119,4 +120,13 @@ test("no two boxes overlap much", () => {
       assert.ok(!(ox > tol && oy > tol && oz > tol), `books ${i} and ${j} overlap by ${ox.toFixed(3)}, ${oy.toFixed(3)}, ${oz.toFixed(3)}`);
     }
   }
+});
+
+test("the app's cart fixture is what the game gives", () => {
+  const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_cart.json", import.meta.url);
+  const round = (v) => Math.round(v * 1e6) / 1e6;
+  const all = Array.from({ length: CART_CAPACITY }, (_, k) => `book-${k}`);
+  const now = cartLoad(all, colorOf).map((b) => [b.x, b.y, b.z, b.w, b.h, b.d, b.yaw, b.lean].map(round));
+  if (process.env.UPDATE_FIXTURE) writeFileSync(path, "[\n" + now.map((b) => JSON.stringify(b)).join(",\n") + "\n]\n");
+  else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
 });

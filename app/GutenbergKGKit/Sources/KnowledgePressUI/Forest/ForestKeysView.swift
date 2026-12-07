@@ -14,7 +14,7 @@
                 "Drive",
                 [
                     ("W S", "Forward, back"), ("A D", "Steer"), ("Shift", "Faster"), ("Space", "Brake"),
-                    ("Arrows or drag", "Look around"), ("C", "Next view: behind, seat, high, god's eye"), ("H", "Home to the redwood"),
+                    ("Arrows or drag", "Look around"), ("C", "Next view: behind, seat, high, god's eye, the Wheel"), ("H", "Home to the redwood"),
                 ]
             ),
             ("God's eye", [("Drag", "Move over the forest"), ("Scroll or pinch", "Zoom"), ("W A S D", "Back down to the cart")]),

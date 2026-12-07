@@ -21,6 +21,10 @@ struct Options {
     var fov: Float = 55
     var fog: Float = 0.01
     var weather = ForestWeather.clear
+    /// Books in the cart.
+    var books = 0
+    /// Snapshot: seconds into a volley of fireworks.
+    var fireworks: Float?
     var snapshot: URL?
     var size = (1920, 1080)
     var frames = 30
@@ -82,6 +86,8 @@ struct Options {
             case "--weather":
                 guard let w = ForestWeather.pins[next()] else { fail("--weather: one of \(ForestWeather.pins.keys.sorted().joined(separator: ", "))") }
                 weather = w
+            case "--books": books = Int(next()) ?? 0
+            case "--fireworks": fireworks = f()
             case "--snapshot": snapshot = URL(fileURLWithPath: next())
             case "--size": size = (Int(next()) ?? 1920, Int(next()) ?? 1080)
             case "--frames": frames = Int(next()) ?? frames
@@ -135,6 +141,8 @@ struct Options {
     func apply(_ r: ForestRenderer) {
         r.fogDensity = fog
         r.weather = weather
+        let genres = r.export.trails.map(\.genre)
+        if !genres.isEmpty { r.show(load: (0..<books).map { (slug: "book-\($0)", genre: genres[$0 / 4 % genres.count]) }) }
         r.wind = wind
         if let windStrength { r.windStrength = windStrength }
         if let season, !r.applySeason(season) {

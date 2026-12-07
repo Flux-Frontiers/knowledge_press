@@ -89,6 +89,11 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     let queue = device.makeCommandQueue()!
     var times: [Double] = []
     var stats = FrameStats()
+    if let t = o.fireworks {
+        renderer.launchFireworks(shells: 5, from: camera)
+        renderer.stepFireworks(t)
+        renderer.stepFireworks(0)
+    }
     for _ in 0..<max(1, o.frames) {
         camera.position += camera.forward * o.dolly
         camera.yaw += o.pan * .pi / 180

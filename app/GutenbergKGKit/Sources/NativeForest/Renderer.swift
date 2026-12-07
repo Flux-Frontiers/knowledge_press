@@ -324,6 +324,7 @@ public final class ForestRenderer {
     private let fogNone: MTLTexture
     private let depthWrite: MTLDepthStencilState
     private let depthNone: MTLDepthStencilState
+    private let depthTest: MTLDepthStencilState
     private let sampler: MTLSamplerState
     private let dummy: MTLBuffer
 
@@ -373,6 +374,7 @@ public final class ForestRenderer {
     /// Where the cart is while it is ridden; the trail starts there, not at the camera.
     public var rider: SIMD2<Float>?
     private var meteors = MeteorSky()
+    private var fireworks: Fireworks?
     /// A shower pinned to its peak, or a multiple of the real rates; the game's `?meteors=`.
     public var meteorPin = MeteorPin()
     /// How strongly the meteors show; they need no limiting magnitude.
@@ -419,7 +421,7 @@ public final class ForestRenderer {
     private let sprayWind: MTLBuffer
     /// The ray scene holds every spray at rest, so a still frame need not refit it.
     private var raysAtRest = false
-    /// The cart moved this frame, so its ray instances did, wind or no wind.
+    /// The cart moved or was loaded this frame, so its ray instances did, wind or no wind.
     private var cartMoved = false
 
     /// :param lighting: Defaults to the best the GPU has the hardware for.
@@ -449,6 +451,8 @@ public final class ForestRenderer {
         dw.depthCompareFunction = .greater   // reversed Z
         dw.isDepthWriteEnabled = true
         depthWrite = device.makeDepthStencilState(descriptor: dw)!
+        dw.isDepthWriteEnabled = false
+        depthTest = device.makeDepthStencilState(descriptor: dw)!
         let dn = MTLDepthStencilDescriptor()
         dn.depthCompareFunction = .always
         dn.isDepthWriteEnabled = false
@@ -718,6 +722,14 @@ public final class ForestRenderer {
             fogTint: SIMD4(fogTint, 0))
     }
 
+    /// Sends up fireworks ahead of a camera, in place of any still going.
+    public func launchFireworks(shells: Int, from camera: FlyCamera) { fireworks = Fireworks(device, shells: shells, from: camera) }
+
+    /// Fireworks are going off.
+    public var celebrating: Bool { fireworks != nil }
+
+    public func stepFireworks(_ dt: Float) { if fireworks?.step(dt) == false { fireworks = nil } }
+
     /// Moves the meteors on and lights new ones.
     public func stepMeteors(_ dt: Float) {
         let pinned = export.showers.first { $0.key == meteorPin.shower }
@@ -731,6 +743,11 @@ public final class ForestRenderer {
     static let cartAway = Builder.translate(SIMD3(0, -100, 0))
     /// The cart's nodes last frame, for motion vectors.
     private var prevCart: [simd_float4x4]?
+    /// The plain cart's books, which the load's parts are made from; how many parts the cart has without any.
+    private var parkedLoad: ExhibitGPU?
+    private var cartParts = 0
+    /// A load the ray scene does not have yet.
+    private var newLoad: [SIMD3<Float>]?
     /// Exports from before the cart have none.
     public var hasCart: Bool { exhibits.contains(where: \.isCart) }
 
@@ -982,6 +999,12 @@ public final class ForestRenderer {
                     material: m, map: map, normalMap: nmap, metalRough: mr)
             }
         }
+        if let i = exhibits.firstIndex(where: \.isCart) {
+            func parked(_ p: ExhibitGPU) -> Bool { Exhibit.isParkedLoad(node: p.node, p.material) }
+            parkedLoad = exhibitParts[i].first(where: parked)
+            exhibitParts[i].removeAll(where: parked)
+            cartParts = exhibitParts[i].count
+        }
         // The Wheel's studs each get a color and a height of their own (show(wheel:)).
         let groves = export.tour?.stops.count ?? 0
         for i in exhibits.indices where exhibits[i].hasStuds(groves) {
@@ -991,6 +1014,24 @@ public final class ForestRenderer {
         show(wheel: WheelLook(stops: [], tally: [:], tier: 0, laps: 0))
         print(String(format: "exhibits %d, %d parts, %.0fk triangles", exhibits.count, exhibitParts.reduce(0) { $0 + $1.count },
                      Double(triangles) / 1e3) + (skipped > 0 ? ", \(skipped) canvas-painted parts not drawn" : ""))
+    }
+
+    /// Fills the cart with the books pressed.
+    ///
+    /// :param books: In the order pressed, each in its grove's color.
+    public func show(load books: [(slug: String, genre: String)]) {
+        guard let i = exhibits.firstIndex(where: \.isCart), let parkedLoad else { return }
+        exhibitParts[i].removeSubrange(cartParts...)
+        var all: [SIMD3<Float>] = []
+        let placed = books.prefix(CartBook.capacity).enumerated().map { (mesh: CartBook($0, slug: $1.slug).mesh, genre: $1.genre) }
+        for (genre, some) in Dictionary(grouping: placed, by: \.genre) {
+            let mesh = (pos: some.flatMap(\.mesh.pos), normal: some.flatMap(\.mesh.normal))
+            var part = parkedLoad.with(mesh, casts: true, device)
+            part.paint(export.tour?.groves.first { $0.genre == genre }?.color ?? "#6b5a46", metalness: 0, roughness: 0.7)
+            exhibitParts[i].append(part)
+            all += mesh.pos
+        }
+        newLoad = all
     }
 
     /// Stands the Wheel's redwood where its pin was, on the boss at its center.
@@ -1004,6 +1045,9 @@ public final class ForestRenderer {
         let tree = WheelLook.redwood(height: WheelLook.redwoodHeight(laps, full: full), at: SIMD3(e.x, 0.975, e.z))
         exhibitParts[i][Exhibit.Wheel.pin] = exhibitParts[i][Exhibit.Wheel.pin].with(tree, device)
     }
+
+    /// The middle of the Wayfarer's Wheel's table.
+    var wheelTable: SIMD3<Float>? { exhibits.first { $0.id == "wayfarer" }.map { SIMD3($0.x, 0.95, $0.z) } }
 
     /// Shows the rider's progress on the Wayfarer's Wheel.
     public func show(wheel look: WheelLook) {
@@ -1051,6 +1095,11 @@ public final class ForestRenderer {
                 prevCart = now
                 if let rs = rayScene {
                     for (n, index) in rs.exhibitInstances[i].enumerated() where index >= 0 { moves.append((index, now[n])) }
+                    moves.append((rs.load, now[0]))
+                    if let pos = newLoad {
+                        rs.encodeLoad(cb, pos)
+                        (newLoad, cartMoved) = (nil, true)
+                    }
                 }
                 return (now, prev)
             }
@@ -1459,7 +1508,10 @@ public final class ForestRenderer {
                                       indexBufferOffset: 0, instanceCount: cardCount)
         }
 
-        defer { drawTrail(enc, rider ?? SIMD2(camera.position.x, camera.position.z), &f) }
+        defer {
+            drawTrail(enc, rider ?? SIMD2(camera.position.x, camera.position.z), &f)
+            drawFireworks(enc, &f)
+        }
         guard drawSprays else { return s }
         if let twigPos, let twigNormal, let twigUV, let twigIndex {
             enc.setCullMode(.back)
@@ -1505,6 +1557,19 @@ public final class ForestRenderer {
             }
         }
         return s
+    }
+
+    private func drawFireworks(_ enc: MTLRenderCommandEncoder, _ f: inout FrameUniforms) {
+        guard let fireworks else { return }
+        var time = SIMD2(fireworks.time, fireworks.before), tail = UInt32(Fireworks.tail)
+        enc.setRenderPipelineState(pipes.sparkPipeline)
+        enc.setDepthStencilState(depthTest)
+        enc.setVertexBuffer(fireworks.buffer, offset: 0, index: 0)
+        enc.setVertexBytes(&time, length: 8, index: 1)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
+        enc.setVertexBytes(&tail, length: 4, index: 3)
+        enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+        enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: Fireworks.tail, instanceCount: fireworks.count)
     }
 
     private func shadowEncoder(_ cb: MTLCommandBuffer, _ target: MTLTexture, slice: Int = 0, clear: Bool) -> MTLRenderCommandEncoder {

@@ -23,7 +23,7 @@
                 }
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search the forest: freedom, fire, stoic", text: $host.query)
+                    TextField("Search: freedom, fire, stoic", text: $host.query)
                         .textFieldStyle(.plain)
                         .focused($typing)
                         .onSubmit { if let first = host.answers.first { host.jump(to: first) } }

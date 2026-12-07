@@ -99,12 +99,12 @@ extension Exhibit {
 }
 
 extension ExhibitGPU {
-    /// The part with other triangles, which cast no shadow.
-    func with(_ mesh: (pos: [SIMD3<Float>], normal: [SIMD3<Float>]), _ device: MTLDevice) -> ExhibitGPU {
+    /// The part with other triangles.
+    func with(_ mesh: (pos: [SIMD3<Float>], normal: [SIMD3<Float>]), casts: Bool = false, _ device: MTLDevice) -> ExhibitGPU {
         func buffer<T>(_ a: [T]) -> MTLBuffer { device.makeBuffer(bytes: a, length: a.count * MemoryLayout<T>.stride, options: .storageModeShared)! }
         func flat(_ a: [SIMD3<Float>]) -> [Float] { a.flatMap { [$0.x, $0.y, $0.z] } }
         return ExhibitGPU(pos: buffer(flat(mesh.pos)), normal: buffer(flat(mesh.normal)), uv: nil, index: buffer(mesh.pos.indices.map(UInt32.init)),
-                          indexCount: mesh.pos.count, node: node, cull: cull, additive: additive, casts: false, draw: draw, material: material)
+                          indexCount: mesh.pos.count, node: node, cull: cull, additive: additive, casts: casts, draw: draw, material: material)
     }
 
     /// The part cut into equal runs of its triangles.

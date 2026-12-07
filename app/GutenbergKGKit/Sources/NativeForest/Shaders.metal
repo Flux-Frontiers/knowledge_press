@@ -1111,6 +1111,54 @@ fragment MeteorFrag meteorFragment(MeteorOut in [[stage_in]], float2 pc [[point_
     return { float4(pointLight(in.color, pc, in.position, f, fogVol), 0.0), in.motion };
 }
 
+/// Fireworks.swift Spark.
+struct Spark {
+    float4 from;    // w: when it sets off
+    float4 way;     // w: 1 for a climbing shell
+    float4 color;   // w: how long it lives
+};
+
+static float3 sparkAt(Spark s, float age) {
+    // A shell slows to its burst; a spark slows in the air, so the burst holds its round shape, and falls.
+    if (s.way.w > 0.0) return s.from.xyz + s.way.xyz * (1.0 - pow(1.0 - age / s.color.w, 2.0));
+    return s.from.xyz + s.way.xyz * (1.0 - exp(-1.6 * age)) / 1.6 - float3(0.0, 1.715 * age * age, 0.0);
+}
+
+/// A spark and its tail: where it was over the last moments, fainter and smaller going back.
+///
+/// :param time: Seconds into the volley, now and last frame.
+vertex MeteorOut sparkVertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device Spark *sparks [[buffer(0)]],
+                             constant float2 &time [[buffer(1)]], constant Frame &f [[buffer(2)]], constant uint &tail [[buffer(3)]]) {
+    Spark s = sparks[iid];
+    float back = float(vid) / float(tail), lag = back * (s.way.w > 0.0 ? 0.12 : 0.2);
+    float age = time.x - s.from.w, a = age - lag;
+    MeteorOut o;
+    if (age < 0.0 || age > s.color.w || a < 0.0) {
+        o.position = float4(0.0, 0.0, -1.0, 1.0);
+        o.size = 0.0;
+        o.color = float3(0.0);
+        o.motion = float2(0.0);
+        return o;
+    }
+    float3 at = sparkAt(s, a);
+    o.position = f.viewProj * float4(at, 1.0);
+    float4 c = f.curViewProj * float4(at, 1.0), p = f.prevViewProj * float4(sparkAt(s, max(a + time.y - time.x, 0.0)), 1.0);
+    o.motion = c.w > 0.0 && p.w > 0.0 ? (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5) : float2(0.0);
+    float fade = 1.0 - age / s.color.w, level = s.way.w > 0.0 ? 1.0 : fade * fade;
+    // Bright enough to show by day; white-hot as it bursts.
+    float3 color = mix(s.color.rgb, float3(1.0, 0.9, 0.75), s.way.w > 0.0 ? 0.0 : exp(-9.0 * age) * 0.6);
+    o.size = clamp(260.0 / c.w, 1.5, 8.0) * (1.0 - 0.6 * back) * f.screen.y / 900.0;
+    o.color = color * level * (1.0 - back) * (1.0 - back) * 3.0;
+    return o;
+}
+
+fragment MeteorFrag sparkFragment(MeteorOut in [[stage_in]], float2 pc [[point_coord]], constant Frame &f [[buffer(0)]], FOG_ARG) {
+    float a = smoothstep(1.0, 0.0, length(pc - 0.5) * 2.0);
+    // The fog's own light is already there.
+    float3 lit = applyFog(in.color * a * a, 1.0 / in.position.w, in.position.xy, f, fogVol) - applyFog(float3(0.0), 1.0 / in.position.w, in.position.xy, f, fogVol);
+    return { float4(lit, 0.0), in.motion };
+}
+
 // --- fog volume passes -------------------------------------------------------
 
 kernel void fogInject(uint3 id [[thread_position_in_grid]],

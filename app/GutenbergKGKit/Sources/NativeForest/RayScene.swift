@@ -24,6 +24,9 @@ final class RayScene {
     let instances: MTLBuffer
     /// Per exhibit, per moving node: its instance's index, or -1 when it has nothing that casts.
     let exhibitInstances: [[Int]]
+    /// The cart's load: its instance, or -1 with no cart, and its structure, big enough for a full cart.
+    let load: Int
+    private var loadParts: (MTLPrimitiveAccelerationStructureDescriptor, MTLAccelerationStructure)?
     private let top: MTLInstanceAccelerationStructureDescriptor
     private let refitScratch: MTLBuffer
 
@@ -138,6 +141,7 @@ final class RayScene {
                 for (k, p) in e.parts.enumerated() where p.node == node && !e.materials[p.material].additive {
                     // A redwood that grows stands there instead, and casts nothing (Wheel.swift).
                     if k == Exhibit.Wheel.pin, e.hasStuds(export.tour?.stops.count ?? 0) { continue }
+                    if e.isCart, Exhibit.isParkedLoad(node: node, e.materials[p.material]) { continue }
                     let base = UInt32(pos.count / 3)
                     pos += p.mesh.pos
                     index += p.mesh.index.map { $0 + base }
@@ -150,6 +154,14 @@ final class RayScene {
             exhibitInstances.append(nodeIndex)
         }
         self.exhibitInstances = exhibitInstances
+        if exhibits.contains(where: \.isCart) {
+            load = descriptors.count
+            let corners = CartBook.capacity * 36
+            instance(ForestRenderer.cartAway, primitive(pos: Array(repeating: 0, count: corners * 3), index: (0..<UInt32(corners)).map { $0 }))
+            loadParts = pending.last
+        } else {
+            load = -1
+        }
 
         let top = MTLInstanceAccelerationStructureDescriptor()
         top.instancedAccelerationStructures = structures
@@ -210,6 +222,22 @@ final class RayScene {
             blit.copy(from: staging, sourceOffset: i * size, to: instances, destinationOffset: mv.index * stride, size: size)
         }
         blit.endEncoding()
+    }
+
+    /// Encodes a rebuild of the cart's load; call before the refit.
+    ///
+    /// :param pos: Its triangles' corners, in the cart's frame.
+    func encodeLoad(_ cb: MTLCommandBuffer, _ pos: [SIMD3<Float>]) {
+        guard let (d, a) = loadParts, let g = d.geometryDescriptors?.first as? MTLAccelerationStructureTriangleGeometryDescriptor else { return }
+        // The room left over has no size, so no ray meets it.
+        var flat = pos.flatMap { [$0.x, $0.y, $0.z] }
+        flat += Array(repeating: 0, count: CartBook.capacity * 108 - flat.count)
+        let device = instances.device
+        g.vertexBuffer = device.makeBuffer(bytes: flat, length: flat.count * 4, options: .storageModeShared)!
+        let scratch = device.makeBuffer(length: device.accelerationStructureSizes(descriptor: d).buildScratchBufferSize, options: .storageModePrivate)!
+        let e = cb.makeAccelerationStructureCommandEncoder()!
+        e.build(accelerationStructure: a, descriptor: d, scratchBuffer: scratch, scratchBufferOffset: 0)
+        e.endEncoding()
     }
 
     /// Refits the instance structure, in place, to the descriptors as they stand.

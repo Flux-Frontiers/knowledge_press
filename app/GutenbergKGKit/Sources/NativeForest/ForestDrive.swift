@@ -5,7 +5,7 @@
 // game's keys (input.ts, ForestApp.tsx).
 //
 //   W S  drive     A D  steer     Shift  boost     Space  brake     arrows, drag  look
-//   C  next view, the last of them god's eye   H  home   Q  guided tour   Z  the tour reads aloud
+//   C  next view, the last of them god's eye and the Wheel   H  home   Q  guided tour   Z  the tour reads aloud
 //   1 2 3 4  picture level        0  automatic
 //
 // Every other key goes to `onKey`. Idle, it paces itself as app/ForestViewer does: 30 frames a
@@ -66,11 +66,15 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private let renderer: ForestRenderer
     private let upscaler: Upscaler
     private let queue: MTLCommandQueue
-    /// The camera shown, and the cart's own, which are the same but in god's eye and diving from it.
+    /// The camera shown, and the cart's own, which are the same but in god's eye, at the Wheel, and diving.
     private var camera = FlyCamera()
     private var ground = FlyCamera()
     private var god: GodsEye?
     private var dive: GodsEye.Dive?
+    /// The camera looks down on the Wayfarer's Wheel, or is on its way there.
+    public private(set) var atWheel = false
+    /// Shells waiting to go up.
+    private var shells = 0
     private lazy var names: GroveNames = {
         // Short names; those that crowd their neighbors stand past their grove's north edge (GroveLabels.tsx).
         let lifted: Set = ["sacred-texts", "american-literature", "russian-literature", "ancient-classical"]
@@ -80,9 +84,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             return (g.label.replacingOccurrences(of: "Literature", with: "Lit."), g.color, SIMD3(ring.x, 30, ring.z - north))
         })
     }()
-    /// The forest is seen from above, or the camera is on its way down.
-    public var overhead: Bool { god != nil || dive != nil }
-    /// Told when `overhead` changes.
+    /// The view is not the cart's: the forest from above, the Wheel, or the camera on its way between.
+    public var overhead: Bool { god != nil || atWheel || dive != nil }
+    /// Told when `overhead` or `atWheel` changes.
     public var onOverhead: ((Bool) -> Void)?
     private var cartView = Cart.View.behind
     private var dragged = SIMD2<Float>.zero
@@ -218,6 +222,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         wake()
     }
 
+    /// Fills the cart with the books pressed, in that order.
+    public func show(load books: [(slug: String, genre: String)]) {
+        renderer.show(load: books)
+        wake()
+    }
+
     /// Shows a search: only the trees answering it keep their leaves.
     ///
     /// :param slugs: Their books; nil with no search.
@@ -232,6 +242,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public func trail(to: SIMD2<Float>?) {
         guard renderer.trailTo != to else { return }
         renderer.trailTo = to
+        wake()
+    }
+
+    /// Sends up fireworks, once the reader can see them.
+    public func celebrate(shells: Int) {
+        self.shells = max(self.shells, shells)
         wake()
     }
 
@@ -256,6 +272,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         case 8:   // C
             let all = Cart.View.allCases, i = all.firstIndex(of: cartView)!
             if god != nil {
+                visitWheel()
+            } else if atWheel {
                 land()
             } else if i + 1 < all.count {
                 cartView = all[i + 1]
@@ -353,8 +371,24 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         onOverhead?(true)
     }
 
-    /// Down from god's eye to behind the cart.
+    /// From god's eye down to the Wayfarer's Wheel; without one, to the cart.
+    private func visitWheel() {
+        guard let eye = god, renderer.wheelTable != nil else { return land() }
+        (god, dive, atWheel) = (nil, GodsEye.Dive(from: eye, camera), true)
+        names.isHidden = true
+        onOverhead?(true)
+        wake()
+    }
+
+    /// Down from god's eye, or away from the Wheel, to behind the cart.
     private func land() {
+        if atWheel, let table = renderer.wheelTable {
+            cartView = .behind
+            renderer.cart?.carry(&ground, cartView, dt: .infinity)
+            (atWheel, dive) = (false, GodsEye.Dive(from: camera, look: camera.position + camera.forward * simd_distance(camera.position, table), arc: 0.3))
+            onOverhead?(true)
+            return wake()
+        }
         guard let eye = god else { return }
         cartView = .behind
         renderer.cart?.carry(&ground, cartView, dt: .infinity)
@@ -363,16 +397,21 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         wake()
     }
 
-    /// Moves the camera shown: the cart's, or god's eye and the dive from it.
+    /// Moves the camera shown: the cart's, god's eye, the Wheel's, or a dive between them.
     private func look(dt: Float) {
+        let driving = !held && !view.keys.isDisjoint(with: [0, 1, 2, 13])   // A S D W
         if circling {
             circled += dt
             camera = .circling(circled, light: circleLight, redwood: renderer.export.redwoodHeight)
         } else if god != nil {
             // Driving off brings the camera down to the cart.
-            if !view.keys.isDisjoint(with: [0, 1, 2, 13]), !held { return land() }   // A S D W
+            if driving { return land() }
             god!.carry(&camera, dt: dt)
             names.follow(camera)
+        } else if atWheel, let table = renderer.wheelTable {
+            if driving { return land() }
+            let size = view.bounds.size, to = FlyCamera.wheel(table, aspect: Float(size.width / max(size.height, 1)))
+            if dive?.carry(&camera, to: to, dt: dt) != true { (dive, camera) = (nil, to) }
         } else if dive != nil {
             if !dive!.carry(&camera, to: ground, dt: dt) {
                 dive = nil
@@ -436,6 +475,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             }
         }
         renderer.stepMeteors(dt)
+        renderer.stepFireworks(dt)
+        // They wait for a view of the sky from the cart.
+        if shells > 0, !held, !circling, !overhead, !renderer.celebrating {
+            renderer.launchFireworks(shells: shells, from: camera)
+            shells = 0
+        }
+        if renderer.celebrating { lastInput = now }
         if renderer.wind { renderer.windTime += dt }
         slowDown(now)
 
