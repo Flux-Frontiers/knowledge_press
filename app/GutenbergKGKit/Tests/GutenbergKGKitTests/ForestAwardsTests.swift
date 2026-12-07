@@ -39,7 +39,7 @@ struct ForestAwardsTests {
         let quests = ForestQuest.all(
             fixture.books.map {
                 ForestTree(
-                    x: 0, z: 0, trunk: 1,
+                    x: 0, z: 0, trunk: 1, light: [8, 12],
                     book: .init(
                         slug: $0.slug, title: $0.title, book: "", author: $0.author, genre: $0.genre, genreLabel: "",
                         chunks: 0, excerpt: "", year: nil, tags: $0.tags))
@@ -82,7 +82,7 @@ struct ForestAwardsTests {
             defer { try? FileManager.default.removeItem(at: dir) }
             let trees = ["a", "b", "c", "hamlet", "e"].map {
                 """
-                {"x": 0, "z": 0, "trunk": 1, "book": {"slug": "\($0)", "title": "", "book": "", "author": "", "genre": "g",
+                {"x": 0, "z": 0, "trunk": 1, "light": [8, 12], "book": {"slug": "\($0)", "title": "", "book": "", "author": "", "genre": "g",
                  "genreLabel": "", "chunks": 1, "excerpt": "", "tags": []}}
                 """
             }

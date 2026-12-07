@@ -14,13 +14,14 @@
                 "Drive",
                 [
                     ("W S", "Forward, back"), ("A D", "Steer"), ("Shift", "Faster"), ("Space", "Brake"),
-                    ("Arrows or drag", "Look around"), ("C", "Next view"), ("H", "Home to the redwood"),
+                    ("Arrows or drag", "Look around"), ("C", "Next view: behind, seat, high, god's eye"), ("H", "Home to the redwood"),
                 ]
             ),
+            ("God's eye", [("Drag", "Move over the forest"), ("Scroll or pinch", "Zoom"), ("W A S D", "Back down to the cart")]),
             ("Guided tour", [("Q", "Start or end it"), ("Z", "Read it aloud, or stop")]),
             (
                 "Books and plaques",
-                [("E", "Press the book, or read the plaque"), ("R", "Open the book"), ("Click", "Read a plaque"), ("Esc", "Close or dismiss")]
+                [("E", "Press the book, or read the plaque"), ("R", "Open the book"), ("Click", "A tree for its card, or a plaque"), ("Esc", "Close or dismiss")]
             ),
             ("Picture", [("1 2 3 4", "Level, best first"), ("0", "Automatic")]),
             ("Help", [("?", "Show or hide these keys")]),

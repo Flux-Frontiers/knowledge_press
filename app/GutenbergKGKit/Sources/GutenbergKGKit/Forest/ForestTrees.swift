@@ -40,6 +40,8 @@ public struct ForestTree: Decodable, Sendable, Equatable {
     public let z: Float
     /// The trunk's radius, meters.
     public let trunk: Float
+    /// How far its wood reaches from the trunk, with a tenth over, and its height, meters.
+    let light: [Float]
     public let book: Book
 
     /// :param manifest: A forest3d export's `manifest.json`.
@@ -55,6 +57,37 @@ public struct ForestTree: Decodable, Sendable, Equatable {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return [] }
         return trees.filter { $0.book.answers(q) }.sorted { $0.distance(x, z) < $1.distance(x, z) }
+    }
+
+    /// The tree a ray points at (forest.ts pickTree); from above, the one whose trunk is nearest
+    /// to where the ray comes down through the crowns.
+    ///
+    /// :returns: The tree and the meters to it.
+    public static func pick(_ trees: [ForestTree], from o: SIMD3<Float>, along d: SIMD3<Float>) -> (tree: ForestTree, away: Float)? {
+        if d.y < -0.5 {
+            let under = trees.compactMap { tree -> (tree: ForestTree, away: Float, off: Float)? in
+                // Most of a crown is about this high.
+                let t = (tree.light[1] * 0.7 - o.y) / d.y, off = tree.distance(o.x + d.x * t, o.z + d.z * t)
+                return t > 0 && off < tree.light[0] ? (tree, t, off) : nil
+            }
+            return under.min { $0.off < $1.off }.map { ($0.tree, $0.away) }
+        }
+        let a = d.x * d.x + d.z * d.z
+        // Past this the fog hides it.
+        var best: (tree: ForestTree, away: Float)?, nearest: Float = 200
+        func hit(_ tree: ForestTree, radius r: Float, _ y: ClosedRange<Float>) {
+            let fx = o.x - tree.x, fz = o.z - tree.z, c = fx * fx + fz * fz - r * r, b = fx * d.x + fz * d.z
+            // From inside a crown it does not count, or one overhead would take every click.
+            guard c >= 0, b * b >= a * c else { return }
+            let t = (-b - sqrtf(b * b - a * c)) / a
+            if t >= 0, t < nearest, y.contains(o.y + d.y * t) { (best, nearest) = ((tree, t), t) }
+        }
+        for tree in trees where a > 1e-9 {
+            let h = tree.light[1]
+            hit(tree, radius: max(0.6, tree.trunk * 1.6), 0...h)
+            hit(tree, radius: min(5, 1 + h * 0.2), h * 0.3...h * 1.05)
+        }
+        return best
     }
 
     /// A pose a few meters from the tree on the side facing a point, looking at the trunk.

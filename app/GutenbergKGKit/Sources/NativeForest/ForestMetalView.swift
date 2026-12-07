@@ -20,6 +20,10 @@ public final class ForestMetalView: MTKView {
     /// A click that was not a drag, in points from the view's lower left.
     public var onClick: ((CGPoint) -> Void)?
     private var pressedAt: CGPoint?
+    /// A pinch, as the size it grows things to.
+    public var onPinch: ((CGFloat) -> Void)?
+    /// The pointer, in points from the view's lower left.
+    public var pointer: CGPoint { window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) } ?? .zero }
     /// Any key, mouse or scroll event, to wake the view from idle.
     public var onInput: (() -> Void)?
     /// Whether the view can be seen, told when that may have changed. Unseen (no window, or one
@@ -105,6 +109,7 @@ public final class ForestMetalView: MTKView {
         pressedAt = nil
     }
     public override func mouseDragged(with e: NSEvent) { onInput?(); onDrag?(e.deltaX, e.deltaY) }
+    public override func magnify(with e: NSEvent) { onInput?(); onPinch?(1 + e.magnification) }
     public override func mouseMoved(with e: NSEvent) { if mouseLook { onInput?(); onDrag?(e.deltaX, e.deltaY) } }
     /// A trackpad's two-finger scroll turns the camera, like a drag; a mouse wheel changes speed.
     public override func scrollWheel(with e: NSEvent) {

@@ -177,6 +177,11 @@ public final class ForestExport {
     /// What the guided tour is planned from; nil in exports from before it.
     public var tour: TourMap?
     /// Each grove's center and color, for its ring.
+    /// Each grove's radius, short of its farthest crowns (forest.ts).
+    private(set) lazy var groveRadii: [String: Float] = Dictionary(
+        (manifest["chunks"] as? [[String: Any]] ?? []).compactMap { c in
+            (c["genre"] as? String).flatMap { g in (c["radius"] as? Double).map { (g, Float($0) - 6) } }
+        }) { a, _ in a }
     var rings: [(genre: String, x: Float, z: Float, color: String)] = []
     /// The hub's compass rose: its disc on the paving, top to north, and the game's drawing of it.
     var rose: (y: Float, radius: Float, drawing: CanvasDrawing)?

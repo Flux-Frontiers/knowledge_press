@@ -53,6 +53,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   and press E. Each exhibit's plaque counts toward Curator. The Wayfarer's
   Wheel opens the same way and tells how your ride stands.
 - **? lists the keys in the native forest.** ? or Esc closes the list.
+- **God's eye in the native forest.** C steps through the views, and the
+  last is the whole forest from above with its groves named. Drag to move,
+  scroll or pinch to zoom, click a tree for its card and fly down to it.
+  Trees can be clicked from the cart too.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its
