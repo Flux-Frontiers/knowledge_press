@@ -13,6 +13,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **A test for the forest's shader patches.** The web forest replaces lines
+  of three's own shaders by exact text. `make web-test` now checks that each
+  of those lines, and each name the patches use, is still in three, so an
+  upgrade that moves one fails the tests and not the picture.
 - **The native forest has shadows on M1 and M2.** Those chips have no
   ray-tracing hardware, so they get shadow maps; M3 and later keep ray
   tracing. The Forest Viewer's `--lighting rays|maps` picks one.
