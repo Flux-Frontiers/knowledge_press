@@ -82,6 +82,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Sounds in the native forest.** Crickets and frogs from dusk, the dawn
   chorus, birdsong by day, wind, and an owl or a woodpecker now and then: the
   web forest's recordings, by its rules. The forest's settings have the volume.
+- **The native forest's cart carries your books.** Each one you press joins the
+  load in its grove's color, filling from the front by the lantern, as in the
+  web forest.
+- **Fireworks in the native forest** for a quest done or an achievement's
+  level reached. Shells climb and burst over the trees ahead.
+- **The Wayfarer's Wheel's view in the native forest.** C goes on from god's
+  eye down to the Wheel, with its card, and then back to the cart.
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.

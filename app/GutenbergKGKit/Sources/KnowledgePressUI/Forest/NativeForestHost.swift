@@ -32,6 +32,7 @@
                 guard progress != oldValue else { return }
                 save()
                 showWheel()
+                if progress.library != oldValue.library { showLoad() }
             }
         }
 
@@ -53,8 +54,10 @@
             }
         }
         var books: Int { trees.count }
-        /// The forest is seen from above, or the camera is on its way down to the cart.
+        /// The view is not the cart's: the forest from above, the Wheel, or the camera on its way between.
         private(set) var overhead = false
+        /// The view is the Wayfarer's Wheel's, where its card shows.
+        private(set) var atWheel = false
         /// On the way down to a tree; its card waits for the landing.
         private(set) var flying = false
         /// The plaque the cart stands by.
@@ -149,6 +152,7 @@
                 resumeLap()
                 update(quietly: true) { _ in }
                 showWheel()
+                showLoad()
                 search()
                 if let requestedTree { show(tree: requestedTree) }
                 onEvent(.ready)
@@ -246,12 +250,14 @@
             let before = progress
             progress = next
             guard !quietly else { return }
+            let track = awards.gained(before, next)
+            if track != nil || !fresh.isEmpty { drive?.celebrate(shells: track == nil ? 3 : 5) }
             if let quest = fresh.last {
                 let line = "Quest done · \(quest.title) · \(next.quests.count) of \(awards.quests.count)"
                 questDone = line
                 after(5) { if $0.questDone == line { $0.questDone = nil } }
             }
-            if let track = awards.gained(before, next) {
+            if let track {
                 award = track
                 drive?.guide.announce("\(track.title), \(track.tier.name). \(track.earned)")
                 after(9) { if $0.award == track { $0.award = nil } }
@@ -289,9 +295,13 @@
         func closePlaque() { reading = nil }
 
         func dismissPlaque() {
+            if atWheel { return atWheel = false }
             nearPlaque.dismiss()
             plaque = nil
         }
+
+        /// The plaque whose card may show.
+        var board: ForestPlaque? { atWheel ? plaques.first(where: \.isWheel) : overhead ? nil : plaque }
 
         /// A plaque's second line; the Wheel's tells the rider's progress (WayfarersWheel.tsx).
         func byline(_ plaque: ForestPlaque) -> String {
@@ -301,10 +311,10 @@
                 + " · \(laps) \(laps == 1 ? "ride" : "rides") home"
         }
 
-        /// Going up to god's eye puts the cards away.
+        /// Going up to god's eye or to the Wheel puts the cards away.
         private func look(_ up: Bool) {
-            (overhead, flying) = (up, false)
-            if up {
+            (overhead, atWheel, flying) = (up, drive?.atWheel == true, flying && up)
+            if up, !flying {
                 nearby.pin(nil)
                 nearby.dismiss()
             }
@@ -342,11 +352,10 @@
             }
             switch code {
             case 14:  // E
-                if overhead { return }
-                if let slug = nearby.inRange { press(slug) } else if let plaque { open(plaque) }
+                if !overhead, let slug = nearby.inRange { press(slug) } else if let board { open(board) }
             case 15: if let tree = nearby.readable.flatMap(tree) { read(tree.book) }  // R
             case 53:  // Esc
-                if card == nil, plaque != nil { dismissPlaque() } else { dismiss() }
+                if card == nil, board != nil { dismissPlaque() } else { dismiss() }
             default: break
             }
         }
@@ -385,6 +394,8 @@
                 wheel: WheelLook(
                     stops: progress.ring.stops, tally: awards.tally(progress), tier: tier.rawValue, laps: progress.ring.laps))
         }
+
+        private func showLoad() { drive?.show(load: progress.library.map { (slug: $0, genre: tree($0)?.book.genre ?? "") }) }
 
         private func resumeLap() { if !progress.ring.lapDone { drive?.resumeLap(progress.ring.stops) } }
 
@@ -498,7 +509,7 @@
                 TourOverlay(guide: guide).allowsHitTesting(false)
             } else if let card = host.card, !host.flying {
                 BookCard(host: host, card: card).padding(16)
-            } else if let plaque = host.plaque, !host.overhead {
+            } else if let plaque = host.board {
                 PlaqueCard(host: host, plaque: plaque).padding(16)
             } else if let quest = host.hint {
                 QuestHint(quest: quest, hide: host.hideHint).padding(16)

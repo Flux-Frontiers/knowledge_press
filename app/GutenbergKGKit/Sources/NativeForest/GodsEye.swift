@@ -78,15 +78,20 @@ struct GodsEye {
                            fov: camera.fov + (Self.fov - camera.fov) * k)
     }
 
-    /// The dive down to the cart.
+    /// A flight from one view to another: down from god's eye, or to the Wheel and back.
     struct Dive {
         static let seconds: Float = 2.4
         let from: FlyCamera, look: SIMD3<Float>
+        /// How high it goes over the straight way, against the distance: from near the ground, over the trees.
+        var arc: Float = 0
         private var t: Float = 0
 
         init(from eye: GodsEye, _ camera: FlyCamera) { (from, look) = (camera, eye.look) }
 
-        /// :param to: The cart's own camera, where it lands.
+        /// :param look: The point the camera looks at.
+        init(from camera: FlyCamera, look: SIMD3<Float>, arc: Float) { (from, self.look, self.arc) = (camera, look, arc) }
+
+        /// :param to: The camera where it lands.
         /// :returns: False once it has landed.
         mutating func carry(_ camera: inout FlyCamera, to: FlyCamera, dt: Float) -> Bool {
             t += dt / Self.seconds
@@ -96,7 +101,8 @@ struct GodsEye {
             }
             // Still at both ends.
             let k = t * t * t * (t * (t * 6 - 15) + 10)
-            camera = FlyCamera(eye: simd_mix(from.position, to.position, SIMD3(repeating: k)),
+            let up = SIMD3(0, 4 * k * (1 - k) * arc * simd_distance(from.position, to.position), 0)
+            camera = FlyCamera(eye: simd_mix(from.position, to.position, SIMD3(repeating: k)) + up,
                                target: simd_mix(look, to.position + to.forward * 10, SIMD3(repeating: k)), fov: from.fov + (to.fov - from.fov) * k)
             return true
         }
@@ -104,6 +110,17 @@ struct GodsEye {
 }
 
 extension FlyCamera {
+    /// Down on the Wayfarer's Wheel at a slant from the south, its table filling the picture
+    /// (wheelMap.ts wheelViewPose).
+    ///
+    /// :param table: The middle of the table's top.
+    /// :param aspect: The picture's width over its height.
+    static func wheel(_ table: SIMD3<Float>, aspect: Float) -> FlyCamera {
+        let t = tanf(GodsEye.fov * .pi / 360), lean: Float = 40 * .pi / 180
+        let d = 0.82 * max(1.15 / (t * aspect), 1.5 * cosf(lean) / t)
+        return FlyCamera(eye: table + SIMD3(0, cosf(lean), sinf(lean)) * d, target: table, fov: GodsEye.fov)
+    }
+
     /// The way to a point on screen.
     ///
     /// :param p: Right and up from the middle of the picture, in half-heights of it.
