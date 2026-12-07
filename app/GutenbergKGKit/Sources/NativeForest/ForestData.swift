@@ -97,8 +97,8 @@ public struct SkyLook {
     /// Degrees, for which meteor showers are on; and each of ForestExport.showers' radiants.
     let solarLon: Float
     let radiants: [SIMD3<Float>]
-    /// How much this is a morning sky, 0 to 1 (SkyMoment).
-    var morning = 0.0
+    /// How much this is a morning and an evening sky, 0 to 1 (SkyMoment).
+    var morning = 0.0, evening = 0.0
 
     /// How far the lamps are up (Uplights.tsx nightLamps): off by day, full once the sky is dark.
     var lamps: Float { min(1, max(0, (0.6 - daylight) / 0.45)) }

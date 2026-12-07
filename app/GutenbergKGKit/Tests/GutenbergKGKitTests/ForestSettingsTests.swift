@@ -28,8 +28,8 @@ struct ForestSettingsTests {
             defaults.removePersistentDomain(forName: name)
             defer { defaults.removePersistentDomain(forName: name) }
             var s = ForestSettings(season: "summer", time: "sunset", defaults: defaults)
-            #expect(s.fog == .light && s.wind && !s.weather && !s.brisk && !s.narrate)
-            (s.season, s.time, s.fog, s.wind, s.weather, s.brisk, s.narrate) = ("winter", "night", .off, false, true, true, true)
+            #expect(s.fog == .light && s.wind && !s.weather && s.sounds == .medium && !s.brisk && !s.narrate)
+            (s.season, s.time, s.fog, s.wind, s.weather, s.sounds, s.brisk, s.narrate) = ("winter", "night", .off, false, true, .loud, true, true)
             s.save(defaults)
             var want = s
             (want.season, want.time) = ("spring", "day")

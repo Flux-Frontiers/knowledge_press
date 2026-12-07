@@ -1,0 +1,227 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
+// The forest's outdoor sounds: the game's recordings (web/public/sounds), mixed by the sky and the
+// season by its rules (ambience.ts). web/tests/forestSky.test.mjs works out the tests' fixture with
+// the game.
+
+import AVFoundation
+
+final class ForestSounds {
+    enum Bed: String, CaseIterable {
+        case crickets, frogs, dawn, birds, wind
+
+        /// Its level at full weight.
+        var level: Float {
+            switch self {
+            case .crickets, .dawn: 1
+            case .frogs, .birds: 0.5
+            case .wind: 0.4
+            }
+        }
+    }
+
+    /// A call now and then: how many recordings, the mean seconds between calls, and the level.
+    enum Call: String, CaseIterable {
+        case owl, woodpecker
+
+        var spec: (files: Int, every: Double, level: Float) { self == .owl ? (4, 45, 0.8) : (3, 70, 0.3) }
+    }
+
+    /// What the sounds go by.
+    struct Scene {
+        /// 0, which stops them, to 1.
+        var volume: Float = 0
+        /// Lower, under a voice.
+        var duck = false
+        /// The sky's, 0 to 1 (SkyMoment).
+        var daylight = 0.0, morning = 0.0, evening = 0.0
+        var season = "summer"
+        var wind = true
+        /// Solar time, 0 to 24; birds go quiet around midday.
+        var hour = 9.0
+
+        /// Each bed's weight, 0 to 1.
+        var mix: [Bed: Double] {
+            func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
+                let t = min(1, max(0, (x - a) / (b - a)))
+                return t * t * (3 - 2 * t)
+            }
+            // Dusk: the insects and frogs start while the sun is still up, and the birds settle.
+            let night = max(1 - smooth(0.15, 0.55, daylight), 0.6 * evening), day = smooth(0.3, 0.8, daylight)
+            let warm: Double = ["summer": 1, "spring": 0.8, "autumn": 0.7][season] ?? 0
+            let birdy: Double = ["spring": 1, "summer": 0.85, "autumn": 0.5][season] ?? 0.2
+            let chorus = morning * smooth(0.05, 0.4, daylight)
+            let lull = smooth(10, 12, hour) * (1 - smooth(14, 16, hour))
+            let singing: Double = (1 - 0.6 * chorus) * (1 - 0.6 * lull) * (1 - 0.7 * evening)
+            return [
+                .crickets: night * warm,
+                .frogs: season == "spring" || season == "summer" ? night : 0,
+                .dawn: chorus * birdy,
+                .birds: day * birdy * singing,
+                .wind: !wind ? 0 : season == "winter" ? 0.3 : 0.15,
+            ]
+        }
+
+        /// The call that can sound: owls at night, woodpeckers on warm days.
+        var call: Call? { daylight < 0.25 ? .owl : daylight > 0.6 && season != "winter" ? .woodpecker : nil }
+    }
+
+    /// Solar time at a longitude, 0 to 24 hours.
+    static func solarHour(_ at: Date, lon: Double) -> Double {
+        let h = (at.timeIntervalSince1970 / 3600 + lon / 15).truncatingRemainder(dividingBy: 24)
+        return h < 0 ? h + 24 : h
+    }
+
+    /// A recording made to loop: its end fades into its start, so the seam never clicks.
+    ///
+    /// :param fade: Samples the two overlap.
+    /// :param from: Where in the loop to begin.
+    static func loop(_ x: [Float], fade: Int, from: Int) -> [Float] {
+        let n = x.count - fade
+        return (0..<n).map {
+            let i = ($0 + from) % n
+            guard i < fade else { return x[i] }
+            // By power: the two are unalike, and would dip in the middle by amplitude.
+            let t = Float(i) / Float(fade)
+            return x[i] * t.squareRoot() + x[n + i] * (1 - t).squareRoot()
+        }
+    }
+
+    private let dir: URL
+    /// Everything that plays happens here: starting the Mac's sound can take a second.
+    private let queue = DispatchQueue(label: "forest sounds", qos: .userInitiated)
+    private var scene = Scene()
+    private var player: Player?
+    private var timer: DispatchSourceTimer?
+
+    /// :param dir: The folder of recordings; one that is missing is silent.
+    init(dir: URL) { self.dir = dir }
+
+    deinit { timer?.cancel() }
+
+    /// Brings the sounds toward those for now. Call about once a second.
+    func show(_ scene: Scene) {
+        queue.async { [self] in
+            self.scene = scene
+            // Another output, such as headphones, stops the engine: start over on it.
+            if player?.running == false { stop() }
+            guard player == nil, scene.volume > 0, let new = try? Player(dir: dir) else { return }
+            player = new
+            let t = DispatchSource.makeTimerSource(queue: queue)
+            t.schedule(deadline: .now(), repeating: 0.05, leeway: .milliseconds(10))
+            t.setEventHandler { [weak self] in
+                guard let self, let player = self.player else { return }
+                player.step(self.scene, dt: 0.05)
+                if self.scene.volume == 0, player.silent { self.stop() }
+            }
+            t.resume()
+            timer = t
+        }
+    }
+
+    private func stop() {
+        timer?.cancel()
+        (timer, player) = (nil, nil)
+    }
+
+    /// The sounds under way.
+    final class Player {
+        let engine = AVAudioEngine()
+        private let dir: URL
+        private let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
+        private let master = AVAudioMixerNode()
+        private let caller = AVAudioPlayerNode()
+        private var callEnds = Date.distantPast
+        private var beds: [Bed: AVAudioPlayerNode] = [:]
+        /// The beds' gains now, and the whole's.
+        private var gains: [Bed: Float] = [:]
+        private var volume: Float = 0
+
+        /// :param offline: Renders by hand in this format, for tests, not to the Mac's output.
+        init(dir: URL, offline: AVAudioFormat? = nil) throws {
+            self.dir = dir
+            if let offline {
+                try engine.enableManualRenderingMode(.offline, format: offline, maximumFrameCount: 4096)
+            } else if engine.outputNode.outputFormat(forBus: 0).sampleRate == 0 {
+                throw ExportError(description: "no sound output")
+            }
+            master.outputVolume = 0
+            engine.attach(master)
+            engine.connect(master, to: engine.mainMixerNode, format: nil)
+            engine.attach(caller)
+            engine.connect(caller, to: master, format: format)
+            try engine.start()
+        }
+
+        deinit { engine.stop() }
+
+        var running: Bool { engine.isRunning }
+        var silent: Bool { volume < 0.001 }
+
+        func step(_ scene: Scene, dt: Double) {
+            func ease(_ a: Float, _ b: Float, over s: Double) -> Float { b + (a - b) * Float(exp(-dt / s)) }
+            volume = ease(volume, scene.volume * (scene.duck ? 0.35 : 1), over: 0.6)
+            master.outputVolume = volume
+            guard scene.volume > 0, engine.isRunning else { return }
+            let mix = scene.mix
+            for bed in Bed.allCases {
+                let want = Float(mix[bed]!)
+                if want > 0.001, beds[bed] == nil { beds[bed] = start(bed) }
+                guard let node = beds[bed] else { continue }
+                // Dusk and dawn are slow; a season or time picked crossfades over a few seconds.
+                let gain = ease(gains[bed] ?? 0, want, over: 2)
+                gains[bed] = gain
+                node.volume = gain
+                // Out of season or hours: a minute is 10 MB, so let it go.
+                if want <= 0.001, gain < 0.001 {
+                    engine.detach(node)
+                    (beds[bed], gains[bed]) = (nil, nil)
+                }
+            }
+            if let call = scene.call, Double.random(in: 0..<1) < dt / call.spec.every { sound(call) }
+        }
+
+        private func start(_ bed: Bed) -> AVAudioPlayerNode {
+            let node = AVAudioPlayerNode()
+            node.volume = 0
+            engine.attach(node)
+            engine.connect(node, to: master, format: format)
+            // The mixer turns a centered mono sound down 3 dB. The game does so only to the calls.
+            if let x = samples(bed.rawValue, level: bed.level * Float(2).squareRoot()) {
+                // Starts anywhere in the loop, so every visit does not open on the same bird.
+                let fade = 4 * 44100, loop = ForestSounds.loop(x, fade: fade, from: .random(in: 0..<(x.count - fade)))
+                node.scheduleBuffer(buffer(loop), at: nil, options: .loops)
+                node.play()
+            }
+            return node
+        }
+
+        /// Near or far, left or right: one owl, somewhere out in the trees.
+        func sound(_ call: Call) {
+            guard callEnds < Date(), let x = samples("\(call.rawValue)-\(Int.random(in: 1...call.spec.files))", level: call.spec.level) else { return }
+            callEnds = Date() + Double(x.count) / 44100 + 1
+            caller.volume = .random(in: 0.35...1)
+            caller.pan = .random(in: -0.8...0.8)
+            caller.scheduleBuffer(buffer(x))
+            caller.play()
+        }
+
+        /// A recording in mono. The loops are mastered at -23 LUFS: at half volume they play at that,
+        /// at full 6 dB up.
+        private func samples(_ name: String, level: Float) -> [Float]? {
+            guard let file = try? AVAudioFile(forReading: dir.appendingPathComponent("\(name).m4a")), file.processingFormat.sampleRate == 44100,
+                  let b = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+                  (try? file.read(into: b)) != nil, let x = b.floatChannelData else { return nil }
+            let channels = Int(b.format.channelCount), gain = 2 * level / Float(channels)
+            return (0..<Int(b.frameLength)).map { i in (0..<channels).reduce(0) { $0 + x[$1][i] } * gain }
+        }
+
+        private func buffer(_ x: [Float]) -> AVAudioPCMBuffer {
+            let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(x.count))!
+            b.frameLength = b.frameCapacity
+            b.floatChannelData![0].update(from: x, count: x.count)
+            return b
+        }
+    }
+}

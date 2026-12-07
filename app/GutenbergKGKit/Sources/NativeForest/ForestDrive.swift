@@ -28,6 +28,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// The moment a time of day was picked at, and the one its sky runs on from; nil live.
     private var picked: (at: Date, from: Date)?
     private var skyTimer: Timer?
+    private lazy var sounds = ForestSounds(dir: renderer.export.dir.appendingPathComponent("sounds"))
+    private var soundTimer: Timer?
     /// Told when the season changes.
     public var onSeason: (() -> Void)?
     /// The cart's x, z and speed, told about every 0.08 s while the forest is drawn, as the game does.
@@ -50,6 +52,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             renderer.forgetHistory()
             upscaler.reset = true
             wake()
+            tickSounds()
         }
     }
     private var circled: Float = 0
@@ -131,6 +134,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
                 if self.view.isPaused { self.view.draw() }
             }
         }
+        soundTimer = .scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tickSounds() }
+        }
         view.isPaused = true
         view.delegate = self
         view.onKey = { [weak self] c, code in
@@ -149,6 +155,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         view.onInput = { [weak self] in self?.wake() }
         view.onShown = { [weak self] shown in
             guard let self else { return }
+            self.tickSounds()
             if shown {
                 self.tickSky()
                 self.wake()
@@ -156,7 +163,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
     }
 
-    deinit { skyTimer?.invalidate() }
+    deinit {
+        skyTimer?.invalidate()
+        soundTimer?.invalidate()
+    }
 
     /// Starts the sky's clock from the time of day picked.
     private func setClock() {
@@ -174,6 +184,15 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         let now = Date(), at = picked.map { $0.from + now.timeIntervalSince($0.at) } ?? now
         renderer.show(renderer.export.sky(at: at, from: (SkyTime(rawValue: settings.now.time) ?? .live).place(at, place)))
         settings.clock = at
+    }
+
+    /// The sounds for now: none out of sight or on the start screen, and quieter under the tour's voice.
+    private func tickSounds() {
+        let sky = renderer.sky
+        sounds.show(ForestSounds.Scene(
+            volume: view.isShown && !circling ? settings.now.sounds.volume : 0, duck: guide.speaking,
+            daylight: Double(sky.daylight), morning: sky.morning, evening: sky.evening, season: renderer.season, wind: renderer.wind,
+            hour: ForestSounds.solarHour(settings.clock, lon: place.lon)))
     }
 
     /// Puts the cart down somewhere, at rest, with the camera behind it. Ends a tour. From god's
@@ -283,6 +302,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             pace = ForestPace()
         }
         wake()
+        tickSounds()
         if now.season != old.season { onSeason?() }
     }
 

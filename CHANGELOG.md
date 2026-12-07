@@ -68,6 +68,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   drifting clouds, and mist and fog that build and burn off, likeliest in the
   morning. It is the web forest's weather at the same moment, with the clouds
   drawn.
+- **Sounds in the native forest.** Crickets and frogs from dusk, the dawn
+  chorus, birdsong by day, wind, and an owl or a woodpecker now and then: the
+  web forest's recordings, by its rules. The forest's settings have the volume.
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
