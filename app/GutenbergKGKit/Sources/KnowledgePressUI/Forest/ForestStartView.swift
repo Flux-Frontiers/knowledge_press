@@ -23,7 +23,10 @@
                 + (pressed == 0 ? "" : " \(pressed) \(pressed == 1 ? "book" : "books") already in the press.")
         }
 
-        var body: some View {
+        // An overlay, so the text never sizes the window: squeezed, it wraps to thousands of points.
+        var body: some View { Color.clear.overlay { title } }
+
+        private var title: some View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("FLUX FRONTIERS").font(.caption).fontWeight(.semibold).kerning(2.6)
                 Text("The Knowledge Press").font(.system(size: 60, design: .serif)).lineLimit(1).minimumScaleFactor(0.5)
@@ -35,7 +38,7 @@
                 .font(.title3).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
                 HStack(spacing: 12) {
-                    button(host.drive == nil ? "Growing the forest" : "Start driving", "book", Self.sage, Self.ink) { host.start(tour: false) }
+                    button(host.drive == nil ? "Growing the forest" : "Start driving", "book", Self.sage, host.drive == nil ? .white : Self.ink) { host.start(tour: false) }
                     button("Guided tour", "point.topleft.down.to.point.bottomright.curvepath", Self.ink.opacity(0.8), .white) { host.start(tour: true) }
                 }
                 .disabled(host.drive == nil)

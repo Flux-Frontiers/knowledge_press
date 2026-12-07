@@ -5,6 +5,7 @@
 // works out the same fixture with the game.
 
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import GutenbergKGKit
@@ -106,6 +107,8 @@ struct ForestAwardsTests {
             #expect(played.hint?.id == "stoic")
             // Asked for a tree, the forest opens there and not on its start screen.
             #expect(played.starting)
+            // The start screen leaves the window's size alone.
+            #expect(NSHostingController(rootView: NativeForestView(host: played)).sizeThatFits(in: .zero).height < 200)
             played.show(tree: "a")
             #expect(!played.starting)
 
