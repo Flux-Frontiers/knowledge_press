@@ -43,8 +43,9 @@ Continue reading. Each shows its chapter and the paragraph's first words;
 tap one to go there. To remove one, swipe it, or right-click it on a Mac and
 choose **Remove Bookmark**.
 
-Places and bookmarks are kept on this device only. These are the Browse
-reader's own; the forest's reader keeps a separate set.
+Places and bookmarks are kept on this device only. On a Mac, the forest opens
+its books here, so they are the same ones. On iPhone and iPad, the forest's
+reader keeps a separate set.
 
 ## Listen to a chapter
 
