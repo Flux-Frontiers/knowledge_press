@@ -45,19 +45,32 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// The cart, a tour's too, waits while the reader reads something over the forest.
     public var held = false { didSet { wake() } }
     /// The start screen: the camera circles the redwood at the idle rate, the cart waits, and keys
-    /// go only to `onKey`. Ending it cuts to the cart.
+    /// go only to `onKey`. It ends a tour. Ending it cuts to the cart, at rest where it was.
     public var circling = false {
         didSet {
             guard circling != oldValue else { return }
             renderer.lifted = circling
             circleLight = renderer.sky.lightDir
-            if !circling { camera = ground }
+            if circling { leave() } else { camera = ground }
             renderer.forgetHistory()
             upscaler.reset = true
             wake()
             tickSounds()
         }
     }
+    /// Parks the cart for the start screen, with nothing left of the ride or the view from above.
+    private func leave() {
+        renderer.endTour()
+        guide.quit()
+        if let c = renderer.cart { renderer.placeCart(c.x, c.z, c.yaw) }
+        if overhead { cartView = .behind }
+        renderer.cart?.carry(&ground, cartView, dt: .infinity)
+        (god, dive, atWheel, names.isHidden) = (nil, nil, false, true)
+        // The near shadow maps go where the camera looks.
+        (circled, renderer.rider) = (0, .zero)
+        onOverhead?(false)
+    }
+
     private var circled: Float = 0
     /// How far the reader has turned the timeline's circle, round and up.
     private var swing = SIMD2<Float>.zero

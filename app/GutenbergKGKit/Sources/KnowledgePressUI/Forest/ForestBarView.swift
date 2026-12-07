@@ -135,6 +135,7 @@
                     host.panel = nil
                     host.showsKeys = true
                 }
+                row("Exit to the start screen", "rectangle.portrait.and.arrow.right") { host.exit() }
             }
             .forestPanel(width: 240)
         }

@@ -37,7 +37,7 @@
             }
         }
 
-        /// The start screen is up. Once a run, and not when the app asks for a tree.
+        /// The start screen is up: as the forest opens, unless the app asks for a tree, and after `exit`.
         private(set) var starting = true {
             didSet {
                 drive?.circling = starting
@@ -233,6 +233,16 @@
             guard starting, let drive else { return }
             starting = false
             if tour { drive.toggleTour() }
+        }
+
+        /// Back to the start screen, with everything over the forest closed. The cart waits where it is.
+        func exit() {
+            closeTimeline()
+            closeMoots()
+            nearby.pin(nil)
+            (query, panel, grove, browse, reading, showsKeys, clean) = ("", nil, nil, nil, nil, false, false)
+            starting = true
+            refresh()
         }
 
         /// Puts the cart beside one tree with its card up, now or once the forest is built.
