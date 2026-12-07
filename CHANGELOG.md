@@ -27,6 +27,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   in the Forest tab shows the level and opens the choices. Automatic, the
   default, steps down from the best level only if the forest runs slowly.
   The choice is kept.
+- **The native forest keeps your progress.** Books pressed and read, groves
+  visited and the ride round the ring are saved by the Mac app, and a tour
+  broken off picks up where it left off after a relaunch.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its

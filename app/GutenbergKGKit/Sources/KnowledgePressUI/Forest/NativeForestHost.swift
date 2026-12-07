@@ -26,8 +26,10 @@
         private(set) var card: Card?
         /// The forest could not be built; the tab shows the web forest instead.
         private(set) var failed = false
-        /// The books pressed since the app opened.
-        private(set) var pressed: Set<String> = []
+        /// What the reader has done here, saved on every change.
+        private(set) var progress: ForestProgress {
+            didSet { if progress != oldValue { save() } }
+        }
 
         @ObservationIgnored let catalog: ForestCatalog
         @ObservationIgnored var onEvent: (ForestEvent) -> Void = { _ in }
@@ -38,6 +40,8 @@
 
         @ObservationIgnored private let root: URL
         @ObservationIgnored private let trees: [ForestTree]
+        @ObservationIgnored private var groves: ForestGroves
+        @ObservationIgnored private let file: ForestProgressFile?
         @ObservationIgnored private var nearby = ForestNearby()
         @ObservationIgnored private var at = SIMD2<Float>.zero
         @ObservationIgnored private var loading = false
@@ -45,13 +49,20 @@
         @ObservationIgnored private var requestedTree: String?
 
         /// :param root: A forest3d export; nil, or a folder without trees, gives no host.
-        init?(root: URL? = Bundle.main.url(forResource: "NativeForest", withExtension: nil)) {
-            guard let root,
-                let trees = try? ForestTree.read(manifest: root.appendingPathComponent("manifest.json")),
-                !trees.isEmpty
+        /// :param file: Where the reader's progress is kept.
+        init?(
+            root: URL? = Bundle.main.url(forResource: "NativeForest", withExtension: nil),
+            file: ForestProgressFile? = .standard()
+        ) {
+            guard let manifest = root?.appendingPathComponent("manifest.json"), let root,
+                let trees = try? ForestTree.read(manifest: manifest), !trees.isEmpty,
+                let groves = try? ForestGroves(manifest: manifest)
             else { return nil }
             self.root = root
             self.trees = trees
+            self.groves = groves
+            self.file = file
+            progress = file?.load() ?? ForestProgress()
             catalog = ForestCatalog(
                 entries: trees.map { .init(slug: $0.book.slug, genre: $0.book.genre, book: $0.book.book) })
         }
@@ -66,6 +77,8 @@
                 ForestHost.log(String(format: "native forest built in %.1f s", Date().timeIntervalSince(start)))
                 drive.onPose = { [weak self] x, z, speed in self?.moved(x, z, speed) }
                 drive.onKey = { [weak self] code in self?.key(code) }
+                drive.onRide = { [weak self] ride in self?.rode(ride) }
+                if !progress.ring.lapDone { drive.resumeLap(progress.ring.stops) }
                 self.drive = drive
                 if let requestedTree { show(tree: requestedTree) }
                 onEvent(.ready)
@@ -101,7 +114,13 @@
                 nearby.pin(slug)
                 refresh()
             }
-            if pressed.insert(slug).inserted { onEvent(.pressed(slug: slug)) }
+            if progress.press(slug, night: drive?.isNight == true) { onEvent(.pressed(slug: slug)) }
+        }
+
+        /// Opens a book in the app's reader.
+        func read(_ book: ForestTree.Book) {
+            progress.read(book.slug, night: drive?.isNight == true)
+            onRead(book)
         }
 
         func ask() { if let card { onEvent(.ask(slug: card.book.slug)) } }
@@ -116,7 +135,7 @@
         private func key(_ code: UInt16) {
             switch code {
             case 14: if let slug = nearby.inRange { press(slug) }  // E
-            case 15: if let tree = nearby.readable.flatMap(tree) { onRead(tree.book) }  // R
+            case 15: if let tree = nearby.readable.flatMap(tree) { read(tree.book) }  // R
             case 53: dismiss()  // Esc
             default: break
             }
@@ -124,12 +143,25 @@
 
         private func moved(_ x: Float, _ z: Float, _ speed: Float) {
             at = SIMD2(x, z)
+            if let genre = groves.arrival(x, z) { progress.enter(grove: genre) }
             let nearest = trees.min { $0.distance(x, z) < $1.distance(x, z) }
             let distance = nearest?.distance(x, z) ?? .infinity
             nearby.update(
                 nearest: distance < 16 ? nearest?.book.slug : nil, distance: distance, speed: speed,
                 pinnedDistance: nearby.pinned.flatMap(tree)?.distance(x, z) ?? .infinity)
             refresh()
+        }
+
+        private func rode(_ ride: ForestDrive.Ride) {
+            switch ride {
+            case .setOff: progress.startRide()
+            case .stop(let grove): progress.stop(at: grove)
+            case .home: if let drive { progress.finishLap(groves: drive.circuit, season: drive.season) }
+            }
+        }
+
+        private func save() {
+            do { try file?.save(progress) } catch { ForestHost.log("progress not saved: \(error)") }
         }
 
         /// Brings the card up to date, touching it only on a change so the view is not redrawn
@@ -213,14 +245,14 @@
                 Text(byline).kpFont(.callout).foregroundStyle(.secondary)
                 Text(card.book.excerpt).kpFont(.body).fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    if host.pressed.contains(card.book.slug) {
+                    if host.progress.library.contains(card.book.slug) {
                         Label("In your press", systemImage: "checkmark")
                     } else {
                         Button(card.away.map { "Move closer · \($0) m" } ?? "Press the book · E") { host.press(card.book.slug) }
                             .buttonStyle(.borderedProminent)
                             .disabled(card.away != nil)
                     }
-                    Button("Open the book · R", systemImage: "book") { host.onRead(card.book) }
+                    Button("Open the book · R", systemImage: "book") { host.read(card.book) }
                     Button("Ask about this book", systemImage: "text.bubble") { host.ask() }
                 }
                 .padding(.top, 6)

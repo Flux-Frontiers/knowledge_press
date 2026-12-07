@@ -100,3 +100,38 @@ public struct ForestNearby: Equatable, Sendable {
         card = next
     }
 }
+
+/// The groves, and which one the cart is in (Player.tsx).
+public struct ForestGroves: Sendable {
+    struct Grove: Decodable, Sendable {
+        let genre: String
+        let x: Float
+        let z: Float
+        /// Meters to the edge of its farthest crowns, 6 m past the grove's own edge (forest.ts).
+        let radius: Float
+
+        /// Meters from the grove's edge; negative inside it.
+        func outside(_ x: Float, _ z: Float, edge: Float = 1) -> Float {
+            hypotf(self.x - x, self.z - z) - (radius - 6) * edge
+        }
+    }
+
+    let groves: [Grove]
+    /// The grove last arrived in; nil once the cart is well clear of them all.
+    private var last: String?
+
+    /// :param manifest: A forest3d export's `manifest.json`.
+    public init(manifest: URL) throws {
+        struct Manifest: Decodable { let chunks: [Grove] }
+        groves = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: manifest)).chunks
+    }
+
+    /// :returns: The grove the cart has just arrived in. The same one counts again only after the
+    ///     cart has been well clear of every grove, or in another.
+    public mutating func arrival(_ x: Float, _ z: Float) -> String? {
+        if groves.allSatisfy({ $0.outside(x, z, edge: 1.25) > 0 }) { last = nil }
+        guard let genre = groves.first(where: { $0.outside(x, z) < 0 })?.genre, genre != last else { return nil }
+        last = genre
+        return genre
+    }
+}
