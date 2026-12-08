@@ -6,7 +6,7 @@ import type { Forest } from "./forest";
 import { fireworksView } from "./exhibits";
 import { RedwoodLights } from "./RedwoodLights";
 import { useGame } from "./store";
-import { DIGITS, digitLight, dropped, dropTime, lightsUp, shownYear, yearShow } from "./newYearDrop";
+import { DIGITS, digitLight, dropped, dropTime, lighting, lightingStar, lightingTime, lightsUp, shownYear, yearShow } from "./newYearDrop";
 
 const GOLD = "#d4af5a", COPPER = "#c77c48";
 /** A digit's grid step, the foot of the sign, and a digit's pitch, in meters. */
@@ -47,8 +47,8 @@ function burst() {
   return { gold: rays(0, BURST, 0.2), copper: rays(0.5, BURST * 0.68, 0.14), chip: new BoxGeometry(1.5, 1.5, 0.24), die: new BoxGeometry(0.9, 0.9, 0.34), core: new BoxGeometry(0.4, 0.4, 0.42) };
 }
 
-/** `?newyear=lights` puts up the holiday lights on any day. */
-const LIGHTS = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("newyear") === "lights";
+/** `?newyear=lights` puts up the holiday lights on any day, and `?newyear=lighting` plays their lighting. */
+const LIGHTS = typeof window !== "undefined" && /[?&]newyear=light(s|ing)\b/.test(window.location.search);
 
 /** The redwood's holiday lights and sunburst, and the New Year's sign (newYearDrop.ts). One face looks at the landing field, the fireworks' view. */
 export function YearSign({ forest }: { forest: Forest }) {
@@ -106,6 +106,12 @@ function Sign({ forest, year }: { forest: Forest; year: number | null }) {
   useFrame(({ camera: { position: p } }) => {
     const t = time();
     m.digits.forEach((d, i) => d.color.lerpColors(colors.off, colors.on, digitLight(t, i)));
+    // Dark glass until the redwood is lit.
+    const star = 0.12 + 0.88 * lightingStar(lightingTime(new Date(), lighting.t));
+    m.gold.color.set("#ffd777").multiplyScalar(star);
+    m.copper.color.set(COPPER).multiplyScalar(star);
+    m.die.color.set("#2f8f74").multiplyScalar(star);
+    m.core.color.set("#ede6d3").multiplyScalar(star);
     const s = sun.current;
     if (!s) return;
     // It turns to the camera, riding outside the trunk, or over its top.

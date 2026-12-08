@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Color, IcosahedronGeometry, type InstancedMesh, Matrix4, MeshBasicMaterial } from "three";
 import { DROP } from "./fireworks";
 import type { Forest } from "./forest";
-import { bulbLight } from "./newYearDrop";
+import { bulbLight, LIGHTING, lighting, lightingBulb, lightingTime } from "./newYearDrop";
 import { lamps } from "./sky";
 import { useGame } from "./store";
 
@@ -45,11 +45,12 @@ export function RedwoodLights({ forest, time }: { forest: Forest; time: () => nu
   useFrame(() => {
     const mesh = ref.current!;
     const night = lamps(useGame.getState().sky).up, t = Math.min(time(), DROP.shell + 1);
+    const begun = Math.min(lightingTime(new Date(), lighting.t), LIGHTING.end);
     mesh.visible = night > 0.01;
-    const now = `${night} ${t}`;
+    const now = `${night} ${t} ${begun}`;
     if (!mesh.visible || now === shown.current) return;
     shown.current = now;
-    bulbs.forEach((b, i) => mesh.setColorAt(i, color.copy(b.color).multiplyScalar(night * bulbLight(t, b.up))));
+    bulbs.forEach((b, i) => mesh.setColorAt(i, color.copy(b.color).multiplyScalar(night * bulbLight(t, b.up) * lightingBulb(begun, b.up))));
     mesh.instanceColor!.needsUpdate = true;
   });
 
