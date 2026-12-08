@@ -617,13 +617,14 @@ public final class ForestRenderer {
             rocks = Litter(mesh: mesh(r, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1), texture: texture("rock/rock_color.jpg")),
                            shade: nil, items: items(export.rocks), count: export.rocks.count)
         }
-        // The ground: a disc well past the forest, at y = 0.
+        // The ground: a disc well past the forest, at y = 0. From above it ends just past
+        // where the cart can go, which is 1 from the middle in its uvs.
         var gp: [Float] = [0, 0, 0], gu: [Float] = [0, 0], gi: [UInt32] = []
-        let segs = 96, radius = export.worldRadius * 6
+        let segs = 96, radius = export.worldRadius * 6, rim = radius / (export.worldRadius + 4)
         for i in 0...segs {
             let a = Float(i) / Float(segs) * 2 * .pi
             gp += [cosf(a) * radius, 0, sinf(a) * radius]
-            gu += [0, 0]
+            gu += [cosf(a) * rim, sinf(a) * rim]
             if i > 0 { gi += [0, UInt32(i + 1), UInt32(i)] }
         }
         let groundTint = Self.groundTint(export.season, fl.gain)

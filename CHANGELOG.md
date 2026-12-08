@@ -123,6 +123,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   start screen and opens and closes a plaque.
 - **Brighter nights in the native forest.** The ground, trees and cart now
   show on a night with no moon. Moonlit nights are still brighter.
+- **The native forest stands on a round ground in god's eye,** with the sky
+  around it. From the cart the ground still runs to the horizon.
 - **The forest's lights come on at dusk,** in the web forest and the native
   one: the sign lamps, floodlights, beacons and exhibit lights, from the sun 6
   degrees up. They began only at about sunset.
