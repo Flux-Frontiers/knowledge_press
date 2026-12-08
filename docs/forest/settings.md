@@ -28,7 +28,7 @@ opens the settings. The cart is parked while they are open. Every setting is sav
 | Read moots aloud | A playing [moot](moots.md) is read aloud, each book in a voice matching its author. On by default; the speaker button in the moot player flips it too. |
 | First tree's voice, second tree's voice | Shown while **Read moots aloud** is on. **Automatic** picks a voice for each author; or pick one of this browser's English voices. A choice this browser lacks is marked *(not here)*. |
 | Reading voice | The voice that reads a book aloud in the reader. **Automatic** picks a voice for each book's author; or pick one of this browser's English voices for every book. A choice this browser lacks is marked *(not here)*. |
-| Reading speed | How fast a book is read aloud, from 0.80× to 1.30×. Default 0.95×. |
+| Reading speed | How fast a book is read aloud, from 0.10× to 1.30×. Default 0.95×. |
 | Silent mode | No cards, hints or captions appear on their own, and the forest sounds stop. ++e++, ++r++ and clicking a tree still work. |
 
 Voices come from your device. Better ones can be downloaded in Settings >

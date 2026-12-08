@@ -23,6 +23,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   installed, Twain was read by a British man. An American woman's voice reads
   him now, and a man's does once one is downloaded. Both forests and Browse.
   Moots choose their voices as before.
+- **Reading aloud can go slower.** The speed now starts at 0.10×, not 0.80×, in
+  the app and the web forest.
 
 ## [2.0.0] - 2026-12-08
 

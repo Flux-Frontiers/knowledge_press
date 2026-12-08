@@ -371,7 +371,7 @@ public struct SettingsView: View {
                     Text(voice.label).tag(voice.id)
                 }
             }
-            LabeledSlider(label: "Speed", value: $model.readRate, range: 0.8...1.3, format: "%.2f×")
+            LabeledSlider(label: "Speed", value: $model.readRate, range: 0.1...1.3, format: "%.2f×")
             Text(
                 "The play button in a chapter reads it aloud and goes on to the next. "
                     + "Automatic matches the book's author: Austen in a British woman's voice, "
