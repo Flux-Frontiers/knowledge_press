@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-08
+
 ### Added
 
 - **How to download better voices,** under Reading aloud in the app's Settings:
