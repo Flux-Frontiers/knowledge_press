@@ -100,7 +100,12 @@ example:
 https://flux-frontiers.github.io/knowledge_press/?meteors=geminids:20
 ```
 
-## New Year's Eve
+## The holidays
+
+On December 25 your first ride after dark takes you to the landing field, with
+the redwood dark. Lights run up the tree, one string along every book's limb in
+its grove's color and gold, and the sunburst at the top comes on last. They are
+lit every night through January 2.
 
 On New Year's Eve there are fireworks over the forest, by your device's clock.
 A short show goes up when you start driving after 6 PM and again every hour,

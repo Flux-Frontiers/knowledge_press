@@ -134,14 +134,6 @@ static float3 aces(float3 x) {
     return saturate((x * (a * x + b)) / (x * (c * x + d) + e));
 }
 
-/// The value `aces` shows as `y`.
-static float3 acesInverse(float3 y) {
-    const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
-    y = min(y, 0.999);
-    float3 p = c * y - a, q = d * y - b;
-    return (-q - sqrt(q * q - 4.0 * p * e * y)) / (2.0 * p);
-}
-
 /// What every scene fragment writes: tone-mapped color, and the pixel's motion from this frame
 /// to the last in uv units (MetalFX scales it to pixels).
 struct FragOut {
@@ -1004,7 +996,7 @@ struct ExhibitDraw {
     float2 normalScale;
     float metalness, roughness;
     uint flags;         // 1 color map, 2 normal map, 4 metal-rough map (g rough, b metal), 8 unlit, 16 added light,
-                        // 32 with 8: shown as its own color, the tone curve undone (three.js toneMapped false)
+                        // 32 with 8: shown as its own color, with no fog or tone curve (three.js fog and toneMapped false)
     uint pad0, pad1, pad2;
 };
 
@@ -1055,8 +1047,7 @@ fragment FragOut exhibitFragment(ExhibitOut in [[stage_in]], bool front [[front_
     }
     if (d.flags & 8) {
         // Its opacity counts only where the pipeline blends (the lantern trail).
-        if (d.flags & 32) albedo = acesInverse(albedo) / f.params.y;
-        FragOut o = out(finish(albedo, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
+        FragOut o = out(d.flags & 32 ? albedo : finish(albedo, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
         o.color.a = d.color.a;
         return o;
     }

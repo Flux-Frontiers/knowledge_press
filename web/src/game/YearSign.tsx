@@ -83,11 +83,11 @@ function Sign({ forest, year }: { forest: Forest; year: number | null }) {
   const m = useMemo(() => ({
     obsidian: new MeshStandardMaterial({ color: "#0b100e", roughness: 0.35, metalness: 0.3 }),
     frame: new MeshStandardMaterial({ color: GOLD, emissive: GOLD, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.3 }),
-    digits: parts.digits.map(() => new MeshBasicMaterial({ toneMapped: false })),
-    gold: new MeshBasicMaterial({ color: "#ffd777", toneMapped: false }),
-    copper: new MeshBasicMaterial({ color: COPPER, toneMapped: false }),
-    die: new MeshBasicMaterial({ color: "#2f8f74", toneMapped: false }),
-    core: new MeshBasicMaterial({ color: "#ede6d3", toneMapped: false }),
+    digits: parts.digits.map(() => new MeshBasicMaterial({ toneMapped: false, fog: false })),
+    gold: new MeshBasicMaterial({ color: "#ffd777", toneMapped: false, fog: false }),
+    copper: new MeshBasicMaterial({ color: COPPER, toneMapped: false, fog: false }),
+    die: new MeshBasicMaterial({ color: "#2f8f74", toneMapped: false, fog: false }),
+    core: new MeshBasicMaterial({ color: "#ede6d3", toneMapped: false, fog: false }),
   }), [parts]);
   useEffect(() => () => {
     const { box, frame, digits, burst: b } = parts;
@@ -99,7 +99,7 @@ function Sign({ forest, year }: { forest: Forest; year: number | null }) {
     const v = fireworksView(forest.exhibits);
     return v ? Math.atan2(v.x, v.z) : 0;
   }, [forest]);
-  const colors = useMemo(() => ({ off: new Color("#2a2415"), on: new Color("#ffd777") }), []);
+  const colors = useMemo(() => ({ off: new Color("#4a3f24"), on: new Color("#ffd777") }), []);
 
   // With no year up the sunburst waits at the top.
   const time = () => (year === null ? 0 : dropTime(new Date(), yearShow.t));

@@ -36,6 +36,48 @@ enum YearSign {
         return c.month == 1 && c.day == 1 ? c.year : nil
     }
 
+    /// The redwood's holiday lights, and the sunburst at its top, are up: December 25 through January 2.
+    static func lightsUp(_ now: Date, calendar: Calendar = .current) -> Bool {
+        let c = calendar.dateComponents([.month, .day], from: now)
+        return c.month == 12 && c.day! >= 25 || c.month == 1 && c.day! <= 2
+    }
+
+    /// How bright a holiday light is, 0 to 1: they dim for the drop, then come back from the lowest up,
+    /// with the view, and the top one sets off the great shell.
+    ///
+    /// :param up: The light's height among them, 0 to 1.
+    static func bulb(_ t: Float, up: Float) -> Float {
+        let from = Float(NewYear.lit) + 1.2
+        return max(1 - 0.9 * min(1, t), simd_clamp((t - from - up * (Float(NewYear.shell) - from - 0.2)) / 0.2, 0, 1))
+    }
+
+    /// The lighting of the redwood, on December 25, when it stays dark until a reader has seen it lit: the
+    /// lights run up the tree, then the sunburst comes on.
+    enum Lighting {
+        static let from: Float = 2.5, to: Float = 10, star: Float = 10.5, end: Float = 14
+
+        static func isDay(_ now: Date, calendar: Calendar = .current) -> Bool {
+            let c = calendar.dateComponents([.month, .day], from: now)
+            return c.month == 12 && c.day == 25
+        }
+
+        /// How far into it the redwood is, in seconds: not begun on its day until one is played, and over on any other.
+        static func time(_ now: Date, played: Double?, calendar: Calendar = .current) -> Float {
+            played.map { Float($0) } ?? (isDay(now, calendar: calendar) ? 0 : .infinity)
+        }
+
+        /// How bright a light is, 0 to 1, from the lowest (`up` 0) to the highest (1).
+        static func bulb(_ t: Float, up: Float) -> Float { simd_clamp((t - from - up * (to - from - 0.3)) / 0.3, 0, 1) }
+
+        /// How bright the sunburst is, 0 to 1.
+        static func sunburst(_ t: Float) -> Float { simd_clamp((t - star) / 0.4, 0, 1) }
+
+        /// The height to watch: up the tree with the lights, then the sunburst; nil once over.
+        static func gaze(foot: Float, top: Float, _ t: Float) -> Float? {
+            t > end ? nil : foot + (top - foot) * simd_clamp((t - from) / (to - from), 0, 1)
+        }
+    }
+
     /// The year to put up: the sign's own, or the next one for a full show tried on another day.
     static func shown(_ now: Date, tried: Bool, calendar: Calendar = .current) -> Int? {
         year(now, calendar: calendar) ?? (tried ? calendar.component(.year, from: now) + 1 : nil)
@@ -100,17 +142,18 @@ struct YearSignRig {
         var sun = false
     }
 
-    let year: Int, yaw: Float
+    /// Nil for the lights and the sunburst alone.
+    let year: Int?, yaw: Float
     private var parts: [Part] = []
     private let half: Float
     /// Where the sunburst was last frame, for its motion vectors.
     private var sunWas: simd_float4x4?
 
-    private static let off = ForestExport.hexColor("#2a2415"), on = ForestExport.hexColor("#ffd777")
+    private static let off = ForestExport.hexColor("#4a3f24"), on = ForestExport.hexColor("#ffd777")
 
     /// :param trunk: The redwood's trunk radius.
     /// :param yaw: The way one face looks: to the landing field, the fireworks' view.
-    init(_ device: MTLDevice, year: Int, trunk: Float, yaw: Float) {
+    init(_ device: MTLDevice, year: Int?, trunk: Float, yaw: Float) {
         (self.year, self.yaw) = (year, yaw)
         // Square round the trunk, clear of its root flare.
         let side = 2 * trunk + 0.5, half = side / 2, mid = Self.foot + Self.height / 2
@@ -132,11 +175,11 @@ struct YearSignRig {
 
         var box = group()
         box.box(.zero, SIMD3(side, Self.height, side))
-        add(box, ExhibitDraw(color: SIMD4(ForestExport.hexColor("#0b100e"), 1), metalness: 0.3, roughness: 0.35, flags: 0))
+        if year != nil { add(box, ExhibitDraw(color: SIMD4(ForestExport.hexColor("#0b100e"), 1), metalness: 0.3, roughness: 0.35, flags: 0)) }
 
         var frames = Builder()
         var digits = Array(repeating: Builder(), count: 4)
-        let numbers = String(year).compactMap(\.wholeNumberValue)
+        let numbers = (year.map { String($0) } ?? "").compactMap(\.wholeNumberValue)
         for k in 0..<4 {
             frames = group(k).taking(frames)
             let face = Builder.translate(SIMD3(0, 0, half))
@@ -151,8 +194,8 @@ struct YearSignRig {
                 digits[i].digit(n, Builder.translate(SIMD3(0, (1.5 - Float(i)) * Self.pitch, half + 0.03)))
             }
         }
-        add(frames, frame)
-        for (i, d) in digits.enumerated() where !d.index.isEmpty { add(d, lit("#2a2415"), digit: i) }
+        if year != nil { add(frames, frame) }
+        for (i, d) in digits.enumerated() where !d.index.isEmpty { add(d, lit("#4a3f24"), digit: i) }
 
         // The sunburst: rays from a chip, long gold ones between short copper ones, each ending in a pad.
         func rays(_ from: Float, _ long: Float, _ r: Float) -> Builder {
@@ -179,19 +222,76 @@ struct YearSignRig {
     /// The parts as they stand, the sunburst turned to the camera, riding outside the trunk or over its top.
     ///
     /// :param time: Seconds into the drop.
+    /// :param lit: Seconds into the redwood's lighting.
     /// :param redwood: The redwood's height.
-    mutating func draws(time: Float, eye: SIMD3<Float>, redwood: Float) -> [Part] {
+    mutating func draws(time: Float, lit: Float, eye: SIMD3<Float>, redwood: Float) -> [Part] {
         let h = Self.heights(redwood: redwood), down = YearSign.dropped(time)
         let a = atan2f(eye.x, eye.z), out = min(1, down * 10) * (half + 0.3)
         var sun = simd_float4x4(simd_quatf(angle: a, axis: SIMD3(0, 1, 0)))
         sun.columns.3 = SIMD4(sinf(a) * out, h.top + (h.rest - h.top) * down, cosf(a) * out, 1)
         defer { sunWas = sun }
+        // Dark glass until the redwood is lit.
+        let star = 0.12 + 0.88 * YearSign.Lighting.sunburst(lit)
         return parts.map { p in
             var p = p
             if let i = p.digit { p.draw.color = SIMD4(simd_mix(Self.off, Self.on, SIMD3(repeating: YearSign.light(time, digit: i))), 1) }
+            if p.sun, p.draw.flags != 0 { p.draw.color *= SIMD4(star, star, star, 1) }
             if p.sun { (p.draw.model, p.draw.prevModel) = (sun, sunWas ?? sun) }
             return p
         }
+    }
+}
+
+/// The redwood's holiday lights on the GPU (RedwoodLights.tsx): one mesh, each light taking its color
+/// from its own texel.
+struct RedwoodLightsRig {
+    let pos, normal, uv, index: MTLBuffer
+    let count: Int
+    private(set) var colors: MTLTexture?
+    private let device: MTLDevice
+    /// Each light's color, linear, and its height among them, 0 to 1.
+    private let bulbs: [(color: SIMD3<Float>, up: Float)]
+    private var shown: SIMD3<Float>?
+
+    /// :param colors: The books' grove colors, linear.
+    init?(_ device: MTLDevice, _ lights: [Redwood.Light], colors: [String: SIMD3<Float>]) {
+        guard let low = lights.map(\.pos.y).min(), let high = lights.map(\.pos.y).max() else { return nil }
+        let gold = ForestExport.hexColor("#ffc65a")
+        var b = Builder(), uv: [Float] = []
+        for (i, l) in lights.enumerated() {
+            let from = b.pos.count
+            b.octahedron(SIMD3<Float>(l.pos), 0.15)
+            for _ in 0..<(b.pos.count - from) / 3 { uv += [(Float(i) + 0.5) / Float(lights.count), 0.5] }
+        }
+        func buffer(_ a: [Float]) -> MTLBuffer { device.makeBuffer(bytes: a, length: a.count * 4, options: .storageModeShared)! }
+        (pos, normal, self.uv) = (buffer(b.pos), buffer(b.normal), buffer(uv))
+        index = device.makeBuffer(bytes: b.index, length: b.index.count * 4, options: .storageModeShared)!
+        count = b.index.count
+        self.device = device
+        bulbs = lights.map { (Self.vivid($0.book.flatMap { colors[$0] } ?? gold), Float(($0.pos.y - low) / max(high - low, 1e-6))) }
+    }
+
+    /// A color as light: its hue, pure, at a lightness of 0.58 (three.js setHSL).
+    static func vivid(_ c: SIMD3<Float>) -> SIMD3<Float> {
+        let span = c.max() - c.min()
+        return span > 0 ? 0.16 + 0.84 * (c - c.min()) / span : SIMD3(repeating: 0.58)
+    }
+
+    /// Colors the lights, in a new texture: frames in flight still read the old one.
+    ///
+    /// :param night: How far the lamps are up, 0 to 1.
+    /// :param time: Seconds into the New Year's drop.
+    /// :param lit: Seconds into the redwood's lighting.
+    mutating func light(night: Float, time: Float, lit: Float) {
+        let now = SIMD3(night, min(time, Float(NewYear.shell) + 1), min(lit, YearSign.Lighting.end))
+        guard now != shown else { return }
+        shown = now
+        let px = bulbs.map { SIMD4($0.color * night * YearSign.bulb(now.y, up: $0.up) * YearSign.Lighting.bulb(now.z, up: $0.up), 1) }.map { SIMD4<UInt8>($0 * 255, rounding: .toNearestOrEven) }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: px.count, height: 1, mipmapped: false)
+        d.usage = .shaderRead
+        d.storageMode = .shared
+        colors = device.makeTexture(descriptor: d)
+        colors?.replace(region: MTLRegionMake2D(0, 0, px.count, 1), mipmapLevel: 0, withBytes: px, bytesPerRow: px.count * 4)
     }
 }
 

@@ -19,7 +19,7 @@ export function RedwoodLights({ forest, time }: { forest: Forest; time: () => nu
   const { lights } = forest.corpusTree;
   const ref = useRef<InstancedMesh>(null);
   const geometry = useMemo(() => new IcosahedronGeometry(BULB, 0), []);
-  const material = useMemo(() => new MeshBasicMaterial({ toneMapped: false }), []);
+  const material = useMemo(() => new MeshBasicMaterial({ toneMapped: false, fog: false }), []);
   useEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
   const bulbs = useMemo(() => {
     const ys = lights.map((l) => l.y), low = Math.min(...ys), high = Math.max(...ys);

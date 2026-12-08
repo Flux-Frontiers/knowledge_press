@@ -199,6 +199,14 @@ public final class ForestExport {
         }
         return all.count == trees.count && all.reduce(0, { $0 + $1.bark.count }) == groves.reduce(0, { $0 + ($1.bark?.index.count ?? 0) }) ? all : []
     }()
+    /// Each book's grove color, linear, by slug.
+    private(set) lazy var bookColors: [String: SIMD3<Float>] = {
+        let groves = Dictionary(rings.map { ($0.genre, Self.hexColor($0.color)) }) { a, _ in a }
+        return Dictionary((manifest["trees"] as? [[String: Any]] ?? []).compactMap { t in
+            guard let b = t["book"] as? [String: Any], let slug = b["slug"] as? String, let genre = b["genre"] as? String, let color = groves[genre] else { return nil }
+            return (slug, color)
+        }) { a, _ in a }
+    }()
     let redwoodHeight: Float
     /// Where the lantern trail leads for each grove, in the tour's order.
     public var trails: [(genre: String, at: SIMD2<Float>)] = []
