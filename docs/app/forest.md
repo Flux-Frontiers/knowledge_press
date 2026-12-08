@@ -107,6 +107,11 @@ wind and reading the tour aloud. Weather is off until you turn it on.
 clears the app's worker address and the moot token, and puts the reading
 voice, the reading speed and the moot voices back to their defaults.
 
+On December 25 your first ride after dark takes you to the landing field, with
+the redwood dark. Lights run up the tree, one string along every book's limb in
+its grove's color and gold, and the sunburst at the top comes on last. They are
+lit every night through January 2.
+
 On New Year's Eve there are fireworks over the forest, by your Mac's clock. A
 short show goes up when you start driving after 6 PM and again every hour,
 once the forest's sky is dark. The full show is for midnight, and you still get

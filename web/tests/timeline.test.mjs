@@ -101,6 +101,7 @@ test("the timeline opens in clean view and closing it puts the view back", () =>
 test("the app's timeline fixture is what the game gives", () => {
   globalThis.window ??= { localStorage: { getItem: () => null, setItem() {} } };
   const { corpusTreeAt } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const { LIGHT_GOLD } = require(`${process.env.FOREST_TEST_BUILD}/corpusTree.js`);
   const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_timeline.json", import.meta.url);
   const round = (v) => Math.round(v * 1e5) / 1e5 + 0;
   // Made-up books, so the corpus can change without it: two of a size, whose names decide, and one undated.
@@ -112,18 +113,20 @@ test("the app's timeline fixture is what the game gives", () => {
   const exhibits = [{ label: "Rotor", year: 1931 }, { label: "Globe", year: 1600 }, { label: "Bench" }];
   const full = 63.4;
   const forest = {
-    trees: books.map((b) => ({ book: b, x: b.x, z: b.z, height: b.height, trunkRadius: b.trunk })),
+    trees: books.map((b) => ({ book: b, x: b.x, z: b.z, height: b.height, trunkRadius: b.trunk, color: b.genre })),
     corpusTree: { height: full, totalChunks: books.reduce((n, b) => n + b.chunks, 0) },
   };
   const stops = timelineStops(books, exhibits);
   const pick = (n, every, of) => Array.from({ length: Math.ceil(n / every) }, (_, k) => of(k * every).map(round));
   const part = (a, i, n) => [...a.subarray(i * n, i * n + n)];
   const redwoods = [stops[0], stops[2], stops[4], stops.at(-1)].map(({ year }) => {
-    const { height, bark: b, foliage: f } = corpusTreeAt(forest, year);
+    const { height, bark: b, foliage: f, lights: l } = corpusTreeAt(forest, year);
     return {
       year, height: round(height), vertices: b.count, triangles: b.index.length / 3, sprays: f.count,
       bark: pick(b.count, 37, (i) => [...part(b.pos, i, 3), ...part(b.normal, i, 3), ...part(b.uv, i, 2)]),
       cards: pick(f.count, 11, (i) => [...part(f.pos, i, 3), ...part(f.scale, i, 3), ...part(f.quat, i, 4), f.shade[i]]),
+      // Where each holiday light hangs, and 1 for a gold one.
+      lights: l.map((b) => [b.x, b.y, b.z, b.color === LIGHT_GOLD ? 1 : 0].map(round)),
     };
   });
   const now = { full, books, exhibits, stops, redwoods };

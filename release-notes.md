@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Holiday lights on the redwood,** after dark from December 25 through
+  January 2: a string along every book's limb, its grove's color and gold by
+  turns, with the sunburst at the top. They dim for the New Year's drop and come
+  back from the bottom up.
+- **The lighting of the redwood on December 25.** Your first ride after dark
+  opens at the landing field with the tree dark. The lights run up it, and the
+  sunburst comes on last.
 - **The new year lights up on the redwood at midnight.** An Art Techno sunburst
   comes down the tree through New Year's Eve's last ten seconds and lights the
   year on its trunk. The view goes up to the top, and a great shell bursts over it.

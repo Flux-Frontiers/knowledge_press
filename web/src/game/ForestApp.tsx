@@ -9,6 +9,7 @@ import { installControlsTest } from "./controlsTest";
 import { searchWithTree, treeBySlug, treeFromSearch } from "./deepLink";
 import { fireworksView } from "./exhibits";
 import { linkedShow, newYearShow } from "./fireworks";
+import { lightingDay } from "./newYearDrop";
 import { host } from "./host";
 import { commonFrame, portraitPose, shotSlug, treeExtent, type Extent, type Frame } from "./portrait";
 import { getForest, treeApproach, type Forest, type TreeSite } from "./forest";
@@ -66,8 +67,8 @@ export function ForestApp() {
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => {
-    // For true sunrise and sunset (location.ts). Not over a New Year's show: a later Enter asks.
-    if (playing && !useGame.getState().askedShow && !newYearShow(new Date(), null, true)) requestPlace(useGame.getState().place, useGame.getState().setPlace);
+    // For true sunrise and sunset (location.ts). Not over a New Year's show or the redwood's lighting: a later Enter asks.
+    if (playing && !useGame.getState().askedShow && !newYearShow(new Date(), null, true) && !lightingDay(new Date())) requestPlace(useGame.getState().place, useGame.getState().setPlace);
   }, [playing]);
 
   useEffect(() => {
@@ -231,12 +232,14 @@ export function ForestApp() {
     if (!forest) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("qa") === "1") play();
+    // To try the holiday lights, at night whatever the hour.
+    if (params.get("newyear")) useGame.getState().setTimeMode("night", true);
   }, [forest, play]);
 
   // Back where the rider was after a reload: on a phone the system kills the page for memory
-  // and the app reloads it (resume.ts). A shot, a QA run or a `?tree=` link opens as asked.
+  // and the app reloads it (resume.ts). A shot, a QA run, a `?tree=` or a `?newyear=` link opens as asked.
   const resume = useRef(
-    OWNED_SHOT || shotSlug(window.location.search) || /[?&](qa|tree)=/.test(window.location.search) ? null : readResume(),
+    OWNED_SHOT || shotSlug(window.location.search) || /[?&](qa|tree|newyear)=/.test(window.location.search) ? null : readResume(),
   );
   useEffect(() => {
     let last = 0;
