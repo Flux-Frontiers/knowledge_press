@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-08
+
 ### Added
 
 - **A link to the New Year's fireworks,** on iPhone and iPad:
