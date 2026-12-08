@@ -14,9 +14,9 @@ final class ForestSounds {
         /// Its level at full weight.
         var level: Float {
             switch self {
-            case .crickets, .dawn: 0.5
-            case .frogs, .birds: 0.25
-            case .wind: 0.2
+            case .crickets, .dawn: 0.25
+            case .frogs, .birds: 0.125
+            case .wind: 0.1
             }
         }
     }
@@ -25,7 +25,7 @@ final class ForestSounds {
     enum Call: String, CaseIterable {
         case owl, woodpecker
 
-        var spec: (files: Int, every: Double, level: Float) { self == .owl ? (4, 45, 0.4) : (3, 70, 0.15) }
+        var spec: (files: Int, every: Double, level: Float) { self == .owl ? (4, 45, 0.2) : (3, 70, 0.075) }
     }
 
     /// What the sounds go by.

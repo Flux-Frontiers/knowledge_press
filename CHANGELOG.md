@@ -21,8 +21,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **The midnight fireworks start at the landing field,** wherever you were, and
   last about a minute after the great shell.
-- **The forest's sounds are half as loud:** the crickets, frogs, birds, dawn
-  chorus, wind, owl and woodpecker each play at half their old level. The
+- **The forest's sounds are much quieter:** the crickets, frogs, birds, dawn
+  chorus, wind, owl and woodpecker each play at a quarter of their old level. The
   volume setting works as before.
 
 ## [2.0.2] - 2026-12-08
