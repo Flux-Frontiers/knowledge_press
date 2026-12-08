@@ -101,15 +101,14 @@ struct SkyMoment {
         let sun = Self.sun(at, place), moon = Self.moon(at, place), alt = sun.altitude
         sunDir = Self.direction(sun)
         moonDir = Self.direction(moon)
-        moonFraction = Self.moonFraction(at)
+        moonFraction = Self.moonlight(at).fraction
         daylight = Self.smooth(-8 * rad, 8 * rad, alt)
         warmth = Self.smooth(-6 * rad, 0, alt) * (1 - Self.smooth(2 * rad, 14 * rad, alt))
         let rising = Self.sun(at + 600, place).altitude > alt
         morning = rising ? Self.smooth(-20 * rad, -6 * rad, alt) * (1 - Self.smooth(12 * rad, 35 * rad, alt)) : 0
         evening = rising ? 0 : Self.smooth(-14 * rad, -4 * rad, alt) * (1 - Self.smooth(10 * rad, 25 * rad, alt))
         stars = Self.starMatrix(at, place)
-        let lon = (Self.sunLongitude(Self.days(at)) / rad).truncatingRemainder(dividingBy: 360)
-        solarLon = lon < 0 ? lon + 360 : lon
+        solarLon = Self.solarLongitude(at)
         // Whichever gives more light is the light.
         let sunI = 2.4 * Self.smooth(-4 * rad, 6 * rad, alt)
         let moonI = 0.55 * (0.3 + 0.7 * moonFraction) * Self.smooth(0, 8 * rad, moon.altitude) * (1 - Self.smooth(-10 * rad, -2 * rad, alt))
@@ -148,6 +147,12 @@ struct SkyMoment {
         return m + rad * (1.9148 * sin(m) + 0.02 * sin(2 * m) + 0.0003 * sin(3 * m)) + rad * 102.9372 + .pi
     }
 
+    /// Degrees, 0 to 360.
+    static func solarLongitude(_ at: Date) -> Double {
+        let lon = (sunLongitude(days(at)) / rad).truncatingRemainder(dividingBy: 360)
+        return lon < 0 ? lon + 360 : lon
+    }
+
     static func sunCoords(_ d: Double) -> (ra: Double, dec: Double) {
         let l = sunLongitude(d)
         return (ra(l, 0), dec(l, 0))
@@ -164,16 +169,24 @@ struct SkyMoment {
         return (asin(sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(h)), atan2(sin(h), cos(h) * sin(phi) - tan(dec) * cos(phi)))
     }
 
+    /// Where a J2000 equatorial direction stands, as the sun and moon are placed.
+    static func horizontal(_ at: Date, _ place: SkyPlace, _ dir: SIMD3<Double>) -> (altitude: Double, azimuth: Double) {
+        horizontal(days(at), place, atan2(dir.y, dir.x), asin(dir.z))
+    }
+
     /// The forest's +x is east and +z south.
     private static func direction(_ p: (altitude: Double, azimuth: Double)) -> SIMD3<Double> {
         let c = cos(p.altitude)
         return SIMD3(-sin(p.azimuth) * c, sin(p.altitude), cos(p.azimuth) * c)
     }
 
-    private static func moonFraction(_ at: Date) -> Double {
+    /// How much of the moon is lit, and its phase: 0 new, 0.5 full.
+    static func moonlight(_ at: Date) -> (fraction: Double, phase: Double) {
         let d = days(at), s = sunCoords(d), m = moonCoords(d), far = 149_598_000.0
         let phi = acos(sin(s.dec) * sin(m.dec) + cos(s.dec) * cos(m.dec) * cos(s.ra - m.ra))
-        return (1 + cos(atan2(far * sin(phi), m.dist - far * cos(phi)))) / 2
+        let inc = atan2(far * sin(phi), m.dist - far * cos(phi))
+        let angle = atan2(cos(s.dec) * sin(s.ra - m.ra), sin(s.dec) * cos(m.dec) - cos(s.dec) * sin(m.dec) * cos(s.ra - m.ra))
+        return ((1 + cos(inc)) / 2, 0.5 + 0.5 * inc * (angle < 0 ? -1 : 1) / .pi)
     }
 
     private static func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {

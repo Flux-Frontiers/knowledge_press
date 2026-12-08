@@ -536,6 +536,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         if now.season != old.season { onSeason?() }
     }
 
+    /// Tonight's real sky over the reader.
+    public func tonight() -> Tonight { Tonight(Date(), place, showers: renderer.export.showers) }
+
     /// Every setting as on a first run, the picture and the tour's welcome too.
     ///
     /// :param season: The date's.

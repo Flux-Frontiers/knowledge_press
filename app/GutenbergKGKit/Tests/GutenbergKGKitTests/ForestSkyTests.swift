@@ -51,6 +51,45 @@
             }
         }
 
+        private struct Night: Decodable {
+            struct Place: Decodable { let lat, lon: Double }
+            struct Shower: Decodable { let name: String; let rate: Int; let days: Double }
+            struct Sighting: Decodable { let t, az: Double }
+            struct Planet: Decodable { let name: String; let mag: Double; let first, last, peak: Sighting; let atStart, atEnd: Bool }
+            struct Planets: Decodable { let fromNow: Bool; let rows: [Planet]; let hidden: [String] }
+            let place: Place
+            let phase: String
+            let now, fraction, full, fresh: Double
+            let active, coming: [Shower]
+            let planets: Planets
+        }
+
+        @Test func tonightIsTheGames() throws {
+            let url = try #require(Bundle.module.url(forResource: "forest_tonight", withExtension: "json", subdirectory: "Fixtures"))
+            let cases = try JSONDecoder().decode([Night].self, from: Data(contentsOf: url))
+            // meteors.ts SHOWERS: name, peak, rate there and steepness.
+            let showers = [
+                ("Quadrantids", 283.15, 110, 1.8), ("Lyrids", 32.32, 18, 0.22), ("Eta Aquariids", 45.5, 50, 0.08), ("Southern Delta Aquariids", 127, 25, 0.09),
+                ("Perseids", 140.0, 100, 0.2), ("Draconids", 195.4, 10, 2), ("Orionids", 208, 20, 0.12),
+                ("Leonids", 235.27, 15, 0.39), ("Geminids", 262.2, 150, 0.39), ("Ursids", 270.7, 10, 0.6),
+            ].map { Shower(key: "", name: $0.0, peak: Float($0.1), zhr: Float($0.2), b: Float($0.3), v: 0, ra: 0, dec: 0) }
+            #expect(cases.count == 33)
+            for c in cases {
+                let what = Comment(rawValue: "\(c.now)"), n = Tonight(Date(timeIntervalSince1970: c.now / 1000), SkyPlace(lat: c.place.lat, lon: c.place.lon), showers: showers)
+                #expect(n.phase == c.phase && abs(n.fraction - c.fraction) < 1e-6, what)
+                #expect(abs(n.fullMoon.timeIntervalSince1970 - c.full / 1000) < 1 && abs(n.newMoon.timeIntervalSince1970 - c.fresh / 1000) < 1, what)
+                for (a, b) in [(n.active, c.active), (n.coming, c.coming)] {
+                    // A shower's peak is a Float here.
+                    #expect(a.map(\.name) == b.map(\.name) && a.map(\.rate) == b.map(\.rate) && zip(a, b).allSatisfy { abs($0.days - $1.days) < 1e-4 }, what)
+                }
+                #expect(n.fromNow == c.planets.fromNow && n.hidden == c.planets.hidden && n.planets.map(\.name) == c.planets.rows.map(\.name), what)
+                func same(_ a: Tonight.Sighting, _ b: Night.Sighting) -> Bool { abs(a.at.timeIntervalSince1970 - b.t / 1000) < 0.01 && abs(a.azimuth - b.az) < 1e-5 }
+                for (a, b) in zip(n.planets, c.planets.rows) {
+                    #expect(abs(a.mag - b.mag) < 1e-5 && same(a.first, b.first) && same(a.last, b.last) && same(a.peak, b.peak) && a.atStart == b.atStart && a.atEnd == b.atEnd, what)
+                }
+            }
+        }
+
         private struct Weather: Decodable {
             let at, morning, fog, cloud, overcast: Double
             let name: String

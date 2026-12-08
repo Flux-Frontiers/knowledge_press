@@ -131,6 +131,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   over**. The app's Settings gain a voice for each side of a moot, and the
   worker's moot token, which comes over from the web forest if it was set
   there.
+- **About and tonight's sky in the native forest,** in the three-dot menu and
+  on the start screen: the moon's phase and the next full and new moon, the
+  meteor showers on now and coming up, which planets are up and where to look,
+  and which genre grows as which tree. The web forest's page now lists no
+  planets where the sky never gets dark.
 - **The visitor lands in the native forest too.** When the landing field's
   event is on, a craft comes down on it, as in the web forest, and its cart
   plants the Art Techno tree: with shadows, the meteor swarm, the drone, and a

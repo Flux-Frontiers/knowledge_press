@@ -69,7 +69,8 @@ and the map, then screenshot, next view, home, **Browse** and the three-dot
 menu. A screenshot leaves out the buttons and cards, and asks where to save.
 
 The three-dot menu has the timeline, time of day, season, minimap, silent
-mode, moots, **Achievements**, **Settings**, **Picture** and the keys. Silent
+mode, moots, **Achievements**, **Settings**, **Picture**, the keys, and **About
+and tonight's sky**: the moon, the meteors and which planets are up. Silent
 mode stops the sounds, the voice and any card that comes up by itself.
 
 To find a book, type a title, author, genre or word in the search at the

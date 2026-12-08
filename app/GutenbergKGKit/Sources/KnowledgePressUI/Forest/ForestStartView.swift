@@ -56,6 +56,9 @@
                 .padding(.top, 18)
                 HStack(spacing: 6) {
                     Text(note)
+                    Button("About and tonight's sky") { host.help = .about }
+                        .buttonStyle(.plain).foregroundStyle(Self.sage).underline().focusable(false)
+                        .disabled(host.drive == nil)
                     Link("User guide", destination: URL(string: "https://flux-frontiers.github.io/knowledge_press/docs/")!)
                         .foregroundStyle(Self.sage).underline().focusable(false)
                 }
