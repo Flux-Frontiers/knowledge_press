@@ -117,12 +117,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Silent mode in the native forest,** in the three-dot menu: no cards that
   come up by themselves, no sounds and no voice. A tree you click still shows
   its card.
-- **New Year's Eve fireworks in the native forest,** by the Mac's clock. From
+- **New Year's Eve fireworks over the forest,** on the Mac, iPhone, iPad and
+  the web, by your device's clock. From
   6 PM a short show goes up when you start driving, and again every hour,
   once the forest's sky is dark. The full show is at midnight, or when you
   come by before 2 AM. The bangs follow the forest's sound volume.
-- **The native forest's fireworks go up past the farthest grove,** as large
-  in the sky as before.
+- **Every firework goes up past the farthest grove,** quests' too, and looks
+  as large from anywhere. The web forest's shells now climb and leave tails.
 - **Game controllers in the native forest.** As in the web forest, the left
   stick or the d-pad drives, the right stick looks around, A presses the
   book, and the triggers brake and hurry. A also starts the drive from the

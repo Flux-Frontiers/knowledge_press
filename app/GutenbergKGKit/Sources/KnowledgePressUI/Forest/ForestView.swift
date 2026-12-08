@@ -88,7 +88,14 @@ final class ForestHost: NSObject {
         if let webViewStorage { return webViewStorage }
         let view = makeWebView(server: server)
         webViewStorage = view
-        view.load(URLRequest(url: Self.url(tree: requestedTree)))
+        let url = Self.url(tree: requestedTree)
+        #if DEBUG
+            // Plays a New Year's show at once: `-ForestNewYear full` or `short`.
+            let show = UserDefaults.standard.string(forKey: "ForestNewYear").map { [URLQueryItem(name: "newyear", value: $0)] }
+            view.load(URLRequest(url: show.map { url.appending(queryItems: $0) } ?? url))
+        #else
+            view.load(URLRequest(url: url))
+        #endif
         requestedTree = nil
         return view
     }

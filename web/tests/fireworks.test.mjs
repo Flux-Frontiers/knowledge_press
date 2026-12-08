@@ -1,29 +1,53 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 
-const { volley, sparkAt, SPARKS, SHELLS, SPARK_LIFE, SHELL_GAP } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
+const { bangs, CLIMB, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
 
 let seed = 1;
 const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-test("a volley bursts ahead of and above the viewer, even looking straight down", () => {
-  for (const ahead of [[0, 0, -1], [0, -1, 0]]) {
-    const sparks = volley(rng, [0, 2, 0], ahead);
-    assert.equal(sparks.length, SPARKS * SHELLS);
-    for (const s of sparks) {
-      assert.ok(s.oy > 15, "above");
-      assert.ok(Math.hypot(s.ox, s.oz) > 50, "well ahead");
+test("every shell goes up ahead, past the groves and well away, from anywhere and looking straight down", () => {
+  for (const eye of [[0, 2, 0], [0, 2, 280], [-200, 2, 90]]) {
+    for (const ahead of [[0, 0, -1], [0, 0, 1], [0, -1, 0]]) {
+      const sparks = volley(rng, eye, ahead, 250, 6, true);
+      assert.equal(sparks.length, 6 * (SPARKS + 1));
+      for (const { from: [x, y, z], way } of sparks) {
+        assert.ok(Math.hypot(x, z) > 249.9, "past the groves");
+        assert.ok(Math.hypot(x - eye[0], z - eye[2]) > NEAREST - 0.1, "well away");
+        assert.ok((z - eye[2]) * (ahead[2] || -1) > 0, "ahead");
+        assert.ok(way[3] > 0 ? y === 0 : y > 60, "from the ground, bursting high");
+      }
     }
   }
-  assert.ok(volley(rng, [0, 2, 0], [0, 0, -1]).every((s) => s.oz < 0), "in front, not behind");
 });
 
-test("a spark is dark before its shell bursts and after it fades, bright in between", () => {
-  const [s] = volley(rng, [0, 2, 0], [1, 0, 0]).slice(-1);
-  assert.equal(sparkAt(s, s.delay - 0.01)[3], 0);
-  assert.ok(sparkAt(s, s.delay + 0.2)[3] > 0.5);
-  assert.equal(sparkAt(s, s.delay + SPARK_LIFE + 0.01)[3], 0);
-  assert.equal(s.delay, (SHELLS - 1) * SHELL_GAP);
+test("a quest's three shells burst one after another, and are heard after they are seen", () => {
+  const sparks = volley(rng, [0, 2, 0], [1, 0, 0], 250);
+  assert.equal(sparks.length, SHELLS * (SPARKS + 1));
+  bangs(sparks, [0, 2, 0]).forEach((at, i) => {
+    const heard = at - i * SHELL_GAP - CLIMB;
+    assert.ok(heard > 0.7 && heard < 1.2, `${heard}`);
+  });
+});
+
+// The Mac app's native forest has the same shows (Fireworks.swift NewYear).
+// After a change here: UPDATE_FIXTURE=1 npm test, then change the Swift to match.
+test("the app's New Year's fixture is what the game gives", () => {
+  const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_new_year.json", import.meta.url);
+  const at = (t) => t && new Date(t[0], t[1] - 1, t[2], t[3], t[4]);
+  const cases = [
+    [[2026, 12, 30, 23, 0], null, true], [[2026, 12, 31, 17, 59], null, true], [[2027, 1, 1, 2, 0], null, true], [[2027, 1, 2, 0, 0], null, true],
+    [[2026, 12, 31, 18, 0], null, true], [[2026, 12, 31, 20, 10], null, true], [[2026, 12, 31, 20, 10], null, false],
+    // Every hour, not twice in one.
+    [[2026, 12, 31, 20, 50], [2026, 12, 31, 20, 10], true], [[2026, 12, 31, 21, 0], [2026, 12, 31, 20, 10], true],
+    // Midnight's is for everyone, once.
+    [[2027, 1, 1, 0, 0], [2026, 12, 31, 23, 59], false], [[2027, 1, 1, 1, 30], null, true], [[2027, 1, 1, 1, 0], [2027, 1, 1, 0, 0], true],
+  ].map(([now, last, dark]) => ({ now, last, dark, show: newYearShow(at(now), at(last), dark) }));
+  assert.deepEqual(cases.map((c) => c.show), [null, null, null, null, "short", "short", null, null, "short", "full", "full", null]);
+  const now = { cases, short: showVolleys("short"), full: showVolleys("full") };
+  if (process.env.UPDATE_FIXTURE) writeFileSync(path, JSON.stringify(now) + "\n");
+  else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
 });
