@@ -37,7 +37,7 @@
         /// The turn being spoken; ends of any other are stale.
         @ObservationIgnored private var token = 0
         @ObservationIgnored private var timer: Task<Void, Never>?
-        private static let key = "forestMootsAloud"
+        static let key = "forestMootsAloud"
         /// Slower than the tour: it is argument, read aloud.
         private static let rate = 0.85
 
@@ -48,7 +48,7 @@
             complete = total == nil
             self.speaker = speaker ?? SystemSpeaker()
             self.defaults = defaults
-            voices = mootVoices(moot.trees.map(\.voice))
+            voices = mootVoices(moot.trees.map(\.voice), chosen: AppModel.keptMootVoices(defaults))
             aloud = defaults.object(forKey: Self.key) as? Bool ?? true
             self.speaker.onEnd = { [weak self] token, finished in
                 guard let self, token == self.token, playing else { return }

@@ -200,6 +200,34 @@ public final class AppModel {
         #endif
     }
 
+    /// The worker's MOOT_TOKEN, for a worker that sets one. The native forest's live moots send it.
+    var mootToken: String {
+        get { storedMootToken }
+        set {
+            storedMootToken = newValue
+            AppModel.defaults.set(newValue, forKey: AppModel.mootTokenKey)
+        }
+    }
+
+    private var storedMootToken: String = AppModel.defaults.string(forKey: AppModel.mootTokenKey) ?? ""
+    static let mootTokenKey = "mootToken"
+
+    /// The native forest's two moot voices by identifier, first tree first; empty for automatic.
+    var mootVoices: [String] {
+        get { storedMootVoices }
+        set {
+            storedMootVoices = newValue
+            AppModel.defaults.set(newValue, forKey: AppModel.mootVoicesKey)
+        }
+    }
+
+    private var storedMootVoices: [String] = AppModel.keptMootVoices(defaults)
+    static let mootVoicesKey = "mootVoices"
+    static func keptMootVoices(_ defaults: UserDefaults) -> [String] {
+        let kept = defaults.stringArray(forKey: mootVoicesKey) ?? []
+        return kept.count == 2 ? kept : ["", ""]
+    }
+
     var secret: String = ProcessInfo.processInfo.environment["HANDLER_SECRET"] ?? ""
 
     // Search settings (defaults mirror chat.py's sidebar)
@@ -504,7 +532,8 @@ public final class AppModel {
     var settingsAreDefault: Bool {
         searchSettingsAreDefault && synthesisTuning == .default
             && imageResolution == .preview && imageBackendChoice == AppModel.imageAuto
-            && workerURLString.isEmpty
+            && workerURLString.isEmpty && mootToken.isEmpty
+            && mootVoices == ["", ""]
             && readVoiceID.isEmpty && readRate == AppModel.defaultReadRate
     }
 
@@ -520,7 +549,8 @@ public final class AppModel {
         resetSynthesisTuning()
         imageResolution = .preview
         imageBackendChoice = AppModel.imageAuto
-        workerURLString = ""
+        (workerURLString, mootToken) = ("", "")
+        mootVoices = ["", ""]
         readVoiceID = ""
         readRate = AppModel.defaultReadRate
     }
@@ -613,6 +643,7 @@ public final class AppModel {
                 guard let self, hasWorkerURL else { return nil }
                 return (workerURLString, client)
             }
+            host?.onWebToken = { [weak self] token in if self?.mootToken.isEmpty == true { self?.mootToken = token } }
             host?.place = ForestPlaceFinder.saved
             host?.findPlace = { ForestPlaceFinder.shared.find($0) }
             host?.onFailure = { [weak self] slug in if let slug { self?.forest.show(tree: slug) } }
@@ -707,7 +738,8 @@ public final class AppModel {
         case .ready:
             ForestHost.log("ready")
         case .resetSettings:
-            workerURLString = ""
+            (workerURLString, mootToken) = ("", "")
+            mootVoices = ["", ""]
         }
     }
 
@@ -1036,7 +1068,7 @@ public final class AppModel {
 
     private var client: WorkerClient {
         let url = URL(string: workerURLString) ?? URL(string: "http://localhost:8000")!
-        return WorkerClient(baseURL: url, secret: secret)
+        return WorkerClient(baseURL: url, secret: secret, mootToken: mootToken)
     }
 
     /// Whether a worker address has been entered at all.

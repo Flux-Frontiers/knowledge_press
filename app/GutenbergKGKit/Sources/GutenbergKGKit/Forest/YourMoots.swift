@@ -41,6 +41,9 @@ public struct YourMoots: Sendable {
 
     public mutating func delete(_ id: String) throws { try change { $0.moots.removeAll { $0.id == id } } }
 
+    /// Deletes them all. The web forest's, taken over once, stay deleted.
+    public mutating func clear() throws { try change { $0.moots = [] } }
+
     /// Takes over the web forest's, each once. One that does not decode is left out.
     ///
     /// :param text: What the web forest keeps under `webKey`.

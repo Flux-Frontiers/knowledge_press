@@ -225,6 +225,11 @@ public struct SettingsView: View {
                     .keyboardType(.URL)
                 #endif
                 .onSubmit { Task { await model.probeWorker() } }
+            #if os(macOS)
+                SecureField("Moot token, if the worker sets MOOT_TOKEN", text: $model.mootToken)
+                    .textFieldStyle(.roundedBorder)
+                    .kpFont(.caption)
+            #endif
 
             HStack {
                 Button("Test") { Task { await model.probeWorker() } }
@@ -307,9 +312,21 @@ public struct SettingsView: View {
                         Text(choice.label).tag(choice.value)
                     }
                 }
-                Text("Sizes the text in chat, Browse and Settings. The forest reader keeps its own A- and A+ buttons.")
+                Text("Sizes the text in chat, Browse and Settings.")
                     .kpFont(.caption2)
                     .foregroundStyle(.secondary)
+            }
+        }
+    #endif
+
+    #if os(macOS)
+        /// A voice for one side of the forest's moots.
+        private func mootVoice(_ label: String, _ choice: Binding<String>) -> some View {
+            Picker(label, selection: choice) {
+                Text("Automatic").tag("")
+                ForEach(readingVoiceChoices(), id: \.id) { voice in
+                    Text(voice.label).tag(voice.id)
+                }
             }
         }
     #endif
@@ -333,6 +350,10 @@ public struct SettingsView: View {
             )
             .kpFont(.caption2)
             .foregroundStyle(.secondary)
+            #if os(macOS)
+                mootVoice("Moots: first tree", $model.mootVoices[0])
+                mootVoice("Moots: second tree", $model.mootVoices[1])
+            #endif
         }
     }
 

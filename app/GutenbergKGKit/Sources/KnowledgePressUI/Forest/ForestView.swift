@@ -407,8 +407,8 @@ struct ForestTreeButton: View {
     }
 }
 
-/// The Forest tab: on a Mac build that carries one, the native forest; else
-/// the web forest.
+/// The Forest tab: on a Mac with Apple silicon the native forest, when the
+/// build carries it; else the web forest.
 struct ForestView: View {
     @Environment(AppModel.self) private var model
 

@@ -46,12 +46,12 @@ final class StubURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-private func makeClient(secret: String = "") -> WorkerClient {
+private func makeClient(secret: String = "", mootToken: String = "") -> WorkerClient {
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [StubURLProtocol.self]
     return WorkerClient(
         baseURL: URL(string: "http://localhost:8000")!,
-        secret: secret,
+        secret: secret, mootToken: mootToken,
         session: URLSession(configuration: config))
 }
 
@@ -88,6 +88,22 @@ private func sentInput() throws -> [String: Any] {
         #expect(input["backend"] as? String == "omlx")
         #expect(input["secret"] as? String == "hunter2")
         #expect(input["model"] == nil)  // empty model is omitted
+    }
+
+    @Test func mootsSendTheTokenAndNothingElseDoes() async throws {
+        StubURLProtocol.responseStatus = 200
+        StubURLProtocol.responseBody = Data("{}".utf8)
+        let client = makeClient(mootToken: "t")
+        _ = try? await client.startMoot(books: ["g/a", "g/b"], topic: "", turns: 2)
+        #expect(try sentInput()["token"] as? String == "t")
+        _ = try? await client.nextTurn(of: "w1")
+        #expect(try sentInput()["token"] as? String == "t")
+        await client.stopMoot("w1")
+        #expect(try sentInput()["token"] as? String == "t" && sentInput()["op"] as? String == "moot_stop")
+        _ = try? await client.stats()
+        #expect(try sentInput()["token"] == nil)
+        await makeClient().stopMoot("w1")
+        #expect(try sentInput()["token"] == nil)
     }
 
     @Test func statsRoundTrip() async throws {

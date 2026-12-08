@@ -166,9 +166,13 @@ struct MootVoice: Equatable {
 }
 
 /// The voices for a moot's two authors. With one voice for both, the second speaks deeper.
-func mootVoices(_ wants: [AuthorVoice]) -> [MootVoice] {
-    let ids = VoiceChoice.pair(wants, from: installedVoices(), deviceAccent: deviceAccent())
-        .map { $0 ?? SystemSpeaker.systemVoice()?.identifier }
+///
+/// :param chosen: The Settings choices by identifier, first tree first; empty for automatic.
+func mootVoices(_ wants: [AuthorVoice], chosen: [String] = ["", ""]) -> [MootVoice] {
+    let installed = installedVoices()
+    let ids = zip(VoiceChoice.pair(wants, from: installed, deviceAccent: deviceAccent()), chosen).map { auto, pick in
+        installed.contains { $0.id == pick } ? pick : auto ?? SystemSpeaker.systemVoice()?.identifier
+    }
     return [MootVoice(id: ids[0], pitch: 1), MootVoice(id: ids[1], pitch: ids[0] == ids[1] ? 0.8 : 1)]
 }
 

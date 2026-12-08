@@ -230,7 +230,16 @@ public final class ForestRenderer {
             shadowMaps?.stale = true
             reshapeRays = true
             raysAtRest = false
+            moveRocks()
             forgetHistory()
+        }
+    }
+    /// Grass and rocks on the forest floor.
+    public var undergrowth = true {
+        didSet {
+            guard undergrowth != oldValue else { return }
+            moveRocks()
+            leavesChanged()
         }
     }
     /// The ways this GPU has the hardware for.
@@ -830,7 +839,8 @@ public final class ForestRenderer {
         if tour?.done == true || abs(input.steer) > 0.38 || input.brake || input.throttle < 0 { endTour() }
         guard tour != nil, let c = cart else { return }
         let t = tour!.drive(x: Double(c.x), z: Double(c.z), yaw: Double(c.yaw), speed: Double(c.speed), dt: Double(dt), busy: busy)
-        input.steer = Float(t.steer)
+        // The tour steers the same whatever the rider's steering response.
+        input.steer = Float(t.steer) / c.response
         if input.throttle == 0 { input.throttle = Float(t.throttle) }
         input.brake = t.brake
         if let stop = tour!.stop, !visited.contains(stop) { visited.append(stop) }
@@ -1398,6 +1408,14 @@ public final class ForestRenderer {
         return true
     }
 
+    /// Puts the rocks' shadows where the rocks are, or away with no undergrowth.
+    private func moveRocks() {
+        for (r, i) in zip(export.rocks, rayScene?.rocks ?? 0..<0) {
+            let m = RayScene.place(r)
+            yearMoves.append((i, undergrowth ? m : RayScene.speck(m, at: r.pos)))
+        }
+    }
+
     /// Other leaves show than before.
     private func leavesChanged() {
         // The sway pass puts the dropped leaves' shadows away and brings the kept ones' back.
@@ -1751,14 +1769,14 @@ public final class ForestRenderer {
             if let b = bark[g.id], b.indexCount > 0 { drawMesh(enc, b, &f) }
         }
         if let r = redwood { drawMesh(enc, r, &f) }
-        if let rocks { drawLitter(enc, rocks, grass: false, &f) }
+        if let rocks, undergrowth { drawLitter(enc, rocks, grass: false, &f) }
         enc.setRenderPipelineState(pipes.exhibitPipeline)
         drawExhibits(enc, exPoses, planes, additive: false, &f)
         enc.setCullMode(.none)
         enc.setRenderPipelineState(pipes.meshPipeline)
         for m in signMeshes where stands(m.year) { drawMesh(enc, m, &f) }
         // No grass stands above the snow.
-        if let grass, season != "winter" { drawLitter(enc, grass, grass: true, &f) }
+        if let grass, undergrowth, season != "winter" { drawLitter(enc, grass, grass: true, &f) }
         if let cards, let cardPos, let cardUVs, let cardIndex {
             enc.setRenderPipelineState(pipes.cardPipeline)
             enc.setVertexBuffer(cardPos, offset: 0, index: 0)
@@ -1955,7 +1973,7 @@ public final class ForestRenderer {
             enc.drawIndexedPrimitives(type: .triangle, indexCount: part.count, indexType: .uint32, indexBuffer: m.index,
                                       indexBufferOffset: part.lowerBound * 4)
         }
-        if let rocks, case let part = pass.share(rocks.count), !part.isEmpty {
+        if let rocks, undergrowth, case let part = pass.share(rocks.count), !part.isEmpty {
             enc.setRenderPipelineState(pipes.shadowRock)
             enc.setVertexBuffer(rocks.mesh.pos, offset: 0, index: 0)
             enc.setVertexBuffer(rocks.mesh.uv ?? dummy, offset: 0, index: 1)

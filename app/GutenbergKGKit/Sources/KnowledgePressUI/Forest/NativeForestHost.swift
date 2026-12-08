@@ -140,6 +140,8 @@
         @ObservationIgnored var onEvent: (ForestEvent) -> Void = { _ in }
         /// Opens a book in the app's reader.
         @ObservationIgnored var onRead: (ForestTree.Book) -> Void = { _ in }
+        /// Told the moot token set in the web forest's settings, when its progress is taken over.
+        @ObservationIgnored var onWebToken: (String) -> Void = { _ in }
         /// Looks up where the reader is, for the sky; it may ask them.
         @ObservationIgnored var findPlace: (@escaping (SkyPlace) -> Void) -> Void = { _ in }
         /// Told when the forest fails to build, with the tree it was asked to open beside.
@@ -431,6 +433,24 @@
         var pressed: [ForestTree] { progress.library.compactMap(tree) }
 
         func emptyPress() { update { $0.emptyPress() } }
+
+        /// Every forest setting as on a first run, and the app's worker address, as the web forest's reset does.
+        func resetSettings() {
+            hintHidden = nil
+            UserDefaults.standard.removeObject(forKey: MootPlayer.key)
+            drive?.resetSettings(season: ForestSeason.on(Date(), south: (place?.lat ?? 0) < 0))
+            onEvent(.resetSettings)
+        }
+
+        /// Erases all that was earned and the saved moots. Settings stay, and the app's bookmarks.
+        func startOver() {
+            if drive?.settings.touring == true { drive?.toggleTour() }
+            (hintHidden, award, questDone) = (nil, nil, nil)
+            do { try yours.clear() } catch { ForestHost.log("moots not cleared: \(error)") }
+            UserDefaults.standard.removeObject(forKey: Self.visitorSeen)
+            update(quietly: true) { $0 = ForestProgress() }
+            drive?.resumeLap([])
+        }
 
         var hasTimeline: Bool { !timeline.stops.isEmpty && drive?.hasTimeline == true }
 
@@ -734,6 +754,7 @@
                 do { try yours.take(web: web) } catch { ForestHost.log("the web forest's moots not taken over: \(error)") }
             }
             guard let web = file.news(in: entries, key: WebForestSave.progressKey) else { return }
+            if let token = WebForestSave.mootToken(in: entries) { onWebToken(token) }
             update(quietly: true) { $0.merge(web) }
             do {
                 // Saved first, so a failure here is tried again next time.

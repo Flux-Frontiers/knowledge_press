@@ -64,6 +64,8 @@ public struct Cart {
     public var look: Float = 0, pitch: Float = 0
     /// The game's pace preference: gentle, about 16 km/h, or brisk.
     public var brisk = false
+    /// The game's steering response, 0.5 to 1.5: how fast it turns.
+    public var response: Float = 1
 
     init(x: Float, z: Float, yaw: Float, world: CartWorld) {
         (self.x, self.z, self.yaw) = (x, z, yaw)
@@ -95,7 +97,7 @@ public struct Cart {
         if abs(speed) < 0.04 && input.throttle == 0 { speed = 0 }
         speed = min((brisk ? 9 : 4.5) * (input.boost ? 1.45 : 1), max(brisk ? -4.5 : -2.5, speed))
         steering += (input.steer - steering) * (1 - expf(-12 * dt))
-        yaw = remainderf(yaw + steering * 1.55 * min(1, max(0.65, abs(speed) / 5)) * dt, 2 * .pi)
+        yaw = remainderf(yaw + steering * 1.55 * response * min(1, max(0.65, abs(speed) / 5)) * dt, 2 * .pi)
         let f = Self.forward(yaw)
         x += f.x * speed * dt
         z += f.z * speed * dt

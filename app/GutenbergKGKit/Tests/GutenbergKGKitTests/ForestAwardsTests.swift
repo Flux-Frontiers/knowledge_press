@@ -127,6 +127,18 @@ struct ForestAwardsTests {
             new.press("c")
             #expect(new.award?.title == "Reader" && new.questDone == "Quest done · First impressions · 1 of 13")
             #expect(new.progress.quests == ["three"])
+
+            // Starting over erases it, and the web forest's save does not bring it back.
+            played.startOver()
+            await played.importWeb()
+            #expect(played.progress == ForestProgress())
+
+            // A moot token set in the web forest comes along.
+            let guarded = try host(web: #"{"library": [], "preferences": {"mootToken": "t"}}"#)
+            var token = ""
+            guarded.onWebToken = { token = $0 }
+            await guarded.importWeb()
+            #expect(token == "t")
         }
     #endif
 }

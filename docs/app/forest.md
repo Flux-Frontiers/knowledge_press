@@ -86,8 +86,11 @@ bookmarks are the same ones you see there. See
 
 The forest opens in today's season, under the sky outside right now. Change
 the season and time of day in the three-dot menu or in **Settings**, which
-also has fog, weather, forest sounds, pace, wind and reading the tour aloud.
-Weather is off until you turn it on.
+also has fog, weather, forest sounds, pace, steering response, undergrowth,
+wind and reading the tour aloud. Weather is off until you turn it on.
+
+**Reset settings**, at the bottom of **Settings**, puts them all back. It also
+clears the app's worker address, the moot token and the moot voices.
 
 On New Year's Eve there are fireworks over the forest, by your Mac's clock. A
 short show goes up when you start driving after 6 PM and again every hour,
@@ -110,7 +113,8 @@ and M2 use shadow maps.
 
 The saved moots play without a network. To hold a new one, set a worker
 address in the app's [Settings](settings.md), press ++m++, and click **Hold a
-new moot**. Finished ones are kept under **Your moots**.
+new moot**. Finished ones are kept under **Your moots**. If the worker sets
+`MOOT_TOKEN`, put it in **Moot token** below the address.
 
 ## What stays where
 
@@ -120,7 +124,9 @@ the other.
 
 On a Mac, the native forest adds in the progress you made in the app's
 earlier web forest: the press, groves, quests, plaques, moots and rides. To
-empty the press, press ++l++ and click **Empty the press**.
+empty the press, press ++l++ and click **Empty the press**. **Start over**, in
+the forest's **Settings**, erases everything earned and your saved moots. Your
+settings and bookmarks stay.
 
 ## Your location
 

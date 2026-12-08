@@ -100,7 +100,7 @@
             switch host.panel {
             case .menu: menu
             case .awards: AwardsPanel(host: host)
-            case .settings: ForestSettingsPanel(model: settings) { host.panel = nil }
+            case .settings: ForestSettingsPanel(host: host, model: settings) { host.panel = nil }
             case .picture: ForestQualityPanel(model: picture) { host.panel = nil }
             case nil: if let map = host.map, settings.now.minimap, !host.overhead, host.stop == nil { ForestMinimap(host: host, map: map) }
             }
