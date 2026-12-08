@@ -3,6 +3,7 @@
 
 #if os(macOS)
     import Foundation
+    import GameController
     import Testing
     import simd
 
@@ -31,6 +32,30 @@
                 let n = simd_normalize(simd_cross(m.pos[i + 1] - m.pos[i], m.pos[i + 2] - m.pos[i]))
                 #expect(simd_distance(n, m.normal[i]) < 1e-3 && simd_dot(n, m.pos[i] - SIMD3<Float>(book.at)) > 0)
             }
+        }
+
+        /// A game controller drives as it does in the game (input.ts pollGamepad).
+        @Test @MainActor func controllerDrives() throws {
+            let pad = try #require(GCController.withExtendedGamepad().extendedGamepad)
+            #expect(!CartInput().adding(pad).isActive)
+            // A stick at rest is never quite at zero.
+            pad.leftThumbstick.setValueForXAxis(0.1, yAxis: -0.1)
+            #expect(!CartInput().adding(pad).isActive)
+            // Forward and to the right; looking left and up.
+            pad.leftThumbstick.setValueForXAxis(0.3, yAxis: 0.4)
+            pad.rightThumbstick.setValueForXAxis(-1, yAxis: 0)
+            var got = CartInput().adding(pad)
+            let m: Float = (0.5 - 0.15) / 0.85
+            #expect(abs(got.throttle - 0.8 * m) < 1e-5 && abs(got.steer + 0.6 * m) < 1e-5 && abs(got.look - 1) < 1e-5 && got.pitch == 0)
+            #expect(!got.brake && !got.boost)
+            pad.rightThumbstick.setValueForXAxis(0, yAxis: 1)
+            pad.leftTrigger.setValue(1)
+            pad.rightTrigger.setValue(0.5)
+            got = CartInput(throttle: 1).adding(pad)
+            #expect(got.throttle == 1 && abs(got.pitch - 1) < 1e-5 && got.brake && got.boost)
+            pad.leftThumbstick.setValueForXAxis(0, yAxis: 0)
+            pad.dpad.setValueForXAxis(-1, yAxis: 0)
+            #expect(CartInput().adding(pad).steer == 1)
         }
 
         @Test func fireworksBurstAheadAndAbove() {

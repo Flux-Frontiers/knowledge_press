@@ -9,6 +9,8 @@
 //   T  timeline, in which C goes between the circle round the redwood and god's eye
 //   1 2 3 4  picture level        0  automatic
 //
+// A game controller drives too (ForestPads); its A button is E, and Return on the start screen.
+//
 // Every other key goes to `onKey`. Idle, it paces itself as app/ForestViewer does: 30 frames a
 // second after half a second without input, none once nothing moves, and none while it is hidden.
 
@@ -116,6 +118,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var onOverhead: ((Bool) -> Void)?
     private var cartView = Cart.View.behind
     private var dragged = SIMD2<Float>.zero
+    private let pads = ForestPads()
     /// The groves already visited when the tour under way set off.
     private var tourSeen = 0
     /// The grove the tour is pulled up at.
@@ -172,6 +175,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         view.onKey = { [weak self] c, code in
             // By character: ? is on another key in other layouts.
             if c == "?" { self?.onHelp?() } else if self?.held == true || self?.circling == true { self?.onKey?(code) } else { self?.key(code) }
+        }
+        pads.onInput = { [weak self] in self?.wake() }
+        pads.onA = { [weak self] in
+            guard let self, self.view.window?.isKeyWindow == true else { return }
+            self.wake()
+            self.onKey?(self.circling ? 36 : 14)
         }
         view.onClick = { [weak self] in self?.click($0) }
         view.onDrag = { [weak self] in self?.drag($0, $1) }
@@ -499,9 +508,15 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         wake()
     }
 
+    /// The keys, the drag and, in the window in use, the game controllers.
+    private func input() -> CartInput {
+        let keys = view.cartInput(dragged: dragged)
+        return view.window?.isKeyWindow == true ? pads.adding(to: keys) : keys
+    }
+
     /// Moves the camera shown: the cart's, god's eye, the Wheel's, or a dive between them.
-    private func look(dt: Float) {
-        let driving = !held && !view.keys.isDisjoint(with: [0, 1, 2, 13])   // A S D W
+    private func look(_ input: CartInput, dt: Float) {
+        let driving = !held && (input.throttle != 0 || input.steer != 0)
         if driving { endTimeline() }
         if circling {
             circled += dt
@@ -513,9 +528,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             names.follow(camera)
         } else if inTimeline {
             circled += dt
-            let turn = view.cartInput(dragged: dragged)
-            swing.x += turn.look * 0.8 * dt + turn.dragLook
-            swing.y = min(0.75, max(-0.45, swing.y + turn.pitch * 1.1 * dt + turn.dragPitch))
+            swing.x += input.look * 0.8 * dt + input.dragLook
+            swing.y = min(0.75, max(-0.45, swing.y + input.pitch * 1.1 * dt + input.dragPitch))
             camera = .circling(circled, light: circleLight, redwood: renderer.export.redwoodHeight, swing: swing)
         } else if atWheel, let table = renderer.wheelTable {
             if driving { return land() }
@@ -562,11 +576,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.cloudTime += dt
         last = now
         let before = camera.position, yaw = camera.yaw
-        if !held, !circling, !inTimeline { renderer.ride(cartView, self.view.cartInput(dragged: dragged), &ground, dt: dt, busy: guide.speaking) }
-        look(dt: dt)
+        let input = input()
+        if !held, !circling, !inTimeline { renderer.ride(cartView, input, &ground, dt: dt, busy: guide.speaking) }
+        look(input, dt: dt)
         dragged = .zero
-        // On the tour, coasting, or the view still gliding: not idle yet.
-        if touring || simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }
+        // On the tour, steered, coasting, or the view still gliding: not idle yet.
+        if touring || input.isActive || simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }
         guide.follow(renderer.tour, seen: tourSeen)
         if settings.touring != touring { settings.touring = touring }
         if renderer.tour?.stop != tourStop {
