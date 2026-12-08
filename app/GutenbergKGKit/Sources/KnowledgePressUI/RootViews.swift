@@ -135,6 +135,7 @@ public struct PhoneRootView: View {
                 .tag(Tab.forest)
         }
         .onChange(of: model.sectionRequest) { _, request in
+            (showingSettings, showingHistory) = (false, false)
             switch request?.section {
             case .chat: tab = .chat
             case .forest: tab = .forest
@@ -305,6 +306,7 @@ public struct PadRootView: View {
             if let id, selection == .chat { selection = .conversation(id) }
         }
         .onChange(of: model.sectionRequest) { _, request in
+            showingSettings = false
             if let request { selection = SidebarItem(request.section) }
         }
     }

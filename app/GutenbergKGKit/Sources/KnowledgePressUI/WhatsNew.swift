@@ -200,7 +200,8 @@ struct WhatsNewOnUpdate: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: ready, initial: true) { _, ready in
-                guard ready, !checked else { return }
+                guard ready else { return notes = nil }
+                guard !checked else { return }
                 checked = true
                 notes = WhatsNew.pending()
             }
