@@ -88,8 +88,8 @@ aloud. The paragraph being read is tinted and kept in view.
 
 The voice matches the book's author: Jane Austen is read in a British
 woman's voice, Mark Twain in an American one, a man's if the browser offers
-it. A translated author is read in your
-device's accent; a book with many authors in the system voice. Voices on
+it. A translated author is read in a
+British voice; a book with many authors in the system voice. Voices on
 your device come before ones a browser fetches over the network. Settings has
 a **Reading voice** to pick one voice for every book, and a **Reading
 speed**. See [Settings](settings.md).

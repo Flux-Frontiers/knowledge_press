@@ -63,8 +63,8 @@ The paragraph being read is tinted and kept in view.
 The voice matches the book's author: Jane Austen is read in a British
 woman's voice, Mark Twain in an American man's. If your device has no voice
 of the author's gender in that accent or a near one, the accent is kept and
-a voice of the other gender reads. A translated author is read in your
-device's accent, and a book with no known author in the system voice. Premium
+a voice of the other gender reads. A translated author, such as Homer,
+is read in a British voice, and a book with no known author in the system voice. Premium
 and Enhanced voices are preferred when installed; see
 [Download better voices](settings.md#download-better-voices). To use one
 voice for every book, and to set the speed, see **Reading aloud** in

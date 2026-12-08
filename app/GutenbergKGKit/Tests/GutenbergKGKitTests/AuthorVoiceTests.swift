@@ -27,29 +27,29 @@ struct VoiceChoiceTests {
     ]
 
     @Test func aBritishManGetsTheBestBritishMaleVoice() {
-        let id = VoiceChoice.pick(.init(gender: .male, accent: "en-GB"), from: mac, deviceAccent: "en-US")
+        let id = VoiceChoice.pick(.init(gender: .male, accent: "en-GB"), from: mac)
         #expect(id == "daniel+")  // Enhanced before standard, same accent
     }
 
     @Test func aBritishWomanGetsTheExactAccentBeforeTheFamily() {
-        let id = VoiceChoice.pick(.init(gender: .female, accent: "en-GB"), from: mac, deviceAccent: "en-US")
+        let id = VoiceChoice.pick(.init(gender: .female, accent: "en-GB"), from: mac)
         #expect(id == "fiona+")  // en-GB (Scottish variant) before Irish Moira
         let kate = InstalledVoice(id: "kate", name: "Kate", language: "en-GB", gender: .female)
         // An English woman before a Scottish one, even an Enhanced one.
-        #expect(VoiceChoice.pick(.init(gender: .female, accent: "en-GB"), from: mac + [kate], deviceAccent: "en-US") == "kate")
+        #expect(VoiceChoice.pick(.init(gender: .female, accent: "en-GB"), from: mac + [kate]) == "kate")
     }
 
     @Test func anAmericanManNeverGetsTheRoboticVoice() {
-        let id = VoiceChoice.pick(.init(gender: .male, accent: "en-US"), from: mac, deviceAccent: "en-US")
+        let id = VoiceChoice.pick(.init(gender: .male, accent: "en-US"), from: mac)
         #expect(id == "aaron+")
         let withoutAaron = mac.filter { $0.id != "aaron+" }
         // No American man left but Fred: a British man reads instead.
-        #expect(VoiceChoice.pick(.init(gender: .male, accent: "en-US"), from: withoutAaron, deviceAccent: "en-US") == "daniel+")
+        #expect(VoiceChoice.pick(.init(gender: .male, accent: "en-US"), from: withoutAaron) == "daniel+")
     }
 
     @Test func aBookKeepsItsAuthorsAccentBeforeTheirGender() {
         func book(_ gender: AuthorVoice.Gender?, _ accent: String?, from voices: [InstalledVoice]) -> String? {
-            VoiceChoice.book(.init(gender: gender, accent: accent), from: voices, deviceAccent: "en-US")
+            VoiceChoice.book(.init(gender: gender, accent: accent), from: voices)
         }
         let stock = mac.filter { $0.id != "aaron+" }
         #expect(book(.male, "en-US", from: mac) == "aaron+")  // Twain, with an American man installed
@@ -60,31 +60,106 @@ struct VoiceChoiceTests {
         #expect(book(nil, "en-US", from: mac) == nil)
     }
 
-    @Test func aTranslatedAuthorTakesTheDevicesAccent() {
-        let id = VoiceChoice.pick(.init(gender: .female, accent: nil), from: mac, deviceAccent: "en-US")
-        #expect(id == "samantha")
+    @Test func aTranslatedAuthorTakesABritishAccent() {
+        // Homer, with an American man installed too.
+        #expect(VoiceChoice.pick(.init(gender: .male, accent: nil), from: mac) == "daniel+")
+        #expect(VoiceChoice.pick(.init(gender: .female, accent: nil), from: mac) == "fiona+")
     }
 
     @Test func aMootsTwoMenGetTwoVoicesOfNearAccents() {
-        let man = AuthorVoice(gender: .male, accent: nil), british = AuthorVoice(gender: .male, accent: "en-GB")
-        #expect(VoiceChoice.pair([man, man], from: mac, deviceAccent: "en-US") == ["aaron+", "aaron+"])
-        #expect(VoiceChoice.pair([british, british], from: mac, deviceAccent: "en-US") == ["daniel+", "arthur"])
+        let man = AuthorVoice(gender: .male, accent: "en-US"), british = AuthorVoice(gender: .male, accent: "en-GB")
+        #expect(VoiceChoice.pair([man, man], from: mac) == ["aaron+", "aaron+"])
+        #expect(VoiceChoice.pair([british, british], from: mac) == ["daniel+", "arthur"])
         // No American man: two British ones, and never an Indian one for the second.
         let stock = mac.filter { !["aaron+", "arthur"].contains($0.id) }
             + [.init(id: "rishi", name: "Rishi", language: "en-IN", gender: .male)]
-        #expect(VoiceChoice.pair([man, man], from: mac.filter { $0.id != "aaron+" }, deviceAccent: "en-US") == ["daniel+", "arthur"])
-        #expect(VoiceChoice.pair([man, man], from: stock, deviceAccent: "en-US") == ["daniel+", "daniel+"])
-        #expect(VoiceChoice.pair([man, .init(gender: nil, accent: nil)], from: mac, deviceAccent: "en-US") == ["aaron+", nil])
+        #expect(VoiceChoice.pair([man, man], from: mac.filter { $0.id != "aaron+" }) == ["daniel+", "arthur"])
+        #expect(VoiceChoice.pair([man, man], from: stock) == ["daniel+", "daniel+"])
+        #expect(VoiceChoice.pair([man, .init(gender: nil, accent: nil)], from: mac) == ["aaron+", nil])
     }
 
     @Test func noGenderMeansTheSystemVoice() {
-        #expect(VoiceChoice.pick(nil, from: mac, deviceAccent: "en-US") == nil)
-        #expect(VoiceChoice.pick(.init(gender: nil, accent: "en-GB"), from: mac, deviceAccent: "en-US") == nil)
+        #expect(VoiceChoice.pick(nil, from: mac) == nil)
+        #expect(VoiceChoice.pick(.init(gender: nil, accent: "en-GB"), from: mac) == nil)
     }
 
     @Test func noVoiceOfTheGenderMeansTheSystemVoice() {
         let men = mac.filter { $0.gender == .male }
-        #expect(VoiceChoice.pick(.init(gender: .female, accent: "en-GB"), from: men, deviceAccent: "en-US") == nil)
+        #expect(VoiceChoice.pick(.init(gender: .female, accent: "en-GB"), from: men) == nil)
+    }
+}
+
+/// The voice each of the library's authors is read in, over the voices real devices have. The
+/// authors come from the web's catalog; authorVoices.test.mjs writes the fixture and checks the
+/// web's rule over the same ones.
+struct LibraryVoiceTests {
+    struct Author: Decodable {
+        let author: String
+        let gender: String?
+        let accent: String?
+        var want: AuthorVoice { .init(gender: gender.flatMap(AuthorVoice.Gender.init), accent: accent) }
+    }
+
+    static func authors() throws -> [Author] {
+        let url = try #require(Bundle.module.url(forResource: "author_voices", withExtension: "json", subdirectory: "Fixtures"))
+        return try JSONDecoder().decode([Author].self, from: Data(contentsOf: url))
+    }
+
+    private static func voice(
+        _ name: String, _ language: String, _ gender: AuthorVoice.Gender?, _ quality: InstalledVoice.Quality = .standard
+    ) -> InstalledVoice {
+        .init(id: quality == .standard ? name : "\(name)+", name: name, language: language, gender: gender, quality: quality)
+    }
+
+    /// What every Mac, iPhone and iPad has, with the Mac's robotic Fred.
+    static let stock = [
+        voice("Daniel", "en-GB", .male), voice("Karen", "en-AU", .female), voice("Moira", "en-IE", .female),
+        voice("Rishi", "en-IN", .male), voice("Samantha", "en-US", .female), voice("Tessa", "en-ZA", .female),
+        voice("Fred", "en-US", .male),
+    ]
+    /// A Mac with every voice Settings recommends, and Scottish Fiona (2026-12-08).
+    static let recommended = stock + [
+        voice("Aaron", "en-US", .male, .enhanced), voice("Evan", "en-US", .male, .enhanced),
+        voice("Allison", "en-US", .female, .enhanced), voice("Ava", "en-US", .female, .enhanced),
+        voice("Daniel", "en-GB", .male, .enhanced), voice("Jamie", "en-GB", .male, .premium),
+        voice("Kate", "en-GB", .female, .enhanced), voice("Serena", "en-GB", .female, .enhanced),
+        voice("Fiona", "en-GB-u-sd-gbsct", .female, .enhanced),
+    ]
+
+    @Test(arguments: [
+        ("Mark Twain", "Samantha", "Aaron+"), ("Willa Cather", "Samantha", "Allison+"),
+        ("Charles Dickens", "Daniel", "Jamie+"), ("Jane Austen", "Moira", "Kate+"),
+        ("Homer", "Daniel", "Jamie+"), ("Leo Tolstoy", "Daniel", "Jamie+"),
+    ])
+    func wellKnownAuthorsAreReadInTheseVoices(author: String, onStock: String, withRecommended: String) throws {
+        let want = try #require(Self.authors().first { $0.author == author }).want
+        #expect(VoiceChoice.book(want, from: Self.stock) == onStock)
+        #expect(VoiceChoice.book(want, from: Self.recommended) == withRecommended)
+    }
+
+    /// Americans are read by American voices, and nobody else is.
+    @Test(arguments: [stock, recommended]) func everyAuthorKeepsTheirSideOfTheAtlantic(voices: [InstalledVoice]) throws {
+        let gendered = try Self.authors().filter { $0.gender != nil }
+        #expect(gendered.count > 100)
+        for author in gendered {
+            let id = VoiceChoice.book(author.want, from: voices)
+            let voice = try #require(voices.first { $0.id == id }, "\(author.author) has no voice")
+            #expect((voice.language == "en-US") == (author.accent == "en-US"), "\(author.author) is read by \(voice.name), \(voice.language)")
+            #expect(!["Fred", "Rishi"].contains(voice.name), "\(author.author) is read by \(voice.name)")
+        }
+    }
+
+    /// With the recommended voices installed, every author also gets their own gender.
+    @Test func theRecommendedVoicesFitEveryAuthor() throws {
+        for author in try Self.authors() where author.gender != nil {
+            let id = VoiceChoice.book(author.want, from: Self.recommended)
+            #expect(Self.recommended.first { $0.id == id }?.gender == author.want.gender, "\(author.author)")
+        }
+    }
+
+    @Test func translatedAuthorsAreBritishInAMootToo() {
+        let man = AuthorVoice(gender: .male, accent: nil)
+        #expect(VoiceChoice.pair([man, man], from: Self.recommended) == ["Jamie+", "Daniel+"])
     }
 }
 

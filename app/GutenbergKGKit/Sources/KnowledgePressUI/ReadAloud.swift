@@ -159,7 +159,7 @@ func readingVoiceChoices() -> [(id: String, label: String)] {
 /// :param want: The book's author voice from `core.pack`.
 func readingVoiceID(chosen: String, want: AuthorVoice?) -> String? {
     if !chosen.isEmpty { return chosen }
-    return VoiceChoice.book(want, from: installedVoices(), deviceAccent: deviceAccent())
+    return VoiceChoice.book(want, from: installedVoices())
 }
 
 /// A moot speaker's voice.
@@ -173,16 +173,10 @@ struct MootVoice: Equatable {
 /// :param chosen: The Settings choices by identifier, first tree first; empty for automatic.
 func mootVoices(_ wants: [AuthorVoice], chosen: [String] = ["", ""]) -> [MootVoice] {
     let installed = installedVoices()
-    let ids = zip(VoiceChoice.pair(wants, from: installed, deviceAccent: deviceAccent()), chosen).map { auto, pick in
+    let ids = zip(VoiceChoice.pair(wants, from: installed), chosen).map { auto, pick in
         installed.contains { $0.id == pick } ? pick : auto ?? SystemSpeaker.systemVoice()?.identifier
     }
     return [MootVoice(id: ids[0], pitch: 1), MootVoice(id: ids[1], pitch: ids[0] == ids[1] ? 0.8 : 1)]
-}
-
-/// The device's English accent, or US English.
-private func deviceAccent() -> String {
-    let device = AVSpeechSynthesisVoice.currentLanguageCode()
-    return device.hasPrefix("en") ? device : "en-US"
 }
 
 private func installedVoices() -> [InstalledVoice] {

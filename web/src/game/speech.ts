@@ -58,6 +58,9 @@ const ACCENT_FAMILY: Record<string, readonly string[]> = {
   "en-us": ["en-us", "en-ca"],
 };
 
+/** The accent for an author with none of their own: many of the corpus's translators are British. */
+const TRANSLATED = "en-gb";
+
 /** Pitch for each speaker when both share one voice: the second tree speaks deeper. */
 const SHARED_PITCH: readonly [number, number] = [1, 0.8];
 
@@ -98,18 +101,17 @@ function builtIn(v: Voice): boolean {
  * that always speak come first, then the nearest accent (exact, then the
  * same family: British with Irish and Australian, American with Canadian),
  * then an Enhanced or Premium copy, then the gender list's order. With no
- * accent (a translated author) the system default's accent is wanted; with
+ * accent (a translated author) a British one is wanted; with
  * no gender, the system default voice.
  *
  * :param want: The speaker's gender and accent.
  * :param english: The browser's English voices, novelty voices left out.
- * :param fallbackAccent: The accent wanted when `want` names none.
  * :param avoid: A voice already taken, avoided by base name.
  */
-function pickVoice<V extends Voice>(want: VoiceWant, english: V[], fallbackAccent: string, avoid?: V): V | undefined {
+function pickVoice<V extends Voice>(want: VoiceWant, english: V[], avoid?: V): V | undefined {
   const free = english.filter((v) => !avoid || baseName(v) !== baseName(avoid));
   if (!want.gender) return englishVoice(free);
-  const accent = (want.accent ?? fallbackAccent).toLowerCase();
+  const accent = (want.accent ?? TRANSLATED).toLowerCase();
   const family = ACCENT_FAMILY[accent] ?? [accent];
   const accentRank = (v: V) => (family.indexOf(lang(v)) + 1 || family.length + 1);
   const scored = free.flatMap((v) => {
@@ -128,16 +130,16 @@ function pickVoice<V extends Voice>(want: VoiceWant, english: V[], fallbackAccen
  * a foreign accent does: Safari has no American man, so Samantha reads Twain, not Daniel. Only
  * voices that always speak are tried this way; see `BUILT_IN`.
  */
-function bookVoice<V extends Voice>(want: VoiceWant, english: V[], fallbackAccent: string): V | undefined {
+function bookVoice<V extends Voice>(want: VoiceWant, english: V[]): V | undefined {
   if (want.gender && want.accent) {
     const accent = want.accent.toLowerCase();
     const family = ACCENT_FAMILY[accent] ?? [accent];
     const near = english.filter((v) => builtIn(v) && family.includes(lang(v)));
     const other: VoiceWant = { gender: want.gender === "male" ? "female" : "male", accent };
-    const found = pickVoice(want, near, fallbackAccent) ?? pickVoice(other, near, fallbackAccent);
+    const found = pickVoice(want, near) ?? pickVoice(other, near);
     if (found) return found;
   }
-  return pickVoice(want, english, fallbackAccent);
+  return pickVoice(want, english);
 }
 
 /**
@@ -158,12 +160,11 @@ export function voicePair<V extends Voice>(
   all: V[], chosen: readonly [string, string] = ["", ""], wants: readonly [VoiceWant, VoiceWant] = [ANY, ANY],
 ): [V | undefined, V | undefined] {
   const english = all.filter((v) => v.lang.toLowerCase().startsWith("en") && !NOVELTY.has(baseName(v)));
-  const fallbackAccent = englishVoice(all)?.lang ?? "en-US";
   const named = (i: 0 | 1) => (chosen[i] ? all.find((v) => v.name === chosen[i]) : undefined);
-  const first = named(0) ?? pickVoice(wants[0], english, fallbackAccent) ?? englishVoice(english) ?? englishVoice(all);
+  const first = named(0) ?? pickVoice(wants[0], english) ?? englishVoice(english) ?? englishVoice(all);
   const second = named(1)
-    ?? pickVoice(wants[1], english, fallbackAccent, first)
-    ?? pickVoice(wants[1], english, fallbackAccent)
+    ?? pickVoice(wants[1], english, first)
+    ?? pickVoice(wants[1], english)
     ?? first;
   return [first, second];
 }
@@ -186,8 +187,8 @@ export function readingVoice<V extends Voice>(all: V[], chosen = "", want: Voice
   const english = all.filter((v) => v.lang.toLowerCase().startsWith("en") && !NOVELTY.has(baseName(v)));
   const local = english.filter((v) => v.localService);
   return (chosen ? all.find((v) => v.name === chosen) : undefined)
-    ?? (local.length ? bookVoice(want, local, englishVoice(all)?.lang ?? "en-US") : undefined)
-    ?? bookVoice(want, english, englishVoice(all)?.lang ?? "en-US")
+    ?? (local.length ? bookVoice(want, local) : undefined)
+    ?? bookVoice(want, english)
     ?? englishVoice(english)
     ?? englishVoice(all);
 }
