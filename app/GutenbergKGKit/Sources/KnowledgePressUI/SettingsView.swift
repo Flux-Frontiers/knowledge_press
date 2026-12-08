@@ -335,7 +335,7 @@ public struct SettingsView: View {
     @ViewBuilder
     private var voiceDownloads: some View {
         #if os(macOS)
-            let place = "System Settings > Accessibility > Read & Speak, open the list of system voices and choose English"
+            let place = "System Settings > Accessibility > Read & Speak, click the (i) beside System voice and choose English"
         #else
             let place = "Settings > Accessibility > Read & Speak > Voices, choose English"
         #endif
@@ -343,11 +343,11 @@ public struct SettingsView: View {
             """
             **Better voices are free from Apple.** In \(place). \
             Download the Premium or Enhanced copy if there is one:
-            American man: Tom or Evan
+            American man: Aaron or Evan
             American woman: Ava or Allison
             British man: Jamie or Daniel
             British woman: Serena or Kate
-            Automatic uses them the next time you press play. Some versions call Read & Speak Spoken Content.
+            Automatic uses them the next time you press play. The voices on offer differ by system version, and some versions call Read & Speak Spoken Content.
             """
         )
         .kpFont(.caption2)

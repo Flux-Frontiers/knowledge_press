@@ -76,15 +76,16 @@ Apple's better voices are free, but only you can download them; an app
 cannot.
 
 1. On a Mac, open **System Settings > Accessibility > Read & Speak**, or click
-   **Open Read & Speak settings** under **Reading aloud**. Open the list of
-   system voices. On an iPhone or iPad, open **Settings > Accessibility >
+   **Open Read & Speak settings** under **Reading aloud**. Click the
+   **(i)** beside **System voice**. On an iPhone or iPad, open **Settings > Accessibility >
    Read & Speak > Voices**. Some versions call Read & Speak Spoken Content.
 2. Choose English, then download a voice from each row you want. Take the
-   Premium or Enhanced copy if there is one.
+   Premium or Enhanced copy if there is one. The voices on offer differ by
+   system version, so you may not see every name.
 
     | For | Download |
     | --- | --- |
-    | American men, such as Twain | Tom or Evan |
+    | American men, such as Twain | Aaron or Evan |
     | American women, such as Cather | Ava or Allison |
     | British men, such as Dickens | Jamie or Daniel |
     | British women, such as Austen | Serena or Kate |
