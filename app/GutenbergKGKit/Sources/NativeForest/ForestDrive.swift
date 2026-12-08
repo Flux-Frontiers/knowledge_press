@@ -687,7 +687,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             watching = (t, w.drop)
             let y = w.drop ? YearSign.gaze(top: sign.top, sign: sign.year, t) : Fireworks.greatGaze(top: top, t)
             if let y, canCelebrate, !input.isActive, !input.dragging, abs(renderer.cart?.speed ?? 0) < 0.3 {
-                gaze.y = still ? (w.drop ? sign.year : top + Fireworks.greatOver * 0.55) : y
+                let to = still ? (w.drop ? sign.year : top + Fireworks.greatOver * 0.55) : y
+                // From the year to the sky over it, held still, is a cut too.
+                if still, gaze.weight == 1, gaze.y != to { cut() }
+                gaze.y = to
             } else {
                 watching = nil
             }
