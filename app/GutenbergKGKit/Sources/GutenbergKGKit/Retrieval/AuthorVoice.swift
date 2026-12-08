@@ -61,12 +61,16 @@ public enum VoiceChoice {
     /// Old macOS voices that report a gender but sound like a 1990s robot.
     static let robotic: Set<String> = ["Fred", "Albert", "Kathy", "Junior", "Ralph"]
 
+    /// Voices that come first in their accent, once there is an Enhanced or Premium copy. Daniel's is
+    /// deeper than Jamie's. The basic Daniel that comes with the system does not beat a better voice.
+    static let preferred: Set<String> = ["Daniel"]
+
     /// The best installed voice for a book's author, or nil for the system voice.
     ///
     /// A gendered author takes only a voice of that gender. Among those the
     /// nearest accent wins (exact, then the same family: British with Irish
-    /// and Australian, American with Canadian), then a Premium or Enhanced
-    /// copy, then the name. With no accent (a translated author) a
+    /// and Australian, American with Canadian), then a `preferred` voice, then a Premium or
+    /// Enhanced copy, then the name. With no accent (a translated author) a
     /// British one is wanted. With no gender, or no voice of it,
     /// nil: the system voice reads.
     ///
@@ -84,13 +88,17 @@ public enum VoiceChoice {
             let place = family.firstIndex(of: region(voice.language)) ?? family.count
             return 2 * place + (voice.language.lowercased() == region(voice.language) ? 0 : 1)
         }
+        func second(_ voice: InstalledVoice) -> Int {
+            preferred.contains(voice.name) && voice.quality != .standard ? 0 : 1
+        }
         return voices
             .filter {
                 $0.gender == gender && !$0.novelty && !robotic.contains($0.name)
                     && $0.language.lowercased().hasPrefix("en")
             }
             .min {
-                (rank($0), -$0.quality.rawValue, $0.name) < (rank($1), -$1.quality.rawValue, $1.name)
+                (rank($0), second($0), -$0.quality.rawValue, $0.name)
+                    < (rank($1), second($1), -$1.quality.rawValue, $1.name)
             }?.id
     }
 

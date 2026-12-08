@@ -345,7 +345,7 @@ public struct SettingsView: View {
             Download the Premium or Enhanced copy if there is one:
             American man: Aaron or Evan
             American woman: Ava or Allison
-            British man: Jamie or Daniel
+            British man: Daniel or Jamie
             British woman: Serena or Kate
             Automatic uses them the next time you press play. The voices on offer differ by system version, and some versions call Read & Speak Spoken Content.
             """

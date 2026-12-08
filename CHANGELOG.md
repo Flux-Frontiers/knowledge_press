@@ -18,6 +18,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Aaron reads Twain there too. The web forest in a browser is unchanged.
 - **One voice at a time in the app.** Reading that starts in the forest pauses
   Browse's, and going on in Browse stops the forest's and pauses a moot.
+- **Daniel reads British men** in the app, and translated ones, once his
+  Enhanced or Premium copy is downloaded. Jamie's Premium copy used to win.
 - **The forest's sounds stop while a voice speaks,** and come back after. They
   used to play on quietly, and on an iPhone they made the voice clip.
 - **A book's title has room on a phone.** In the forest's reader the buttons

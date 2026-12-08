@@ -87,7 +87,7 @@ cannot.
     | --- | --- |
     | American men, such as Twain | Aaron or Evan |
     | American women, such as Cather | Ava or Allison |
-    | British men, such as Dickens | Jamie or Daniel |
+    | British men, such as Dickens | Daniel or Jamie |
     | British women, such as Austen | Serena or Kate |
 
 3. Press play again. **Automatic** uses the new voice. If it does not, quit

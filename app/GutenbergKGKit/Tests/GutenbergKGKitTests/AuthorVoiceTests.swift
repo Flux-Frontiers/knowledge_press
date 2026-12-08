@@ -31,6 +31,13 @@ struct VoiceChoiceTests {
         #expect(id == "daniel+")  // Enhanced before standard, same accent
     }
 
+    @Test func danielComesFirstOnlyInABetterCopy() {
+        let jamie = InstalledVoice(id: "jamie++", name: "Jamie", language: "en-GB", gender: .male, quality: .premium)
+        let want = AuthorVoice(gender: .male, accent: "en-GB")
+        #expect(VoiceChoice.pick(want, from: mac + [jamie]) == "daniel+")
+        #expect(VoiceChoice.pick(want, from: mac.filter { $0.id != "daniel+" } + [jamie]) == "jamie++")
+    }
+
     @Test func aBritishWomanGetsTheExactAccentBeforeTheFamily() {
         let id = VoiceChoice.pick(.init(gender: .female, accent: "en-GB"), from: mac)
         #expect(id == "fiona+")  // en-GB (Scottish variant) before Irish Moira
@@ -128,8 +135,8 @@ struct LibraryVoiceTests {
 
     @Test(arguments: [
         ("Mark Twain", "Samantha", "Aaron+"), ("Willa Cather", "Samantha", "Allison+"),
-        ("Charles Dickens", "Daniel", "Jamie+"), ("Jane Austen", "Moira", "Kate+"),
-        ("Homer", "Daniel", "Jamie+"), ("Leo Tolstoy", "Daniel", "Jamie+"),
+        ("Charles Dickens", "Daniel", "Daniel+"), ("Jane Austen", "Moira", "Kate+"),
+        ("Homer", "Daniel", "Daniel+"), ("Leo Tolstoy", "Daniel", "Daniel+"),
     ])
     func wellKnownAuthorsAreReadInTheseVoices(author: String, onStock: String, withRecommended: String) throws {
         let want = try #require(Self.authors().first { $0.author == author }).want
@@ -159,7 +166,7 @@ struct LibraryVoiceTests {
 
     @Test func translatedAuthorsAreBritishInAMootToo() {
         let man = AuthorVoice(gender: .male, accent: nil)
-        #expect(VoiceChoice.pair([man, man], from: Self.recommended) == ["Jamie+", "Daniel+"])
+        #expect(VoiceChoice.pair([man, man], from: Self.recommended) == ["Daniel+", "Jamie+"])
     }
 }
 
