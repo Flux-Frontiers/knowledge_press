@@ -34,6 +34,9 @@ struct VoiceChoiceTests {
     @Test func aBritishWomanGetsTheExactAccentBeforeTheFamily() {
         let id = VoiceChoice.pick(.init(gender: .female, accent: "en-GB"), from: mac, deviceAccent: "en-US")
         #expect(id == "fiona+")  // en-GB (Scottish variant) before Irish Moira
+        let kate = InstalledVoice(id: "kate", name: "Kate", language: "en-GB", gender: .female)
+        // An English woman before a Scottish one, even an Enhanced one.
+        #expect(VoiceChoice.pick(.init(gender: .female, accent: "en-GB"), from: mac + [kate], deviceAccent: "en-US") == "kate")
     }
 
     @Test func anAmericanManNeverGetsTheRoboticVoice() {

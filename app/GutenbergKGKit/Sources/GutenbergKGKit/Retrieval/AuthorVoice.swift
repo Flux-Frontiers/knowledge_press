@@ -78,7 +78,9 @@ public enum VoiceChoice {
         let accent = (want?.accent ?? deviceAccent).lowercased()
         let family = accentFamily[accent] ?? [accent]
         func rank(_ voice: InstalledVoice) -> Int {
-            family.firstIndex(of: region(voice.language)) ?? family.count
+            // A regional variant (Scottish, "en-GB-u-sd-gbsct") comes just after its plain accent.
+            let place = family.firstIndex(of: region(voice.language)) ?? family.count
+            return 2 * place + (voice.language.lowercased() == region(voice.language) ? 0 : 1)
         }
         return voices
             .filter {
