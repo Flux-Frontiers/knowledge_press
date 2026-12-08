@@ -1,0 +1,69 @@
+import { DROP } from "./fireworks";
+
+/**
+ * The New Year's sign on the corpus redwood: the year down the bare trunk, and
+ * a sunburst that comes down from the top, a notch a second, and lights it at
+ * midnight. Up from 6 PM on New Year's Eve through New Year's Day.
+ *
+ * Pure: the shapes and the timing. YearSign.tsx draws them. Art Techno
+ * (~/repos/art_techno, docs/STYLE.md): the sun is a processor, lines run at 0,
+ * 45 and 90 degrees, and every one ends in a pad.
+ */
+
+/** Seconds into the full show, or null with none played; FireworksSky.tsx keeps it. */
+export const yearShow = { t: null as number | null };
+
+/** Each digit's strokes, on a grid 4 wide and 6 tall, from the bottom left. */
+export const DIGITS: [number, number][][][] = [
+  [[[1, 0], [3, 0], [4, 1], [4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0]]],
+  [[[1, 5], [2, 6], [2, 0]], [[1, 0], [3, 0]]],
+  [[[0, 5], [1, 6], [3, 6], [4, 5], [4, 4], [0, 0], [4, 0]]],
+  [[[0, 6], [4, 6], [2, 4], [3, 4], [4, 3], [4, 1], [3, 0], [1, 0], [0, 1]]],
+  [[[3, 0], [3, 6], [0, 3], [0, 2], [4, 2]]],
+  [[[4, 6], [0, 6], [0, 4], [3, 4], [4, 3], [4, 1], [3, 0], [1, 0], [0, 1]]],
+  [[[4, 6], [3, 6], [0, 3], [0, 1], [1, 0], [3, 0], [4, 1], [4, 2], [3, 3], [0, 3]]],
+  [[[0, 6], [4, 6], [4, 5], [2, 3], [2, 0]]],
+  [[[1, 3], [0, 4], [0, 5], [1, 6], [3, 6], [4, 5], [4, 4], [3, 3], [1, 3], [0, 2], [0, 1], [1, 0], [3, 0], [4, 1], [4, 2], [3, 3]]],
+  [[[0, 0], [1, 0], [4, 3], [4, 5], [3, 6], [1, 6], [0, 5], [0, 4], [1, 3], [4, 3]]],
+];
+
+/** The year on the sign, or null when it is down: the coming one on New Year's Eve from 6 PM, then the new one for its first day. */
+export function signYear(now: Date): number | null {
+  if (now.getMonth() === 11 && now.getDate() === 31 && now.getHours() >= 18) return now.getFullYear() + 1;
+  return now.getMonth() === 0 && now.getDate() === 1 ? now.getFullYear() : null;
+}
+
+/**
+ * How far into the drop the sign is, in seconds: the show's own time once one
+ * has played; with none, not begun until 2 AM, when the last can start, and over after.
+ */
+export function dropTime(now: Date, show: number | null): number {
+  if (show !== null) return show;
+  return now.getMonth() === 0 && now.getHours() >= 2 ? Infinity : 0;
+}
+
+/** How far down the sunburst is, 0 to 1: ten notches, each a quick slide on the second. */
+export function dropped(t: number): number {
+  if (t >= DROP.lit) return 1;
+  const notch = Math.floor(t), f = Math.min(1, (t - notch) / 0.6);
+  return (notch + f * f * (3 - 2 * f)) / DROP.lit;
+}
+
+/** How brightly digit `i` from the top is lit, 0 to 1: one after another, from midnight. */
+export function digitLight(t: number, i: number): number {
+  return Math.min(1, Math.max(0, (t - DROP.lit - i * 0.12) / 0.1));
+}
+
+/**
+ * The height to watch during the drop: the sunburst on its way down, the year
+ * as it lights, then up to the top for the great shell; null once that has gone up.
+ *
+ * :param top: The sunburst's height before the drop.
+ * :param sign: The middle of the year's.
+ */
+export function dropGaze(top: number, sign: number, t: number): number | null {
+  if (t > DROP.shell + 2) return null;
+  const up = Math.min(1, Math.max(0, (t - DROP.lit - 1.2) / (DROP.shell - DROP.lit - 1.2)));
+  if (up > 0) return sign + (top - sign) * up * up * (3 - 2 * up);
+  return top + (sign - top) * Math.min(1, t / DROP.lit);
+}

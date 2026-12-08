@@ -189,13 +189,27 @@ export function bangs(sparks: Spark[], eye: Vec3): number[] {
 
 export type Show = "short" | "full";
 
-/** A New Year's show's volleys: seconds into it, and how many shells; 0 is the great shell, which ends the full show. */
+/** The full show's drop (newYearDrop.ts), in seconds of the show: the year lights at `lit`, midnight; the great shell goes up at `shell`. */
+export const DROP = { lit: 10, shell: 13 };
+
+/** The midnight of the New Year's Eve or Day that `now` is in. */
+const midnight = (now: Date) => new Date(now.getFullYear() + (now.getMonth() === 11 ? 1 : 0), 0, 1).getTime();
+
+/** Seconds into the drop that a full show starts, so the year lights on the stroke of midnight; 0 for one after it. */
+export function dropLead(now: Date): number {
+  const s = (now.getTime() - midnight(now)) / 1000 + DROP.lit;
+  return s > 0 && s < DROP.lit ? s : 0;
+}
+
+/** A New Year's show's volleys: seconds into it, and how many shells; 0 is a great shell, after the drop and again to end the full show. */
 export function showVolleys(show: Show): { at: number; shells: number }[] {
-  const calm = Array.from({ length: show === "short" ? 10 : 30 }, (_, i) => ({ at: i * 3, shells: i % 2 === 0 ? 3 : 4 }));
+  // The full one opens with the drop, its great shell, and the glitter coming down.
+  const open = show === "full" ? DROP.shell + 10 : 0;
+  const calm = Array.from({ length: show === "short" ? 10 : 8 }, (_, i) => ({ at: open + i * 3, shells: i % 2 === 0 ? 3 : 4 }));
   const end = calm[calm.length - 1]!.at + 4;
   const finale = Array.from({ length: show === "short" ? 4 : 14 }, (_, i) => ({ at: end + i * 0.9, shells: 6 }));
   // Once the sky has cleared.
-  return [...calm, ...finale, ...(show === "full" ? [{ at: end + 18, shells: 0 }] : [])];
+  return show === "short" ? [...calm, ...finale] : [{ at: DROP.shell, shells: 0 }, ...calm, ...finale, { at: end + 18, shells: 0 }];
 }
 
 /** The show a link asks for: the full one while it is due, after midnight on New Year's Day, else a short one. */
@@ -204,16 +218,15 @@ export const linkedShow = (now: Date): Show => newYearShow(now, null, false) ?? 
 /**
  * The New Year's show to start now, by the device's clock, or null: from 6 in
  * the evening a short one for a reader who has seen none, and again every
- * hour; the full one at midnight, or for whoever comes by 2.
+ * hour; the full one for midnight, its drop starting before it, or for whoever comes by 2.
  *
  * :param last: When the last one started; null with none yet.
  * :param dark: The forest's sky is dark enough for the evening's shows.
  */
 export function newYearShow(now: Date, last: Date | null, dark: boolean): Show | null {
   const [month, day, hour] = [now.getMonth() + 1, now.getDate(), now.getHours()];
-  if (month === 1 && day === 1 && hour < 2) {
-    return last && last >= new Date(now.getFullYear(), 0, 1) ? null : "full";
-  }
+  const drop = midnight(now) - DROP.lit * 1000;
+  if (now.getTime() >= drop && now.getTime() < midnight(now) + 2 * 3600000) return last && last.getTime() >= drop ? null : "full";
   if (month !== 12 || day !== 31 || hour < 18 || !dark) return null;
   return last && last >= new Date(now.getFullYear(), 11, 31, hour) ? null : "short";
 }

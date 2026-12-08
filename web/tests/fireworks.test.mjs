@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 
-const { bangs, batteries, CLIMB, greatBangs, greatGaze, greatShell, linkedShow, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
+const { bangs, batteries, CLIMB, DROP, dropLead, greatBangs, greatGaze, greatShell, linkedShow, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
 
 let seed = 1;
 const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -41,6 +41,10 @@ test("a quest's three shells burst one after another, and are heard after they a
 
 test("the full show ends with one great shell off the redwood's top, once the sky has cleared", () => {
   assert.ok(showVolleys("short").every((v) => v.shells > 0));
+  // One more, right after the drop, has rained down before the next volley.
+  const [first, second] = showVolleys("full");
+  assert.deepEqual(first, { at: DROP.shell, shells: 0 });
+  assert.ok(second.at - first.at >= 9.4);
   const [last, great] = showVolleys("full").slice(-2);
   assert.deepEqual([last.shells, great.shells], [6, 0]);
   // The last volley's longest willow.
@@ -62,16 +66,18 @@ test("the app's link plays a short show on any day, and the full one after midni
 // After a change here: UPDATE_FIXTURE=1 npm test, then change the Swift to match.
 test("the app's New Year's fixture is what the game gives", () => {
   const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_new_year.json", import.meta.url);
-  const at = (t) => t && new Date(t[0], t[1] - 1, t[2], t[3], t[4]);
+  const at = (t) => t && new Date(t[0], t[1] - 1, t[2], t[3], t[4], t[5] ?? 0);
   const cases = [
     [[2026, 12, 30, 23, 0], null, true], [[2026, 12, 31, 17, 59], null, true], [[2027, 1, 1, 2, 0], null, true], [[2027, 1, 2, 0, 0], null, true],
     [[2026, 12, 31, 18, 0], null, true], [[2026, 12, 31, 20, 10], null, true], [[2026, 12, 31, 20, 10], null, false],
     // Every hour, not twice in one.
     [[2026, 12, 31, 20, 50], [2026, 12, 31, 20, 10], true], [[2026, 12, 31, 21, 0], [2026, 12, 31, 20, 10], true],
-    // Midnight's is for everyone, once.
+    // Midnight's is for everyone, once, and starts ten seconds before it.
+    [[2026, 12, 31, 23, 59, 49], [2026, 12, 31, 23, 0], true], [[2026, 12, 31, 23, 59, 50], [2026, 12, 31, 23, 59, 30], false], [[2027, 1, 1, 0, 0], [2026, 12, 31, 23, 59, 50], true],
     [[2027, 1, 1, 0, 0], [2026, 12, 31, 23, 59], false], [[2027, 1, 1, 1, 30], null, true], [[2027, 1, 1, 1, 0], [2027, 1, 1, 0, 0], true],
   ].map(([now, last, dark]) => ({ now, last, dark, show: newYearShow(at(now), at(last), dark) }));
-  assert.deepEqual(cases.map((c) => c.show), [null, null, null, null, "short", "short", null, null, "short", "full", "full", null]);
+  assert.deepEqual(cases.map((c) => c.show), [null, null, null, null, "short", "short", null, null, "short", null, "full", null, "full", "full", null]);
+  assert.deepEqual([[2026, 12, 31, 23, 59, 49], [2026, 12, 31, 23, 59, 54], [2027, 1, 1, 0, 0], [2027, 1, 1, 1, 0]].map((t) => dropLead(at(t))), [0, 4, 0, 0]);
   const now = { cases, short: showVolleys("short"), full: showVolleys("full"), batteries: batteries(280).map((b) => [b.x, b.z, b.yaw].map((v) => +v.toFixed(4) + 0)) };
   if (process.env.UPDATE_FIXTURE) writeFileSync(path, JSON.stringify(now) + "\n");
   else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
