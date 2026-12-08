@@ -173,8 +173,8 @@ function ReadingVoiceChoice() {
     </label>
     <p className="-mt-2 text-xs text-muted">
       Voices come from this device. More natural ones can be downloaded in Settings &gt; Accessibility &gt;
-      Spoken Content &gt; Voices on iPhone and iPad (System Settings on a Mac); they appear here when this
-      browser offers them.
+      Read &amp; Speak (Spoken Content on some versions) &gt; Voices on iPhone and iPad (System Settings on a
+      Mac); they appear here when this browser offers them.
     </p>
   </>);
 }

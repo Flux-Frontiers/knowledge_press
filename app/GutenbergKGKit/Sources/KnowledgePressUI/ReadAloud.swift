@@ -159,7 +159,7 @@ func readingVoiceChoices() -> [(id: String, label: String)] {
 /// :param want: The book's author voice from `core.pack`.
 func readingVoiceID(chosen: String, want: AuthorVoice?) -> String? {
     if !chosen.isEmpty { return chosen }
-    return VoiceChoice.pick(want, from: installedVoices(), deviceAccent: deviceAccent())
+    return VoiceChoice.book(want, from: installedVoices(), deviceAccent: deviceAccent())
 }
 
 /// A moot speaker's voice.

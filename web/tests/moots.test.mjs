@@ -226,7 +226,7 @@ test("a book read aloud takes its author's voice, and the Settings choice wins",
   const { readingVoice } = require(`${process.env.FOREST_TEST_BUILD}/speech.js`);
   const { all, daniel, moira, samantha, karen } = safari();
   assert.equal(readingVoice(all, "", want("female", "en-GB")), moira); // Austen
-  assert.equal(readingVoice(all, "", want("male", "en-US")), daniel); // Twain: Safari has no American man
+  assert.equal(readingVoice(all, "", want("male", "en-US")), samantha); // Twain: Safari has no American man
   assert.equal(readingVoice(all, "", want("male", null)), daniel); // Tolstoy, translated
   assert.equal(readingVoice(all, ""), samantha); // "Various": the system voice
   assert.equal(readingVoice(all, "Karen", want("male", "en-US")), karen);

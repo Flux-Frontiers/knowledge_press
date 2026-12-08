@@ -32,8 +32,8 @@ opens the settings. The cart is parked while they are open. Every setting is sav
 | Silent mode | No cards, hints or captions appear on their own, and the forest sounds stop. ++e++, ++r++ and clicking a tree still work. |
 
 Voices come from your device. Better ones can be downloaded in Settings >
-Accessibility > Spoken Content > Voices on an iPhone or iPad, and in System
-Settings on a Mac; they appear in the voice menus when the browser offers
+Accessibility > Read & Speak > Voices on an iPhone or iPad (Spoken Content on
+some versions), and in System Settings on a Mac; they appear in the voice menus when the browser offers
 them.
 
 ## Live moots

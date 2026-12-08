@@ -90,6 +90,23 @@ public enum VoiceChoice {
             }?.id
     }
 
+    /// The voice a book is read in, or nil for the system voice.
+    ///
+    /// `pick`, but an author with an accent of their own keeps it: with no voice of their gender
+    /// in it or near it, one of the other gender reads before a foreign accent does. A stock Mac
+    /// has no American man, so Samantha reads Twain, not Daniel.
+    public static func book(_ want: AuthorVoice?, from voices: [InstalledVoice], deviceAccent: String) -> String? {
+        guard let want, let gender = want.gender, let accent = want.accent?.lowercased() else {
+            return pick(want, from: voices, deviceAccent: deviceAccent)
+        }
+        let family = accentFamily[accent] ?? [accent]
+        let near = voices.filter { family.contains(region($0.language)) }
+        let other = AuthorVoice(gender: gender == .male ? .female : .male, accent: accent)
+        return pick(want, from: near, deviceAccent: deviceAccent)
+            ?? pick(other, from: near, deviceAccent: deviceAccent)
+            ?? pick(want, from: voices, deviceAccent: deviceAccent)
+    }
+
     /// The voices for a moot's two authors. The second takes another voice than the first's only in
     /// an accent near its author's or the same as the first's; else both may share one.
     ///

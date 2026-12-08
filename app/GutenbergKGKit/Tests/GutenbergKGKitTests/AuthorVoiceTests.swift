@@ -44,6 +44,19 @@ struct VoiceChoiceTests {
         #expect(VoiceChoice.pick(.init(gender: .male, accent: "en-US"), from: withoutAaron, deviceAccent: "en-US") == "daniel+")
     }
 
+    @Test func aBookKeepsItsAuthorsAccentBeforeTheirGender() {
+        func book(_ gender: AuthorVoice.Gender?, _ accent: String?, from voices: [InstalledVoice]) -> String? {
+            VoiceChoice.book(.init(gender: gender, accent: accent), from: voices, deviceAccent: "en-US")
+        }
+        let stock = mac.filter { $0.id != "aaron+" }
+        #expect(book(.male, "en-US", from: mac) == "aaron+")  // Twain, with an American man installed
+        #expect(book(.male, "en-US", from: stock) == "samantha")  // and without: not Daniel, not Fred
+        #expect(book(.female, "en-GB", from: stock.filter { $0.id != "fiona+" }) == "moira")  // a near accent will do
+        #expect(book(.male, nil, from: stock) == "daniel+")  // Tolstoy, translated: still a man
+        #expect(book(.male, "en-US", from: stock.filter { $0.id != "samantha" }) == "daniel+")  // no American at all
+        #expect(book(nil, "en-US", from: mac) == nil)
+    }
+
     @Test func aTranslatedAuthorTakesTheDevicesAccent() {
         let id = VoiceChoice.pick(.init(gender: .female, accent: nil), from: mac, deviceAccent: "en-US")
         #expect(id == "samantha")
