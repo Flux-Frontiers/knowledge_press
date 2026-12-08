@@ -21,7 +21,7 @@ struct KnowledgePressApp: App {
 
     var body: some Scene {
         WindowGroup {
-            SplashOverlay {
+            SplashOverlay(skip: model.openedByLink) {
                 AdaptiveRootView()
                     .environment(model)
             }
