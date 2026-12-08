@@ -2,7 +2,8 @@
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 //
 // Fireworks for something earned (fireworks.ts, with the climb and the sparks' tails added), and
-// New Year's Eve's show. The shells go up past the farthest grove, the way the camera looks.
+// New Year's Eve's show. The shells leave the mortars round the forest and burst past them, the
+// way the camera looks.
 // Shaders.metal sparkVertex works out where each spark is.
 
 import Foundation
@@ -18,6 +19,35 @@ struct Spark {
     var way: SIMD4<Float>
     /// w is how long it lives.
     var color: SIMD4<Float>
+}
+
+/// A battery of mortars (fireworks.ts): where its rack stands, turned so its +x faces away from the hub.
+struct Battery {
+    /// How far each of a rack's tubes leans along it, radians.
+    static let leans: [Float] = [-0.36, -0.18, 0, 0.18, 0.36]
+    /// Meters between a rack's tubes at the foot, their length, and the height they stand at.
+    static let gap: Float = 0.26, length: Float = 0.95, foot: Float = 0.1
+
+    let at: SIMD2<Float>, yaw: Float
+
+    /// The batteries round a forest, past the cart's limit.
+    static func all(world: Float) -> [Battery] {
+        (0..<24).map { i in
+            let a = (Float(i) + 0.5) / 24 * 2 * .pi
+            return Battery(at: SIMD2(cosf(a), sinf(a)) * (world + 14), yaw: -a)
+        }
+    }
+
+    /// The mouth of the tube that points nearest to a burst, in the battery nearest to it.
+    static func muzzle(_ guns: [Battery], to burst: SIMD3<Float>) -> SIMD3<Float> {
+        let over = SIMD2(burst.x, burst.z)
+        let g = guns.min { simd_distance($0.at, over) < simd_distance($1.at, over) }!
+        // The rack runs along its own z.
+        let run = SIMD2(sinf(g.yaw), cosf(g.yaw)), want = atan2f(simd_dot(over - g.at, run), burst.y)
+        let i = leans.indices.min { abs(leans[$0] - want) < abs(leans[$1] - want) }!
+        let p = g.at + run * (Float(i - 2) * gap + sinf(leans[i]) * length)
+        return SIMD3(p.x, foot + cosf(leans[i]) * length, p.y)
+    }
 }
 
 struct Fireworks {
@@ -42,10 +72,10 @@ struct Fireworks {
     private(set) var time: Float = 0, before: Float = 0
 
     /// :param camera: Who sees it.
-    /// :param past: The circle round the hub that holds every grove, which the shells go up outside of.
+    /// :param guns: The batteries; the shells burst outside their circle.
     /// :param show: Bursts of every kind.
-    init(_ device: MTLDevice, shells: Int, from camera: FlyCamera, past: Float, show: Bool) {
-        let all = Self.volley(shells, from: camera, past: past, show: show)
+    init(_ device: MTLDevice, shells: Int, from camera: FlyCamera, guns: [Battery], show: Bool) {
+        let all = Self.volley(shells, from: camera, guns: guns, show: show)
         buffer = device.makeBuffer(bytes: all, length: all.count * MemoryLayout<Spark>.stride, options: .storageModeShared)!
         count = all.count
         seconds = all.map { $0.from.w + $0.color.w }.max() ?? 0
@@ -62,10 +92,10 @@ struct Fireworks {
 
     /// The shells go up one after another, side by side across the way the camera looks, and look as
     /// large from anywhere.
-    static func volley(_ shells: Int, from camera: FlyCamera, past: Float, show: Bool = false) -> [Spark] {
+    static func volley(_ shells: Int, from camera: FlyCamera, guns: [Battery], show: Bool = false) -> [Spark] {
         func rand(_ a: Float, _ b: Float) -> Float { .random(in: a..<b) }
         let ahead = SIMD2(-sinf(camera.yaw), -cosf(camera.yaw)), right = SIMD2(-ahead.y, ahead.x)
-        let eye = SIMD2(camera.position.x, camera.position.z)
+        let eye = SIMD2(camera.position.x, camera.position.z), past = simd_length(guns[0].at)
         // No two in a row alike.
         let first = Int.random(in: 0..<colors.count)
         return (0..<shells).flatMap { s -> [Spark] in
@@ -74,8 +104,9 @@ struct Fireworks {
             // To the circle, or from outside it, or by its edge, far enough to look right.
             let edge = -along + sqrtf(max(0, along * along - simd_length_squared(eye) + past * past))
             let away = max(edge, 240) * rand(1, 1.15), size = away / 40
-            let spot = eye + way * away, foot = eye + way * away * rand(1, 1.1)
-            let at = SIMD3(spot.x, camera.position.y + away * rand(0.28, 0.4), spot.y), start = SIMD3(foot.x, 0, foot.y)
+            let spot = eye + way * away
+            let at = SIMD3(spot.x, camera.position.y + away * rand(0.28, 0.4), spot.y)
+            let start = Battery.muzzle(guns, to: at)
             let burst = show ? Burst.allCases.randomElement()! : .ball, up = Float(s) * gap
             let color = burst == .willow ? gold : colors[(first + s * 2) % colors.count], other = colors[(first + s * 2 + 1) % colors.count]
             let speed = rand(11, 15) * size * (burst == .willow ? 0.8 : 1), lives = life * (burst == .willow ? 1.3 : 1)

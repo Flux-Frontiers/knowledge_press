@@ -26,7 +26,7 @@ struct GodsEye {
         let t = tanf(Self.fov * .pi / 360)
         self.world = world
         // A little higher than the game's, to show the whole circle of ground.
-        highest = world * 1.14 / t
+        highest = world * 1.19 / t
         lowest = min(highest, grove * 3.2 / t)
         height = highest
         look = camera.position + camera.forward * 10

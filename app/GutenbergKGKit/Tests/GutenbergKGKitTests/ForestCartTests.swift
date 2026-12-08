@@ -61,17 +61,23 @@
         /// Past the farthest grove, whichever way the reader looks and wherever the cart stands.
         @Test func fireworksGoUpPastTheGroves() {
             var camera = FlyCamera()
+            let guns = Battery.all(world: 276)
             for at in [SIMD3<Float>(0, 2, 0), SIMD3(250, 2, 0), SIMD3(-120, 2, 180), SIMD3(0, 2, -320)] {
                 for yaw: Float in [0, 1, 2.5, 4] {
                     (camera.position, camera.yaw, camera.pitch) = (at, yaw, yaw == 1 ? -1.4 : 0)
                     let level = SIMD3(-sinf(yaw), 0, -cosf(yaw))
-                    let all = Fireworks.volley(5, from: camera, past: 290, show: true)
+                    let all = Fireworks.volley(5, from: camera, guns: guns, show: true)
                     #expect(all.count == 5 * (Fireworks.sparks + 1) && all.filter { $0.way.w > 0 }.count == 5)
                     for s in all {
+                        if s.way.w > 0 {
+                            // Out of a tube.
+                            #expect(guns.contains { simd_distance($0.at, SIMD2(s.from.x, s.from.z)) < 1 } && s.from.y > 0.9 && s.from.y < 1.1)
+                            continue
+                        }
                         let d = SIMD3(s.from.x, s.from.y, s.from.z) - at
                         // From outside the circle, the far side's edge is the one that counts.
                         #expect(hypotf(s.from.x, s.from.z) > 289 || simd_length(at) > 290)
-                        #expect(simd_dot(d, level) > 180 && (s.way.w > 0 || d.y > 0.25 * hypotf(d.x, d.z)))
+                        #expect(simd_dot(d, level) > 180 && d.y > 0.25 * hypotf(d.x, d.z))
                     }
                 }
             }
@@ -83,6 +89,8 @@
                 struct Case: Decodable { let now: [Int], last: [Int]?, dark: Bool, show: String? }
                 struct Volley: Decodable { let at: Double, shells: Int }
                 let cases: [Case], short: [Volley], full: [Volley]
+                /// x, z and yaw, for a forest 280 m in radius.
+                let batteries: [[Float]]
             }
             let url = try #require(Bundle.module.url(forResource: "forest_new_year", withExtension: "json", subdirectory: "Fixtures"))
             let game = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
@@ -91,6 +99,8 @@
             for c in game.cases {
                 #expect(NewYear.due(at(c.now), last: c.last.map(at), dark: c.dark, calendar: calendar).map { "\($0)" } == c.show, "\(c)")
             }
+            let guns = Battery.all(world: 280)
+            #expect(guns.count == game.batteries.count && zip(guns, game.batteries).allSatisfy { simd_distance(SIMD3($0.at, $0.yaw), SIMD3($1[0], $1[1], $1[2])) < 1e-3 })
             for (show, volleys) in [(NewYear.Show.short, game.short), (.full, game.full)] {
                 #expect(show.volleys.count == volleys.count && zip(show.volleys, volleys).allSatisfy { abs($0.at - $1.at) < 1e-6 && $0.shells == $1.shells })
             }

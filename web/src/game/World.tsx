@@ -18,6 +18,7 @@ import { Cart } from "./Cart";
 import { FlameOfKnowledge } from "./FlameOfKnowledge";
 import { GroveMarks } from "./GroveMarks";
 import { Mysterium } from "./Mysterium";
+import { Mortars } from "./Mortars";
 import { Signposts } from "./Signposts";
 import { SpiritOfGutenberg } from "./SpiritOfGutenberg";
 import { LandingField } from "./LandingField";
@@ -108,6 +109,7 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
       {portrait ? null : (<>
         <LanternTrail forest={forest} selectedGrove={selectedGrove} query={query} searchPick={searchPick} />
         <Signposts forest={forest} />
+        <Mortars forest={forest} />
         <CompassRose forest={forest} />
         <GroveMarks forest={forest} />
 
