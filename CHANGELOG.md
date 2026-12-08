@@ -121,7 +121,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   the web, by your device's clock. From
   6 PM a short show goes up when you start driving, and again every hour,
   once the forest's sky is dark. The full show is at midnight, or when you
-  come by before 2 AM. The bangs follow the forest's sound volume.
+  come by before 2 AM. The bangs follow the forest's sound volume
+  and carry on an iPad's or iPhone's own speakers.
 - **Every firework goes up past the farthest grove,** quests' too, from real
   mortars: 24 batteries ring the forest, out past where the cart can go. They
   look as large from anywhere. The web forest's shells now climb and leave tails.
