@@ -52,7 +52,7 @@ this section shows only the token, and only when a worker is set.
 | --- | --- |
 | Fog | Clear, light, normal or heavy standing haze. |
 | Random weather | Morning fog that burns off, and cloud. Off by default. See [Fog and weather](sky.md#fog-and-weather). |
-| Forest sounds | A volume slider for the recorded sounds of the forest, from off to 100%. Starts at 40%. See [Sounds](sky.md#sounds). |
+| Forest sounds | A volume slider for the recorded sounds of the forest, from off to 100%. Starts at 25%. See [Sounds](sky.md#sounds). |
 
 ## Reset settings
 

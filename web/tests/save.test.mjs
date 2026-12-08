@@ -72,7 +72,7 @@ test("reset puts every setting back and forgets the tour welcome, but keeps the 
   assert.equal(saved.preferences.camera, "follow");
   // Everything heard goes to today's defaults, not the ones first saved.
   const { sounds, silent, speakMoots, readVoice, readRate, mootVoices } = saved.preferences;
-  assert.deepEqual([sounds, silent, speakMoots, readVoice, readRate, mootVoices], [0.4, false, true, "", 0.8, ["", ""]]);
+  assert.deepEqual([sounds, silent, speakMoots, readVoice, readRate, mootVoices], [0.25, false, true, "", 0.8, ["", ""]]);
   assert.deepEqual(saved.library, ["hamlet"]);
 });
 
