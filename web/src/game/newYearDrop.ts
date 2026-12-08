@@ -36,6 +36,25 @@ export function signYear(now: Date): number | null {
 /** The redwood's holiday lights, and the sunburst at its top, are up: December 25 through January 2. */
 export const lightsUp = (now: Date): boolean => (now.getMonth() === 11 && now.getDate() >= 25) || (now.getMonth() === 0 && now.getDate() <= 2);
 
+/** Christmas in the forest: December 25 through 30, winter everywhere, with every book's tree lit (ForestLights.tsx). */
+export const christmas = (now: Date): boolean => now.getMonth() === 11 && now.getDate() >= 25 && now.getDate() <= 30;
+
+/** `?newyear=lights` puts up the holiday lights and Christmas on any day, and `?newyear=lighting` plays the redwood's lighting. */
+export const LIGHTS = typeof window !== "undefined" && /[?&]newyear=light(s|ing)\b/.test(window.location?.search);
+
+/** Lights on a book's tree for each meter of its height. */
+const PER_METER = 5;
+
+/**
+ * Where a tree's lights hang: on its leaves' twigs, evenly through them, so along every limb.
+ *
+ * :returns: Places in forest.leaves.
+ */
+export function treeLights({ height, leafStart, leafCount }: { height: number; leafStart: number; leafCount: number }): number[] {
+  const n = Math.min(leafCount, Math.round(height * PER_METER));
+  return Array.from({ length: n }, (_, i) => leafStart + Math.floor(((i + 0.5) * leafCount) / n));
+}
+
 /**
  * How bright a holiday light is, 0 to 1: they dim for the drop, then come back
  * from the lowest up, with the view, and the top one sets off the great shell.
