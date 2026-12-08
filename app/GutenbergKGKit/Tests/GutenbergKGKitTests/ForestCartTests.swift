@@ -77,20 +77,23 @@
             }
         }
 
-        @Test func newYearsEve() {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(identifier: "America/New_York")!
-            func at(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
-                calendar.date(from: DateComponents(year: month == 12 ? 2026 : 2027, month: month, day: day, hour: hour, minute: minute))!
+        /// The shows are the game's (fireworks.ts).
+        @Test func newYearsEve() throws {
+            struct Fixture: Decodable {
+                struct Case: Decodable { let now: [Int], last: [Int]?, dark: Bool, show: String? }
+                struct Volley: Decodable { let at: Double, shells: Int }
+                let cases: [Case], short: [Volley], full: [Volley]
             }
-            func due(_ now: Date, _ last: Date? = nil, dark: Bool = true) -> NewYear.Show? { NewYear.due(now, last: last, dark: dark, calendar: calendar) }
-            #expect(due(at(12, 30, 23)) == nil && due(at(12, 31, 17, 59)) == nil && due(at(1, 1, 2)) == nil && due(at(1, 2, 0)) == nil)
-            #expect(due(at(12, 31, 20, 10)) == .short && due(at(12, 31, 20, 10), dark: false) == nil)
-            // Every hour, not twice in one.
-            #expect(due(at(12, 31, 20, 50), at(12, 31, 20, 10)) == nil && due(at(12, 31, 21), at(12, 31, 20, 10)) == .short)
-            // Midnight's is for everyone, once.
-            #expect(due(at(1, 1, 0), at(12, 31, 23, 59), dark: false) == .full && due(at(1, 1, 1, 30)) == .full)
-            #expect(due(at(1, 1, 1), at(1, 1, 0)) == nil)
+            let url = try #require(Bundle.module.url(forResource: "forest_new_year", withExtension: "json", subdirectory: "Fixtures"))
+            let game = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+            let calendar = Calendar(identifier: .gregorian)
+            func at(_ t: [Int]) -> Date { calendar.date(from: DateComponents(year: t[0], month: t[1], day: t[2], hour: t[3], minute: t[4]))! }
+            for c in game.cases {
+                #expect(NewYear.due(at(c.now), last: c.last.map(at), dark: c.dark, calendar: calendar).map { "\($0)" } == c.show, "\(c)")
+            }
+            for (show, volleys) in [(NewYear.Show.short, game.short), (.full, game.full)] {
+                #expect(show.volleys.count == volleys.count && zip(show.volleys, volleys).allSatisfy { abs($0.at - $1.at) < 1e-6 && $0.shells == $1.shells })
+            }
         }
     }
 #endif

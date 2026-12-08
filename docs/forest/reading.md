@@ -144,7 +144,7 @@ Thirteen hints appear as you drive, one at a time, each a small thing to do in t
 | Founding papers | Your press holds *The Federalist Papers*, *Common Sense* and the *Second Treatise of Government*. |
 | Every grove | You have visited every genre grove. |
 
-Each quest done sets off fireworks over the forest, with a note naming it.
+Each quest done sets off fireworks past the groves, with a note naming it.
 A quest stays done once done: switching back from winter keeps Bare wood, and
 only **Start over** (in Settings) clears them. A hint can be dismissed.
 Silent mode hides them. They are for your own

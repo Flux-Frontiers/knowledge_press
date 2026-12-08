@@ -170,6 +170,44 @@ function call(l: Live, kind: keyof typeof CALLS) {
   src.start();
 }
 
+let boom: AudioBuffer | null = null;
+
+/** A far shell's bang: a low thud and its rumble (ForestSounds.swift). */
+function boomBuffer(ctx: AudioContext): AudioBuffer {
+  const rate = 44100, buf = ctx.createBuffer(1, Math.floor(1.6 * rate), rate), data = buf.getChannelData(0);
+  let low = 0, lower = 0;
+  for (let i = 0; i < data.length; i++) {
+    const t = i / rate;
+    low += (Math.random() * 2 - 1 - low) * 0.035;
+    lower += (low - lower) * 0.06;
+    const thud = Math.sin(2 * Math.PI * (48 * t + 1.5 * (1 - Math.exp(-18 * t)))) * Math.exp(-9 * t) * 0.5;
+    data[i] = (thud + lower * 5 * Math.exp(-3.2 * t)) * Math.min(1, t * 400) * Math.min(1, (1.6 - t) * 10);
+  }
+  return buf;
+}
+
+/**
+ * Fireworks heard from far off, as loud as the other sounds allow.
+ *
+ * :param delays: Seconds from now to each bang.
+ */
+export function bang(delays: number[]) {
+  if (!live) return;
+  const { ctx, master } = live;
+  boom ??= boomBuffer(ctx);
+  for (const d of delays) {
+    const src = ctx.createBufferSource();
+    src.buffer = boom;
+    const g = ctx.createGain();
+    // Low enough for a finale's to overlap.
+    g.gain.value = 0.1 + 0.1 * Math.random();
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.random() * 0.8 - 0.4;
+    src.connect(g).connect(pan).connect(master);
+    src.start(ctx.currentTime + d);
+  }
+}
+
 /**
  * Bring the sounds toward the mix for now; call about once a second.
  *

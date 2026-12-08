@@ -64,7 +64,7 @@ export function ForestCanvas({ forest, onDrawn }: {
       <GodEyeControls forest={forest} />
       <GroveLabels forest={forest} />
       <Player forest={forest} playing={playing} />
-      <FireworksSky />
+      <FireworksSky forest={forest} />
       {FLY_IN ? <FlyIn forest={forest} /> : null}
       <StartPace on={!playing} />
     </Canvas>
