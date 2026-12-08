@@ -110,7 +110,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
         useGame.setState({ fireworksOffer: due === "short", askedShow: null });
       } else if (lightingStart.current === null && !s.left.length && game.sky.daylight < 0.2 && (tryLighting || lightingDay(date))) {
         lightingStart.current = now;
-        const { top } = signHeights(forest.corpusTree.height), foot = forest.corpusTree.height * 0.3;
+        const { top } = signHeights(forest.corpusTree.height), foot = forest.corpusTree.height * 0.5;
         const view = fireworksView(forest.exhibits);
         if (view) game.requestJump(view);
         watching.current = { t: 0, gaze: (t) => lightingGaze(foot, top, t), still: (foot + top) / 2 };

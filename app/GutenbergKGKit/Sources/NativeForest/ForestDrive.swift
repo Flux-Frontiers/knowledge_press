@@ -708,7 +708,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             let (y, held) = switch w.sight {
             case .drop: (YearSign.gaze(top: sign.top, sign: sign.year, t), sign.year)
             case .shell: (Fireworks.greatGaze(top: top, t), top + Fireworks.greatOver * 0.55)
-            case .lighting: (YearSign.Lighting.gaze(foot: top * 0.3, top: sign.top, t), (top * 0.3 + sign.top) / 2)
+            case .lighting: (YearSign.Lighting.gaze(foot: top * 0.5, top: sign.top, t), (top * 0.5 + sign.top) / 2)
             }
             if let y, canCelebrate, !input.isActive, !input.dragging, abs(renderer.cart?.speed ?? 0) < 0.3 {
                 let to = still ? held : y
