@@ -716,6 +716,16 @@ public final class AppModel {
         forest.show(tree: slug)
     }
 
+    /// Open a link to the app: `knowledgepress://newyears`, the App Store's New Year's event,
+    /// plays a fireworks show in the forest. Any other link only opens the app.
+    ///
+    /// :param url: The link.
+    public func open(_ url: URL) {
+        guard url.scheme == "knowledgepress", url.host() == "newyears" else { return }
+        sectionRequest = SectionRequest(section: .forest)
+        forest.send(.newyears)
+    }
+
     /// What the app does when the forest says something.
     ///
     /// `ask` is the only event with somewhere to go yet. A card opening and a

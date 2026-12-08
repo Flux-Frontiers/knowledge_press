@@ -113,6 +113,7 @@ The landing field has the best view: open sky, with the redwood straight ahead.
 When a show starts, **Watch from the landing field** takes you there.
 
 To see a show now, add `?newyear=short` or `?newyear=full` to the address.
+On an iPhone or iPad with the app, open `knowledgepress://newyears`.
 
 ## Seasons
 
