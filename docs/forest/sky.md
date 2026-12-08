@@ -109,6 +109,9 @@ it if you come by before 2 AM. It ends with one
 great shell off the redwood's top; if you are sitting still, the view turns to
 follow it until you touch a control. The bangs follow the forest's sound volume.
 
+The landing field has the best view: open sky, with the redwood straight ahead.
+When a show starts, **Watch from the landing field** takes you there.
+
 To see a show now, add `?newyear=short` or `?newyear=full` to the address.
 
 ## Seasons

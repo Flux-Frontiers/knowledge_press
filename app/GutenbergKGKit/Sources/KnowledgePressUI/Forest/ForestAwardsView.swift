@@ -49,12 +49,18 @@
         }
     }
 
-    /// The level and the quest just earned.
+    /// The level and the quest just earned, and the way to the fireworks' view.
     struct Earned: View {
         let host: NativeForestHost
 
         var body: some View {
             VStack(spacing: 8) {
+                if host.fireworksView != nil, !host.clean {
+                    Button { host.watchFireworks() } label: {
+                        Label("Watch from the landing field", systemImage: "sparkles").forestPanel().contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).focusable(false)
+                }
                 if let quest = host.questDone { Text(quest).forestPanel() }
                 if let award = host.award {
                     VStack(alignment: .leading, spacing: 8) {

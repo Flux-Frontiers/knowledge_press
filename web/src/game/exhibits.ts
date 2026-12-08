@@ -164,3 +164,11 @@ export function exhibitApproach(e: Exhibit): { x: number; z: number; yaw: number
   const z = e.z + (dz / d) * (d + 3);
   return { x, z, yaw: Math.atan2(-(e.x - x), -(e.z - z)) };
 }
+
+/** Where to watch fireworks from: the landing field, open all round, facing the redwood at the hub. */
+export function fireworksView(exhibits: Exhibit[]): { x: number; z: number; yaw: number } | null {
+  const field = exhibits.find((e) => e.id === "landing");
+  if (!field) return null;
+  const { x, z } = exhibitApproach(field);
+  return { x, z, yaw: Math.atan2(x, z) };
+}

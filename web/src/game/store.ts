@@ -206,6 +206,8 @@ export type GameStore = {
   /** Quests done, by id (quests.ts); never undone. */
   quests: string[];
   markQuests: (ids: string[]) => void;
+  /** A New Year's show just started: the HUD offers the way to the fireworks' view. */
+  fireworksOffer: boolean;
   /** Counts volleys of fireworks asked for (a quest done); FireworksSky.tsx launches one per change. */
   fireworks: number;
   launchFireworks: () => void;
@@ -421,6 +423,7 @@ export const useGame = create<GameStore>((set, get) => ({
   grovesVisited: initial.grovesVisited,
   plaques: initial.plaques,
   quests: initial.quests,
+  fireworksOffer: false,
   fireworks: 0,
   launchFireworks: () => set({ fireworks: get().fireworks + 1 }),
   markQuests: (ids) => {

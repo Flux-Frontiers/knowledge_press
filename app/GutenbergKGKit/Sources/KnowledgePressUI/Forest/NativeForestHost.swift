@@ -126,6 +126,8 @@
         private(set) var award: ForestTrack?
         /// A quest just done, until its line goes.
         private(set) var questDone: String?
+        /// A New Year's show just started, and where to watch it from, until the offer goes.
+        private(set) var fireworksView: ForestMap.Stand?
         /// The quest whose hint was put away.
         private var hintHidden: String?
 
@@ -207,6 +209,7 @@
                 drive.onOverhead = { [weak self] up in self?.look(up) }
                 drive.onClick = { [weak self] in self?.clicked(from: $0, along: $1) }
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
+                drive.onFireworks = { [weak self] in self?.offerFireworksView() }
                 self.drive = drive
                 if let place { drive.place = place }
                 drive.circling = starting
@@ -270,6 +273,20 @@
         func jump(to stand: ForestMap.Stand) {
             nearby.pin(nil)
             go(to: stand)
+        }
+
+        /// Offers a reader elsewhere the way to the fireworks' view, for 12 seconds.
+        private func offerFireworksView() {
+            guard let stand = map?.fireworksView, hypotf(stand.x - pose.x, stand.z - pose.z) > 8 else { return }
+            fireworksView = stand
+            after(12) { $0.fireworksView = nil }
+        }
+
+        func watchFireworks() {
+            guard let stand = fireworksView else { return }
+            fireworksView = nil
+            jump(to: stand)
+            drive?.takeKeys()
         }
 
         /// Back to the redwood, as H does.
