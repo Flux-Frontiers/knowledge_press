@@ -829,6 +829,52 @@ vertex MeshOut meshVertex(uint vid [[vertex_id]],
     return o;
 }
 
+/// Three copies of a floor photo, each shifted and turned at random by the corner of a triangle
+/// grid it belongs to, so its repeat does not show (Heitz and Neyret's by-example noise; the
+/// sharpened blend is Mikkelsen's hex tiling).
+struct FloorTiles {
+    float2 uv[3], dx[3], dy[3];
+    /// Each copy's turn, as a cosine and sine.
+    float2 turn[3];
+    float3 weight;
+};
+
+static FloorTiles floorTiles(float2 uv) {
+    FloorTiles t;
+    float2 dx = dfdx(uv), dy = dfdy(uv), p = uv * 3.4641016;
+    float2 skew = float2(p.x - 0.57735027 * p.y, 1.1547005 * p.y), cell = floor(skew), q = skew - cell;
+    float rest = 1.0 - q.x - q.y;
+    bool upper = rest < 0.0;
+    t.weight = upper ? float3(-rest, 1.0 - q.y, 1.0 - q.x) : float3(rest, q.y, q.x);
+    float2 corner[3] = {cell + (upper ? float2(1, 1) : float2(0, 0)), cell + (upper ? float2(1, 0) : float2(0, 1)),
+                        cell + (upper ? float2(0, 1) : float2(1, 0))};
+    for (int k = 0; k < 3; k++) {
+        uint h = uint(int(corner[k].x)) * 0x9E3779B1u ^ uint(int(corner[k].y)) * 0x85EBCA77u;
+        h = (h ^ (h >> 15)) * 0x2C1B3C6Du;
+        h = (h ^ (h >> 12)) * 0x297A2D39u;
+        h ^= h >> 15;
+        float angle = float(h & 1023u) * (2.0 * M_PI_F / 1024.0);
+        float2 c = float2(cos(angle), sin(angle)), shift = float2(h >> 10 & 2047u, h >> 21) / 2048.0;
+        float2x2 turn = float2x2(float2(c.x, c.y), float2(-c.y, c.x));
+        t.uv[k] = turn * uv + shift;
+        t.dx[k] = turn * dx;
+        t.dy[k] = turn * dy;
+        t.turn[k] = c;
+    }
+    return t;
+}
+
+/// The photo's color; leaves in `t.weight` how much of each copy shows, for the normal map.
+static float3 floorColor(texture2d<float> tex, sampler smp, thread FloorTiles &t) {
+    float3 c[3], w = pow(t.weight, 7.0);
+    for (int k = 0; k < 3; k++) {
+        c[k] = tex.sample(smp, t.uv[k], gradient2d(t.dx[k], t.dy[k])).rgb;
+        w[k] *= mix(1.0, dot(c[k], float3(0.2126, 0.7152, 0.0722)), 0.6);
+    }
+    t.weight = w / (w.x + w.y + w.z);
+    return c[0] * t.weight.x + c[1] * t.weight.y + c[2] * t.weight.z;
+}
+
 fragment FragOut meshFragment(MeshOut in [[stage_in]],
                              constant Frame &f [[buffer(0)]],
                              constant MeshDraw &d [[buffer(1)]],
@@ -858,7 +904,8 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
         // image does. Its bump comes from the photo's brightness, as the game's bumpMap.
         float2 uv = float2(in.world.x, -in.world.z) / d.uvScale;
         const float3 luma = float3(0.2126, 0.7152, 0.0722);
-        float3 photo = tex.sample(smp, uv).rgb;
+        FloorTiles tiles = floorTiles(uv);
+        float3 photo = floorColor(tex, smp, tiles);
         if (d.pad1 == 1) {
             // About the photo's mean (its last mip), at a third of the contrast: litter under snow.
             float mean = dot(tex.sample(smp, uv, level(16.0)).rgb, luma);
@@ -866,12 +913,28 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
         }
         albedo *= photo;
         if (d.pad0 == 1) {
-            float3 m = normalMap.sample(smp, uv).xyz * 2.0 - 1.0;
-            n = normalize(float3(m.x, m.z, m.y));
+            // The map leans a little as a whole (its last mip). Only the detail is turned, or the
+            // copies would differ in brightness.
+            float2 lean = normalMap.sample(smp, uv, level(16.0)).xy * 2.0 - 1.0;
+            n = float3(lean.x, 0.0, lean.y);
+            for (int k = 0; k < 3; k++) {
+                float3 m = normalMap.sample(smp, tiles.uv[k], gradient2d(tiles.dx[k], tiles.dy[k])).xyz * 2.0 - 1.0;
+                m.xy -= lean;
+                // Turned back from the copy's axes; green points up the image, along +z.
+                float2 c = tiles.turn[k];
+                n += tiles.weight[k] * float3(c.x * m.x - c.y * m.y, m.z, c.y * m.x + c.x * m.y);
+            }
+            n = normalize(n);
         } else {
         float texel = 1.0 / float(tex.get_width());
-        float hx = dot(tex.sample(smp, uv + float2(texel, 0.0)).rgb - tex.sample(smp, uv - float2(texel, 0.0)).rgb, luma);
-        float hz = dot(tex.sample(smp, uv - float2(0.0, texel)).rgb - tex.sample(smp, uv + float2(0.0, texel)).rgb, luma);
+        float hx = 0.0, hz = 0.0;
+        for (int k = 0; k < 3; k++) {
+            float2 c = tiles.turn[k] * texel, at = tiles.uv[k];
+            gradient2d g = gradient2d(tiles.dx[k], tiles.dy[k]);
+            float2 x = c, z = float2(c.y, -c.x);
+            hx += tiles.weight[k] * dot(tex.sample(smp, at + x, g).rgb - tex.sample(smp, at - x, g).rgb, luma);
+            hz += tiles.weight[k] * dot(tex.sample(smp, at + z, g).rgb - tex.sample(smp, at - z, g).rgb, luma);
+        }
         // Rise over run in meters, for a litter layer about 5 mm deep.
         float run = 2.0 * texel * d.uvScale;
         n = normalize(float3(-hx * 0.005 / run, 1.0, -hz * 0.005 / run));

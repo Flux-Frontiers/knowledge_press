@@ -317,6 +317,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   all 8 on years an exhibit arrives. On an iPad mini (A20 Pro) the frame
   rate while the timeline played went from 56 to 60. Chrome was not
   affected.
+- **The native forest's ground no longer shows its photo repeating** in rows
+  toward the horizon.
 - **Native forest: winter's leaves cast ray-traced shadows.** Most of the
   leaves winter keeps had lost theirs.
 - **Forest export: conifer and maple colors.** The export gave every
