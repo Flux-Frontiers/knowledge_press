@@ -129,6 +129,7 @@ public final class ForestMetalView: MTKView {
         func axis(_ plus: UInt16, _ minus: UInt16) -> Float { (keys.contains(plus) ? 1 : 0) - (keys.contains(minus) ? 1 : 0) }
         return CartInput(throttle: axis(13, 1), steer: axis(0, 2), boost: keys.contains(56), brake: keys.contains(49),
                          look: axis(123, 124), pitch: axis(126, 125), dragLook: dragged.x, dragPitch: dragged.y,
-                         dragging: mouseLook || NSEvent.pressedMouseButtons & 1 != 0)
+                         // The buttons are the whole Mac's: one held in another app is no drag here.
+                         dragging: mouseLook || window?.isKeyWindow == true && NSEvent.pressedMouseButtons & 1 != 0)
     }
 }

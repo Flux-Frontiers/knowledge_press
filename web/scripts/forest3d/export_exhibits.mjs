@@ -241,6 +241,29 @@ function uvTransform(mat) {
   return m;
 }
 
+/** Adds a shape to a part, placed by `m`. Uvs only where a texture uses them. */
+function append(part, g, m, id) {
+  const nm = new THREE.Matrix3().getNormalMatrix(m);
+  const P = g.attributes.position, N = g.attributes.normal, U = part.hasUV ? g.attributes.uv : null;
+  if (part.hasUV && !U) throw new Error(`${id}: a textured mesh with no uvs`);
+  const base = part.pos.length / 3;
+  const v = new THREE.Vector3(), n = new THREE.Vector3(), u = new THREE.Vector2();
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(m);
+    part.pos.push(v.x, v.y, v.z);
+    if (N) n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); else n.set(0, 1, 0);
+    part.normal.push(n.x, n.y, n.z);
+    if (U) { u.fromBufferAttribute(U, i).applyMatrix3(part.uvm); part.uv.push(u.x, u.y); }
+  }
+  const flip = m.determinant() < 0;
+  const idx = g.index ? Array.from({ length: g.index.count }, (_, i) => g.index.getX(i)) : Array.from({ length: P.count }, (_, i) => i);
+  const start = g.drawRange.start, count = Math.min(g.drawRange.count, idx.length - start);
+  for (let i = start; i + 2 < start + count; i += 3) {
+    const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]];
+    if (flip) part.index.push(base + a, base + c, base + b); else part.index.push(base + a, base + b, base + c);
+  }
+}
+
 const exhibits = [];
 const exhibitPlaques = [];
 // The Wayfarer's Wheel joins the exhibits here. It is drawn as a fresh player sees it: no ride
@@ -378,28 +401,7 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
     const copies = o.isInstancedMesh ? Array.from({ length: o.count }, (_, i) => {
       const im = new THREE.Matrix4(); o.getMatrixAt(i, im); return frame.clone().multiply(im);
     }) : [frame];
-    for (const m of copies) {
-      const nm = new THREE.Matrix3().getNormalMatrix(m);
-      // Uvs only where a texture uses them.
-      const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = part.hasUV ? g.attributes.uv : null;
-      if (part.hasUV && !U) throw new Error(`${e.id}: a textured mesh with no uvs`);
-      const base = part.pos.length / 3;
-      const v = new THREE.Vector3(), n = new THREE.Vector3(), u = new THREE.Vector2();
-      for (let i = 0; i < P.count; i++) {
-        v.fromBufferAttribute(P, i).applyMatrix4(m);
-        part.pos.push(v.x, v.y, v.z);
-        if (N) n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); else n.set(0, 1, 0);
-        part.normal.push(n.x, n.y, n.z);
-        if (U) { u.fromBufferAttribute(U, i).applyMatrix3(part.uvm); part.uv.push(u.x, u.y); }
-      }
-      const flip = m.determinant() < 0;
-      const idx = g.index ? Array.from({ length: g.index.count }, (_, i) => g.index.getX(i)) : Array.from({ length: P.count }, (_, i) => i);
-      const start = g.drawRange.start, count = Math.min(g.drawRange.count, idx.length - start);
-      for (let i = start; i + 2 < start + count; i += 3) {
-        const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]];
-        if (flip) part.index.push(base + a, base + c, base + b); else part.index.push(base + a, base + b, base + c);
-      }
-    }
+    for (const m of copies) append(part, o.geometry, m, e.id);
   });
 
   const ex = { id: e.id, label: e.label, year: e.year, x: e.x, z: e.z, nodes, materials, lights, parts: [] };
@@ -418,6 +420,91 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
     (lights.length ? `, ${lights.length} lights` : ""));
   await r.unmount();
 }
+
+/**
+ * The visitor (LandingField.tsx), there only while its event is on: its meshes in the frames of its
+ * named groups, which Visitor.swift moves as visitorScript.ts does. Lights that share a color all the
+ * time are a part each, by tag; the tree is three shapes and its plain numbers.
+ */
+async function exportVisitor() {
+  const e = forest.exhibits.find((x) => x.id === "landing");
+  if (!e || (region && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10)) return null;
+  const { search } = location;
+  location.search = "?event=visitor";
+  setDaylight(1);
+  const r = await TestRenderer.create(React.createElement(VIEW.landing, { exhibit: e, forest }));
+  location.search = search;
+  const root = r.scene.instance;
+  const byDay = new Map();
+  root.traverse((o) => { if (o.isMesh) byDay.set(o.material, lampsOf(o.material)); });
+  await TestRenderer.act(async () => setDaylight(0));
+  root.updateMatrixWorld(true);
+
+  // How many colors an instanced mesh's copies take turns in.
+  const turns = { rim: 6, under: 3 }, tree = ["seg", "via", "die"];
+  const moving = [];
+  root.traverse((o) => { if (o.name && !turns[o.name] && !tree.includes(o.name)) moving.push(o); });
+  const nodeOf = (o) => { for (let a = o; a; a = a.parent) { const k = moving.indexOf(a); if (k >= 0) return k; } return -1; };
+  const count = {};
+  const nodes = moving.map((o) => {
+    const parent = nodeOf(o.parent), frame = o.parent.matrixWorld.clone();
+    if (parent >= 0) frame.premultiply(moving[parent].matrixWorld.clone().invert());
+    const nth = (count[o.name] = (count[o.name] ?? -1) + 1);
+    return { kind: "visitor", name: o.name, nth, parent, frame: frame.elements.slice(), position: o.position.toArray(),
+      euler: [o.rotation.x, o.rotation.y, o.rotation.z], scale: o.scale.toArray() };
+  });
+
+  const materials = [], matIndex = new Map(), parts = new Map();
+  root.traverse((o) => {
+    const node = nodeOf(o), isTree = tree.includes(o.name);
+    if (!o.isMesh || (node < 0 && !isTree)) return;
+    const mat = o.material;
+    if (!matIndex.has(mat)) {
+      matIndex.set(mat, materials.length);
+      materials.push({ type: mat.type, ...lampsOf(mat), day: byDay.get(mat), metalness: mat.metalness ?? 0, roughness: mat.roughness ?? 1,
+        // The dust too is drawn as added light there.
+        side: mat.side, additive: mat.blending === THREE.AdditiveBlending || o.name === "dust" });
+    }
+    let g = o.geometry;
+    if (mat.flatShading) {
+      g = g.index ? g.toNonIndexed() : g.clone();
+      g.computeVertexNormals();
+    }
+    const add = (tag, m) => {
+      const key = `${node}:${matIndex.get(mat)}:${tag}`;
+      if (!parts.has(key)) parts.set(key, { node, material: matIndex.get(mat), tag, pos: [], normal: [], index: [] });
+      append(parts.get(key), g, m, "visitor");
+    };
+    if (isTree) return add(o.name, new THREE.Matrix4());
+    const frame = o.matrixWorld.clone().premultiply(moving[node].matrixWorld.clone().invert());
+    if (!o.isInstancedMesh) return add("", frame);
+    for (let i = 0; i < o.count; i++) {
+      const im = new THREE.Matrix4();
+      o.getMatrixAt(i, im);
+      add(turns[o.name] ? `${o.name}${i % turns[o.name]}` : "", frame.clone().multiply(im));
+    }
+  });
+
+  const lamp = r.scene.findAll((n) => n.instance.isPointLight)[0].instance;
+  const out = { id: "visitor", x: e.x, z: e.z, nodes, materials, parts: [],
+    // The plaza's frame, +x toward the road.
+    frame: moving.find((o) => o.name === "craft").parent.matrixWorld.elements.slice(),
+    lights: [{ type: lamp.type, pos: new THREE.Vector3().setFromMatrixPosition(lamp.matrixWorld).toArray(), color: `#${lamp.color.getHexString()}`, intensity: 1, distance: lamp.distance }] };
+  [...parts.values()].forEach((part, k) => {
+    const name = `exhibit_visitor_${k}`;
+    dump(`${name}_pos`, new Float32Array(part.pos));
+    dump(`${name}_normal`, new Float32Array(part.normal));
+    dump(`${name}_index`, new Uint32Array(part.index));
+    out.parts.push({ name, node: part.node, material: part.material, uv: false, tag: part.tag });
+  });
+  const { artTree, dieOrder } = await load("/src/game/artTree.ts");
+  const grown = artTree();
+  out.tree = { ...grown, order: dieOrder(grown) };
+  await r.unmount();
+  console.log(`visitor: ${out.parts.length} parts, ${materials.length} materials, ${nodes.length} moving`);
+  return out;
+}
+if (redone("visitor")) manifest.visitor = await exportVisitor();
 
 manifest.files = files;
 manifest.exhibits = [...(manifest.exhibits ?? []).filter((e) => !redone(e.id)), ...exhibits];

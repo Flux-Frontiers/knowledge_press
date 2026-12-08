@@ -113,6 +113,14 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             return (g.label.replacingOccurrences(of: "Literature", with: "Lit."), g.color, SIMD3(ring.x, 30, ring.z - north))
         })
     }()
+    /// The visitor event's landing: on, or not; how long the reader has sat still, and how far the view
+    /// has gone over to the landing's own camera.
+    private var staged = false
+    private var stillFor: Float = 0, shotWeight: Float = 0, shown = false, sighed = false
+    /// Told when the landing's camera takes the view, and when it gives it back.
+    public var onShot: ((Bool) -> Void)?
+    /// Told when the landing has played to its end.
+    public var onLanded: (() -> Void)?
     /// The view is not the cart's: the forest from above, the Wheel, or the camera on its way between.
     public var overhead: Bool { god != nil || atWheel || dive != nil || inTimeline }
     /// The forest is shown as it stood in some year: the camera circles the redwood or stays in god's
@@ -375,6 +383,49 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
     }
 
+    /// Puts the visitor event on: its craft lands when the cart comes near the landing field.
+    ///
+    /// :param seen: The landing was watched before, so the craft is already down.
+    public func stageVisitor(seen: Bool) {
+        staged = renderer.visitorRig != nil
+        if staged, seen { renderer.visitorTime = VisitorScript.end + 60 }
+        wake()
+    }
+
+    /// How far along a ray the visitor's grown tree is, or nil.
+    public func visitorTreeHit(from eye: SIMD3<Float>, along way: SIMD3<Float>) -> Float? {
+        renderer.visitor?.grown == true ? renderer.visitorRig?.treeHit(from: eye, along: way) : nil
+    }
+
+    /// Moves the landing on, as LandingField.tsx does. It waits while the reader is elsewhere.
+    private func stepVisitor(_ input: CartInput, _ now: Double, dt: Float) {
+        guard staged, let rig = renderer.visitorRig, let cart = renderer.cart else { return }
+        let field = rig.world(.zero), away = hypotf(cart.x - field.x, cart.z - field.z)
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if renderer.visitor == nil, canCelebrate, away < 30 { renderer.visitorTime = 0 }
+        stillFor = input.isActive || input.dragging ? 0 : stillFor + dt
+        guard let before = renderer.visitor else { return }
+        if canCelebrate {
+            renderer.visitor!.breathes = !still
+            renderer.visitor!.step(dt, skip: still)
+        }
+        let v = renderer.visitor!
+        if v.over, !before.over { onLanded?() }
+        if v.pose.iris > 0.05, !sighed {
+            sighed = true
+            if !v.over { sounds.sigh() }
+        }
+        sounds.hum(canCelebrate && !settings.now.silent ? v.hum(at: hypotf(camera.position.x - field.x, camera.position.z - field.z)) : 0)
+        // The view of a reader sitting still follows it, and lets go a little after. The great shell comes first.
+        let watched = watching == nil && canCelebrate && !touring && !still && away < 40 && v.time < VisitorScript.end + 3 && stillFor > 1.2 && abs(cart.speed) < 0.3
+        shotWeight += ((watched ? 1 : 0) - shotWeight) * (1 - expf(-1.6 * dt))
+        if shown != (shotWeight > 0.5) {
+            shown.toggle()
+            onShot?(shown)
+        }
+        if v.time < VisitorScript.end + 35 { lastInput = now }
+    }
+
     /// Takes a picture of the forest, with nothing over it, at the window's full resolution.
     public func screenshot(_ done: @escaping (CGImage) -> Void) {
         onScreenshot = done
@@ -590,6 +641,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             }
         } else {
             camera = gaze.weight > 0.001 ? ground.turned(to: SIMD3(0, gaze.y, 0), gaze.weight) : ground
+            if shotWeight > 0.001, let shot = renderer.visitor?.shot {
+                let ahead = ground.position + ground.forward * 10
+                camera = FlyCamera(eye: ground.position + (shot.cam - ground.position) * shotWeight, target: ahead + (shot.look - ahead) * shotWeight, fov: ground.fov)
+            }
         }
     }
 
@@ -623,7 +678,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func slowDown(_ now: Double) {
         let quiet = now - lastInput
         guard !circling, view.keys.isEmpty, quiet > 0.5 else { return }
-        if !renderer.wind && renderer.weather == .clear && !settings.now.weather && !renderer.blinking && !renderer.meteorsFall && quiet > 1.5 {
+        if !renderer.wind && renderer.weather == .clear && !settings.now.weather && !renderer.blinking && !renderer.meteorsFall && renderer.visitor == nil && quiet > 1.5 {
             view.isPaused = true
         } else if view.preferredFramesPerSecond != ForestMetalView.idleRate {
             view.preferredFramesPerSecond = ForestMetalView.idleRate
@@ -644,6 +699,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         let input = input()
         if !held, !circling, !inTimeline { renderer.ride(cartView, input, &ground, dt: dt, busy: guide.speaking) }
         watchGreatShell(input, dt: dt)
+        stepVisitor(input, now, dt: dt)
         look(input, dt: dt)
         dragged = .zero
         // On the tour, steered, coasting, or the view still gliding: not idle yet.

@@ -126,6 +126,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   turns to follow it. **Watch from the landing field**, offered as a show
   starts, takes you to the best view. The bangs follow the forest's sound volume
   and carry on an iPad's or iPhone's own speakers. A quest's fireworks bang too.
+- **The visitor lands in the native forest too.** When the landing field's
+  event is on, a craft comes down on it, as in the web forest, and its cart
+  plants the Art Techno tree: with shadows, the meteor swarm, the drone, and a
+  camera that follows it while you sit still. Click the grown tree to go to a
+  book you have not pressed. No event is booked yet.
 - **Every firework goes up past the farthest grove,** quests' too, from real
   mortars: 24 batteries ring the forest, out past where the cart can go. They
   look as large from anywhere. The web forest's shells now climb and leave tails.

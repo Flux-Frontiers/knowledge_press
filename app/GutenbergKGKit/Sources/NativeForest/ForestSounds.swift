@@ -92,6 +92,7 @@ final class ForestSounds {
     /// Everything that plays happens here: starting the Mac's sound can take a second.
     private let queue = DispatchQueue(label: "forest sounds", qos: .userInitiated)
     private var scene = Scene()
+    private var humming: Float = 0
     private var player: Player?
     private var timer: DispatchSourceTimer?
 
@@ -113,6 +114,7 @@ final class ForestSounds {
             t.setEventHandler { [weak self] in
                 guard let self, let player = self.player else { return }
                 player.step(self.scene, dt: 0.05)
+                player.hum(self.humming, dt: 0.05)
                 if self.scene.volume == 0, player.silent { self.stop() }
             }
             t.resume()
@@ -143,6 +145,44 @@ final class ForestSounds {
         }
     }()
 
+    /// Sets the visiting craft's drone, 0 to 1 (hum.ts).
+    func hum(_ level: Float) { queue.async { [weak self] in self?.humming = level } }
+
+    /// A soft rush of air, as the craft's iris opens.
+    func sigh() { queue.async { [weak self] in self?.player?.play(Self.sigh, volume: 1) } }
+
+    /// Ten seconds of the drone, which loops: two saws a little apart, a sine an octave up, all
+    /// under a 380 Hz low-pass, with a tremolo.
+    static let hum: [Float] = {
+        let rate = 44100, n = 10 * rate
+        // A table of a sine whole in ten seconds: every partial is a whole number of turns in them.
+        let sine = (0..<n).map { sinf(2 * .pi * Float($0) / Float(n)) }
+        var partials: [(turns: Int, gain: Float)] = [(1106, 0.5)]
+        for f in [550, 554] { for k in 1...24 { partials.append((f * k, 0.35 * 2 / (.pi * Float(k)))) } }
+        partials = partials.map { ($0.turns, $0.gain / (1 + powf(Float($0.turns) / 3800, 4)).squareRoot()) }
+        var out = [Float](repeating: 0, count: n)
+        for p in partials {
+            var at = 0
+            for i in 0..<n {
+                out[i] += sine[at] * p.gain
+                at += p.turns
+                if at >= n { at -= n }
+            }
+        }
+        return out.enumerated().map { 0.18 * Float(2).squareRoot() * $1 * (0.75 + 0.25 * sine[$0 * 55 % n]) }
+    }()
+
+    static let sigh: [Float] = {
+        let n = Int(1.4 * 44100)
+        var low: Float = 0, band: Float = 0
+        return (0..<n).map { i in
+            let t = Float(i) / Float(n), f = 2 * sinf(.pi * 1800 * powf(300 / 1800, t) / 44100)
+            low += f * band
+            band += f * (.random(in: -1...1) * sinf(.pi * t) - low - band / 1.2)
+            return band / 1.2 * 0.12 * Float(2).squareRoot()
+        }
+    }()
+
     private func stop() {
         timer?.cancel()
         (timer, player) = (nil, nil)
@@ -163,6 +203,7 @@ final class ForestSounds {
         /// The beds' gains now, and the whole's.
         private var gains: [Bed: Float] = [:]
         private var volume: Float = 0
+        private var drone: (node: AVAudioPlayerNode, level: Float)?
 
         /// :param offline: Renders by hand in this format, for tests, not to the Mac's output.
         init(dir: URL, offline: AVAudioFormat? = nil) throws {
@@ -233,7 +274,31 @@ final class ForestSounds {
             caller.play()
         }
 
-        func bang() {
+        /// Low enough for a finale's to overlap.
+        func bang() { play(ForestSounds.bang, volume: .random(in: 0.3...0.6), pan: .random(in: -0.4...0.4)) }
+
+        /// Brings the craft's drone toward a level, and lets it go at 0.
+        func hum(_ want: Float, dt: Double) {
+            guard want > 0.001 || drone != nil, engine.isRunning else { return }
+            if drone == nil {
+                let node = AVAudioPlayerNode()
+                engine.attach(node)
+                engine.connect(node, to: master, format: format)
+                node.volume = 0
+                node.scheduleBuffer(buffer(ForestSounds.hum), at: nil, options: .loops)
+                node.play()
+                drone = (node, 0)
+            }
+            drone!.level += (want - drone!.level) * Float(1 - exp(-dt / 0.25))
+            drone!.node.volume = drone!.level
+            if want <= 0.001, drone!.level < 0.001 {
+                engine.detach(drone!.node)
+                drone = nil
+            }
+        }
+
+        /// A sound over whatever else plays.
+        func play(_ sound: [Float], volume: Float, pan: Float = 0) {
             guard engine.isRunning else { return }
             if guns.isEmpty {
                 guns = (0..<8).map { _ in AVAudioPlayerNode() }
@@ -244,10 +309,9 @@ final class ForestSounds {
             }
             let gun = guns[fired % guns.count]
             fired += 1
-            // Low enough for a finale's to overlap.
-            gun.volume = .random(in: 0.3...0.6)
-            gun.pan = .random(in: -0.4...0.4)
-            gun.scheduleBuffer(buffer(ForestSounds.bang), at: nil, options: .interrupts)
+            gun.volume = volume
+            gun.pan = pan
+            gun.scheduleBuffer(buffer(sound), at: nil, options: .interrupts)
             gun.play()
         }
 

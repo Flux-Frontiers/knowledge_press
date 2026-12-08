@@ -2,7 +2,7 @@
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 //
 // Meteors at their real rates (meteors.ts, MeteorSky.tsx): the sporadic background, and each
-// shower in season from its radiant among the stars. An event's swarm is not here.
+// shower in season from its radiant among the stars. The visitor brings a swarm of its own.
 
 import Foundation
 import simd
@@ -79,6 +79,9 @@ struct MeteorSky {
         var age: Float = 0
     }
 
+    /// The swarm's radiants, spread round the sky (meteors.ts SWARM_RADIANTS).
+    static let swarm = [SIMD3<Float>(0.5, 0.55, 0.67), SIMD3(-0.6, 0.5, 0.62), SIMD3(0.1, 0.8, -0.59), SIMD3(-0.45, 0.35, -0.82), SIMD3(0.85, 0.3, -0.2)].map(simd_normalize)
+
     private var live: [Meteor] = []
     private var lastStep: Float = 0
 
@@ -89,7 +92,8 @@ struct MeteorSky {
     /// :param lon: The solar longitude, degrees: which showers are on.
     /// :param radiants: Each shower's radiant as a world direction.
     /// :param boost: A multiple of the real rates; 0 lights none.
-    mutating func step(_ dt: Float, showers: [Shower], lon: Float, radiants: [SIMD3<Float>], boost: Float) {
+    /// :param swarm: An event's swarm, 0 to 1.
+    mutating func step(_ dt: Float, showers: [Shower], lon: Float, radiants: [SIMD3<Float>], boost: Float, swarm: Float = 0) {
         lastStep = dt
         for i in live.indices { live[i].age += dt }
         live.removeAll { $0.age >= $0.life }
@@ -97,6 +101,7 @@ struct MeteorSky {
             guard live.count < Self.most, Float(drand48()) < perHour * boost * dt / 3600 else { return }
             if let m = Self.spawn(radiant, v) { live.append(m) }
         }
+        for (i, r) in Self.swarm.enumerated() where swarm > 0 && boost > 0 { light(r, 4000 * swarm / boost, 50 + 6 * Float(i)) }
         light(nil, 10, 40)
         for (s, r) in zip(showers, radiants) where r.y > 0 {
             let zhr = s.rate(lon)

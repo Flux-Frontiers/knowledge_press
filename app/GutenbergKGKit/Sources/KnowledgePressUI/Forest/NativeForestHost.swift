@@ -102,6 +102,10 @@
         /// Only the forest and two buttons show. The timeline turns it on, and after it, it is as it was.
         var clean = false
         @ObservationIgnored private var cleanBefore = false
+        /// Clean view is on only for the visitor's landing.
+        @ObservationIgnored private var cleanedForShot = false
+        /// The visitor's landing has been watched to the end on this Mac, so the craft is found already down.
+        private static let visitorSeen = "ForestVisitorSeen"
 
         /// Browse's tabs (HUD.tsx BrowsePanel).
         enum Browse { case groves, books, press }
@@ -209,6 +213,20 @@
                 drive.onOverhead = { [weak self] up in self?.look(up) }
                 drive.onClick = { [weak self] in self?.clicked(from: $0, along: $1) }
                 drive.onRide = { [weak self] ride in self?.rode(ride) }
+                drive.onShot = { [weak self] on in
+                    guard let self else { return }
+                    if on { cleanedForShot = !clean; clean = true } else if cleanedForShot { (cleanedForShot, clean) = (false, false) }
+                }
+                drive.onLanded = { UserDefaults.standard.set(true, forKey: Self.visitorSeen) }
+                var event = ForestStaging.on(Date())
+                #if DEBUG
+                    // Stages it now, landing and all, with `-ForestVisitor YES`.
+                    if UserDefaults.standard.bool(forKey: "ForestVisitor") {
+                        event = "visitor"
+                        UserDefaults.standard.removeObject(forKey: Self.visitorSeen)
+                    }
+                #endif
+                if event == "visitor" { drive.stageVisitor(seen: UserDefaults.standard.bool(forKey: Self.visitorSeen)) }
                 drive.onFireworks = { [weak self] in self?.offerFireworksView() }
                 self.drive = drive
                 if let place { drive.place = place }
@@ -420,7 +438,7 @@
         func openTimeline() {
             guard hasTimeline, stop == nil, !starting else { return }
             (query, grove, panel) = ("", nil, nil)
-            (cleanBefore, clean) = (clean, true)
+            (cleanBefore, clean, cleanedForShot) = (clean && !cleanedForShot, true, false)
             show(stop: 0)
             play(true)
         }
@@ -621,6 +639,11 @@
             let tree = ForestTree.pick(trees.filter { $0.book.stands(in: year) }, from: eye, along: way)
             if let hit = hits.min(by: { $0.1 < $1.1 }), hit.1 < min(30, tree?.away ?? .infinity) { return open(hit.0) }
             if stop == nil, let trunk = map?.redwoodHit(from: eye, along: way), trunk < tree?.away ?? .infinity { return open(.books) }
+            // The visitor's tree: off to a book not pressed yet.
+            if stop == nil, let art = drive?.visitorTreeHit(from: eye, along: way), art < tree?.away ?? .infinity, let drive,
+               let book = trees.filter({ !progress.library.contains($0.book.slug) }).randomElement() ?? trees.randomElement() {
+                return go(to: book, from: SIMD2(drive.home.x, drive.home.z))
+            }
             if let tree { nearby.pin(tree.tree.book.slug) } else if card != nil { nearby.dismiss() }
             refresh()
         }

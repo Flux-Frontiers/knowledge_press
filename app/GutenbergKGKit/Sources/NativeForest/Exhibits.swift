@@ -42,8 +42,8 @@ struct ExhibitMaterial {
 }
 
 struct ExhibitNode {
-    /// `cart` is the cart's body, which Cart.swift places.
-    enum Kind { case spin, vane, swivel, hinge, cart }
+    /// `cart` is the cart's body, which Cart.swift places; `visitor` is Visitor.swift's.
+    enum Kind { case spin, vane, swivel, hinge, cart, visitor }
     let parent: Int
     /// The parent's frame: the world's, or the moving parent's.
     let frame: simd_float4x4
@@ -56,12 +56,26 @@ struct ExhibitNode {
     let gustX: Float?
     /// The sock's droop, radians, slack and full.
     let sock: SIMD2<Float>
+    /// Which of the visitor's groups it is, and which of those by that name.
+    var visitor: (part: VisitorPart, nth: Int)?
+
+    static func matrix(_ position: SIMD3<Float>, _ e: SIMD3<Float>, _ scale: SIMD3<Float>) -> simd_float4x4 {
+        // three.js Euler XYZ: R = Rx * Ry * Rz.
+        var m = simd_float4x4(simd_quatf(angle: e.x, axis: SIMD3(1, 0, 0)) * simd_quatf(angle: e.y, axis: SIMD3(0, 1, 0))
+                              * simd_quatf(angle: e.z, axis: SIMD3(0, 0, 1)))
+        m.columns.0 *= scale.x; m.columns.1 *= scale.y; m.columns.2 *= scale.z
+        m.columns.3 = SIMD4(position, 1)
+        return m
+    }
 }
 
 struct ExhibitPart {
     let mesh: MeshArrays
-    let node: Int
+    var node: Int
     let material: Int
+    /// The visitor's: which of its lights or of its tree's shapes it is.
+    var tag = ""
+    var casts: Bool { tag != "via" && tag != "die" }
 }
 
 struct ExhibitLight {
@@ -88,6 +102,8 @@ struct Exhibit {
 
     /// The lantern cart: its nodes are in its own frame, and turn by the meter, not the second.
     var isCart: Bool { id == "cart" }
+    /// The visitor event's craft and what it brings, there only while the event is on.
+    var visitor: VisitorRig?
 
     /// The bounding sphere of every part at rest, for the frustum test.
     let center: SIMD3<Float>
@@ -121,7 +137,7 @@ struct Exhibit {
             return SIMD3(0, yaw + 0.04 * sinf(t * 1.7), 0)
         case .swivel:
             return SIMD3(0, yaw + 0.05 * Self.sockFill(g) * sinf(t * 5.3), 0)
-        case .cart:
+        case .cart, .visitor:
             return .zero
         case .hinge:
             let fill = Self.sockFill(g)
@@ -135,13 +151,7 @@ struct Exhibit {
         var world: [simd_float4x4] = []
         world.reserveCapacity(nodes.count)
         for n in nodes {
-            let e = euler(n, t)
-            // three.js Euler XYZ: R = Rx * Ry * Rz.
-            let r = simd_float4x4(simd_quatf(angle: e.x, axis: SIMD3(1, 0, 0)) * simd_quatf(angle: e.y, axis: SIMD3(0, 1, 0))
-                                  * simd_quatf(angle: e.z, axis: SIMD3(0, 0, 1)))
-            var local = r
-            local.columns.0 *= n.scale.x; local.columns.1 *= n.scale.y; local.columns.2 *= n.scale.z
-            local.columns.3 = SIMD4(n.position, 1)
+            let local = ExhibitNode.matrix(n.position, euler(n, t), n.scale)
             let parent = n.parent >= 0 ? world[n.parent] * n.frame : n.frame
             world.append(parent * local)
         }
@@ -155,24 +165,33 @@ extension ForestExport {
         func f(_ a: Any?) -> Float { Float(a as? Double ?? 0) }
         func v3(_ a: Any?) -> SIMD3<Float> { let l = a as? [Double] ?? [0, 0, 0]; return SIMD3(Float(l[0]), Float(l[1]), Float(l[2])) }
         func lin(_ hex: Any?) -> SIMD3<Float> { Self.hexColor(hex as? String ?? "#000000") }
+        func lights(_ e: [String: Any]) -> [ExhibitLight] {
+            (e["lights"] as? [[String: Any]] ?? []).map {
+                ExhibitLight(pos: v3($0["pos"]), color: lin($0["color"]), intensity: f($0["intensity"]), distance: f($0["distance"]))
+            }
+        }
         var out: [Exhibit] = []
-        for e in manifest["exhibits"] as? [[String: Any]] ?? [] {
+        func matrix(_ a: Any?) -> simd_float4x4 {
+            let fr = (a as! [Double]).map(Float.init)
+            return simd_float4x4(columns: (SIMD4(fr[0], fr[1], fr[2], fr[3]), SIMD4(fr[4], fr[5], fr[6], fr[7]),
+                                           SIMD4(fr[8], fr[9], fr[10], fr[11]), SIMD4(fr[12], fr[13], fr[14], fr[15])))
+        }
+        for e in (manifest["exhibits"] as? [[String: Any]] ?? []) + [manifest["visitor"] as? [String: Any]].compactMap({ $0 }) {
             let id = e["id"] as! String
             let nodes = (e["nodes"] as! [[String: Any]]).map { n -> ExhibitNode in
-                let fr = (n["frame"] as! [Double]).map(Float.init)
-                let frame = simd_float4x4(columns: (SIMD4(fr[0], fr[1], fr[2], fr[3]), SIMD4(fr[4], fr[5], fr[6], fr[7]),
-                                                    SIMD4(fr[8], fr[9], fr[10], fr[11]), SIMD4(fr[12], fr[13], fr[14], fr[15])))
                 let kind: ExhibitNode.Kind = switch n["kind"] as! String {
                 case "vane": .vane
                 case "swivel": .swivel
                 case "hinge": .hinge
                 case "cart": .cart
+                case "visitor": .visitor
                 default: .spin
                 }
                 let sock = (n["sock"] as? [Double]) ?? [0, 0]
-                return ExhibitNode(parent: n["parent"] as! Int, frame: frame, position: v3(n["position"]), euler: v3(n["euler"]),
+                return ExhibitNode(parent: n["parent"] as! Int, frame: matrix(n["frame"]), position: v3(n["position"]), euler: v3(n["euler"]),
                                    scale: v3(n["scale"]), kind: kind, rate: n["rate"] == nil ? .zero : v3(n["rate"]),
-                                   gustX: (n["gustX"] as? Double).map(Float.init), sock: SIMD2(Float(sock[0]), Float(sock[1])))
+                                   gustX: (n["gustX"] as? Double).map(Float.init), sock: SIMD2(Float(sock[0]), Float(sock[1])),
+                                   visitor: (n["name"] as? String).flatMap(VisitorPart.init).map { ($0, n["nth"] as! Int) })
             }
             let materials = (e["materials"] as! [[String: Any]]).map { m -> ExhibitMaterial in
                 func tex(_ k: String) -> [String: Any]? { m[k] as? [String: Any] }
@@ -206,10 +225,15 @@ extension ForestExport {
                 let name = p["name"] as! String
                 let mesh = MeshArrays(pos: try array("\(name)_pos"), normal: try array("\(name)_normal"),
                                       uv: p["uv"] as? Bool == true ? try array("\(name)_uv") : nil, index: try array("\(name)_index"))
-                return ExhibitPart(mesh: mesh, node: p["node"] as! Int, material: p["material"] as! Int)
+                return ExhibitPart(mesh: mesh, node: p["node"] as! Int, material: p["material"] as! Int, tag: p["tag"] as? String ?? "")
             }
             let ex0 = Exhibit(id: id, year: e["year"] as? Int, x: f(e["x"]), z: f(e["z"]), nodes: nodes, materials: materials, parts: parts, lights: [],
                               center: .zero, radius: 0)
+            if e["tree"] != nil {
+                let tree = try JSONDecoder().decode(ArtTree.self, from: JSONSerialization.data(withJSONObject: e["tree"]!))
+                out.append(ex0.growing(VisitorRig(frame: matrix(e["frame"]), tree: tree), lights: lights(e)))
+                continue
+            }
             let rest = ex0.poses(0)
             for p in parts {
                 let m = p.node >= 0 ? rest[p.node] : matrix_identity_float4x4
@@ -218,10 +242,7 @@ extension ForestExport {
                     lo = simd_min(lo, SIMD3(w.x, w.y, w.z)); hi = simd_max(hi, SIMD3(w.x, w.y, w.z))
                 }
             }
-            let lights = (e["lights"] as? [[String: Any]] ?? []).map {
-                ExhibitLight(pos: v3($0["pos"]), color: lin($0["color"]), intensity: f($0["intensity"]), distance: f($0["distance"]))
-            }
-            out.append(Exhibit(id: id, year: ex0.year, x: ex0.x, z: ex0.z, nodes: nodes, materials: materials, parts: parts, lights: lights,
+            out.append(Exhibit(id: id, year: ex0.year, x: ex0.x, z: ex0.z, nodes: nodes, materials: materials, parts: parts, lights: lights(e),
                                center: (lo + hi) / 2, radius: simd_length(hi - lo) / 2))
         }
         return out
