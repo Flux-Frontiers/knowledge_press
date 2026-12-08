@@ -493,6 +493,7 @@ struct LeafOut {
     float3 rest [[function_constant(useMaps)]];   // where the shadow maps hold it
     float3 normal;
     float3 color;
+    float needle;       // 1 on an evergreen
 };
 
 vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
@@ -528,7 +529,9 @@ vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
     }
     o.position = f.viewProj * float4(o.world, 1.0);
     o.normal = n;
-    o.color = s.color.rgb * mix(0.35, 1.0, p.posShade.w);
+    o.needle = s.color.w < 0.0 ? 1.0 : 0.0;
+    // Lighter than the game's dark greens, short of its frosted needles.
+    o.color = min(s.color.rgb * (1.0 + o.needle), max(s.color.rgb, 0.3)) * mix(0.35, 1.0, p.posShade.w);
     return o;
 }
 
@@ -542,8 +545,11 @@ fragment FragOut leafFragment(LeafOut in [[stage_in]],
     if (useMaps) rayFrom = in.rest;
     // Two-sided: light the face the camera sees.
     if (dot(n, f.camPos.xyz - in.world) < 0.0) n = -n;
-    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(rayFrom, n, true, in.position.xy, f, TRACE),
-                       skyOpen(rayFrom, n, in.position.xy, f, TRACE));
+    float sky = skyOpen(rayFrom, n, in.position.xy, f, TRACE);
+    // Hardly any of an evergreen's dense crown sees the sky: light scatters in between the needles,
+    // or it would be black at night.
+    sky = mix(sky, 1.0, 0.6 * in.needle);
+    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(rayFrom, n, true, in.position.xy, f, TRACE), sky);
     lit += treeLight(in.color, in.world, f);
     return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
 }
