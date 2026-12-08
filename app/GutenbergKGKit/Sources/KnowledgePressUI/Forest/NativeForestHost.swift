@@ -249,7 +249,8 @@
                     }
                 #endif
                 if event == "visitor" { drive.stageVisitor(seen: UserDefaults.standard.bool(forKey: Self.visitorSeen)) }
-                drive.onFireworks = { [weak self] in self?.offerFireworksView() }
+                drive.onFireworks = { [weak self] full in self?.showFireworks(full: full) }
+                drive.signYaw = map?.fireworksView?.yaw ?? 0
                 self.drive = drive
                 if let place { drive.place = place }
                 drive.circling = starting
@@ -317,9 +318,12 @@
             go(to: stand)
         }
 
-        /// Offers a reader elsewhere the way to the fireworks' view, for 12 seconds.
-        private func offerFireworksView() {
-            guard let stand = map?.fireworksView, hypotf(stand.x - pose.x, stand.z - pose.z) > 8 else { return }
+        /// The full show opens at the fireworks' view, wherever the reader was. A short one offers a reader
+        /// elsewhere the way there, for 12 seconds.
+        private func showFireworks(full: Bool) {
+            guard let stand = map?.fireworksView else { return }
+            if full { return jump(to: stand) }
+            guard hypotf(stand.x - pose.x, stand.z - pose.z) > 8 else { return }
             fireworksView = stand
             after(12) { $0.fireworksView = nil }
         }

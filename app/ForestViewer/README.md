@@ -55,6 +55,7 @@ $V /tmp/forest-sprays --k 128
 | `--books N` | Books in the cart, up to 277 (default 0) |
 | `--year N` | The app's timeline: the forest as it stood in that year; below 0 is BC |
 | `--fireworks SECONDS` | Snapshot: the app's fireworks, this far into a volley |
+| `--newyear SECONDS` | Snapshot: the New Year's sign on the redwood with next year on it, this far into its drop; the year lights at 10 |
 | `--meteors RATE` | The game's `?meteors=`: `10` for ten times the real rates, `perseids` for a shower at its peak, `perseids:20` for twenty times that (default: the real rates) |
 | `--ride VIEW` | Start in the cart, seen from `behind`, `seat` or `high`, at the start spot or under `--eye` (default: fly) |
 | `--drive T S` | Snapshots: hold the cart's throttle and steer, each -1 to 1, left positive, at 60 frames a second |
