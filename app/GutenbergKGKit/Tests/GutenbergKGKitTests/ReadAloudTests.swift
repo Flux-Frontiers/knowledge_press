@@ -11,14 +11,14 @@ import Testing
 @testable import KnowledgePressUI
 
 @MainActor
-private final class SilentSpeaker: Speaker {
+final class SilentSpeaker: Speaker {
     var onEnd: (Int, Bool) -> Void = { _, _ in }
     var said: [(text: String, token: Int)] = []
     var paused = 0
     var resumed = 0
     private var inFlight: Int?
 
-    func speak(_ text: String, voiceID: String?, rate: Double, token: Int) {
+    func speak(_ text: String, voiceID: String?, rate: Double, pitch: Double, token: Int) {
         said.append((text, token))
         inFlight = token
     }

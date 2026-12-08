@@ -102,6 +102,34 @@ test("moots are read aloud unless turned off", () => {
   assert.equal(readPreferences({ speakMoots: false }).speakMoots, false);
 });
 
+test("the app's moot fixture is what the game gives", async () => {
+  const { readFileSync, writeFileSync, existsSync } = await import("node:fs");
+  const { decodeMoot, markText, spokenText, readingMs } = moots();
+  const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_moots.json", import.meta.url);
+  const open = String.fromCharCode(0x201c), close = String.fromCharCode(0x201d), dash = String.fromCharCode(0x2014);
+  // Made-up books: one title in the other, with regex characters and a dash.
+  const trees = [
+    { key: "a/Why? (Part 1)", title: "Why? (Part 1)", author: "A", voice: { gender: "female", accent: "en-GB" } },
+    { key: `b/Why? (Part 1) ${dash} Complete`, title: `Why? (Part 1) ${dash} Complete`, author: "B", voice: { gender: "robot", accent: "" } },
+  ];
+  const texts = [
+    `Why? (Part 1) ${dash} Complete, I say ${open}God forgive me${close} [s1].  "So full" (s2, o3), says Why? (Part 1).`,
+    `"Why? (Part 1) is quoted" [S4 ,o12] \u{1f333} then (s) and [x1] stay.`,
+    Array.from({ length: 61 }, (_, i) => `word${i}`).join(" ") + " [o1]",
+  ];
+  const turns = texts.map((text, i) => ({ turn: i + 1, speaker: i % 2, text, cites: i ? [] : [{ tag: "s1", label: "", node_id: "chunk:1" }] }));
+  const pack = { version: 1, id: "made-up", topic: null, date: "2026-12-07", model: "m", backend: "b", trees, turns: [...turns].reverse() };
+  const bad = [{ ...pack, version: 2 }, { ...pack, trees: trees.slice(1) }, { ...pack, turns: [{ ...turns[0], speaker: 2 }] }];
+  for (const b of bad) assert.throws(() => decodeMoot(b));
+  const m = decodeMoot(pack);
+  const now = {
+    pack, bad, voices: m.trees.map((t) => t.voice),
+    turns: m.turns.map((t) => ({ turn: t.turn, spans: markText(t.text, trees.map((x) => x.title)), spoken: spokenText(t.text), ms: readingMs(t.text) })),
+  };
+  if (process.env.UPDATE_FIXTURE) writeFileSync(path, JSON.stringify(now) + "\n");
+  else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
+});
+
 test("the exported moots decode and their trees stand in the catalog", async () => {
   const { readFileSync, existsSync } = await import("node:fs");
   const { decodeIndex, decodeMoot, mootBooks } = moots();

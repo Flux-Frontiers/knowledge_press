@@ -30,9 +30,15 @@ app/macos/Corpus/*
 # The staged web forest (make mac-stage-forest); only the placeholder is tracked.
 app/macos/Forest/*
 !app/macos/Forest/.gitkeep
+# The staged native forest (make mac-stage-native); only the placeholder is tracked.
+app/macos/NativeForest/*
+!app/macos/NativeForest/.gitkeep
 app/fm-repro/FMRepro.xcodeproj/
 app/fm-repro/Info.plist
 app/fm-repro/build/
+app/ForestViewer/ForestViewer.xcodeproj/
+app/ForestViewer/Info.plist
+app/ForestViewer/build/
 
 # Renders: test screenshots, icon concepts, tvOS tests, forest videos.
 renders/

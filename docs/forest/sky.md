@@ -100,6 +100,20 @@ example:
 https://flux-frontiers.github.io/knowledge_press/?meteors=geminids:20
 ```
 
+## New Year's Eve
+
+On New Year's Eve there are fireworks over the forest, by your device's clock.
+A short show goes up when you start driving after 6 PM and again every hour,
+once the forest's sky is dark. The full show is at midnight, and you still get
+it if you come by before 2 AM. It ends with one
+great shell off the redwood's top; if you are sitting still, the view turns to
+follow it until you touch a control. The bangs follow the forest's sound volume.
+
+The landing field has the best view: open sky, with the redwood straight ahead.
+When a show starts, **Watch from the landing field** takes you there.
+
+To see a show now, add `?newyear=short` or `?newyear=full` to the address.
+
 ## Seasons
 
 Each visit starts in the season of the date where you are: astronomical

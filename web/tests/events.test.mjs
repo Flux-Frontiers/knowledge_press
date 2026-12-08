@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 globalThis.window ??= { localStorage: { getItem: () => null, setItem() {} } };
 const build = process.env.FOREST_TEST_BUILD;
@@ -225,4 +226,27 @@ test("the cart's tree stands off the paving, clear of roads, trees, the redwood 
     const { cam } = visitorShot(t);
     assert.ok(Math.hypot(cam[0] - TREE_AT[0], cam[2] - TREE_AT[2]) > tree.reach + 0.5, "the camera stands in the tree");
   }
+});
+
+// The Mac app's native forest stages the same landing (Visitor.swift, ForestStaging.swift).
+// After a change here: UPDATE_FIXTURE=1 npm test, then change the Swift to match.
+test("the app's visitor fixture is what the game gives", () => {
+  const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_visitor.json", import.meta.url);
+  const { activeEvent, EVENTS } = require(`${build}/events.js`);
+  const V = require(`${build}/visitorScript.js`), A = require(`${build}/artTree.js`), { swarmSources } = require(`${build}/meteors.js`);
+  const cut = (v) => JSON.parse(JSON.stringify(v, (_, x) => (typeof x === "number" ? +x.toFixed(4) + 0 : x)));
+  const booked = [{ id: "visitor", start: "2027-03-01", end: "2027-03-14" }];
+  const times = Array.from({ length: Math.ceil(V.VISITOR_END * 4) + 8 }, (_, i) => i / 4 + 0.01);
+  const now = cut({
+    booked: EVENTS, sample: booked,
+    days: [[2027, 2, 28], [2027, 3, 1], [2027, 3, 14], [2027, 3, 15]].map(([y, m, d]) => ({ day: [y, m, d], on: activeEvent(new Date(y, m - 1, d, 23), "", booked) === "visitor" })),
+    end: V.VISITOR_END, grownAt: V.GROWN_AT,
+    poses: times.map((t) => ({ t, ...V.visitorPose(t), shot: V.visitorShot(t) })),
+    power: [-1, 0, 0.5, 1.5, 2.9, 3.1, 40].flatMap((since) => [0, 4, 12].map((along) => ({ since, along, level: A.powerLevel(since, along, 15), still: A.powerLevel(since, along, 15, false) }))),
+    grown: [[0.2, 4, 2], [0.4, 4, 2], [1, 4, 2]].map(([grow, along, length]) => ({ grow, along, length, share: A.grownFraction(grow, along, length, 15) })),
+    lit: [[0, 265], [1, 265], [100, 265], [265, 265], [0, 0]].map(([pressed, books]) => ({ pressed, books, dies: A.litDieCount(144, pressed, books) })),
+    swarm: swarmSources(1).map(({ radiant, perHour, v }) => ({ radiant, perHour, v })),
+  });
+  if (process.env.UPDATE_FIXTURE) writeFileSync(path, JSON.stringify(now) + "\n");
+  else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
 });

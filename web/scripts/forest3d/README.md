@@ -46,7 +46,7 @@ hub is at the origin.
 | Game piece | Source | In Blender |
 |---|---|---|
 | Book trees (bark) | `forest.chunks[].bark` | One mesh per grove. The game's normals, its photo bark (`public/textures/bark`), tinted by the season's wood color |
-| Leaves | `forest.leaves` | One point per leaf, instanced by geometry nodes with the game's quaternion, scale and season color. The season's density is applied; wind is not |
+| Leaves | `forest.leaves` | One point per leaf, instanced by geometry nodes with the game's quaternion, scale and season color. The season's density is applied (`leaf_<id>_keep`); wind is not |
 | Corpus redwood | `forest.corpusTree`, `redwoodTextures.ts` | Poly Haven's metasequoia (dawn redwood) bark photo at its true 1.94 m size when fetched, else the game's own bark (`--redwood-bark game`); the game's needle-spray texture on spray cards instanced like the leaves |
 | Roads, plazas | `roads.ts` `ribbon` / `fillets` / `disc` | The game's meshes and UVs, herringbone brick |
 | Grove grounds | `forest.groves` | Tinted discs with the game's radial fade, casting no shadow |
@@ -54,8 +54,62 @@ hub is at the origin.
 
 | Grass tufts, rocks | `forestFloor.ts` `floorLitter` | The game's own tufts and rocks, same places and colors, instanced; the rocks carry the game's rock texture |
 
-Not yet included: exhibits, signposts, compass rose, lantern trail, cart,
+Not yet included: exhibits (`export_exhibits.mjs` adds them to an export for
+the Forest Viewer; `build_blend.py` does not read them yet), signposts, compass rose, lantern trail, cart,
 sundial, sky objects and fog.
+
+## Twig sprays
+
+`export.mjs --sprays N` adds the dense foliage (`src/game/twigSpray.ts`). A
+spray is a small branchlet of N leaves grown in a passage leaf's place: a
+main twig, side shoots, and leaves hung by the species' own arrangement
+(alternate, opposite, or a conifer's ranks). The leaf arrays do not change.
+The export adds:
+
+| File | Contents |
+|---|---|
+| `spray_<species>_<v>_pos`, `_quat`, `_scale` | One prototype's leaves in the passage leaf's frame: y from the stalk at -1 to the tip at +1, x across the blade, z its face normal. Quaternions are w, x, y, z |
+| `spray_<species>_<v>_shade` | 0 to 255 a leaf, darker toward the inside of the spray |
+| `spray_<species>_<v>_twigs` | Twig segments, 8 floats each: start x, y, z, radius, end x, y, z, radius |
+| `leaf_<grove>_variant` | Which prototype each exported leaf wears |
+| `leaf_<grove>_lift` | Metres to raise each spray so its lowest leaf keeps 0.5 m off the ground; 0 for most |
+| `leaf_<grove>_index` | The leaf's index in the game's forest: the passage it stands for |
+
+`--spray-variants V` sets the prototypes a species (default 8).
+`--spray-reach R` scales every spray about its leaf (default 1); above 1,
+neighbouring sprays close over the gaps between passages. `manifest.sprays`
+records N, V, R, the clearance, and each species' leaf size and bounding
+radius in spray units.
+
+To draw a spray, instance its prototype on a leaf with the leaf's position
+plus its lift in y, its quaternion, and one uniform scale, the leaf's
+`scale` y times R, in place of the leaf's own blade. A prototype's leaves are in rank order: the first k are
+an even, thinner spray, so density is the number of instances drawn.
+
+The whole forest is 408,343 passage leaves. At N = 128 that is 52 million
+leaves about 10 cm long, from 11 species x 8 prototypes of 128 leaves.
+`build_blend.py` does not read the sprays yet.
+
+## Seasons
+
+The export bakes all four seasons, so a viewer can switch them live as the
+game's HUD does; `--season` only picks which one the unsuffixed files show.
+Every leaf is written, whatever the season:
+
+- `leaf_<id>_keep`: the leaf's `leafHash`, or -1 for a conifer's needles. A
+  season shows the leaves whose keep is under its density (`Trees.tsx`
+  `keepLeaf`).
+- `leaf_<id>_color_<season>`: the leaf's linear color in each season, as
+  `Trees.tsx` picks it: a conifer's evergreen palette, a species' own season
+  colors (the maple's autumn), or the season's palette shifted by species.
+  `leaf_<id>_color` is the `--season` one.
+- `grass_color_<season>`, `rocks_color_<season>`,
+  `redwood_spray_color_<season>`: the litter's and the redwood's colors.
+  The litter stands in the same places every season.
+- The manifest's `seasons`: each season's `density`, `ground` and
+  `barkTint`, and each grove's `seasons` patch colors.
+
+`build_blend.py` draws the `--season` leaves only.
 
 ## Time of day and stars
 
@@ -71,6 +125,24 @@ solstice or equinox (summer: June 21), so the light matches the leaves.
   highest.
 
 The manifest records the resolved moment and time zone.
+
+The export also bakes every time of day the game's HUD clock steps through,
+on the same date, for the Forest Viewer to switch live: the manifest's
+`skies`, in order, and `star_dir_<name>`. Its `time` names the one `--time`
+chose. `--time noon` is the game's "day"; the game's "noon" puts the sun
+overhead. `build_blend.py` uses the `--time` sky only.
+
+The export carries its own textures, in `textures`, so it can be moved to
+another machine or into an app. Each of the `trees` has its `book`, the
+catalog's record.
+
+More manifest entries are for the Forest Viewer: `trails`, where the lantern
+trail leads for each grove; `tour`, the roads, stops and words of the guided
+tour; `rose`, the hub's compass rose as its recorded
+canvas drawing; `rings`, each grove's center and color; each tree's `light`, the reach and height of its night
+light, and its `trunk` radius; `obstacles`, what else the cart drives round;
+`showers`, the game's meteor showers; and in each of the `skies`, its
+`planets`, its `solarLon` and the showers' `radiants`.
 
 `build_blend.py` lights each preset with its own sun irradiance, color
 temperature, sky strength and exposure. Measured on the overview, over the

@@ -1,29 +1,89 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 
-const { volley, sparkAt, SPARKS, SHELLS, SPARK_LIFE, SHELL_GAP } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
+const { bangs, batteries, CLIMB, greatBangs, greatGaze, greatShell, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
 
 let seed = 1;
 const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-test("a volley bursts ahead of and above the viewer, even looking straight down", () => {
-  for (const ahead of [[0, 0, -1], [0, -1, 0]]) {
-    const sparks = volley(rng, [0, 2, 0], ahead);
-    assert.equal(sparks.length, SPARKS * SHELLS);
-    for (const s of sparks) {
-      assert.ok(s.oy > 15, "above");
-      assert.ok(Math.hypot(s.ox, s.oz) > 50, "well ahead");
+const guns = batteries(236);
+
+test("every shell leaves a mortar and bursts ahead, past them and well away, from anywhere and looking straight down", () => {
+  for (const eye of [[0, 2, 0], [0, 2, 280], [-200, 2, 90]]) {
+    for (const ahead of [[0, 0, -1], [0, 0, 1], [0, -1, 0]]) {
+      const sparks = volley(rng, eye, ahead, guns, 6, true);
+      assert.equal(sparks.length, 6 * (SPARKS + 1));
+      for (const { from: [x, y, z], way } of sparks) {
+        if (way[3] > 0) {
+          assert.ok(guns.some((g) => Math.hypot(g.x - x, g.z - z) < 1) && y > 0.9 && y < 1.1, "out of a tube");
+          continue;
+        }
+        assert.ok(Math.hypot(x, z) > 249.9, "past the mortars");
+        assert.ok(Math.hypot(x - eye[0], z - eye[2]) > NEAREST - 0.1, "well away");
+        assert.ok((z - eye[2]) * (ahead[2] || -1) > 0, "ahead");
+        assert.ok(y > 60, "high");
+      }
     }
   }
-  assert.ok(volley(rng, [0, 2, 0], [0, 0, -1]).every((s) => s.oz < 0), "in front, not behind");
 });
 
-test("a spark is dark before its shell bursts and after it fades, bright in between", () => {
-  const [s] = volley(rng, [0, 2, 0], [1, 0, 0]).slice(-1);
-  assert.equal(sparkAt(s, s.delay - 0.01)[3], 0);
-  assert.ok(sparkAt(s, s.delay + 0.2)[3] > 0.5);
-  assert.equal(sparkAt(s, s.delay + SPARK_LIFE + 0.01)[3], 0);
-  assert.equal(s.delay, (SHELLS - 1) * SHELL_GAP);
+test("a quest's three shells burst one after another, and are heard after they are seen", () => {
+  const sparks = volley(rng, [0, 2, 0], [1, 0, 0], guns);
+  assert.equal(sparks.length, SHELLS * (SPARKS + 1));
+  bangs(sparks, [0, 2, 0]).forEach((at, i) => {
+    const heard = at - i * SHELL_GAP - CLIMB;
+    assert.ok(heard > 0.7 && heard < 1.2, `${heard}`);
+  });
+});
+
+test("the full show ends with one great shell off the redwood's top, once the sky has cleared", () => {
+  assert.ok(showVolleys("short").every((v) => v.shells > 0));
+  const [last, great] = showVolleys("full").slice(-2);
+  assert.deepEqual([last.shells, great.shells], [6, 0]);
+  // The last volley's longest willow.
+  assert.ok(great.at - last.at > 5 * SHELL_GAP + CLIMB + 3.12);
+  const [shell, ...glitter] = greatShell(rng, 50);
+  assert.deepEqual(shell.from, [0, 50, 0, 0]);
+  assert.ok(glitter.every((s) => s.way[3] < 0 && s.way[3] > -5 && s.from[0] === 0 && s.from[1] >= 50 && s.from[1] <= 170));
+  assert.deepEqual([0, 2.4, 9, 10].map((t) => greatGaze(50, t)), [50, 170, 25, null]);
+  const heard = greatBangs(50, [0, 2, 200]);
+  assert.ok(heard[0] < 1 && heard[1] > shell.color[3]);
+});
+
+// The Mac app's native forest has the same shows (Fireworks.swift NewYear).
+// After a change here: UPDATE_FIXTURE=1 npm test, then change the Swift to match.
+test("the app's New Year's fixture is what the game gives", () => {
+  const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_new_year.json", import.meta.url);
+  const at = (t) => t && new Date(t[0], t[1] - 1, t[2], t[3], t[4]);
+  const cases = [
+    [[2026, 12, 30, 23, 0], null, true], [[2026, 12, 31, 17, 59], null, true], [[2027, 1, 1, 2, 0], null, true], [[2027, 1, 2, 0, 0], null, true],
+    [[2026, 12, 31, 18, 0], null, true], [[2026, 12, 31, 20, 10], null, true], [[2026, 12, 31, 20, 10], null, false],
+    // Every hour, not twice in one.
+    [[2026, 12, 31, 20, 50], [2026, 12, 31, 20, 10], true], [[2026, 12, 31, 21, 0], [2026, 12, 31, 20, 10], true],
+    // Midnight's is for everyone, once.
+    [[2027, 1, 1, 0, 0], [2026, 12, 31, 23, 59], false], [[2027, 1, 1, 1, 30], null, true], [[2027, 1, 1, 1, 0], [2027, 1, 1, 0, 0], true],
+  ].map(([now, last, dark]) => ({ now, last, dark, show: newYearShow(at(now), at(last), dark) }));
+  assert.deepEqual(cases.map((c) => c.show), [null, null, null, null, "short", "short", null, null, "short", "full", "full", null]);
+  const now = { cases, short: showVolleys("short"), full: showVolleys("full"), batteries: batteries(280).map((b) => [b.x, b.z, b.yaw].map((v) => +v.toFixed(4) + 0)) };
+  if (process.env.UPDATE_FIXTURE) writeFileSync(path, JSON.stringify(now) + "\n");
+  else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
+});
+
+test("the fireworks' view is open: the redwood straight ahead, every other crown low", () => {
+  const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const { fireworksView } = require(`${process.env.FOREST_TEST_BUILD}/exhibits.js`);
+  const { exhibits, leaves } = getForest();
+  const { x, z, yaw } = fireworksView(exhibits);
+  const ahead = [-Math.sin(yaw), -Math.cos(yaw)], away = Math.hypot(x, z);
+  assert.ok(Math.hypot(x + ahead[0] * away, z + ahead[1] * away) < 1e-6 && away > 40, `${away}`);
+  let top = 0;
+  for (let i = 0; i < leaves.count; i++) {
+    const dx = leaves.pos[i * 3] - x, dz = leaves.pos[i * 3 + 2] - z, d = Math.hypot(dx, dz);
+    if (dx * ahead[0] + dz * ahead[1] > d * 0.77) top = Math.max(top, (Math.atan2(leaves.pos[i * 3 + 1] - 2.5, d) * 180) / Math.PI);
+  }
+  // The lowest shells burst 15 degrees up.
+  assert.ok(top < 15, `a crown ${top.toFixed(1)} degrees up`);
 });

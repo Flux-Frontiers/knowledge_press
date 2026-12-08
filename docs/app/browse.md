@@ -43,13 +43,14 @@ Continue reading. Each shows its chapter and the paragraph's first words;
 tap one to go there. To remove one, swipe it, or right-click it on a Mac and
 choose **Remove Bookmark**.
 
-Places and bookmarks are kept on this device only. These are the Browse
-reader's own; the forest's reader keeps a separate set.
+Places and bookmarks are kept on this device only. On a Mac, a book
+opened in the forest has the same ones. On iPhone and iPad, the forest's
+reader keeps a separate set.
 
 ## Listen to a chapter
 
-The play button in the toolbar reads the chapter aloud. The paragraph being
-read is tinted and kept in view.
+The play button in the toolbar reads aloud from where you left the chapter.
+The paragraph being read is tinted and kept in view.
 
 - The button again pauses, and the next press goes on from the same word.
 - While a reading is going, tap a paragraph to read from there.

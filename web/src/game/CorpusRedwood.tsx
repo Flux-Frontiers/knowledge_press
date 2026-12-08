@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, RGBADepthPacking, SRGBColorSpace, TextureLoader } from "three";
 import { REDWOOD_BARK } from "./corpusTree";
 import { textureAnisotropy } from "./Environment";
@@ -7,6 +7,7 @@ import type { SeasonName } from "./seasons";
 import { Lectern } from "./Signposts";
 import { sprayStrokes, SPRAY_SIZE } from "./redwoodTextures";
 import { useGame } from "./store";
+import { STEP_MS } from "./TimelineBar";
 import { UplightFixtures, useUplitMaterials } from "./Uplights";
 
 // Redwoods are evergreen: the crown keeps its colour through the year, a touch
@@ -81,7 +82,25 @@ function pointer(on: boolean) {
   document.body.style.cursor = on ? "pointer" : "";
 }
 
-function RedwoodPlaque({ c }: { c: Forest["corpusTree"] }) {
+/** How long the redwood must stay the same before its plaque is redrawn, ms: twice as long as a playing timeline rests on a year. */
+const PLAQUE_SETTLE_MS = 2 * STEP_MS;
+
+/**
+ * `value`, once it has stayed the same for `ms`. The plaque's face is two 1536 x 768 canvas
+ * textures; uploading them takes WebKit about 16 ms, a dropped frame at every year of a
+ * playing timeline. So the plaque waits for the timeline to rest.
+ */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(id);
+  }, [value, ms]);
+  return settled;
+}
+
+function RedwoodPlaque({ c: now }: { c: Forest["corpusTree"] }) {
+  const c = useSettled(now, PLAQUE_SETTLE_MS);
   const byline = `${c.limbs} books · ${c.totalChunks.toLocaleString("en-US")} chunks · ${Math.round(c.height)} m`;
   const x = Math.cos(HUB_PLAQUE_DIR) * HUB_PLAQUE_DIST;
   const z = Math.sin(HUB_PLAQUE_DIR) * HUB_PLAQUE_DIST;

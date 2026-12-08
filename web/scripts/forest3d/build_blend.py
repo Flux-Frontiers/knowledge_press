@@ -131,7 +131,7 @@ args = ap.parse_args(argv)
 
 data = Path(args.data)
 man = json.loads((data / "manifest.json").read_text())
-TEX = Path(man["textures"])
+TEX = data / man["textures"]
 
 # Light per time of day, calibrated by measuring the overview render (README, "Light and
 # exposure"): sun irradiance, its color temperature, the physical sky's strength, exposure.
@@ -384,20 +384,28 @@ def instancer(name, shape):
     return g
 
 
-def points(name, prefix, color_attr):
-    """A point cloud carrying rot, scl and a color attribute, one point per instance."""
-    pos = arr(f"{prefix}_pos")
+def points(name, prefix, color_attr, keep=None):
+    """A point cloud carrying rot, scl and a color attribute, one point per instance.
+
+    :param keep: Optional boolean mask of the instances to keep.
+    """
+
+    def rows(a, k):
+        a = a.reshape(-1, k)
+        return (a if keep is None else a[keep]).ravel()
+
+    pos = rows(arr(f"{prefix}_pos"), 3)
     n = len(pos) // 3
     pm = bpy.data.meshes.new(name)
     pm.vertices.add(n)
     pm.vertices.foreach_set("co", pos)
     pm.attributes.new("rot", "QUATERNION", "POINT").data.foreach_set(
-        "value", arr(f"{prefix}_quat")
+        "value", rows(arr(f"{prefix}_quat"), 4)
     )
     pm.attributes.new("scl", "FLOAT_VECTOR", "POINT").data.foreach_set(
-        "vector", arr(f"{prefix}_scale")
+        "vector", rows(arr(f"{prefix}_scale"), 3)
     )
-    col = arr(f"{prefix}_color").reshape(-1, 3)
+    col = rows(arr(f"{prefix}_color"), 3).reshape(-1, 3)
     rgba = np.concatenate([col, np.ones((n, 1), np.float32)], axis=1).ravel()
     pm.attributes.new(color_attr, "FLOAT_COLOR", "POINT").data.foreach_set(
         "color", rgba
@@ -433,7 +441,11 @@ for c in man["chunks"]:
         )
     me.materials.append(bark_mats[sp])
     link(bpy.data.objects.new(f"bark_{ci}_{c['genre']}", me))
-    pm, n = points(f"leafpts_{ci}", f"leaf_{ci}", "leafcol")
+    # An export with every season holds every leaf; draw the ones its season keeps.
+    keep = None
+    if f"leaf_{ci}_keep" in man["files"]:
+        keep = arr(f"leaf_{ci}_keep") < man["seasons"][man["season"]]["density"]
+    pm, n = points(f"leafpts_{ci}", f"leaf_{ci}", "leafcol", keep)
     if n == 0:
         continue
     ob = link(bpy.data.objects.new(f"leaves_{ci}_{c['genre']}", pm))
@@ -468,7 +480,8 @@ if man["redwood"]:
 
 # --- the floor litter: the game's own grass tufts and rocks (forestFloor.ts) ----------------
 
-if man.get("litter", {}).get("grass"):
+# No grass stands above the snow.
+if man.get("litter", {}).get("grass") and man["season"] != "winter":
     tuft = mesh_from("game_tuft", arr("tuft_pos"), arr("tuft_index"))
     shade = arr("tuft_color").reshape(-1, 3)
     tuft.attributes.new("shade", "FLOAT_COLOR", "POINT").data.foreach_set(
@@ -662,7 +675,6 @@ GRASS_COLOR = {
     "spring": "#637747",
     "summer": "#637747",
     "autumn": "#9a793e",
-    "winter": "#c1bca1",
 }
 
 
@@ -1043,7 +1055,7 @@ else:
     cam_data.sensor_fit = "HORIZONTAL"
     cam_data.angle = math.radians(args.fov)
     eye, target = three_to_blender(args.eye), three_to_blender(args.target)
-    if args.grass > 0:
+    if args.grass > 0 and man["season"] != "winter":
         grass(Vector((eye.x, eye.y, 0.0)), args.grass)
     cam.location = eye
     cam.rotation_euler = (target - eye).to_track_quat("-Z", "Y").to_euler()

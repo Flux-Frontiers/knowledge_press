@@ -17,7 +17,7 @@ enum SidebarItem: Hashable {
     /// The active conversation, or an empty one waiting for a question.
     case chat
     case browse
-    /// The web forest, served from the app bundle.
+    /// The forest, from the app bundle.
     case forest
     /// A saved chat, selected from the list.
     case conversation(UUID)

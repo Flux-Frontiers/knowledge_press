@@ -32,5 +32,5 @@ test("floor litter: seeded, a quarter stone, and clear of every road and plaza",
   // Only the colours change with the season.
   const w = floorLitter(f, "winter");
   assert.deepEqual(w.grass.matrix, a.grass.matrix);
-  assert.notDeepEqual(w.grass.color, a.grass.color);
+  assert.notDeepEqual(w.rocks.color, a.rocks.color);
 });

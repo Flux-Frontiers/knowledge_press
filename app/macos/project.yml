@@ -41,8 +41,13 @@ targets:
       - path: Corpus
         type: folder
       # The web forest's build, staged like the corpus; see app/ios/project.yml.
+      # Intel Macs show it.
       # `make mac-stage-forest` fills it.
       - path: Forest
+        type: folder
+      # The native forest's data, which Macs with Apple silicon show.
+      # `make mac-stage-native` fills it, and `make mac-archive` runs that.
+      - path: NativeForest
         type: folder
     dependencies:
       - package: GutenbergKGKit
@@ -69,6 +74,8 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.files.user-selected.read-write: true
         com.apple.security.network.client: true
+        # The forest's true sunrise and sunset.
+        com.apple.security.personal-information.location: true
     info:
       path: Info.plist
       properties:
@@ -108,7 +115,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.fluxfrontiers.knowledgepress
         # The release version; scripts/check_version.py fails when it
         # disagrees with web/package.json or the other version sites.
-        MARKETING_VERSION: "1.61.0"
+        MARKETING_VERSION: "2.0.0"
         # Overridden by the Makefile with `git rev-list --count HEAD`.
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"

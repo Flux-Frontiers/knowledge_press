@@ -28,8 +28,11 @@ app/
 │   │                                 from the packs), ForestBridge messages
 │   ├── Sources/KnowledgePressUI/   shared SwiftUI — chat, browse, forest,
 │   │                               settings, and one root view per platform
+│   ├── Sources/NativeForest/       the forest drawn with Metal, macOS only: the
+│   │                               Forest tab on a Mac with Apple silicon
 │   ├── Sources/KnowledgePress/     macOS shell (`swift run KnowledgePress`)
 │   └── Tests/                      Swift Testing suites
+├── ForestViewer/                   developer window and snapshots for NativeForest
 └── ios/                            iPhone shell + XcodeGen spec — see its README
 ```
 
@@ -40,7 +43,7 @@ app/
 | Answer | Apple Foundation Models, on the device | yes |
 | Passages | the installed corpus packs | yes |
 | Browse | the same packs | yes |
-| Forest | the web forest staged into the bundle, book text from the packs | yes |
+| Forest | on a Mac with Apple silicon the native forest; elsewhere the web forest staged into the bundle, book text from the packs | yes |
 
 With packs installed the app answers with the network off. Build them in a
 `gutenberg_kg` checkout with `gutenkg export-swift` and
@@ -76,6 +79,16 @@ The Forest tab needs the web forest staged into the shell:
 and an unstaged build shows a placeholder that says what to run. How it is
 served is covered in
 [Inside the app §9](../docs/APP_INTERNALS.md#9-the-forest-inside-the-app).
+
+A Mac with Apple silicon shows the native forest instead, which
+`make mac-stage-native` stages; the archive and `make mac-dev` run it. Its keys are the
+game's: W A S D, Shift and Space drive, arrows or a drag look, E presses, R
+opens the book, C changes the view, H goes home, Q starts the tour; Z reads
+the tour aloud. The Picture button at the top right, or 1 to 4, picks how much
+it draws; 0 is automatic, which starts at the best level the Mac's GPU has the
+hardware for and steps down while it runs under about 35 frames a second. A
+debug build run with `-ForestTiming YES` prints its frame
+rate and GPU time.
 
 ## Live smoke test
 

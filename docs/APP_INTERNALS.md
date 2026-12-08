@@ -274,11 +274,14 @@ with tools you already have is a format you can debug.
 
 ## 9. The forest inside the app
 
-The **Forest** tab runs the web forest from `web/`, the same build the Pages
+On iPhone, iPad and Intel Macs, the **Forest** tab runs the web forest from `web/`, the same build the Pages
 site serves, inside a `WKWebView`. It is not a port. One forest is
 maintained, and the app adds three things the browser cannot give it: the
 files come from the app bundle, the book text comes from the corpus packs,
-and a small bridge lets the forest and the app talk to each other.
+and a small bridge lets the forest and the app talk to each other. A Mac with
+Apple silicon runs the native forest (`NativeForest`, drawn with Metal) in its
+place, behind the same events and commands; the rest of this section is about
+the web one.
 
 ```
   WKWebView ── kp-forest://forest/index.html, assets/…, catalog.json
@@ -379,7 +382,8 @@ Reading aids, not exact equivalences.
 | `Retrieval/CatalogPack.swift` | Reads `core.pack` — genres, books, header counts, each book's author voice |
 | `Retrieval/AuthorVoice.swift` | Picks the installed voice that fits a book's author: gender, then accent, then quality |
 | `Retrieval/ChapterBlocks.swift` | A chapter as the reader's blocks and their spoken text; the twin of the forest's `chapterBlocks.ts`, held to the same fixtures |
-| `KnowledgePressUI/ReadAloud.swift` | The Browse reader's read-aloud queue on `AVSpeechSynthesizer` |
+| `KnowledgePressUI/ReadAloud.swift` | One chapter's read-aloud queue on `AVSpeechSynthesizer` |
+| `KnowledgePressUI/BookReading.swift` | A book read aloud chapter after chapter, and the page Browse and the native forest both show |
 | `Retrieval/CorpusPacks.swift` | Opens an installed corpus and validates it; the embedder check lives here |
 | `Retrieval/LocalRetrieval.swift` | Embed → dense → lexical → RRF. The Swift half of `_semantic_search` |
 | `Retrieval/SQLiteConnection.swift` | Owns the database handle so the pack types can fail on a bad file before they finish initialising |

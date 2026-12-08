@@ -13,6 +13,7 @@ let package = Package(
     products: [
         .library(name: "GutenbergKGKit", targets: ["GutenbergKGKit"]),
         .library(name: "KnowledgePressUI", targets: ["KnowledgePressUI"]),
+        .library(name: "NativeForest", targets: ["NativeForest"]),
         .executable(name: "KnowledgePress", targets: ["KnowledgePress"]),
     ],
     targets: [
@@ -23,8 +24,17 @@ let package = Package(
         // and copied here so SplashView.swift can show it without depending
         // on either app target.
         .target(
-            name: "KnowledgePressUI", dependencies: ["GutenbergKGKit"],
+            name: "KnowledgePressUI",
+            dependencies: [
+                "GutenbergKGKit",
+                .target(name: "NativeForest", condition: .when(platforms: [.macOS])),
+            ],
             resources: [.copy("Resources")]),
+        // The forest drawn with Metal, for the Mac app's Forest tab; the iOS
+        // app does not link it. app/ForestViewer is its developer shell.
+        .target(
+            name: "NativeForest", resources: [.process("Shaders.metal"), .copy("Fonts")],
+            swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(name: "KnowledgePress", dependencies: ["KnowledgePressUI"]),
         .testTarget(
             name: "GutenbergKGKitTests",
@@ -32,7 +42,10 @@ let package = Package(
             // worker-connection state, which is ordinary logic that regresses
             // silently -- a URL that stops persisting looks identical to one
             // that persists until you relaunch.
-            dependencies: ["GutenbergKGKit", "KnowledgePressUI"],
+            dependencies: [
+                "GutenbergKGKit", "KnowledgePressUI",
+                .target(name: "NativeForest", condition: .when(platforms: [.macOS])),
+            ],
             // The real bge-small vocabulary and the tokens Python's
             // BertTokenizer produces from it — see TokenizerParityTests.
             resources: [.copy("Fixtures")]),

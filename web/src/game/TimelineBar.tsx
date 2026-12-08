@@ -5,7 +5,7 @@ import { useGame } from "./store";
 import { timelineStops, yearLabel } from "./timeline";
 
 /** How long the timeline rests on each year while it plays, ms. */
-const STEP_MS = 280;
+export const STEP_MS = 280;
 
 /** Steps the playing timeline forward a year at a time. In the HUD, which stays mounted when the bar is hidden. */
 export function useTimelinePlayback(forest: Forest) {

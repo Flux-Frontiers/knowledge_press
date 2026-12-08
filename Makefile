@@ -57,6 +57,12 @@
 #   make web-books     -- write each book's text into web/public/books (gutenberg_kg)
 #   make web-books-publish -- upload that text for the Pages build, then redeploy
 #
+# The Metal Forest Viewer (app/ForestViewer) -- see its README:
+#   make forest-export -- export the forest with sprays and exhibits into FOREST_EXPORT
+#                         (default /tmp/forest-sprays; EXPORT_ARGS adds options, e.g. --date 2026-06-29)
+#   make viewer-build  -- regenerate the project and build the Release viewer, unsigned
+#   make viewer-run    -- build, then open the viewer on FOREST_EXPORT (VIEWER_ARGS adds options)
+#
 # The user guide (docs/):
 #   make docs-install  -- create .venv-docs with mkdocs-material
 #   make docs          -- build the guide into site/, --strict
@@ -91,7 +97,7 @@ define unstage_forest
 	@echo "$(1) emptied."
 endef
 
-.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish
+.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-run
 
 # ---------------------------------------------------------------------------
 # The web forest (web/)
@@ -168,6 +174,30 @@ web-books-publish:
 	gh release upload $(BOOK_TEXT_TAG) "$(BOOK_TEXT_TARBALL)" --clobber
 	rm -f "$(BOOK_TEXT_TARBALL)"
 	gh workflow run web.yml --ref main
+
+# ---------------------------------------------------------------------------
+# The Metal Forest Viewer (app/ForestViewer): a developer tool, not shipped.
+# ---------------------------------------------------------------------------
+
+FOREST_EXPORT ?= /tmp/forest-sprays
+EXPORT_ARGS ?=
+VIEWER_ARGS ?=
+VIEWER_DIR := app/ForestViewer
+VIEWER := $(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app/Contents/MacOS/ForestViewer
+
+forest-export:
+	cd web && node scripts/forest3d/export.mjs "$(FOREST_EXPORT)" --sprays 128 --spray-reach 1.5 $(EXPORT_ARGS)
+	cd web && node scripts/forest3d/export_exhibits.mjs "$(FOREST_EXPORT)"
+
+viewer-build:
+	cd $(VIEWER_DIR) && xcodegen generate
+	cd $(VIEWER_DIR) && xcodebuild -project ForestViewer.xcodeproj -scheme ForestViewer \
+	  -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
+
+viewer-run: viewer-build
+	@test -f "$(FOREST_EXPORT)/manifest.json" \
+	  || { echo "No export in $(FOREST_EXPORT) -- run 'make forest-export' first."; exit 1; }
+	"$(VIEWER)" "$(FOREST_EXPORT)" $(VIEWER_ARGS)
 
 # ---------------------------------------------------------------------------
 # The app icon (app/icon)
@@ -456,12 +486,18 @@ ios-unstage-forest:
 # the only symptom is a reviewer's rejection a week later. Stages the forest
 # too, built from this checkout, so the Forest tab never ships its
 # placeholder. Needs Node 22 and web/node_modules (make web-install).
+#
+# Ends by checking the archive holds none of the debug-only private WebKit
+# calls (scripts/check_private_api.py); the upload targets check again, since
+# `make -o ios-archive ios-upload` sends an archive made earlier. mac-archive
+# and mac-upload do the same.
 ios-archive: ios-stage-corpus ios-stage-forest ios-generate
 	@$(ios_resolve_team); \
 	cd app/ios && xcodebuild CURRENT_PROJECT_VERSION=$(APP_BUILD) -project KnowledgePress.xcodeproj -scheme KnowledgePress \
 	  -destination 'generic/platform=iOS' -archivePath build/KnowledgePress.xcarchive \
 	  -allowProvisioningUpdates \
-	  DEVELOPMENT_TEAM="$$TEAM" archive
+	  DEVELOPMENT_TEAM="$$TEAM" archive \
+	  && python3 ../../scripts/check_private_api.py build/KnowledgePress.xcarchive
 
 # Export the archive as a signed .ipa and upload it to App Store Connect.
 #
@@ -469,7 +505,8 @@ ios-archive: ios-stage-corpus ios-stage-forest ios-generate
 # `xcodebuild -exportArchive` prompts otherwise. See app/RUNBOOK.md section 8.
 ios-upload: ios-archive
 	@$(ios_resolve_team); \
-	cd app/ios && xcodebuild -exportArchive \
+	cd app/ios && python3 ../../scripts/check_private_api.py build/KnowledgePress.xcarchive \
+	  && xcodebuild -exportArchive \
 	  -archivePath build/KnowledgePress.xcarchive \
 	  -exportOptionsPlist ExportOptions.plist \
 	  -exportPath build/export \
@@ -591,6 +628,24 @@ mac-stage-forest:
 mac-unstage-forest:
 	$(call unstage_forest,app/macos/Forest)
 
+# Export the native forest (NativeForest, drawn with Metal) afresh from this
+# checkout into app/macos/NativeForest. The photo floor comes from a cache, so
+# it is checked: without it the forest would ship with a plainer one.
+mac-stage-native: mac-unstage-native
+	@test -d web/node_modules \
+	  || { echo "web/node_modules is missing -- run 'make web-install' (Node 22) first."; exit 1; }
+	@cd web && node scripts/forest3d/export.mjs ../app/macos/NativeForest --sprays 1024 --spray-reach 1.5 \
+	  --leaf-area --time sunset --date 2026-06-29
+	@cd web && node scripts/forest3d/export_exhibits.mjs ../app/macos/NativeForest
+	@for f in forrest_ground_01 leaves_forest_ground; do for m in diff nor_gl; do \
+	  test -f app/macos/NativeForest/textures/ground/$$f/$${m}_2k.jpg \
+	  || { echo "No $$f photo -- run 'python3 web/scripts/forest3d/fetch_polyhaven.py' first."; exit 1; }; done; done
+	@du -sh app/macos/NativeForest
+
+# Remove the staged native forest from app/macos/NativeForest.
+mac-unstage-native:
+	$(call unstage_forest,app/macos/NativeForest)
+
 # A Debug build signed with the Apple Development identity through automatic
 # signing, which is the only way a Mac build gets a provisioning profile
 # carrying the Private Cloud Compute entitlement today. Runs from the build
@@ -604,8 +659,9 @@ mac-unstage-forest:
 #
 # Sandboxed, like the App Store build, so it stages the corpus too: its
 # Application Support is the app's container, not the one `swift run` fills.
-# The forest is only ever read from the bundle, so it is staged as well.
-mac-dev: mac-stage-corpus mac-stage-forest mac-generate
+# The forest is only ever read from the bundle, so both are staged as well:
+# the native one, and the web one for Intel Macs.
+mac-dev: mac-stage-corpus mac-stage-forest mac-stage-native mac-generate
 	@$(ios_resolve_team); \
 	cd app/macos && xcodebuild CURRENT_PROJECT_VERSION=$(APP_BUILD) -project KnowledgePress.xcodeproj \
 	  -scheme KnowledgePress -destination 'platform=macOS' \
@@ -622,13 +678,16 @@ mac-dev-run: mac-dev
 # the Apple Distribution identity and a Mac App Store profile, which grants
 # PCC, so this keeps the entitlements file: PCC plus the App Sandbox the
 # store requires. Stages the corpus and the forest for ios-archive's reasons.
-mac-archive: mac-stage-corpus mac-stage-forest mac-generate
+# The native forest is the one a Mac with Apple silicon shows. The web one is
+# for the Intel Macs macOS 26 still runs on; drop mac-stage-forest to leave it out.
+mac-archive: mac-stage-corpus mac-stage-forest mac-stage-native mac-generate
 	@$(ios_resolve_team); \
 	cd app/macos && xcodebuild CURRENT_PROJECT_VERSION=$(APP_BUILD) -project KnowledgePress.xcodeproj \
 	  -scheme KnowledgePress -destination 'generic/platform=macOS' \
 	  -archivePath build/KnowledgePress.xcarchive \
 	  -allowProvisioningUpdates \
-	  CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$$TEAM" archive
+	  CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$$TEAM" archive \
+	  && python3 ../../scripts/check_private_api.py build/KnowledgePress.xcarchive
 
 # Export the archive as a signed installer .pkg and upload it; the Mac twin of
 # ios-upload, with the same ExportOptions.plist and the same App Store Connect
@@ -636,7 +695,8 @@ mac-archive: mac-stage-corpus mac-stage-forest mac-generate
 # the record has macOS added as a platform. See app/RUNBOOK.md section 8.
 mac-upload: mac-archive
 	@$(ios_resolve_team); \
-	cd app/macos && xcodebuild -exportArchive \
+	cd app/macos && python3 ../../scripts/check_private_api.py build/KnowledgePress.xcarchive \
+	  && xcodebuild -exportArchive \
 	  -archivePath build/KnowledgePress.xcarchive \
 	  -exportOptionsPlist ../ios/ExportOptions.plist \
 	  -exportPath build/export \

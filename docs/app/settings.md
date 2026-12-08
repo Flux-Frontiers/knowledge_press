@@ -66,8 +66,9 @@ Standard (1152 × 768) and Full (1536 × 1024). A smaller one renders faster.
 
 | Setting | What it does |
 | --- | --- |
-| Voice | The voice that reads a chapter aloud in Browse. **Automatic**, the default, matches the book's author: their gender and accent, from the installed corpus. Choosing a voice from the list reads every book in it. The list holds the English voices on this device, with their accent and whether they are Enhanced or Premium. Download more in the system's Spoken Content settings. |
+| Voice | The voice that reads a book aloud in Browse and, on a Mac, in the forest. **Automatic**, the default, matches the book's author: their gender and accent, from the installed corpus. Choosing a voice from the list reads every book in it. The list holds the English voices on this device, with their accent and whether they are Enhanced or Premium. Download more in the system's Spoken Content settings. |
 | Speed | How fast a chapter is read, from 0.80× to 1.30× the system's normal rate. Default 0.95×. |
+| Moots: first tree, second tree | Mac only. The voices that read the forest's moots aloud. **Automatic** matches each author. |
 
 ## Corpus information
 
@@ -85,9 +86,11 @@ to GutenbergKG, the project that builds the corpus.
 ## Reset all settings
 
 Puts search, synthesis, illustrations and reading aloud back to their
-defaults and clears the worker address. It asks first. Your conversations, the corpus scope and the
-answer engine are kept. The forest has its own reset, in its **Controls and
-settings** panel.
+defaults and clears the worker address. On a Mac it also clears the moot
+token. It asks first. Your conversations, the corpus scope and the
+answer engine are kept. The forest is not reset either. It has its own reset:
+on iPhone and iPad in its **Controls and settings** panel, on a Mac in the
+forest's **Settings**.
 
 To remove every saved conversation, see
 [Name, rename and delete](chats.md#name-rename-and-delete).

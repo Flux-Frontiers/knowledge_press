@@ -129,5 +129,5 @@ const NAMES: Record<WeatherKind, string> = { clear: "Clear", mist: "Mist", fog: 
 /** A word for the weather, for the settings dialog. */
 export function weatherName(w: Weather): string {
   if (w.kind !== "clear") return NAMES[w.kind];
-  return w.cloud > 0.7 ? "Overcast" : w.cloud > 0.35 ? "Cloudy" : "Clear";
+  return w.cloud > 0.7 ? "Overcast" : w.cloud > 0.35 ? "Cloudy" : w.cloud > 0.05 ? "Partly cloudy" : "Clear";
 }

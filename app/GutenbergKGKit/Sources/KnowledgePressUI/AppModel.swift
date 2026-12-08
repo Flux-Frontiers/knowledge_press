@@ -200,6 +200,34 @@ public final class AppModel {
         #endif
     }
 
+    /// The worker's MOOT_TOKEN, for a worker that sets one. The native forest's live moots send it.
+    var mootToken: String {
+        get { storedMootToken }
+        set {
+            storedMootToken = newValue
+            AppModel.defaults.set(newValue, forKey: AppModel.mootTokenKey)
+        }
+    }
+
+    private var storedMootToken: String = AppModel.defaults.string(forKey: AppModel.mootTokenKey) ?? ""
+    static let mootTokenKey = "mootToken"
+
+    /// The native forest's two moot voices by identifier, first tree first; empty for automatic.
+    var mootVoices: [String] {
+        get { storedMootVoices }
+        set {
+            storedMootVoices = newValue
+            AppModel.defaults.set(newValue, forKey: AppModel.mootVoicesKey)
+        }
+    }
+
+    private var storedMootVoices: [String] = AppModel.keptMootVoices(defaults)
+    static let mootVoicesKey = "mootVoices"
+    static func keptMootVoices(_ defaults: UserDefaults) -> [String] {
+        let kept = defaults.stringArray(forKey: mootVoicesKey) ?? []
+        return kept.count == 2 ? kept : ["", ""]
+    }
+
     var secret: String = ProcessInfo.processInfo.environment["HANDLER_SECRET"] ?? ""
 
     // Search settings (defaults mirror chat.py's sidebar)
@@ -299,11 +327,17 @@ public final class AppModel {
 
     // MARK: Reading aloud
 
-    /// The Browse reader's read-aloud queue: one, so two chapters never
-    /// speak at once. Starting it quiets the forest's own reading.
-    @ObservationIgnored private(set) lazy var reading: ReadAloud = {
-        let reading = ReadAloud()
-        reading.onStart = { [weak self] in self?.forest.quiet() }
+    /// The book being read aloud, from Browse or the native forest: one, so
+    /// two never speak at once. Starting it quiets the forest's own voices.
+    /// The place in the book moves on with the voice.
+    @ObservationIgnored private(set) lazy var bookReading: BookReading = {
+        let voice = ReadAloud()
+        voice.onStart = { [weak self] in self?.quietForest() }
+        let reading = BookReading(voice: voice)
+        reading.onBlock = { [weak self] at, block in
+            self?.readingMarks.leave(
+                at.key, at: ReadingMark(sectionId: at.sectionId, block: block, chapterTitle: at.chapterTitle))
+        }
         return reading
     }()
 
@@ -504,7 +538,8 @@ public final class AppModel {
     var settingsAreDefault: Bool {
         searchSettingsAreDefault && synthesisTuning == .default
             && imageResolution == .preview && imageBackendChoice == AppModel.imageAuto
-            && workerURLString.isEmpty
+            && workerURLString.isEmpty && mootToken.isEmpty
+            && mootVoices == ["", ""]
             && readVoiceID.isEmpty && readRate == AppModel.defaultReadRate
     }
 
@@ -520,7 +555,8 @@ public final class AppModel {
         resetSynthesisTuning()
         imageResolution = .preview
         imageBackendChoice = AppModel.imageAuto
-        workerURLString = ""
+        (workerURLString, mootToken) = ("", "")
+        mootVoices = ["", ""]
         readVoiceID = ""
         readRate = AppModel.defaultReadRate
     }
@@ -600,6 +636,53 @@ public final class AppModel {
         return host
     }()
 
+    #if os(macOS)
+        /// The forest drawn with Metal, when this build carries its data. It
+        /// takes the web forest's place unless it fails to build.
+        @ObservationIgnored private(set) lazy var nativeForest: NativeForestHost? = {
+            let host = NativeForestHost()
+            host?.onEvent = { [weak self] event in self?.forestDid(event) }
+            host?.listening = bookReading
+            host?.page = { [weak self] book in
+                self.map { BookPage($0, genre: book.genre, book: book.book, title: book.title, goesOn: true) }
+            }
+            host?.worker = { [weak self] in
+                guard let self, hasWorkerURL else { return nil }
+                return (workerURLString, client)
+            }
+            host?.onWebToken = { [weak self] token in if self?.mootToken.isEmpty == true { self?.mootToken = token } }
+            host?.place = ForestPlaceFinder.saved
+            host?.findPlace = { ForestPlaceFinder.shared.find($0) }
+            host?.onFailure = { [weak self] slug in if let slug { self?.forest.show(tree: slug) } }
+            return host
+        }()
+    #endif
+
+    /// The trees of the forest the tab shows.
+    private var forestCatalog: ForestCatalog? {
+        #if os(macOS)
+            if let nativeForest, !nativeForest.failed { return nativeForest.catalog }
+        #endif
+        return forest.server?.catalog
+    }
+
+    /// The tree for a book, when the forest has one.
+    ///
+    /// :param genre: The book's genre key.
+    /// :param book: The corpus folder name (a diary's title).
+    /// :returns: The catalog slug, or nil when there is nothing to open.
+    func treeSlug(genre: String, book: String) -> String? {
+        forestCatalog?.slug(genre: genre, book: book)
+    }
+
+    /// Stop the forest's own voice.
+    private func quietForest() {
+        #if os(macOS)
+            if let nativeForest, !nativeForest.failed { return nativeForest.quiet() }
+        #endif
+        forest.quiet()
+    }
+
     /// A part of the app something asked to bring forward: the Forest tab for
     /// a book's tree. Each shell owns its own tab or sidebar selection and
     /// follows this; a fresh `id` per request means asking twice for the same
@@ -623,10 +706,13 @@ public final class AppModel {
 
     /// Show the forest, beside one book's tree with its card open.
     ///
-    /// :param slug: The tree's catalog slug, from `ForestHost.slug(genre:book:)`.
+    /// :param slug: The tree's catalog slug, from `treeSlug(genre:book:)`.
     func showForest(tree slug: String) {
-        forest.show(tree: slug)
         sectionRequest = SectionRequest(section: .forest)
+        #if os(macOS)
+            if let nativeForest, !nativeForest.failed { return nativeForest.show(tree: slug) }
+        #endif
+        forest.show(tree: slug)
     }
 
     /// What the app does when the forest says something.
@@ -647,7 +733,8 @@ public final class AppModel {
         case .ready:
             ForestHost.log("ready")
         case .resetSettings:
-            workerURLString = ""
+            (workerURLString, mootToken) = ("", "")
+            mootVoices = ["", ""]
         }
     }
 
@@ -661,7 +748,7 @@ public final class AppModel {
     /// :param slug: The tree's catalog slug. One the catalog does not know
     ///     does nothing.
     func askAbout(tree slug: String) {
-        guard let location = forest.server?.catalog.location(of: slug) else { return }
+        guard let location = forestCatalog?.location(of: slug) else { return }
         newConversation()
         scopeConversation(to: "\(location.genre)/\(location.book)")
         chatDraft = "In \(location.book), "
@@ -976,7 +1063,7 @@ public final class AppModel {
 
     private var client: WorkerClient {
         let url = URL(string: workerURLString) ?? URL(string: "http://localhost:8000")!
-        return WorkerClient(baseURL: url, secret: secret)
+        return WorkerClient(baseURL: url, secret: secret, mootToken: mootToken)
     }
 
     /// Whether a worker address has been entered at all.

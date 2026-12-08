@@ -15,9 +15,11 @@ import { disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, SPUR_
 import { CompassRose } from "./CompassRose";
 import { CorpusRedwood } from "./CorpusRedwood";
 import { Cart } from "./Cart";
+import { Fence } from "./Fence";
 import { FlameOfKnowledge } from "./FlameOfKnowledge";
 import { GroveMarks } from "./GroveMarks";
 import { Mysterium } from "./Mysterium";
+import { Mortars } from "./Mortars";
 import { Signposts } from "./Signposts";
 import { SpiritOfGutenberg } from "./SpiritOfGutenberg";
 import { LandingField } from "./LandingField";
@@ -33,6 +35,8 @@ import { DarrieusSculpture, DnaSculpture, HelixSculpture, SavoniusSculpture, Wea
 const dummy = new Object3D();
 const gray = new Color();
 const CLEAR = { fogDensity: 0, cloud: 0, kind: "clear" as const };
+/** `?weather=soup` pins the weather (weather.ts weatherOverride): read once, not every frame. */
+const PINNED_WEATHER = typeof window !== "undefined" ? weatherOverride(window.location.search) : null;
 
 const EXHIBIT_VIEWS: Record<string, ComponentType<{ exhibit: Exhibit; forest: Forest }>> = {
   mysterium: Mysterium,
@@ -74,8 +78,7 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
   const base = useRef({ density: fogDensity, color: fogColor, daylight: t });
   base.current = { density: fogDensity, color: fogColor, daylight: t };
   useFrame((_, dt) => {
-    const pinned = weatherOverride(window.location.search);
-    stepWeather(pinned ?? (weatherOn ? weatherAt(Date.now(), morning) : CLEAR), Math.min(dt, 5));
+    stepWeather(PINNED_WEATHER ?? (weatherOn ? weatherAt(Date.now(), morning) : CLEAR), Math.min(dt, 5));
     if (!fog.current) return;
     const b = base.current;
     const mix = fogMix(weather);
@@ -98,34 +101,17 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
   const searchPick = useGame((s) => s.searchPick);
   const travelMode = useGame((s) => s.travelMode);
   const portrait = useGame((s) => s.portrait);
-
-  return (
+  // What the sky does not change, kept from one sky tick (every 5 s) to the next: React skips an
+  // element it has already drawn. Anything here that follows the sky reads it from the store.
+  const standing = useMemo(() => (
     <>
-      <color attach="background" args={[skyColor]} />
-      <fogExp2 ref={fog} attach="fog" args={[fogColor, fogDensity]} />
-      <hemisphereLight color={ambientColor} groundColor={groundColor} intensity={hemiIntensity} />
-      <Sunlight light={sky.light} shadows={shadows} />
-      <Sky sky={sky} season={season} />
-      <MeteorSky sky={sky} />
-      <directionalLight position={[-30, 20, -40]} intensity={0.2} color="#8aa0b8" />
-
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <circleGeometry args={[forest.worldRadius + 30, 64]} />
-        <meshStandardMaterial color={season === "winter" ? "#c8d1ce" : groundColor} map={groundTexture} bumpMap={groundTexture} bumpScale={0.09} roughness={0.96} metalness={0} />
-      </mesh>
-
-      {/* The gallery's scale figure: the cart parked side-on beside the trunk. */}
-      {portrait ? (
-        <group position={[forest.trees[portrait.tree]!.x + 3.2, 0, forest.trees[portrait.tree]!.z + 1.2]} rotation={[0, Math.PI / 2, 0]}>
-          <Cart light={false} />
-        </group>
-      ) : null}
-      {portrait ? null : <GroveGrounds forest={forest} ground={groundColor} winter={season === "winter"} />}
       {portrait ? null : <Roads forest={forest} circuit={travelMode === "circuit"} />}
       {undergrowth && <ForestFloor forest={forest} season={season} />}
       {portrait ? null : (<>
         <LanternTrail forest={forest} selectedGrove={selectedGrove} query={query} searchPick={searchPick} />
         <Signposts forest={forest} />
+        <Mortars forest={forest} />
+        <Fence forest={forest} />
         <CompassRose forest={forest} />
         <GroveMarks forest={forest} />
 
@@ -150,7 +136,32 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
           return View ? <View key={e.id} exhibit={e} forest={forest} /> : null;
         })}
       </>)}
+    </>
+  ), [forest, season, undergrowth, portrait, travelMode, selectedGrove, query, searchPick, timelineYear]);
 
+  return (
+    <>
+      <color attach="background" args={[skyColor]} />
+      <fogExp2 ref={fog} attach="fog" args={[fogColor, fogDensity]} />
+      <hemisphereLight color={ambientColor} groundColor={groundColor} intensity={hemiIntensity} />
+      <Sunlight light={sky.light} shadows={shadows} />
+      <Sky sky={sky} season={season} />
+      <MeteorSky sky={sky} />
+      <directionalLight position={[-30, 20, -40]} intensity={0.2} color="#8aa0b8" />
+
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
+        <circleGeometry args={[forest.worldRadius + 30, 64]} />
+        <meshStandardMaterial color={season === "winter" ? "#c8d1ce" : groundColor} map={groundTexture} bumpMap={groundTexture} bumpScale={0.09} roughness={0.96} metalness={0} />
+      </mesh>
+
+      {/* The gallery's scale figure: the cart parked side-on beside the trunk. */}
+      {portrait ? (
+        <group position={[forest.trees[portrait.tree]!.x + 3.2, 0, forest.trees[portrait.tree]!.z + 1.2]} rotation={[0, Math.PI / 2, 0]}>
+          <Cart light={false} />
+        </group>
+      ) : null}
+      {portrait ? null : <GroveGrounds forest={forest} ground={groundColor} winter={season === "winter"} />}
+      {standing}
     </>
   );
 }

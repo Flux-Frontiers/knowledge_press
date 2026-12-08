@@ -205,7 +205,8 @@ download, no image generation, no chat persistence.
 | A built bundle | steps 1–2 | `bundles/gutenberg-all/` in a `gutenberg_kg` checkout -- the output of its `make build-corpus`. |
 | ~5 GB free | steps 1–2 | The export reads 5.7 GB and writes under 1 GB. |
 | iPhone 15 Pro or newer, iOS 26 | step 6 | The Simulator cannot run Foundation Models. |
-| Node 22 and `make web-install` | steps 7–8 | The Forest tab bundles the web forest, built from this checkout by `make ios-stage-forest` / `mac-stage-forest`. `mac-dev` and the archives run it themselves. |
+| Node 22 and `make web-install` | steps 7–8 | The Forest tab bundles the forest, built from this checkout by `make ios-stage-forest` / `mac-stage-forest` and, for the Mac's native forest, `mac-stage-native`. `mac-dev` and the archives run them themselves. |
+| The floor photos | steps 7–8, Mac only | `python3 web/scripts/forest3d/fetch_polyhaven.py`, once per Mac. `mac-stage-native` stops and says so without them. |
 
 Check the toolchain before you start:
 
@@ -792,6 +793,7 @@ make mac-dev             # Debug .app, automatic signing, carries Private Cloud 
 make mac-dev-run         # build it and open it
 make mac-unstage-corpus  # empty app/macos/Corpus again when you are done
 make mac-unstage-forest  # and app/macos/Forest
+make mac-unstage-native  # and app/macos/NativeForest
 ```
 
 `mac-dev` exists for Private Cloud Compute. A restricted entitlement has to be
@@ -805,6 +807,26 @@ also answers `--ask` from a terminal; see
 `app/macos/project.yml` is the source of truth; `KnowledgePress.xcodeproj`,
 `Info.plist` and `build/` are all generated and gitignored.
 
+### The forest above 60 fps (debug builds only)
+
+WebKit holds a page's rendering near 60 fps, so the forest draws at 60 even on
+a 120 Hz display. A Mac debug build can turn that off for one run:
+
+```sh
+open app/macos/build/Build/Products/Debug/KnowledgePress.app --args -ForestFullFrameRate YES
+```
+
+Without the argument the build runs at 60 as before. WebKit has no public
+setting for this (bugs.webkit.org 294338); the switch goes through private
+API (`ForestHost.liftFrameRateCap`), so it is compiled into debug builds
+only. An App Store build contains none of it and stays at 60. It is off on
+iPhone and iPad.
+
+That is checked, not assumed. `make ios-archive` and `make mac-archive` end by
+running `scripts/check_private_api.py` on the archive, and `make ios-upload`
+and `make mac-upload` run it again before anything is sent. An archive that
+holds any of the private names fails there and is not uploaded.
+
 ### The corpus ships inside the app
 
 `make mac-dev` and `make mac-archive` run `make mac-stage-corpus` first,
@@ -815,14 +837,20 @@ which copies the exported packs
 `KnowledgePress.app/Contents/Resources/Corpus` with their layout intact, and
 `CorpusPacks.bundledDirectory()` finds them there. It is the same mechanism as
 the iOS App Store build; see section 8 for why nothing is copied out at
-runtime. The app comes to about 750 MB.
+runtime. With the forests, the app comes to about 900 MB.
 
 `app/macos/Corpus` is committed empty with a `.gitkeep`, and its contents are
 gitignored, so `make mac-check` and CI compile against an empty folder.
 
 ### So does the forest
 
-`make mac-dev` and `make mac-archive` also run `make mac-stage-forest`. It
+`make mac-dev` and `make mac-archive` also run `make mac-stage-native`, which
+exports the native forest (about 130 MB, 20 seconds) into
+`app/macos/NativeForest`. Macs with Apple silicon show that one. Add
+`-o mac-stage-native` to keep the export already there.
+
+They run `make mac-stage-forest` too, for Intel Macs, where the native forest
+has never been run. It
 builds `web/` (`npm run build`), writes `catalog.json`, and copies
 `web/dist` into `app/macos/Forest`, without `books/`, because the app answers
 book text from its packs. That adds about 5 MB. Like `Corpus`, the folder is

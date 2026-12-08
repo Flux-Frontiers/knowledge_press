@@ -1,0 +1,43 @@
+# XcodeGen spec for the Metal forest viewer (step 3 of the cinematic forest).
+#   cd app/ForestViewer && xcodegen generate
+#   xcodebuild -project ForestViewer.xcodeproj -scheme ForestViewer -configuration Release \
+#     -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+#
+# A standalone developer tool: it reads a forest3d export (web/scripts/forest3d/export.mjs
+# --sprays N) from a folder named on the command line. Nothing here ships in the app.
+name: ForestViewer
+options:
+  bundleIdPrefix: com.fluxfrontiers
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+
+packages:
+  GutenbergKGKit:
+    path: ../GutenbergKGKit
+
+targets:
+  ForestViewer:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+    dependencies:
+      - package: GutenbergKGKit
+        product: NativeForest
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Forest Viewer
+        CFBundleShortVersionString: "0.1"
+        NSPrincipalClass: NSApplication
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fluxfrontiers.forestviewer
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        MTL_FAST_MATH: YES

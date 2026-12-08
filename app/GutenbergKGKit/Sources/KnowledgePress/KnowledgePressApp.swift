@@ -57,6 +57,7 @@ struct KnowledgePressApp: App {
                 await model.refreshSidebar()
             }
         }
+        .defaultSize(width: 1440, height: 900)
         .commands {
             // Replaces the system-supplied "About KnowledgePress" (which
             // would otherwise show a generic panel with no build-specific

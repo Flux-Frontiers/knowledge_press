@@ -1,65 +1,168 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Points, PointsMaterial, Vector3 } from "three";
-import { sparkAt, SPARKS, SHELLS, VOLLEY_SECONDS, volley, type Spark } from "./fireworks";
-import { useGame } from "./store";
+import { useEffect, useMemo, useRef } from "react";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, type PerspectiveCamera, Points, ShaderMaterial, Vector3 } from "three";
+import { bang } from "./ambience";
+import { cinema, gaze } from "./cinema";
+import { bangs, batteries, greatBangs, greatGaze, greatShell, greatStill, newYearShow, SHELLS, showVolleys, volley, type Show } from "./fireworks";
+import type { Forest } from "./forest";
+import { sim } from "./sim";
+import { useGame, type GameStore } from "./store";
 
-const N = SPARKS * SHELLS;
+/** Points drawn a spark: its tail. */
+const TAIL = 8;
 const ahead = new Vector3();
 
+/** The reader has a view of the sky from the cart. */
+function canCelebrate(s: GameStore): boolean {
+  return s.playing && !s.paused && !s.flight && !s.portrait && s.timelineYear === null
+    && s.preferences.camera !== "god" && s.preferences.camera !== "wheel"
+    && !s.readingSlug && !s.plaque && !s.mootId && !s.mootsOpen && !s.catalogOpen && !s.atlasOpen && !s.libraryOpen && !s.helpOpen;
+}
+
 /**
- * A volley of fireworks each time a quest is done (store `fireworks`).
- *
- * Held while the settings are open, where the season that finishes Bare wood
- * is picked, so it goes up when the forest is in view again. One point cloud,
- * drawn only during a volley.
+ * Fireworks from the mortars round the forest: a volley each time a quest is done (store
+ * `fireworks`), and New Year's Eve's shows (fireworks.ts). A quest's waits for
+ * a view of the sky from the cart; a show's volleys due meanwhile are missed.
+ * The view of a rider sitting still follows the full show's great shell, until they touch a control.
+ * `?newyear=full` or `?newyear=short` plays a show at once.
  */
-export function FireworksSky() {
+export function FireworksSky({ forest }: { forest: Forest }) {
   const seen = useRef(useGame.getState().fireworks);
-  const live = useRef<{ sparks: Spark[]; t: number } | null>(null);
-  const points = useMemo(() => {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new BufferAttribute(new Float32Array(N * 3), 3));
-    geometry.setAttribute("color", new BufferAttribute(new Float32Array(N * 3), 3));
-    const material = new PointsMaterial({ size: 4, sizeAttenuation: false, vertexColors: true, blending: AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false });
-    const p = new Points(geometry, material);
-    p.frustumCulled = false;
-    p.visible = false;
-    return p;
+  const show = useRef<{ last: Date | null; checked: number; start: number; left: { at: number; shells: number }[] }>({ last: null, checked: 0, start: 0, left: [] });
+  const gl = useThree((s) => s.gl);
+  const group = useMemo(() => new Group(), []);
+  const forced = useMemo(() => {
+    const pick = new URLSearchParams(window.location.search).get("newyear");
+    return pick === "full" || pick === "short" ? pick : null;
   }, []);
+  const watching = useRef<number | null>(null);
+  useEffect(() => () => { gaze.weight = 0; }, []);
+  const guns = useMemo(() => batteries(forest.worldRadius), [forest]);
 
-  // Size is in device pixels: 4 CSS pixels on any screen.
-  const pixelRatio = useThree((s) => s.gl.getPixelRatio());
-  (points.material as PointsMaterial).size = 4 * pixelRatio;
-
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, size }, delta) => {
     const game = useGame.getState();
-    if (game.fireworks !== seen.current && !game.paused && !live.current) {
-      seen.current = game.fireworks;
+    const can = canCelebrate(game);
+    const launch = (shells: number, kinds: boolean) => {
       camera.getWorldDirection(ahead);
-      const eye = camera.position;
-      live.current = { sparks: volley(Math.random, [eye.x, eye.y, eye.z], [ahead.x, ahead.y, ahead.z]), t: 0 };
+      const eye: [number, number, number] = [camera.position.x, camera.position.y, camera.position.z];
+      if (!shells) {
+        group.add(sparkPoints(greatShell(Math.random, forest.corpusTree.height)));
+        bang(greatBangs(forest.corpusTree.height, eye));
+        watching.current = 0;
+        return;
+      }
+      // A phone held upright sees less to the sides.
+      const { fov, aspect } = camera as PerspectiveCamera;
+      const spread = Math.min(0.6, Math.tan((fov * Math.PI) / 360) * aspect * 0.8);
+      const sparks = volley(Math.random, eye, [ahead.x, ahead.y, ahead.z], guns, shells, kinds, spread);
+      group.add(sparkPoints(sparks));
+      bang(bangs(sparks, eye));
+    };
+
+    if (watching.current !== null) {
+      watching.current += Math.min(delta, 0.1);
+      const y = greatGaze(forest.corpusTree.height, watching.current);
+      if (y === null || !can || cinema.idle === 0 || Math.abs(sim.speed) > 0.3) watching.current = null;
+      else gaze.y = game.preferences.motion ? y : greatStill(forest.corpusTree.height);
     }
-    const v = live.current;
-    if (!v) return;
-    v.t += Math.min(delta, 0.1);
-    if (v.t > VOLLEY_SECONDS) {
-      live.current = null;
-      points.visible = false;
-      return;
+    // With motion off, a cut there and a cut back.
+    gaze.weight += ((watching.current === null ? 0 : 1) - gaze.weight) * (game.preferences.motion ? 1 - Math.exp(-3 * Math.min(delta, 0.1)) : 1);
+    for (const p of [...group.children] as SparkPoints[]) {
+      p.material.uniforms.time.value += Math.min(delta, 0.1);
+      p.material.uniforms.scale.value = gl.getPixelRatio() * Math.max(0.5, size.height / 900);
+      if (p.material.uniforms.time.value < p.userData.seconds) continue;
+      group.remove(p);
+      p.geometry.dispose();
+      p.material.dispose();
     }
-    const pos = points.geometry.attributes.position as BufferAttribute;
-    const col = points.geometry.attributes.color as BufferAttribute;
-    v.sparks.forEach((s, i) => {
-      const [x, y, z, b] = sparkAt(s, v.t);
-      pos.setXYZ(i, x, y, z);
-      // Additive: a darker color is a fainter spark.
-      col.setXYZ(i, s.r * b, s.g * b, s.b * b);
-    });
-    pos.needsUpdate = true;
-    col.needsUpdate = true;
-    points.visible = true;
+    if (can && game.fireworks !== seen.current && !group.children.length) {
+      seen.current = game.fireworks;
+      launch(SHELLS, false);
+    }
+
+    const now = performance.now() / 1000, s = show.current;
+    if (can && now - s.checked > 1) {
+      s.checked = now;
+      const date = new Date();
+      const due: Show | null = forced && !s.last ? forced : newYearShow(date, s.last, game.sky.daylight < 0.2);
+      if (due) {
+        Object.assign(s, { last: date, start: now, left: showVolleys(due) });
+        useGame.setState({ fireworksOffer: true });
+      }
+    }
+    const next = s.left[0];
+    if (!next || now - s.start < next.at) return;
+    s.left.shift();
+    if (can && now - s.start < next.at + 1) launch(next.shells, true);
   });
 
-  return <primitive object={points} />;
+  return <primitive object={group} />;
+}
+
+type SparkPoints = Points<BufferGeometry, ShaderMaterial>;
+
+/** A volley as one point cloud, moved by the shader (Shaders.metal sparkVertex). */
+function sparkPoints(sparks: ReturnType<typeof volley>): SparkPoints {
+  const n = sparks.length * TAIL;
+  const from = new Float32Array(n * 3), start = new Float32Array(n), way = new Float32Array(n * 4), tint = new Float32Array(n * 4), back = new Float32Array(n);
+  let seconds = 0;
+  sparks.forEach((s, i) => {
+    seconds = Math.max(seconds, s.from[3] + s.color[3]);
+    for (let k = 0; k < TAIL; k++) {
+      const j = i * TAIL + k;
+      from.set(s.from.slice(0, 3), j * 3);
+      start[j] = s.from[3];
+      way.set(s.way, j * 4);
+      tint.set(s.color, j * 4);
+      back[j] = k / TAIL;
+    }
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(from, 3));
+  geometry.setAttribute("start", new BufferAttribute(start, 1));
+  geometry.setAttribute("way", new BufferAttribute(way, 4));
+  geometry.setAttribute("tint", new BufferAttribute(tint, 4));
+  geometry.setAttribute("back", new BufferAttribute(back, 1));
+  const material = new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
+    uniforms: { time: { value: 0 }, scale: { value: 1 } },
+    vertexShader: `uniform float time; uniform float scale;
+      attribute float start; attribute vec4 way; attribute vec4 tint; attribute float back;
+      varying vec3 vColor;
+      void main() {
+        float age = time - start, a = age - back * (way.w > 0.0 ? 0.12 : 0.2);
+        float t = max(a, 0.0);
+        bool glitter = way.w < 0.0 && way.w > -5.0;
+        // A shell slows to its burst; a spark slows in the air, so the burst holds its round shape, and falls,
+        // glitter at 20 m a second in the end.
+        vec3 at = way.w > 0.0 ? position + way.xyz * (1.0 - pow(1.0 - min(t / tint.w, 1.0), 2.0))
+          : position + way.xyz * (1.0 - exp(-1.6 * t)) / 1.6 + vec3(0.0, glitter ? -20.0 * (t - 1.0 + exp(-t)) : 1.715 * way.w * t * t, 0.0);
+        // Not yet, over, or fallen to the ground.
+        if (age < 0.0 || age > tint.w || a < 0.0 || at.y < 0.0) {
+          gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          return;
+        }
+        gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+        // They burst past the camera's far plane, behind everything.
+        gl_Position.z = min(gl_Position.z, gl_Position.w * 0.99999);
+        gl_PointSize = clamp(260.0 * abs(way.w) / gl_Position.w, 1.5, 8.0) * (1.0 - 0.6 * back) * scale;
+        float fade = 1.0 - age / tint.w, level = way.w > 0.0 ? 1.0 : fade * fade;
+        if (glitter) level = min(1.0, 3.0 * fade) * (0.2 + 1.3 * pow(0.5 + 0.5 * sin(age * (14.0 + mod(abs(way.x) * 7.0, 10.0)) + way.z * 5.0), 4.0));
+        // White-hot as it bursts.
+        vec3 color = mix(tint.rgb, vec3(1.0, 0.9, 0.75), way.w > 0.0 ? 0.0 : exp(-9.0 * age) * 0.6);
+        vColor = color * level * (1.0 - back) * (1.0 - back) * 1.4;
+      }`,
+    fragmentShader: `varying vec3 vColor;
+      void main() {
+        float a = smoothstep(1.0, 0.0, length(gl_PointCoord - 0.5) * 2.0);
+        gl_FragColor = vec4(vColor * a * a, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const points = new Points(geometry, material);
+  points.frustumCulled = false;
+  points.userData.seconds = seconds;
+  return points;
 }

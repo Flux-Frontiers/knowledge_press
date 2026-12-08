@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, RGBADepthPacking, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector4, type WebGLProgramParametersWithUniforms } from "three";
-import { COARSE_POINTER, textureAnisotropy } from "./Environment";
+import { MAC_APP, textureAnisotropy } from "./Environment";
 import { useGame } from "./store";
 import type { Forest } from "./forest";
 import { bookMatchesQuery, treesNear } from "./forest";
@@ -11,7 +11,7 @@ import { treeExtent } from "./portrait";
 import { sim } from "./sim";
 import { leafOutline, SPECIES, type LeafShape, type Species } from "./species";
 import { bookShown, TIMELINE_OFF } from "./timeline";
-import { nightLamps } from "./Uplights";
+import { lamps } from "./sky";
 
 const dummy = new Object3D();
 const color = new Color();
@@ -109,8 +109,8 @@ function keepLeaf(i: number, density: number): boolean {
   return leafHash(i) < density;
 }
 
-/** Groves nearer than this, metres from the camera to the grove's edge, draw every leaf; pointer screens (Macs, desktops) never thin. */
-const LEAF_FULL = COARSE_POINTER ? 60 : Infinity;
+/** Groves nearer than this, metres from the camera to the grove's edge, draw every leaf; the Mac app never thins. */
+const LEAF_FULL = MAC_APP ? Infinity : 60;
 /** The fewest leaves a far grove keeps, as a fraction of its own. */
 const LEAF_FLOOR = 0.15;
 /** About where the crowns are, metres: god's-eye thinning reads the camera's height above them. */
@@ -257,7 +257,7 @@ export function Trees({
   const lit = useRef({ tree: -1, amount: 0 });
   useFrame(({ camera }, delta) => {
     const s = useGame.getState();
-    const night = nightLamps(s.sky.daylight);
+    const night = lamps(s.sky).up;
     const step = Math.min(delta, 0.1) * TREE_LIGHT_RATE;
     if (TREE_LIGHT_POOL) {
       treeLight.at.value.set(sim.x, sim.z, 12, 14);
@@ -274,7 +274,7 @@ export function Trees({
         for (const t of treesNear(forest, sim.x, sim.z, TREE_LIGHT_REACH)) {
           if (!bookShown(t.book, s.timelineYear)) continue;
           const d = Math.hypot(t.x - sim.x, t.z - sim.z);
-          if (d < best) { best = d; want = forest.trees.indexOf(t); }
+          if (d < best) { best = d; want = t.index; }
         }
         // Keep the lit tree unless another is clearly nearer, so riding between two does not flicker.
         const cur = forest.trees[lit.current.tree];

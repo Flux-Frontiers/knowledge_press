@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { bookShown, timelineStops, yearLabel } = require(`${process.env.FOREST_TEST_BUILD}/timeline.js`);
@@ -95,4 +96,37 @@ test("the timeline opens in clean view and closing it puts the view back", () =>
     g().setTimeline(null);
     assert.equal(g().cleanView, before);
   }
+});
+
+test("the app's timeline fixture is what the game gives", () => {
+  globalThis.window ??= { localStorage: { getItem: () => null, setItem() {} } };
+  const { corpusTreeAt } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_timeline.json", import.meta.url);
+  const round = (v) => Math.round(v * 1e5) / 1e5 + 0;
+  // Made-up books, so the corpus can change without it: two of a size, whose names decide, and one undated.
+  const books = Array.from({ length: 24 }, (_, i) => ({
+    slug: i === 5 ? "poems_2" : i === 6 ? "poems2" : `book_${i}`, genre: `grove-${i % 5}`, chunks: i === 6 ? 385 : 60 + i * 65,
+    ...(i === 9 ? {} : { year: [-750, 180, 1600, 1813, 1813, 1859][i % 6] + Math.floor(i / 12) * 40 }),
+    x: round(Math.cos(i * 2.4) * (60 + i * 9)), z: round(Math.sin(i * 2.4) * (60 + i * 9)), height: 8 + i, trunk: round(0.2 + i * 0.04),
+  }));
+  const exhibits = [{ label: "Rotor", year: 1931 }, { label: "Globe", year: 1600 }, { label: "Bench" }];
+  const full = 63.4;
+  const forest = {
+    trees: books.map((b) => ({ book: b, x: b.x, z: b.z, height: b.height, trunkRadius: b.trunk })),
+    corpusTree: { height: full, totalChunks: books.reduce((n, b) => n + b.chunks, 0) },
+  };
+  const stops = timelineStops(books, exhibits);
+  const pick = (n, every, of) => Array.from({ length: Math.ceil(n / every) }, (_, k) => of(k * every).map(round));
+  const part = (a, i, n) => [...a.subarray(i * n, i * n + n)];
+  const redwoods = [stops[0], stops[2], stops[4], stops.at(-1)].map(({ year }) => {
+    const { height, bark: b, foliage: f } = corpusTreeAt(forest, year);
+    return {
+      year, height: round(height), vertices: b.count, triangles: b.index.length / 3, sprays: f.count,
+      bark: pick(b.count, 37, (i) => [...part(b.pos, i, 3), ...part(b.normal, i, 3), ...part(b.uv, i, 2)]),
+      cards: pick(f.count, 11, (i) => [...part(f.pos, i, 3), ...part(f.scale, i, 3), ...part(f.quat, i, 4), f.shade[i]]),
+    };
+  });
+  const now = { full, books, exhibits, stops, redwoods };
+  if (process.env.UPDATE_FIXTURE) writeFileSync(path, JSON.stringify(now) + "\n");
+  else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
 });

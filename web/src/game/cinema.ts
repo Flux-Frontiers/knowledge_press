@@ -13,6 +13,12 @@ export const cinema = {
 };
 
 /**
+ * Turns the rider's view toward a height over the hub, where they sit, as the
+ * great shell goes up there (FireworksSky.tsx). `weight` 0 leaves the view alone.
+ */
+export const gaze = { weight: 0, y: 0 };
+
+/**
  * `?ufocam` rides the visitor's craft (LandingField.tsx): the landing starts at once
  * wherever the rider is, loops, and the camera hangs under the craft's belly looking
  * ahead and down along its path, then turns to the art tree once it is down.

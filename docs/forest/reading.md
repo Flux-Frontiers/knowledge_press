@@ -144,7 +144,7 @@ Thirteen hints appear as you drive, one at a time, each a small thing to do in t
 | Founding papers | Your press holds *The Federalist Papers*, *Common Sense* and the *Second Treatise of Government*. |
 | Every grove | You have visited every genre grove. |
 
-Each quest done sets off fireworks over the forest, with a note naming it.
+Each quest done sets off fireworks from the mortars round the forest, with a note naming it.
 A quest stays done once done: switching back from winter keeps Bare wood, and
 only **Start over** (in Settings) clears them. A hint can be dismissed.
 Silent mode hides them. They are for your own
@@ -188,9 +188,10 @@ counts as that new kind.
 A bronze table on the hub plaza, beside the redwood, maps the forest: the
 redwood at the centre, the spoke roads, both rings, and a stud for every
 grove. Each stud lights in its grove's colour as the tour stops there. A
-whole ride lights the gold pin at the centre, and the rim shows your
-Wayfarer level. The studs stay lit until the next ride sets off. Tap the
-table to read its plaque.
+whole ride turns the little redwood at the centre to gold, and every ride
+after that makes it taller, up to 12. The rim shows your Wayfarer level. The
+studs stay lit until the next ride sets off. Tap the table to read its
+plaque.
 
 Achievements are saved in this browser with the press; see
 [Where your progress lives](getting-started.md#where-your-progress-lives).

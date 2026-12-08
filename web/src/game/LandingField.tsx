@@ -42,7 +42,8 @@ import {
  * ruled with copper traces and gold pads, server lights for running lights,
  * an iris for a door, a stepped crown with a green die, a sentinel carved in a
  * few flat facets, a cart, and a tree routed like a circuit board
- * (artTree.ts). Everything is primitives and lathes: no models or textures.
+ * (artTree.ts). Everything is primitives and lathes: no models or textures. What moves or
+ * changes color has a name, by which the Mac's native forest moves it (export_exhibits.mjs, Visitor.swift).
  */
 
 const FIELD_BODY =
@@ -182,12 +183,12 @@ function poseWalker(g: Group | null, limbs: Limbs, w: Walker, swing: number, dt:
 }
 
 /** A limb pivoting at its top: a faceted taper hanging `len` below the joint, with a gold via at the joint. */
-function Limb({ at, len, top, bottom, sides, m, mat, via, setRef, children }: {
-  at: [number, number, number]; len: number; top: number; bottom: number; sides: number; m: Materials;
+function Limb({ name, at, len, top, bottom, sides, m, mat, via, setRef, children }: {
+  name: string; at: [number, number, number]; len: number; top: number; bottom: number; sides: number; m: Materials;
   mat: MeshStandardMaterial; via?: boolean; setRef: (g: Group | null) => void; children?: ReactNode;
 }) {
   return (
-    <group position={at} ref={setRef}>
+    <group name={name} position={at} ref={setRef}>
       <mesh position={[0, -len / 2, 0]} material={mat}><cylinderGeometry args={[top, bottom, len, sides]} /></mesh>
       {via ? <mesh rotation={[Math.PI / 2, 0, 0]} material={m.fgold}><cylinderGeometry args={[top * 0.55, top * 0.55, top * 2.1, 8]} /></mesh> : null}
       {children}
@@ -203,9 +204,9 @@ function Limb({ at, len, top, bottom, sides, m, mat, via, setRef, children }: {
  */
 function Sentinel({ m, groupRef, limbs, sweepRef }: { m: Materials; groupRef: Ref<Group>; limbs: Limbs; sweepRef: Ref<Mesh> }) {
   return (
-    <group ref={groupRef} visible={false}>
+    <group name="robot" ref={groupRef} visible={false}>
       {[-0.2, 0.2].map((z, i) => (
-        <Limb key={z} at={[0, 1.15, z]} len={1.15} top={0.17} bottom={0.13} sides={6} m={m} mat={m.fobsidian} via
+        <Limb key={z} name={i ? "legR" : "legL"} at={[0, 1.15, z]} len={1.15} top={0.17} bottom={0.13} sides={6} m={m} mat={m.fobsidian} via
           setRef={(g) => { if (i) limbs.legR = g; else limbs.legL = g; }}>
           <mesh position={[0.06, -1.105, 0]} material={m.fcopper}><boxGeometry args={[0.42, 0.08, 0.24]} /></mesh>
         </Limb>
@@ -221,7 +222,7 @@ function Sentinel({ m, groupRef, limbs, sweepRef }: { m: Materials; groupRef: Re
         </mesh>
       )))}
       {[-0.56, 0.56].map((z, i) => (
-        <Limb key={z} at={[0, 2.0, z]} len={1.0} top={0.12} bottom={0.09} sides={6} m={m} mat={m.fobsidian} via
+        <Limb key={z} name={i ? "armR" : "armL"} at={[0, 2.0, z]} len={1.0} top={0.12} bottom={0.09} sides={6} m={m} mat={m.fobsidian} via
           setRef={(g) => { if (i) limbs.armR = g; else limbs.armL = g; }} />
       ))}
       <mesh position={[0, 2.22, 0]} material={m.fgold}><cylinderGeometry args={[0.13, 0.16, 0.1, 8]} /></mesh>
@@ -229,8 +230,8 @@ function Sentinel({ m, groupRef, limbs, sweepRef }: { m: Materials; groupRef: Re
       <mesh position={[0, 2.62, 0]} material={m.fobsidian}><cylinderGeometry args={[0.15, 0.21, 0.1, 8]} /></mesh>
       <mesh position={[0, 2.71, 0]} material={m.fgold}><cylinderGeometry args={[0.07, 0.13, 0.07, 8]} /></mesh>
       {/* The band where eyes would be, and the light that sweeps along it. */}
-      <mesh position={[0.22, 2.45, 0]} material={m.visor}><boxGeometry args={[0.06, 0.06, 0.34]} /></mesh>
-      <mesh ref={sweepRef} position={[0.255, 2.45, 0]} material={m.lights} visible={false}><boxGeometry args={[0.02, 0.065, 0.08]} /></mesh>
+      <mesh name="visor" position={[0.22, 2.45, 0]} material={m.visor}><boxGeometry args={[0.06, 0.06, 0.34]} /></mesh>
+      <mesh name="sweep" ref={sweepRef} position={[0.255, 2.45, 0]} material={m.lights} visible={false}><boxGeometry args={[0.02, 0.065, 0.08]} /></mesh>
     </group>
   );
 }
@@ -242,14 +243,14 @@ function Sentinel({ m, groupRef, limbs, sweepRef }: { m: Materials; groupRef: Re
 function Rover({ m, groupRef, wheels, seedRef }: { m: Materials; groupRef: Ref<Group>; wheels: (Group | null)[]; seedRef: Ref<Mesh> }) {
   // 1.4 x 0.9 m: its corners stay inside the lift's platform.
   return (
-    <group ref={groupRef} visible={false}>
+    <group name="cart" ref={groupRef} visible={false}>
       <mesh position={[0, 0.5, 0]} material={m.fobsidian}><boxGeometry args={[1.4, 0.4, 0.9]} /></mesh>
       <mesh position={[0, 0.74, 0]} material={m.fobsidian}><boxGeometry args={[1.05, 0.1, 0.68]} /></mesh>
       <mesh position={[0, 0.705, 0]} material={m.fgold}><boxGeometry args={[1.42, 0.03, 0.92]} /></mesh>
       {/* A glowing trim round its waist, so it reads at night away from the light. */}
       <mesh position={[0, 0.42, 0]} material={m.marker}><boxGeometry args={[1.43, 0.04, 0.93]} /></mesh>
       {[-1, 1].map((sx) => [-1, 1].map((sz, k) => (
-        <group key={`${sx}${sz}`} position={[sx * 0.48, WHEEL_R, sz * 0.5]} ref={(g) => { wheels[(sx > 0 ? 2 : 0) + k] = g; }}>
+        <group key={`${sx}${sz}`} name="wheel" position={[sx * 0.48, WHEEL_R, sz * 0.5]} ref={(g) => { wheels[(sx > 0 ? 2 : 0) + k] = g; }}>
           <mesh rotation={[Math.PI / 2, 0, 0]} material={m.fcopper}><cylinderGeometry args={[WHEEL_R, WHEEL_R, 0.14, 8]} /></mesh>
           <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, sz * 0.075]} material={m.via}><cylinderGeometry args={[0.08, 0.08, 0.02, 8]} /></mesh>
         </group>
@@ -258,7 +259,7 @@ function Rover({ m, groupRef, wheels, seedRef }: { m: Materials; groupRef: Ref<G
         <mesh key={z} position={[0.71, 0.52, z]} material={m.lights}><boxGeometry args={[0.02, 0.08, 0.16]} /></mesh>
       ))}
       <mesh position={[0, 0.83, 0]} material={m.fgold}><cylinderGeometry args={[0.22, 0.18, 0.08, 8]} /></mesh>
-      <mesh ref={seedRef} position={[0, 1.0, 0]} rotation={[Math.PI / 4, 0, Math.PI / 4]} material={m.die}><boxGeometry args={[0.26, 0.26, 0.26]} /></mesh>
+      <mesh name="seedOnCart" ref={seedRef} position={[0, 1.0, 0]} rotation={[Math.PI / 4, 0, Math.PI / 4]} material={m.die}><boxGeometry args={[0.26, 0.26, 0.26]} /></mesh>
     </group>
   );
 }
@@ -362,9 +363,9 @@ function ArtTreeView({ m, forest }: { m: Materials; forest: Forest }) {
 
   return (
     <group position={TREE_AT}>
-      <instancedMesh ref={segRef} args={[geo.seg, m.treeCopper, tree.segs.length]} frustumCulled={false} />
-      <instancedMesh ref={viaRef} args={[geo.via, m.treeVia, tree.vias.length]} frustumCulled={false} />
-      <instancedMesh ref={leafRef} args={[geo.leaf, m.treeDie, tree.leaves.length]} frustumCulled={false} />
+      <instancedMesh name="seg" ref={segRef} args={[geo.seg, m.treeCopper, tree.segs.length]} frustumCulled={false} />
+      <instancedMesh name="via" ref={viaRef} args={[geo.via, m.treeVia, tree.vias.length]} frustumCulled={false} />
+      <instancedMesh name="die" ref={leafRef} args={[geo.leaf, m.treeDie, tree.leaves.length]} frustumCulled={false} />
       {/* One invisible column to tap, once the tree is grown: the instances' own bounds go stale as they grow. */}
       {grown ? (
         <mesh position={[0, tree.height / 2, 0]} material={m.hit}
@@ -421,7 +422,7 @@ function Craft({ m, rimLights, iris }: { m: Materials; rimLights: Ref<InstancedM
       {[0.76, 0.98].map((y) => (
         <mesh key={y} position={[0, y, 0]} material={m.gold}><cylinderGeometry args={[BASE_R + 0.01, BASE_R + 0.01, 0.05, 16, 1, true]} /></mesh>
       ))}
-      <instancedMesh ref={rimLights} args={[lightGeo, m.lights, RIM_LIGHTS]} />
+      <instancedMesh name="rim" ref={rimLights} args={[lightGeo, m.lights, RIM_LIGHTS]} />
       <RimLayout mesh={rimLights} place={placeRim} />
       <Instances geometry={traceGeo} material={m.copper} count={TRACES} place={placeTrace} />
       <Instances geometry={padGeo} material={m.gold} count={TRACES * 2} place={placePad} />
@@ -440,10 +441,10 @@ function Craft({ m, rimLights, iris }: { m: Materials; rimLights: Ref<InstancedM
       <mesh position={[0, WELL_H, 0]} rotation={[Math.PI / 2, 0, 0]} material={m.marker}><circleGeometry args={[WELL_R, 16]} /></mesh>
       {/* The iris across the shaft's mouth: eight copper blades over a disc of light. */}
       <group ref={iris} position={[0, -0.02, 0]}>
-        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.005, 0]} material={m.iris}><circleGeometry args={[WELL_R, 16]} /></mesh>
+        <mesh name="irisDisc" rotation={[Math.PI / 2, 0, 0]} position={[0, -0.005, 0]} material={m.iris}><circleGeometry args={[WELL_R, 16]} /></mesh>
         {Array.from({ length: 8 }, (_, i) => (
           <group key={i} rotation={[0, (i * Math.PI) / 4, 0]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} material={m.copper}>
+            <mesh name="blade" rotation={[Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} material={m.copper}>
               <circleGeometry args={[WELL_R + 0.05, 3, -Math.PI / 8 - 0.06, Math.PI / 4 + 0.12]} />
             </mesh>
           </group>
@@ -498,7 +499,7 @@ function UnderTraces({ m }: { m: Materials }) {
   });
   return (
     <>
-      <instancedMesh ref={ref} args={[geometry, m.lights, SPOKES * UNDER_SEGS.length]} />
+      <instancedMesh name="under" ref={ref} args={[geometry, m.lights, SPOKES * UNDER_SEGS.length]} />
       {[[1.6, 0.04], [3.6, 0.38]].map(([r, y]) => (
         <mesh key={r} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} material={m.marker}><torusGeometry args={[r, 0.03, 4, 48]} /></mesh>
       ))}
@@ -724,38 +725,38 @@ function Visitor({ exhibit, forest, face, m }: { exhibit: Exhibit; forest: Fores
 
   return (
     <>
-      <group ref={craft} visible={false}>
+      <group name="craft" ref={craft} visible={false}>
         <group scale={K}>
           <Craft m={m} rimLights={rimLights} iris={iris} />
         </group>
         {LEG_BEARINGS.map((a, i) => (
           <group key={a} position={[Math.cos(a) * LEG_TOP_R, LEG_TOP_Y, Math.sin(a) * LEG_TOP_R]} rotation={[0, -a, 0]}>
-            <group rotation={[0, 0, legTilt]} ref={(g) => { legs.current[i] = g; }}>
+            <group name="leg" rotation={[0, 0, legTilt]} ref={(g) => { legs.current[i] = g; }}>
               <mesh position={[0, -legLen / 2, 0]} material={m.copper}><boxGeometry args={[0.24, legLen, 0.24]} /></mesh>
               <mesh position={[0, -legLen, 0]} rotation={[0, 0, -legTilt]} material={m.gold}><cylinderGeometry args={[0.5, 0.6, 0.08, 8]} /></mesh>
             </group>
           </group>
         ))}
       </group>
-      <mesh ref={beam} material={m.beam} visible={false}>
+      <mesh name="beam" ref={beam} material={m.beam} visible={false}>
         <cylinderGeometry args={[3.6, 8.0, 1, 16, 1, true]} />
       </mesh>
-      <mesh ref={dust} rotation={[-Math.PI / 2, 0, 0]} position={[0, PAD_TOP + 0.03, 0]} material={m.dust} visible={false}>
+      <mesh name="dust" ref={dust} rotation={[-Math.PI / 2, 0, 0]} position={[0, PAD_TOP + 0.03, 0]} material={m.dust} visible={false}>
         <ringGeometry args={[8.2, 9.2, 48]} />
       </mesh>
       {/* The lift: a gold platform ringed in copper, in a shaft of light from the iris to the pad. */}
-      <group ref={lift} visible={false}>
+      <group name="lift" ref={lift} visible={false}>
         <mesh position={[0, -0.04, 0]} material={m.gold}><cylinderGeometry args={[LIFT_R, LIFT_R, 0.08, 16]} /></mesh>
         <mesh position={[0, -0.04, 0]} rotation={[Math.PI / 2, 0, 0]} material={m.copper}><torusGeometry args={[LIFT_R, 0.04, 4, 16]} /></mesh>
       </group>
-      <mesh ref={shaft} position={[0, PAD_TOP + LEG_H / 2, 0]} material={m.shaft} visible={false}>
+      <mesh name="shaft" ref={shaft} position={[0, PAD_TOP + LEG_H / 2, 0]} material={m.shaft} visible={false}>
         <cylinderGeometry args={[SHAFT_R * 0.97, SHAFT_R * 0.97, LEG_H, 16, 1, true]} />
       </mesh>
       {/* One real light, only while the event is on: at the rim on the road side, over where the two stand. */}
       <pointLight ref={lamp} position={[9.6, 3.6, 1.5]} color="#e4fbf1" intensity={0} distance={20} decay={2} />
       <Sentinel m={m} groupRef={robot} limbs={robotLimbs} sweepRef={sweep} />
       <Rover m={m} groupRef={cart} wheels={wheels} seedRef={seedOnCart} />
-      <mesh ref={seed} rotation={[Math.PI / 4, 0, Math.PI / 4]} material={m.die} visible={false}><boxGeometry args={[0.24, 0.24, 0.24]} /></mesh>
+      <mesh name="seed" ref={seed} rotation={[Math.PI / 4, 0, Math.PI / 4]} material={m.die} visible={false}><boxGeometry args={[0.24, 0.24, 0.24]} /></mesh>
       <ArtTreeView m={m} forest={forest} />
 
     </>
