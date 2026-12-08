@@ -1,4 +1,4 @@
-import { Bell, BellOff, BookOpen, Leaf, Camera, Check, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, SunMedium, Sunrise, Sunset, Square, X, Video } from "lucide-react";
+import { Bell, BellOff, BookOpen, Leaf, Camera, Check, ChevronLeft, ChevronRight, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, SunMedium, Sunrise, Sunset, Square, X, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { goToShot, OWNED_SHOT } from "./cinema";
 import { COARSE_POINTER } from "./Environment";
@@ -834,33 +834,46 @@ function GrovesTab({ forest }: { forest: Forest }) {
   </>);
 }
 
+/** The achievements, and behind the count, the books collected: on a phone there is no room for both. */
 function PressTab({ forest }: { forest: Forest }) {
   const library = useGame((s) => s.library);
+  const [books, setBooks] = useState(false);
   const collected = forest.trees.filter((t) => library.includes(t.book.slug));
+  const count = `${collected.length} collected of ${forest.trees.length}`;
 
+  if (!books) return (<>
+    <button type="button" onClick={() => setBooks(true)}
+      className="mt-3 flex min-h-11 w-full shrink-0 items-center justify-between rounded-md border border-border px-3 text-left text-primary tabular-nums hover:bg-bg">
+      {count}
+      <span className="flex items-center gap-1 text-sm">See the books <ChevronRight className="size-4" strokeWidth={1.75} /></span>
+    </button>
+    <div className="min-h-0 flex-1 overflow-auto"><AchievementsList forest={forest} /></div>
+  </>);
   return (<>
-    <AchievementsList forest={forest} />
-    <p className="mt-3 text-sm text-muted">
-      {collected.length} collected of {forest.trees.length}
-    </p>
-    <ul className="mt-3 min-h-0 flex-1 space-y-2 overflow-auto">
+    <div className="mt-3 flex shrink-0 items-center justify-between gap-3 text-sm">
+      <button type="button" onClick={() => setBooks(false)} className="flex min-h-11 items-center gap-1 text-primary">
+        <ChevronLeft className="size-4" strokeWidth={1.75} /> Achievements
+      </button>
+      <span className="text-muted tabular-nums">{count}</span>
+    </div>
+    <ul className="mt-1 min-h-0 flex-1 overflow-auto">
       {collected.length === 0 ? (
         <li className="text-sm text-faint">Drive to a tree and press E.</li>
       ) : (
         collected.map((t) => (
-          <li key={t.book.slug} className="flex items-start justify-between gap-3 border-b border-border pb-2">
-            <div>
+          <li key={t.book.slug} className="flex items-center justify-between gap-3 border-b border-border py-1">
+            <div className="min-w-0">
               <p className="font-medium leading-snug">{t.book.title}</p>
               <p className="text-xs text-muted">
                 {t.book.author} · {t.book.genreLabel}
               </p>
             </div>
-            <div className="flex shrink-0 gap-3">
-              <button type="button" className="text-xs text-primary" onClick={() => useGame.getState().openReader(t.book.slug)}>
+            <div className="flex shrink-0">
+              <button type="button" className="min-h-11 px-2 text-sm text-primary" onClick={() => useGame.getState().openReader(t.book.slug)}>
                 Open
               </button>
-              <button type="button" className="text-xs text-primary" onClick={() => jumpToTree(t)}>
-                Tree
+              <button type="button" className="min-h-11 px-2 text-sm text-primary" onClick={() => jumpToTree(t)}>
+                Jump
               </button>
             </div>
           </li>
@@ -868,7 +881,7 @@ function PressTab({ forest }: { forest: Forest }) {
       )}
     </ul>
     {collected.length > 0 && (
-      <button type="button" className="mt-3 min-h-11 w-full rounded-md border border-border text-sm text-muted"
+      <button type="button" className="mt-3 min-h-11 w-full shrink-0 rounded-md border border-border text-sm text-muted"
         onClick={() => { if (window.confirm("Empty the press? Every book comes out, and the quests that count them start over.")) useGame.getState().emptyPress(); }}>
         Empty the press
       </button>

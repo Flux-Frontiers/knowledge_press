@@ -249,10 +249,10 @@ test("Chrome reads a book in a voice on the device, not a Google voice from the 
 test("the reading settings keep a voice name, a speed in range and whole-number positions", () => {
   const { readPreferences } = require(`${process.env.FOREST_TEST_BUILD}/preferences.js`);
   const fresh = readPreferences();
-  assert.deepEqual([fresh.readVoice, fresh.readRate, fresh.readingAt], ["", 0.95, {}]);
+  assert.deepEqual([fresh.readVoice, fresh.readRate, fresh.readingAt], ["", 0.8, {}]);
   assert.equal(readPreferences({ readRate: 3 }).readRate, 1.3);
   assert.equal(readPreferences({ readRate: 0 }).readRate, 0.1);
-  assert.equal(readPreferences({ readRate: "fast" }).readRate, 0.95);
+  assert.equal(readPreferences({ readRate: "fast" }).readRate, 0.8);
   assert.equal(readPreferences({ readVoice: "Moira" }).readVoice, "Moira");
   assert.deepEqual(readPreferences({ readingAt: { emma: [3, 12], bad: [1], worse: [-1, 2], odd: "x" } }).readingAt, { emma: [3, 12] });
 });

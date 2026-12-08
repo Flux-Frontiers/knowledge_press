@@ -29,7 +29,7 @@ public struct ForestSettings: Equatable {
             switch self {
             case .off: 0
             case .quiet: 0.25
-            case .medium: 0.4
+            case .medium: 0.5
             case .loud: 1
             }
         }
@@ -43,7 +43,7 @@ public struct ForestSettings: Equatable {
     /// Random weather, off to begin with, as in the game.
     public var weather = false
     /// Crickets, birdsong and wind.
-    public var sounds = Sounds.medium
+    public var sounds = Sounds.quiet
     /// The cart's brisk pace rather than the gentle one.
     public var brisk = false
     /// How fast the cart turns, against the game's 1.

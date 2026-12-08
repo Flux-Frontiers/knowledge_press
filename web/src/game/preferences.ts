@@ -131,7 +131,7 @@ export function readPreferences(value?: Partial<Preferences>): Preferences {
     stats: value?.stats === true,
     silent: value?.silent === true,
     sounds: typeof value?.sounds === "number" && Number.isFinite(value.sounds)
-      ? Math.max(0, Math.min(1, value.sounds)) : 0.4,
+      ? Math.max(0, Math.min(1, value.sounds)) : 0.25,
     fog: value?.fog && value.fog in FOG_SCALE ? value.fog : "normal",
     weather: value?.weather === true,
     narrate: value?.narrate === true,
@@ -142,7 +142,7 @@ export function readPreferences(value?: Partial<Preferences>): Preferences {
     readingSize: value?.readingSize && value.readingSize in READING_SIZES ? value.readingSize : systemReadingSize(),
     readVoice: typeof value?.readVoice === "string" ? value.readVoice : "",
     readRate: typeof value?.readRate === "number" && Number.isFinite(value.readRate)
-      ? Math.max(0.1, Math.min(1.3, value.readRate)) : 0.95,
+      ? Math.max(0.1, Math.min(1.3, value.readRate)) : 0.8,
     readingAt: readingAt(value?.readingAt),
     bookmarks: bookmarks(value?.bookmarks),
     mootWorker: typeof value?.mootWorker === "string" && value.mootWorker.trim() ? value.mootWorker.trim() : "",

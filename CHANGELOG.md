@@ -18,12 +18,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Aaron reads Twain there too. The web forest in a browser is unchanged.
 - **One voice at a time in the app.** Reading that starts in the forest pauses
   Browse's, and going on in Browse stops the forest's and pauses a moot.
+- **Daniel reads British men** in the app, and translated ones, once his
+  Enhanced or Premium copy is downloaded. Jamie's Premium copy used to win.
+- **Books are read a little more slowly by default,** at 0.80×, not 0.95×. A
+  speed already saved is kept until you reset settings.
+- **The forest's Reset settings, in the app, also resets the reading voice and
+  speed** that Browse and the Mac's forest use.
 - **The forest's sounds stop while a voice speaks,** and come back after. They
   used to play on quietly, and on an iPhone they made the voice clip.
 - **A book's title has room on a phone.** In the forest's reader the buttons
   now sit above it, not beside it, where they squeezed it to a word a line.
-- **The forest's sounds start quieter,** at 40%, not 50%. On the Mac, Medium is
-  now 40%. A level already saved in the web forest is kept.
+- **The forest's sounds start quieter,** at 25%, not 50%; on the Mac that is
+  Quiet. A level already saved is kept until you reset settings.
+
+### Fixed
+
+- **The books in your press can be seen on a phone again.** The achievements
+  filled the Press tab and left the list no room. "N collected of 265" now
+  opens the books on a page of their own, to open or jump to.
 
 ## [2.0.1] - 2026-12-08
 

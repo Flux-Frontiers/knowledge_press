@@ -104,7 +104,8 @@ also has fog, weather, forest sounds, pace, steering response, undergrowth,
 wind and reading the tour aloud. Weather is off until you turn it on.
 
 **Reset settings**, at the bottom of **Settings**, puts them all back. It also
-clears the app's worker address, the moot token and the moot voices.
+clears the app's worker address and the moot token, and puts the reading
+voice, the reading speed and the moot voices back to their defaults.
 
 On New Year's Eve there are fireworks over the forest, by your Mac's clock. A
 short show goes up when you start driving after 6 PM and again every hour,
