@@ -11,24 +11,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-08
+
 ### Added
 
 - **The new year lights up on the redwood at midnight.** An Art Techno sunburst
   comes down the tree through New Year's Eve's last ten seconds and lights the
   year on its trunk. The view goes up to the top, and a great shell bursts over it.
-
-### Changed
-
-- **The midnight fireworks start at the landing field,** wherever you were, and
-  last about a minute after the great shell.
-- **The forest's sounds are much quieter:** the crickets, frogs, birds, dawn
-  chorus, wind, owl and woodpecker each play at a quarter of their old level. The
-  volume setting works as before.
-
-## [2.0.2] - 2026-12-08
-
-### Added
-
 - **A link to the New Year's fireworks,** on iPhone and iPad:
   `knowledgepress://newyears` opens the forest at the landing field and plays a
   show at once, on any day. By day the forest's sky goes to night for it. It is
@@ -53,6 +42,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   now sit above it, not beside it, where they squeezed it to a word a line.
 - **The forest's sounds start quieter,** at 25%, not 50%; on the Mac that is
   Quiet. A level already saved is kept until you reset settings.
+- **The midnight fireworks start at the landing field,** wherever you were, and
+  last about a minute after the great shell.
+- **The forest's sounds are much quieter:** the crickets, frogs, birds, dawn
+  chorus, wind, owl and woodpecker each play at a quarter of their old level. The
+  volume setting works as before.
 
 ### Fixed
 
