@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
-const { DIGITS, digitLight, dropGaze, dropped, dropTime, shownYear, signYear } = require(`${process.env.FOREST_TEST_BUILD}/newYearDrop.js`);
+const { bulbLight, DIGITS, digitLight, dropGaze, dropped, dropTime, lightsUp, shownYear, signYear } = require(`${process.env.FOREST_TEST_BUILD}/newYearDrop.js`);
 
 test("every digit's strokes run at 0, 45 and 90 degrees, on the grid", () => {
   assert.equal(DIGITS.length, 10);
@@ -35,4 +35,15 @@ test("the sunburst comes down a notch a second and the year lights at midnight",
 
 test("the view follows the sunburst down, then goes up to the top for the great shell", () => {
   assert.deepEqual([0, 10, 11, 13, 16].map((t) => dropGaze(50, 10, t)), [50, 10, 10, 50, null]);
+});
+
+test("the redwood's lights are up December 25 through January 2, one a book, and come back from the lowest after the drop", () => {
+  const days = [[2026, 11, 24, 23], [2026, 11, 25, 0], [2026, 11, 31, 12], [2027, 0, 2, 23], [2027, 0, 3, 0]].map((t) => lightsUp(new Date(...t)));
+  assert.deepEqual(days, [false, true, true, true, false]);
+  const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const { corpusTree, trees } = getForest();
+  assert.equal(corpusTree.lights.length, trees.length);
+  assert.ok(corpusTree.lights.every((l) => l.y > 0 && l.y < corpusTree.height));
+  assert.deepEqual([bulbLight(0, 0), bulbLight(0, 1), bulbLight(60, 1)], [1, 1, 1]);
+  assert.ok(bulbLight(5, 0) < 0.2 && bulbLight(12, 0) === 1 && bulbLight(12, 1) < 0.2 && bulbLight(13.01, 1) === 1);
 });

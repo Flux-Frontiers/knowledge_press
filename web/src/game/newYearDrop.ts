@@ -33,6 +33,21 @@ export function signYear(now: Date): number | null {
   return now.getMonth() === 0 && now.getDate() === 1 ? now.getFullYear() : null;
 }
 
+/** The redwood's holiday lights, and the sunburst at its top, are up: December 25 through January 2. */
+export const lightsUp = (now: Date): boolean => (now.getMonth() === 11 && now.getDate() >= 25) || (now.getMonth() === 0 && now.getDate() <= 2);
+
+/**
+ * How bright a holiday light is, 0 to 1: they dim for the drop, then come back
+ * from the lowest up, with the view, and the top one sets off the great shell.
+ *
+ * :param up: The light's height among them, 0 to 1.
+ */
+export function bulbLight(t: number, up: number): number {
+  const from = DROP.lit + 1.2;
+  const back = Math.min(1, Math.max(0, (t - from - up * (DROP.shell - from - 0.2)) / 0.2));
+  return Math.max(1 - 0.9 * Math.min(1, t), back);
+}
+
 /** The year to put up: the sign's own, or the next one for a full show tried on another day. */
 export const shownYear = (now: Date, tried: boolean): number | null => signYear(now) ?? (tried ? now.getFullYear() + 1 : null);
 

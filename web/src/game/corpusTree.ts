@@ -35,6 +35,8 @@ export type LimbSource = {
   z: number;
   height: number;
   trunkRadius: number;
+  /** Its grove's color. */
+  color: string;
 };
 
 export type CorpusTree = {
@@ -51,6 +53,8 @@ export type CorpusTree = {
    * (x along the spray, z across it), quaternion (x, y, z, w), shade 0-7.
    */
   foliage: { count: number; pos: Float32Array; scale: Float32Array; quat: Float32Array; shade: Uint8Array };
+  /** A light at each limb's tip, for the holidays (RedwoodLights.tsx), in its book's grove color. */
+  lights: { x: number; y: number; z: number; color: string }[];
 };
 
 /**
@@ -109,6 +113,7 @@ export function growCorpusTree(sources: LimbSource[], height?: number): CorpusTr
   // emitBark widens the trunk's first ring by 1.3 for its own flare.
   const baseRadius = radii[0]! * 1.3;
 
+  const lights: CorpusTree["lights"] = [];
   const fPos: number[] = [];
   const fScale: number[] = [];
   const fQuat: number[] = [];
@@ -150,6 +155,9 @@ export function growCorpusTree(sources: LimbSource[], height?: number): CorpusTr
       const [x, y, z] = at(u);
       prev = push(x, y, z, prev, limbR[i]! * (1 - 0.8 * u));
     }
+    // Hung from the last spray, clear of its needles.
+    const [tx, ty, tz] = at(1);
+    lights.push({ x: tx + ax * 0.7, y: ty - 0.45, z: tz + az * 0.7, color: t.color });
     // Sprays along the outer two-thirds, a few set off to either side to fill the crown.
     const count = Math.max(2, Math.round(reach * 0.6));
     const size = 0.7 + 0.5 * Math.min(1, reach / REACH_MAX);
@@ -194,5 +202,6 @@ export function growCorpusTree(sources: LimbSource[], height?: number): CorpusTr
       quat: new Float32Array(fQuat),
       shade: Uint8Array.from(fShade),
     },
+    lights,
   };
 }
