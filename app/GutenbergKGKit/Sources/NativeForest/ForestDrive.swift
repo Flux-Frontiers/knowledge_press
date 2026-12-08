@@ -97,6 +97,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private var onScreenshot: ((CGImage) -> Void)?
     /// Shells waiting to go up.
     private var shells = 0
+    /// New Year's Eve's show: when the last one started, and what is left of it.
+    private var newYearAt: Date?
+    private var newYear: (start: Double, volleys: [(at: Double, shells: Int)])?
     private lazy var names: GroveNames = {
         // Short names; those that crowd their neighbors stand past their grove's north edge (GroveLabels.tsx).
         let lifted: Set = ["sacred-texts", "american-literature", "russian-literature", "ancient-classical"]
@@ -168,7 +171,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             }
         }
         soundTimer = .scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tickSounds() }
+            MainActor.assumeIsolated {
+                self?.tickSounds()
+                self?.tickNewYear()
+            }
         }
         view.isPaused = true
         view.delegate = self
@@ -327,6 +333,36 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public func celebrate(shells: Int) {
         self.shells = max(self.shells, shells)
         wake()
+    }
+
+    /// Starts New Year's Eve's show when it is time. Debug builds play one at once with
+    /// `-ForestNewYear full` or `short`.
+    private func tickNewYear() {
+        guard view.isShown, canCelebrate else { return }
+        var due = NewYear.due(Date(), last: newYearAt, dark: renderer.sky.daylight < 0.2)
+        #if DEBUG
+            if newYearAt == nil, let pick = UserDefaults.standard.string(forKey: "ForestNewYear") { due = pick == "full" ? .full : .short }
+        #endif
+        if let due { play(due) }
+    }
+
+    func play(_ show: NewYear.Show) {
+        newYearAt = Date()
+        newYear = (CACurrentMediaTime(), show.volleys)
+        wake()
+    }
+
+    /// The reader has a view of the sky from the cart.
+    private var canCelebrate: Bool { !held && !circling && !overhead }
+
+    /// Sends up the show's next volley. Those due while the reader looks elsewhere are missed.
+    private func stepNewYear(_ now: Double) {
+        guard let show = newYear else { return }
+        lastInput = now
+        guard let next = show.volleys.first else { return newYear = nil }
+        guard now - show.start >= next.at else { return }
+        newYear!.volleys.removeFirst()
+        if canCelebrate, now - show.start < next.at + 1 { sounds.bang(after: renderer.launchFireworks(shells: next.shells, from: camera, show: true)) }
     }
 
     /// Takes a picture of the forest, with nothing over it, at the window's full resolution.
@@ -600,8 +636,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
         renderer.stepMeteors(dt)
         renderer.stepFireworks(dt)
+        stepNewYear(now)
         // They wait for a view of the sky from the cart.
-        if shells > 0, !held, !circling, !overhead, !renderer.celebrating {
+        if shells > 0, canCelebrate, !renderer.celebrating {
             renderer.launchFireworks(shells: shells, from: camera)
             shells = 0
         }

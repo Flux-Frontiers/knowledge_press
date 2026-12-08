@@ -58,19 +58,39 @@
             #expect(CartInput().adding(pad).steer == 1)
         }
 
-        @Test func fireworksBurstAheadAndAbove() {
+        /// Past the farthest grove, whichever way the reader looks and wherever the cart stands.
+        @Test func fireworksGoUpPastTheGroves() {
             var camera = FlyCamera()
-            camera.yaw = 1
-            let level = SIMD3(-sinf(1), 0, -cosf(1))
-            for pitch: Float in [0, -1.4] {
-                camera.pitch = pitch
-                let all = Fireworks.volley(5, from: camera), bursts = all.filter { $0.way.w == 0 }
-                #expect(all.count == 5 * (Fireworks.sparks + 1) && bursts.count == 5 * Fireworks.sparks)
-                for s in bursts {
-                    let d = SIMD3(s.from.x, s.from.y, s.from.z) - camera.position
-                    #expect(simd_dot(d, level) > 30 && d.y > 8)
+            for at in [SIMD3<Float>(0, 2, 0), SIMD3(250, 2, 0), SIMD3(-120, 2, 180), SIMD3(0, 2, -320)] {
+                for yaw: Float in [0, 1, 2.5, 4] {
+                    (camera.position, camera.yaw, camera.pitch) = (at, yaw, yaw == 1 ? -1.4 : 0)
+                    let level = SIMD3(-sinf(yaw), 0, -cosf(yaw))
+                    let all = Fireworks.volley(5, from: camera, past: 290, show: true)
+                    #expect(all.count == 5 * (Fireworks.sparks + 1) && all.filter { $0.way.w > 0 }.count == 5)
+                    for s in all {
+                        let d = SIMD3(s.from.x, s.from.y, s.from.z) - at
+                        // From outside the circle, the far side's edge is the one that counts.
+                        #expect(hypotf(s.from.x, s.from.z) > 289 || simd_length(at) > 290)
+                        #expect(simd_dot(d, level) > 180 && (s.way.w > 0 || d.y > 0.25 * hypotf(d.x, d.z)))
+                    }
                 }
             }
+        }
+
+        @Test func newYearsEve() {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: "America/New_York")!
+            func at(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+                calendar.date(from: DateComponents(year: month == 12 ? 2026 : 2027, month: month, day: day, hour: hour, minute: minute))!
+            }
+            func due(_ now: Date, _ last: Date? = nil, dark: Bool = true) -> NewYear.Show? { NewYear.due(now, last: last, dark: dark, calendar: calendar) }
+            #expect(due(at(12, 30, 23)) == nil && due(at(12, 31, 17, 59)) == nil && due(at(1, 1, 2)) == nil && due(at(1, 2, 0)) == nil)
+            #expect(due(at(12, 31, 20, 10)) == .short && due(at(12, 31, 20, 10), dark: false) == nil)
+            // Every hour, not twice in one.
+            #expect(due(at(12, 31, 20, 50), at(12, 31, 20, 10)) == nil && due(at(12, 31, 21), at(12, 31, 20, 10)) == .short)
+            // Midnight's is for everyone, once.
+            #expect(due(at(1, 1, 0), at(12, 31, 23, 59), dark: false) == .full && due(at(1, 1, 1, 30)) == .full)
+            #expect(due(at(1, 1, 1), at(1, 1, 0)) == nil)
         }
     }
 #endif

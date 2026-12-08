@@ -89,6 +89,11 @@ the season and time of day in the three-dot menu or in **Settings**, which
 also has fog, weather, forest sounds, pace, wind and reading the tour aloud.
 Weather is off until you turn it on.
 
+On New Year's Eve there are fireworks over the forest, by your Mac's clock. A
+short show goes up when you start driving after 6 PM and again every hour,
+once the forest's sky is dark. The full show is at midnight, and you still get
+it if you come by before 2 AM.
+
 ### Picture quality
 
 **Picture** has four levels: **Best**, **High**, **Balanced** and **Fast**.

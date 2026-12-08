@@ -120,6 +120,25 @@ final class ForestSounds {
         }
     }
 
+    /// Fireworks heard from far off, as loud as the other sounds allow.
+    ///
+    /// :param delays: Seconds from now to each bang.
+    func bang(after delays: [Float]) {
+        for d in delays { queue.asyncAfter(deadline: .now() + Double(d)) { [weak self] in self?.player?.bang() } }
+    }
+
+    /// A far shell's bang: a low thud and its rumble.
+    static let bang: [Float] = {
+        var low: Float = 0, lower: Float = 0
+        return (0..<Int(1.6 * 44100)).map { i in
+            let t = Float(i) / 44100
+            low += (.random(in: -1...1) - low) * 0.035
+            lower += (low - lower) * 0.06
+            let thud = sinf(2 * .pi * (48 * t + 1.5 * (1 - expf(-18 * t)))) * expf(-9 * t) * 0.5
+            return (thud + lower * 5 * expf(-3.2 * t)) * min(1, t * 400) * min(1, (1.6 - t) * 10)
+        }
+    }()
+
     private func stop() {
         timer?.cancel()
         (timer, player) = (nil, nil)
@@ -133,6 +152,9 @@ final class ForestSounds {
         private let master = AVAudioMixerNode()
         private let caller = AVAudioPlayerNode()
         private var callEnds = Date.distantPast
+        /// The fireworks' bangs, taken in turn so they overlap.
+        private var guns: [AVAudioPlayerNode] = []
+        private var fired = 0
         private var beds: [Bed: AVAudioPlayerNode] = [:]
         /// The beds' gains now, and the whole's.
         private var gains: [Bed: Float] = [:]
@@ -205,6 +227,24 @@ final class ForestSounds {
             caller.pan = .random(in: -0.8...0.8)
             caller.scheduleBuffer(buffer(x))
             caller.play()
+        }
+
+        func bang() {
+            guard engine.isRunning else { return }
+            if guns.isEmpty {
+                guns = (0..<8).map { _ in AVAudioPlayerNode() }
+                for g in guns {
+                    engine.attach(g)
+                    engine.connect(g, to: master, format: format)
+                }
+            }
+            let gun = guns[fired % guns.count]
+            fired += 1
+            // Low enough for a finale's to overlap.
+            gun.volume = .random(in: 0.2...0.4)
+            gun.pan = .random(in: -0.4...0.4)
+            gun.scheduleBuffer(buffer(ForestSounds.bang), at: nil, options: .interrupts)
+            gun.play()
         }
 
         /// A recording in mono. The loops are mastered at -23 LUFS: at half volume they play at that,
