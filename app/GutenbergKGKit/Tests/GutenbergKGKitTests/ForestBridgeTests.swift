@@ -60,7 +60,11 @@ struct ForestCommandTests {
     @Test func commandsAreTheJSONHostTsParses() throws {
         #expect(try decode(ForestCommand.goto(slug: "hamlet").json) == ["kind": "goto", "slug": "hamlet"])
         #expect(try decode(ForestCommand.home.json) == ["kind": "home"])
-        #expect(try decode(ForestCommand.quiet.json) == ["kind": "quiet"])
+        #expect(try decode(ForestCommand.newyears.json) == ["kind": "newyears"])
+        #expect(ForestCommand.quiet(epoch: 2).json == #"{"epoch":2,"kind":"quiet"}"#)
+        #expect(ForestCommand.voices(names: ["Aaron"], epoch: 2).json == #"{"epoch":2,"kind":"voices","names":["Aaron"]}"#)
+        #expect(ForestCommand.saying(id: 7).json == #"{"id":7,"kind":"saying"}"#)
+        #expect(ForestCommand.said(id: 7, finished: true).json == #"{"finished":true,"id":7,"kind":"said"}"#)
         #expect(try decode(ForestCommand.worker(url: "http://mac.local:8000").json) == ["kind": "worker", "url": "http://mac.local:8000"])
         #expect(try decode(ForestCommand.worker(url: "").json) == ["kind": "worker", "url": ""])
     }

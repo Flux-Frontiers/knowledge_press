@@ -113,6 +113,7 @@ The landing field has the best view: open sky, with the redwood straight ahead.
 When a show starts, **Watch from the landing field** takes you there.
 
 To see a show now, add `?newyear=short` or `?newyear=full` to the address.
+On an iPhone or iPad with the app, open `knowledgepress://newyears`.
 
 ## Seasons
 
@@ -147,8 +148,8 @@ Recorded sounds of the outdoors follow the sky and the season.
 Wind runs under all of it. It is silent while **Wind and gentle cart
 motion** is off.
 
-The sounds quiet while a voice reads aloud, and stop while the forest is
-hidden or in **Silent mode**. **Forest sounds**, under **Environment** in
+The sounds stop while a voice speaks, and while the forest is hidden or in
+**Silent mode**. **Forest sounds**, under **Environment** in
 [settings](settings.md#environment), sets the volume or turns them off.
 
 The recordings are CC0, from Freesound. `web/public/sounds/CREDITS.md` in

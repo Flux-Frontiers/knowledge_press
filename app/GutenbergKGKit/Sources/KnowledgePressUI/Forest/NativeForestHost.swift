@@ -224,7 +224,8 @@
                     if self.drive?.view.window == nil, listening?.goesOn == true { listening?.pause() }
                 }
                 drive.bookVoice = { [weak self] in
-                    switch self?.listening?.state {
+                    if let moot = self?.mootPlayer, moot.playing, moot.aloud { return .speaking }
+                    return switch self?.listening?.state {
                     case .playing: .speaking
                     case .paused: .paused
                     case .idle, nil: .none

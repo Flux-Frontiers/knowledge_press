@@ -43,7 +43,7 @@ public struct ForestSettings: Equatable {
     /// Random weather, off to begin with, as in the game.
     public var weather = false
     /// Crickets, birdsong and wind.
-    public var sounds = Sounds.medium
+    public var sounds = Sounds.quiet
     /// The cart's brisk pace rather than the gentle one.
     public var brisk = false
     /// How fast the cart turns, against the game's 1.

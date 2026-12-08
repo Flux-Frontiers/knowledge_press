@@ -352,7 +352,7 @@ public final class AppModel {
     }
 
     /// How fast the reader reads, as a multiple of the system's normal rate:
-    /// 0.80 to 1.30, the forest's range.
+    /// 0.10 to 1.30, the forest's range.
     var readRate: Double {
         get { storedReadRate }
         set {
@@ -367,7 +367,7 @@ public final class AppModel {
 
     static let readVoiceKey = "readVoice"
     static let readRateKey = "readRate"
-    static let defaultReadRate = 0.95
+    static let defaultReadRate = 0.8
 
     static func initialImageResolution() -> ImageResolution {
         guard let stored = defaults.string(forKey: imageResolutionKey),
@@ -633,6 +633,7 @@ public final class AppModel {
     @ObservationIgnored private(set) lazy var forest: ForestHost = {
         let host = ForestHost(root: ForestHost.bundledRoot(), browser: ModelBrowser(model: self))
         host.onEvent = { [weak self] event in self?.forestDid(event) }
+        host.speech.onStart = { [weak self] in self?.bookReading.pause() }
         return host
     }()
 
@@ -715,6 +716,16 @@ public final class AppModel {
         forest.show(tree: slug)
     }
 
+    /// Open a link to the app: `knowledgepress://newyears`, the App Store's New Year's event,
+    /// plays a fireworks show in the forest. Any other link only opens the app.
+    ///
+    /// :param url: The link.
+    public func open(_ url: URL) {
+        guard url.scheme == "knowledgepress", url.host() == "newyears" else { return }
+        sectionRequest = SectionRequest(section: .forest)
+        forest.send(.newyears)
+    }
+
     /// What the app does when the forest says something.
     ///
     /// `ask` is the only event with somewhere to go yet. A card opening and a
@@ -735,6 +746,9 @@ public final class AppModel {
         case .resetSettings:
             (workerURLString, mootToken) = ("", "")
             mootVoices = ["", ""]
+            (readVoiceID, readRate) = ("", AppModel.defaultReadRate)
+        case .speech:
+            break  // ForestHost's own
         }
     }
 

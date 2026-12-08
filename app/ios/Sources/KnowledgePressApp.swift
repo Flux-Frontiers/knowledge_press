@@ -25,6 +25,7 @@ struct KnowledgePressApp: App {
                 AdaptiveRootView()
                     .environment(model)
             }
+            .onOpenURL { model.open($0) }
             .task {
                 // Load model weights while the reader is still reading the
                 // suggestions, so the first answer starts without a pause.

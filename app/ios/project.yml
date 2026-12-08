@@ -69,6 +69,10 @@ targets:
         # number (git commit count) at build time.
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        # knowledgepress://newyears, the App Store event's link (AppModel.open).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.fluxfrontiers.knowledgepress
+            CFBundleURLSchemes: [knowledgepress]
         # Without this, every single upload stops to ask the export-compliance
         # question by hand. False is correct here: the app uses no encryption
         # beyond HTTPS, which is exempt.
@@ -110,7 +114,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.fluxfrontiers.knowledgepress
         # The release version; scripts/check_version.py fails when it
         # disagrees with web/package.json or the other version sites.
-        MARKETING_VERSION: "2.0.1"
+        MARKETING_VERSION: "2.0.2"
         # Overridden by the Makefile with `git rev-list --count HEAD`.
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"

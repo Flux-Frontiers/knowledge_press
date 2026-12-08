@@ -28,7 +28,7 @@ opens the settings. The cart is parked while they are open. Every setting is sav
 | Read moots aloud | A playing [moot](moots.md) is read aloud, each book in a voice matching its author. On by default; the speaker button in the moot player flips it too. |
 | First tree's voice, second tree's voice | Shown while **Read moots aloud** is on. **Automatic** picks a voice for each author; or pick one of this browser's English voices. A choice this browser lacks is marked *(not here)*. |
 | Reading voice | The voice that reads a book aloud in the reader. **Automatic** picks a voice for each book's author; or pick one of this browser's English voices for every book. A choice this browser lacks is marked *(not here)*. |
-| Reading speed | How fast a book is read aloud, from 0.10× to 1.30×. Default 0.95×. |
+| Reading speed | How fast a book is read aloud, from 0.10× to 1.30×. Default 0.80×. |
 | Silent mode | No cards, hints or captions appear on their own, and the forest sounds stop. ++e++, ++r++ and clicking a tree still work. |
 
 Voices come from your device. Better ones can be downloaded in Settings >
@@ -52,7 +52,7 @@ this section shows only the token, and only when a worker is set.
 | --- | --- |
 | Fog | Clear, light, normal or heavy standing haze. |
 | Random weather | Morning fog that burns off, and cloud. Off by default. See [Fog and weather](sky.md#fog-and-weather). |
-| Forest sounds | A volume slider for the recorded sounds of the forest, from off to 100%. Starts at 50%. See [Sounds](sky.md#sounds). |
+| Forest sounds | A volume slider for the recorded sounds of the forest, from off to 100%. Starts at 25%. See [Sounds](sky.md#sounds). |
 
 ## Reset settings
 

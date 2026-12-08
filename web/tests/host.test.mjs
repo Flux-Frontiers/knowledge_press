@@ -51,10 +51,11 @@ test("on receives a command dispatched through window.__forestHost", () => {
   const off = host.on((c) => heard.push(c));
   window.__forestHost.dispatch('{"kind":"goto","slug":"hamlet"}');
   window.__forestHost.dispatch({ kind: "home" });
-  window.__forestHost.dispatch('{"kind":"quiet"}');
+  window.__forestHost.dispatch('{"kind":"quiet","epoch":1}');
+  window.__forestHost.dispatch('{"kind":"newyears"}');
   off();
   window.__forestHost.dispatch({ kind: "home" });
-  assert.deepEqual(heard, [{ kind: "goto", slug: "hamlet" }, { kind: "home" }, { kind: "quiet" }]);
+  assert.deepEqual(heard, [{ kind: "goto", slug: "hamlet" }, { kind: "home" }, { kind: "quiet", epoch: 1 }, { kind: "newyears" }]);
 });
 
 test("malformed commands are dropped, not thrown", () => {

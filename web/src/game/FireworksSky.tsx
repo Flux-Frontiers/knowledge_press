@@ -24,6 +24,7 @@ function canCelebrate(s: GameStore): boolean {
  * `fireworks`), and New Year's Eve's shows (fireworks.ts). A quest's waits for
  * a view of the sky from the cart; a show's volleys due meanwhile are missed.
  * The view of a rider sitting still follows the full show's great shell, until they touch a control.
+ * The app's New Year's link (store `askedShow`),
  * `?newyear=full` or `?newyear=short` plays a show at once.
  */
 export function FireworksSky({ forest }: { forest: Forest }) {
@@ -84,10 +85,10 @@ export function FireworksSky({ forest }: { forest: Forest }) {
     if (can && now - s.checked > 1) {
       s.checked = now;
       const date = new Date();
-      const due: Show | null = forced && !s.last ? forced : newYearShow(date, s.last, game.sky.daylight < 0.2);
+      const due: Show | null = game.askedShow ?? (forced && !s.last ? forced : newYearShow(date, s.last, game.sky.daylight < 0.2));
       if (due) {
         Object.assign(s, { last: date, start: now, left: showVolleys(due) });
-        useGame.setState({ fireworksOffer: true });
+        useGame.setState({ fireworksOffer: true, askedShow: null });
       }
     }
     const next = s.left[0];

@@ -213,24 +213,24 @@ export function bang(delays: number[]) {
 }
 
 /**
- * Bring the sounds toward the mix for now; call about once a second.
+ * Bring the sounds toward the mix for now; call about once a second, and when a voice starts or stops.
  *
  * :param volume: The player's setting, 0 (off) to 1.
  * :param daylight: The sky's daylight.
  * :param morning: How much this is a morning sky.
  * :param season: The forest's season.
- * :param duck: Lower everything, as while a voice is reading.
+ * :param voice: A voice is speaking: fade everything out, fast.
  * :param dt: Seconds since the last call, for the calls' odds.
  * :param wind: Whether the wind blows; still trees are silent ones.
  * :param hour: Local solar time, 0 to 24.
  * :param evening: How much this is an evening sky.
  */
-export function stepAmbience(volume: number, daylight: number, morning: number, season: SeasonName, duck: boolean, dt: number, wind = true, hour = 9, evening = 0) {
+export function stepAmbience(volume: number, daylight: number, morning: number, season: SeasonName, voice: boolean, dt: number, wind = true, hour = 9, evening = 0) {
   const l = volume > 0.001 ? start() : live;
   if (!l) return;
   const t = l.ctx.currentTime;
   // The loops are mastered at -23 LUFS; the slider's middle plays them at about that, its top 6 dB up.
-  l.master.gain.setTargetAtTime(2 * volume * (duck ? 0.35 : 1), t, 0.6);
+  l.master.gain.setTargetAtTime(voice ? 0 : 2 * volume, t, voice ? 0.1 : 0.6);
   if (volume <= 0.001) return;
   const mix = ambienceMix(daylight, morning, season, wind, hour, evening);
   for (const name of Object.keys(BEDS) as Bed[]) {
