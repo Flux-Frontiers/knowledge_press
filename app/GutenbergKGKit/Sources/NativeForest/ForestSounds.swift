@@ -127,15 +127,19 @@ final class ForestSounds {
         for d in delays { queue.asyncAfter(deadline: .now() + Double(d)) { [weak self] in self?.player?.bang() } }
     }
 
-    /// A far shell's bang: a low thud and its rumble.
+    /// A far shell's bang: a low thud and its rumble, and a crack that small speakers can play.
     static let bang: [Float] = {
-        var low: Float = 0, lower: Float = 0
+        var low: Float = 0, lower: Float = 0, mid: Float = 0, under: Float = 0
         return (0..<Int(1.6 * 44100)).map { i in
             let t = Float(i) / 44100
-            low += (.random(in: -1...1) - low) * 0.035
+            let noise = Float.random(in: -1...1)
+            low += (noise - low) * 0.035
             lower += (low - lower) * 0.06
+            mid += (noise - mid) * 0.16
+            under += (mid - under) * 0.05
+            let crack = (mid - under) * (5 * expf(-16 * t) + expf(-3.5 * t))
             let thud = sinf(2 * .pi * (48 * t + 1.5 * (1 - expf(-18 * t)))) * expf(-9 * t) * 0.5
-            return (thud + lower * 5 * expf(-3.2 * t)) * min(1, t * 400) * min(1, (1.6 - t) * 10)
+            return (thud + crack + lower * 5 * expf(-3.2 * t)) * min(1, t * 400) * min(1, (1.6 - t) * 10)
         }
     }()
 
@@ -241,7 +245,7 @@ final class ForestSounds {
             let gun = guns[fired % guns.count]
             fired += 1
             // Low enough for a finale's to overlap.
-            gun.volume = .random(in: 0.2...0.4)
+            gun.volume = .random(in: 0.3...0.6)
             gun.pan = .random(in: -0.4...0.4)
             gun.scheduleBuffer(buffer(ForestSounds.bang), at: nil, options: .interrupts)
             gun.play()
