@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, type PerspectiveCamera, Points, ShaderMaterial, Vector3 } from "three";
 import { bang } from "./ambience";
-import { bangs, newYearShow, SHELLS, showVolleys, volley, type Show } from "./fireworks";
+import { bangs, batteries, newYearShow, SHELLS, showVolleys, volley, type Show } from "./fireworks";
 import type { Forest } from "./forest";
 import { useGame, type GameStore } from "./store";
 
@@ -18,7 +18,7 @@ function canCelebrate(s: GameStore): boolean {
 }
 
 /**
- * Fireworks past the farthest grove: a volley each time a quest is done (store
+ * Fireworks from the mortars round the forest: a volley each time a quest is done (store
  * `fireworks`), and New Year's Eve's shows (fireworks.ts). A quest's waits for
  * a view of the sky from the cart; a show's volleys due meanwhile are missed.
  * `?newyear=full` or `?newyear=short` plays a show at once.
@@ -32,8 +32,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
     const pick = new URLSearchParams(window.location.search).get("newyear");
     return pick === "full" || pick === "short" ? pick : null;
   }, []);
-  // A grove's farthest crowns stand past its radius.
-  const past = useMemo(() => Math.max(...forest.groves.map((g) => Math.hypot(g.x, g.z) + g.radius)) + 20, [forest]);
+  const guns = useMemo(() => batteries(forest.worldRadius), [forest]);
 
   useFrame(({ camera, size }, delta) => {
     const game = useGame.getState();
@@ -44,7 +43,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
       // A phone held upright sees less to the sides.
       const { fov, aspect } = camera as PerspectiveCamera;
       const spread = Math.min(0.6, Math.tan((fov * Math.PI) / 360) * aspect * 0.8);
-      const sparks = volley(Math.random, eye, [ahead.x, ahead.y, ahead.z], past, shells, kinds, spread);
+      const sparks = volley(Math.random, eye, [ahead.x, ahead.y, ahead.z], guns, shells, kinds, spread);
       group.add(sparkPoints(sparks));
       if (kinds) bang(bangs(sparks, eye));
     };

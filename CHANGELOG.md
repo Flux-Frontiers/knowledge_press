@@ -122,8 +122,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   6 PM a short show goes up when you start driving, and again every hour,
   once the forest's sky is dark. The full show is at midnight, or when you
   come by before 2 AM. The bangs follow the forest's sound volume.
-- **Every firework goes up past the farthest grove,** quests' too, and looks
-  as large from anywhere. The web forest's shells now climb and leave tails.
+- **Every firework goes up past the farthest grove,** quests' too, from real
+  mortars: 24 batteries ring the forest, out past where the cart can go. They
+  look as large from anywhere. The web forest's shells now climb and leave tails.
 - **Game controllers in the native forest.** As in the web forest, the left
   stick or the d-pad drives, the right stick looks around, A presses the
   book, and the triggers brake and hurry. A also starts the drive from the

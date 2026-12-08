@@ -618,9 +618,9 @@ public final class ForestRenderer {
                            shade: nil, items: items(export.rocks), count: export.rocks.count)
         }
         // The ground: a disc well past the forest, at y = 0. From above it ends just past
-        // where the cart can go, which is 1 from the middle in its uvs.
+        // the mortars, which is 1 from the middle in its uvs.
         var gp: [Float] = [0, 0, 0], gu: [Float] = [0, 0], gi: [UInt32] = []
-        let segs = 96, radius = export.worldRadius * 6, rim = radius / (export.worldRadius + 4)
+        let segs = 96, radius = export.worldRadius * 6, rim = radius / (export.worldRadius + 24)
         for i in 0...segs {
             let a = Float(i) / Float(segs) * 2 * .pi
             gp += [cosf(a) * radius, 0, sinf(a) * radius]
@@ -669,6 +669,7 @@ public final class ForestRenderer {
             print("no ray-tracing hardware: shadow maps")
         }
         buildSigns(mesh: mesh)
+        buildMortars(mesh: mesh)
         buildExhibits(loader)
         applyTime(time)
     }
@@ -730,15 +731,13 @@ public final class ForestRenderer {
             fogTint: SIMD4(fogTint, 0))
     }
 
-    /// Sends up fireworks ahead of a camera, past the farthest grove.
+    /// Sends up fireworks ahead of a camera, from the mortars round the forest.
     ///
     /// :param show: Bursts of every kind.
     /// :returns: When each shell's bang is heard, in seconds from now.
     @discardableResult
     public func launchFireworks(shells: Int, from camera: FlyCamera, show: Bool = false) -> [Float] {
-        // A grove's farthest crowns stand past its radius.
-        let past = export.rings.map { hypotf($0.x, $0.z) + (export.groveRadii[$0.genre] ?? 0) }.max() ?? export.worldRadius
-        let volley = Fireworks(device, shells: shells, from: camera, past: past + 20, show: show)
+        let volley = Fireworks(device, shells: shells, from: camera, guns: Battery.all(world: export.worldRadius), show: show)
         fireworks.append(volley)
         return volley.bangs
     }
@@ -973,6 +972,42 @@ public final class ForestRenderer {
                               Faces.texture(device, queue, px, r.drawing.width, r.drawing.height), nil))
         }
         print("signs \(export.signs.count), marks \(export.marks.count), plaques \(export.plaques.count)")
+    }
+
+    /// The fireworks' mortars (Mortars.tsx): batteries all round the forest, each a timber rack of five
+    /// fanned tubes and, behind it, three big steel guns in a box of sand.
+    private func buildMortars(mesh: (MeshArrays, MeshDraw, MTLTexture?, MTLTexture?) -> GPUMesh) {
+        var tubes = Builder(), steel = Builder(), mouths = Builder(), wood = Builder(), sand = Builder()
+        func tube(_ b: inout Builder, _ r: Float, _ length: Float, lean: Float, _ at: SIMD3<Float>) {
+            let m = Builder.translate(at) * Builder.rotateX(lean)
+            b.local = m
+            b.cylinder(SIMD3(0, length / 2, 0), top: r, bottom: r, height: length, segments: 12, cap: false)
+            b.cylinder(SIMD3(0, length - 0.025, 0), top: r * 1.1, bottom: r * 1.1, height: 0.05, segments: 12)
+            mouths.local = m * Builder.translate(SIMD3(0, length + 0.004, 0)) * Builder.rotateX(-.pi / 2)
+            mouths.circle(r * 0.86, segments: 12)
+        }
+        for g in Battery.all(world: export.worldRadius) {
+            let o = SIMD3(g.at.x, 0, g.at.y)
+            (tubes.origin, steel.origin, mouths.origin, wood.origin, sand.origin) = (o, o, o, o, o)
+            (tubes.yaw, steel.yaw, mouths.yaw, wood.yaw, sand.yaw) = (g.yaw, g.yaw, g.yaw, g.yaw, g.yaw)
+            for (i, lean) in Battery.leans.enumerated() { tube(&tubes, 0.085, Battery.length, lean: lean, SIMD3(0, Battery.foot, Float(i - 2) * Battery.gap)) }
+            for z: Float in [-0.62, 0, 0.62] { tube(&steel, 0.17, 1.4, lean: 0, SIMD3(0.95, 0.05, z)) }
+            for x: Float in [-0.11, 0.11] {
+                wood.box(SIMD3(x, 0.17, 0), SIMD3(0.04, 0.14, 1.7))
+                wood.box(SIMD3(x, 0.62, 0), SIMD3(0.04, 0.1, 2))
+            }
+            for side: Float in [-1, 1] {
+                wood.box(SIMD3(0, 0.04, 0.84 * side), SIMD3(0.9, 0.08, 0.1))
+                wood.box(SIMD3(0, 0.36, 0.9 * side), SIMD3(0.26, 0.68, 0.05))
+                wood.box(SIMD3(0.95 + 0.35 * side, 0.25, 0), SIMD3(0.05, 0.5, 2.1))
+                wood.box(SIMD3(0.95, 0.25, 1.05 * side), SIMD3(0.7, 0.5, 0.05))
+            }
+            sand.box(SIMD3(0.95, 0.42, 0), SIMD3(0.68, 0.04, 2.08))
+        }
+        let white = Faces.texture(device, device.makeCommandQueue()!, [255, 255, 255, 255], 1, 1)
+        for (b, hex) in [(tubes, "#8a4a2c"), (steel, "#59605f"), (mouths, "#070707"), (wood, "#7a6243"), (sand, "#b59f72")] {
+            signMeshes.append(mesh(b.mesh, MeshDraw(color: SIMD4(ForestExport.hexColor(hex), 1), mode: 0, uvScale: 1), white, nil))
+        }
     }
 
     /// The exhibits' parts on the GPU. Textures the game paints on canvases at runtime (the

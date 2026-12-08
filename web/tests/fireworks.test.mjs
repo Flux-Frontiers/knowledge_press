@@ -4,28 +4,34 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 
-const { bangs, CLIMB, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
+const { bangs, batteries, CLIMB, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
 
 let seed = 1;
 const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-test("every shell goes up ahead, past the groves and well away, from anywhere and looking straight down", () => {
+const guns = batteries(236);
+
+test("every shell leaves a mortar and bursts ahead, past them and well away, from anywhere and looking straight down", () => {
   for (const eye of [[0, 2, 0], [0, 2, 280], [-200, 2, 90]]) {
     for (const ahead of [[0, 0, -1], [0, 0, 1], [0, -1, 0]]) {
-      const sparks = volley(rng, eye, ahead, 250, 6, true);
+      const sparks = volley(rng, eye, ahead, guns, 6, true);
       assert.equal(sparks.length, 6 * (SPARKS + 1));
       for (const { from: [x, y, z], way } of sparks) {
-        assert.ok(Math.hypot(x, z) > 249.9, "past the groves");
+        if (way[3] > 0) {
+          assert.ok(guns.some((g) => Math.hypot(g.x - x, g.z - z) < 1) && y > 0.9 && y < 1.1, "out of a tube");
+          continue;
+        }
+        assert.ok(Math.hypot(x, z) > 249.9, "past the mortars");
         assert.ok(Math.hypot(x - eye[0], z - eye[2]) > NEAREST - 0.1, "well away");
         assert.ok((z - eye[2]) * (ahead[2] || -1) > 0, "ahead");
-        assert.ok(way[3] > 0 ? y === 0 : y > 60, "from the ground, bursting high");
+        assert.ok(y > 60, "high");
       }
     }
   }
 });
 
 test("a quest's three shells burst one after another, and are heard after they are seen", () => {
-  const sparks = volley(rng, [0, 2, 0], [1, 0, 0], 250);
+  const sparks = volley(rng, [0, 2, 0], [1, 0, 0], guns);
   assert.equal(sparks.length, SHELLS * (SPARKS + 1));
   bangs(sparks, [0, 2, 0]).forEach((at, i) => {
     const heard = at - i * SHELL_GAP - CLIMB;
@@ -47,7 +53,7 @@ test("the app's New Year's fixture is what the game gives", () => {
     [[2027, 1, 1, 0, 0], [2026, 12, 31, 23, 59], false], [[2027, 1, 1, 1, 30], null, true], [[2027, 1, 1, 1, 0], [2027, 1, 1, 0, 0], true],
   ].map(([now, last, dark]) => ({ now, last, dark, show: newYearShow(at(now), at(last), dark) }));
   assert.deepEqual(cases.map((c) => c.show), [null, null, null, null, "short", "short", null, null, "short", "full", "full", null]);
-  const now = { cases, short: showVolleys("short"), full: showVolleys("full") };
+  const now = { cases, short: showVolleys("short"), full: showVolleys("full"), batteries: batteries(280).map((b) => [b.x, b.z, b.yaw].map((v) => +v.toFixed(4) + 0)) };
   if (process.env.UPDATE_FIXTURE) writeFileSync(path, JSON.stringify(now) + "\n");
   else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
 });
