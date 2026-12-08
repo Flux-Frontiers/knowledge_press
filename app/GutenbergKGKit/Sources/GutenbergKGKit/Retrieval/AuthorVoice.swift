@@ -78,7 +78,9 @@ public enum VoiceChoice {
         let accent = (want?.accent ?? deviceAccent).lowercased()
         let family = accentFamily[accent] ?? [accent]
         func rank(_ voice: InstalledVoice) -> Int {
-            family.firstIndex(of: region(voice.language)) ?? family.count
+            // A regional variant (Scottish, "en-GB-u-sd-gbsct") comes just after its plain accent.
+            let place = family.firstIndex(of: region(voice.language)) ?? family.count
+            return 2 * place + (voice.language.lowercased() == region(voice.language) ? 0 : 1)
         }
         return voices
             .filter {
@@ -88,6 +90,23 @@ public enum VoiceChoice {
             .min {
                 (rank($0), -$0.quality.rawValue, $0.name) < (rank($1), -$1.quality.rawValue, $1.name)
             }?.id
+    }
+
+    /// The voice a book is read in, or nil for the system voice.
+    ///
+    /// `pick`, but an author with an accent of their own keeps it: with no voice of their gender
+    /// in it or near it, one of the other gender reads before a foreign accent does. A stock Mac
+    /// has no American man, so Samantha reads Twain, not Daniel.
+    public static func book(_ want: AuthorVoice?, from voices: [InstalledVoice], deviceAccent: String) -> String? {
+        guard let want, let gender = want.gender, let accent = want.accent?.lowercased() else {
+            return pick(want, from: voices, deviceAccent: deviceAccent)
+        }
+        let family = accentFamily[accent] ?? [accent]
+        let near = voices.filter { family.contains(region($0.language)) }
+        let other = AuthorVoice(gender: gender == .male ? .female : .male, accent: accent)
+        return pick(want, from: near, deviceAccent: deviceAccent)
+            ?? pick(other, from: near, deviceAccent: deviceAccent)
+            ?? pick(want, from: voices, deviceAccent: deviceAccent)
     }
 
     /// The voices for a moot's two authors. The second takes another voice than the first's only in

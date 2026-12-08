@@ -331,6 +331,36 @@ public struct SettingsView: View {
         }
     #endif
 
+    /// How to download better voices, which an app cannot do itself.
+    @ViewBuilder
+    private var voiceDownloads: some View {
+        #if os(macOS)
+            let place = "System Settings > Accessibility > Read & Speak, click the (i) beside System voice and choose English"
+        #else
+            let place = "Settings > Accessibility > Read & Speak > Voices, choose English"
+        #endif
+        Text(
+            """
+            **Better voices are free from Apple.** In \(place). \
+            Download the Premium or Enhanced copy if there is one:
+            American man: Aaron or Evan
+            American woman: Ava or Allison
+            British man: Jamie or Daniel
+            British woman: Serena or Kate
+            Automatic uses them the next time you press play. The voices on offer differ by system version, and some versions call Read & Speak Spoken Content.
+            """
+        )
+        .kpFont(.caption2)
+        .foregroundStyle(.secondary)
+        #if os(macOS)
+            Button("Open Read & Speak settings") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?AX_FEATURE_SPOKENCONTENT") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        #endif
+    }
+
     /// The Browse reader's voice and speed.
     private var readingSection: some View {
         @Bindable var model = model
@@ -341,15 +371,15 @@ public struct SettingsView: View {
                     Text(voice.label).tag(voice.id)
                 }
             }
-            LabeledSlider(label: "Speed", value: $model.readRate, range: 0.8...1.3, format: "%.2f×")
+            LabeledSlider(label: "Speed", value: $model.readRate, range: 0.1...1.3, format: "%.2f×")
             Text(
                 "The play button in a chapter reads it aloud and goes on to the next. "
                     + "Automatic matches the book's author: Austen in a British woman's voice, "
-                    + "Twain in an American man's. Enhanced and Premium voices sound best; "
-                    + "download them in the system's Spoken Content settings."
+                    + "Twain in an American man's, or a woman's if this device has no such man."
             )
             .kpFont(.caption2)
             .foregroundStyle(.secondary)
+            voiceDownloads
             #if os(macOS)
                 mootVoice("Moots: first tree", $model.mootVoices[0])
                 mootVoice("Moots: second tree", $model.mootVoices[1])

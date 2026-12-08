@@ -122,6 +122,25 @@ function pickVoice<V extends Voice>(want: VoiceWant, english: V[], fallbackAccen
 }
 
 /**
+ * The best voice for a book: `pickVoice`, but an author with an accent of their own keeps it.
+ *
+ * With no voice of their gender in that accent or near it, one of the other gender reads before
+ * a foreign accent does: Safari has no American man, so Samantha reads Twain, not Daniel. Only
+ * voices that always speak are tried this way; see `BUILT_IN`.
+ */
+function bookVoice<V extends Voice>(want: VoiceWant, english: V[], fallbackAccent: string): V | undefined {
+  if (want.gender && want.accent) {
+    const accent = want.accent.toLowerCase();
+    const family = ACCENT_FAMILY[accent] ?? [accent];
+    const near = english.filter((v) => builtIn(v) && family.includes(lang(v)));
+    const other: VoiceWant = { gender: want.gender === "male" ? "female" : "male", accent };
+    const found = pickVoice(want, near, fallbackAccent) ?? pickVoice(other, near, fallbackAccent);
+    if (found) return found;
+  }
+  return pickVoice(want, english, fallbackAccent);
+}
+
+/**
  * Voices for a moot's two speakers, each matching its author.
  *
  * macOS lists one voice under several locales ("Samantha (English (US))"
@@ -151,7 +170,7 @@ export function voicePair<V extends Voice>(
 
 /**
  * The voice for reading a book aloud: the one chosen in Settings when this
- * browser has it, else `pickVoice` for the book's author, else the system's
+ * browser has it, else `bookVoice` for the book's author, else the system's
  * English voice.
  *
  * Unlike a moot line, a book is read in long utterances, so the automatic
@@ -167,8 +186,8 @@ export function readingVoice<V extends Voice>(all: V[], chosen = "", want: Voice
   const english = all.filter((v) => v.lang.toLowerCase().startsWith("en") && !NOVELTY.has(baseName(v)));
   const local = english.filter((v) => v.localService);
   return (chosen ? all.find((v) => v.name === chosen) : undefined)
-    ?? (local.length ? pickVoice(want, local, englishVoice(all)?.lang ?? "en-US") : undefined)
-    ?? pickVoice(want, english, englishVoice(all)?.lang ?? "en-US")
+    ?? (local.length ? bookVoice(want, local, englishVoice(all)?.lang ?? "en-US") : undefined)
+    ?? bookVoice(want, english, englishVoice(all)?.lang ?? "en-US")
     ?? englishVoice(english)
     ?? englishVoice(all);
 }
