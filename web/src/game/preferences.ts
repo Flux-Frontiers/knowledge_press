@@ -30,7 +30,7 @@ export type Preferences = {
   readingSize: ReadingSize;
   /** The voice that reads a book aloud, by name; "" picks one from the book's author. */
   readVoice: string;
-  /** Reading-aloud speed, 0.8 to 1.3. */
+  /** Reading-aloud speed, 0.1 to 1.3. */
   readRate: number;
   /** Where each book was left, by slug: chapter index and block index. */
   readingAt: Record<string, [number, number]>;
@@ -142,7 +142,7 @@ export function readPreferences(value?: Partial<Preferences>): Preferences {
     readingSize: value?.readingSize && value.readingSize in READING_SIZES ? value.readingSize : systemReadingSize(),
     readVoice: typeof value?.readVoice === "string" ? value.readVoice : "",
     readRate: typeof value?.readRate === "number" && Number.isFinite(value.readRate)
-      ? Math.max(0.8, Math.min(1.3, value.readRate)) : 0.95,
+      ? Math.max(0.1, Math.min(1.3, value.readRate)) : 0.95,
     readingAt: readingAt(value?.readingAt),
     bookmarks: bookmarks(value?.bookmarks),
     mootWorker: typeof value?.mootWorker === "string" && value.mootWorker.trim() ? value.mootWorker.trim() : "",

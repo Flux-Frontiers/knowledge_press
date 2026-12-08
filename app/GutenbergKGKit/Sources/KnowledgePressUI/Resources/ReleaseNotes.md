@@ -1,6 +1,27 @@
-# Release Notes -- v2.0.0
+# Release Notes -- v2.0.1
 
 > Released: 2026-12-08
+
+### Added
+
+- **How to download better voices,** under Reading aloud in the app's Settings:
+  where to find them and which to get. On the Mac a button opens the system's
+  Read & Speak settings.
+
+### Changed
+
+- **A book read aloud keeps its author's accent.** With no American man's voice
+  installed, Twain was read by a British man. An American woman's voice reads
+  him now, and a man's does once one is downloaded. Both forests and Browse.
+- **British authors get an English voice before a Scottish one** in the app.
+  With both installed, Fiona read Austen ahead of Kate and Serena.
+- **Translated authors are read in a British voice,** not in your device's
+  accent: Homer, Plato, Dante, Tolstoy. In books and in moots, in both forests
+  and Browse.
+- **Reading aloud can go slower.** The speed now starts at 0.10×, not 0.80×, in
+  the app and the web forest.
+
+## Also new, from 2.0.0
 
 ### Added
 
@@ -205,171 +226,6 @@
   toward the horizon.
 - **Native forest: winter's leaves cast ray-traced shadows.** Most of the
   leaves winter keeps had lost theirs.
-
-### For developers
-
-- **`web/scripts/contextLoss.mjs`** checks that the web forest comes back
-  after its WebGL context is lost and restored. It forces a loss and a
-  restore in headless Chromium and WebKit (start screen, day, night, and a
-  touch screen) and compares the frame after with the frame before: draw
-  calls, triangles and colors. three's renderer already recovers the
-  context; all seven cases pass with no change to the forest. A forced loss
-  is not a real one, so it cannot show what a phone does.
-- **A test for the forest's shader patches.** The web forest replaces lines
-  of three's own shaders by exact text. `make web-test` now checks that each
-  of those lines, and each name the patches use, is still in three, so an
-  upgrade that moves one fails the tests and not the picture.
-- **Forest Viewer: picture levels.** Best, High, Balanced and Fast each set
-  the shadows, sky shading and leaves together. Switch live with keys 1 to
-  4 or in the panel on screen, which also shows the speed; Tab hides it.
-- **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
-- **Forest Viewer: the guided tour.** I sets off in the cart round every
-  grove and back to the redwood, as the game's ring tour does, with its
-  cards, its stops at each sign and lanterns along the road ahead. Z reads
-  it aloud. Steer, brake or reverse to take over. `--tour` starts on it.
-  Make exports again to get it.
-- **Forest Viewer: grove rings.** A ring in the grove's color marks each
-  grove's center, wider while the lantern trail leads there, as in the
-  game. Make exports again to get them.
-- **Forest Viewer: the cart.** R gets into the lantern cart and out again,
-  and X changes the view: behind, seat or high. It drives, collides and
-  lights the road as in the game. `--ride` starts in it. Make exports again
-  to get it.
-- **Forest Viewer: planets and meteors.** The five naked-eye planets stand
-  among the stars, and meteors fall at the real rates, sporadic and from
-  each shower in season, as in the game. The viewer's K key and `--meteors`
-  raise the rate or pin a shower to its peak. Make exports again to get
-  both.
-- **Forest Viewer: the redwood's floodlights and the night tree light.**
-  At night the redwood is lit from its ring of lamps and shows through the
-  fog, and the book tree nearest the camera glows, as in the game. Make
-  exports again to get the lamps and the tree light.
-- **Forest Viewer: the compass rose and the lantern trail.** The rose is
-  inlaid round the redwood from the game's own drawing. The viewer's J key
-  leads the lantern trail to each grove in turn, then puts it out, and
-  `--grove` starts with one. Make exports again to get both.
-- **Forest Viewer: the time of day, switched live.** `export.mjs` bakes the
-  sky at every time the game's HUD clock steps through, and
-  `export_exhibits.mjs` writes each exhibit's day and night looks. The
-  viewer's L key cycles dawn, day, noon, dusk, twilight and night, and
-  `--time` starts at one. Lamps, floodlights, beacons, stars and exposure
-  follow. Older exports must be made again.
-- **Forest Viewer: a snowy winter floor.** Winter's ground and grove
-  patches are the game's pale gray. The floor photo gives them light and
-  dark but no color; before, it turned the snow dark green.
-- **Forest Viewer: the Wayfarer's Wheel.** `export_exhibits.mjs` exports
-  the bronze map table beside the redwood (`WayfarersWheel.tsx`) as a
-  fresh player sees it, and the viewer draws it with its lamp lighting the
-  map at night. The viewer now takes up to four point lights.
-- **Forest Viewer: the four seasons, switched live.** `export.mjs` bakes
-  every season into one export: every leaf with its keep value, each
-  season's leaf, grass, rock and redwood colors, and the ground, bark and
-  grove tints. The viewer's N key cycles spring, summer, autumn and winter
-  as the game's HUD button does, and `--season` starts in one. Bare winter
-  crowns cast only branch shadows.
-- **Twig sprays: dense foliage for renderers that can afford it.**
-  `web/src/game/twigSpray.ts` grows a branchlet of real leaves in each
-  passage leaf's place: a main twig, side shoots, and up to 1,024 leaves
-  hung by the species' own arrangement. A spray is a prototype that every
-  passage leaf instances, so the forest still has one anchor per passage
-  and each leaf names its passage. Leaves are in rank order, so drawing
-  fewer instances thins every spray evenly. Nothing in the game draws
-  them yet. `scripts/forest3d/export.mjs --sprays N` writes the
-  prototypes, and the species preview page takes `?sprays=N&reach=R`.
-- **Real leaf sizes for twig sprays.** `export.mjs --real-leaves` draws
-  each broadleaf species' spray leaves at its real blade length, from
-  published ranges: oak 11 cm, horse chestnut leaflet 20, plane 15,
-  blackthorn 3.3, birch 5, willow 11, poplar 7.5, sugar maple 11. The
-  leaf count then sets how full a spray is. The conifers keep their size
-  until they are drawn as twig cards. `--leaf-area` also sets each
-  species' leaves a spray so its crowns carry their real leaf area: crown
-  leaf area index times each tree's footprint. `--sprays N` is then the
-  most any species draws, and the Forest Viewer draws each species' own
-  count, in its views and its shadows.
-- **Conifer sprays as needled shoots.** With `--real-leaves`, silver fir,
-  Douglas fir and stone pine draw each spray leaf as a shoot of real
-  needles: 2.4 cm on a 12 cm fir shoot, 2.5 cm on a 14 cm Douglas shoot,
-  12 cm tufts on stone pine, drawn at twice real width. `--leaf-area`
-  gives them a crown leaf area index too (assumed; the firs thinned to 3.5 and 4 for frame rate, pine 3).
-- **Forest Viewer: a Metal viewer for the export with twig sprays.**
-  `app/ForestViewer` is a standalone Mac developer tool, not part of the
-  app. It draws bark, roads and every spray as two-level instances, with
-  a compute pass that culls sprays to the view and thins far ones by
-  distance, and a fly camera. It also draws the redwood's needle cards,
-  traces sun shadows (needle cards cut out by their texture), and has
-  ray-traced ambient occlusion, and renders at a fraction of the window's
-  size with MetalFX's temporal upscaler, which anti-aliases the foliage
-  and averages 1 occlusion ray a pixel over frames. Height fog in a froxel
-  volume, each cell shadow-tested against the sun, gives sun shafts through
-  the canopy. `--snapshot` renders offscreen with GPU
-  timings; `--check` compares its spray math with `flattenSprays`
-  (`web/scripts/forest3d/spray_ref.mjs` writes the reference).
-- **Forest Viewer: the Forest's wind.** Sprays sway with their crowns and
-  each leaf flaps about its stalk, with the formulas, gusts and direction
-  of the game's leaf shader. The ray scene's spray instances move with the
-  sway each frame, so shadows, occlusion and sun shafts follow it. On by
-  default; `--wind 0` or the G key turns it off. It costs about 2 ms a
-  frame on an M5 Max.
-- **Forest Viewer: spray twigs.** Each spray within 20 m draws its main
-  twig and side shoots as thin bark tubes that sway with it, as the
-  species preview page draws them.
-- **Forest Viewer: the ten exhibits.** `scripts/forest3d/export_exhibits.mjs`
-  mounts each exhibit's own React component headlessly
-  (`@react-three/test-renderer`, a new dev dependency) and writes its
-  meshes, materials, textures and plaque into a forest export. The viewer
-  draws them with metal and roughness, sun shadows and AO, floodlights and
-  beacons at night, and turns the rotors, Kepler's shells and the weather
-  mast's cups, vane and sock by the game's rules.
-- **Forest Viewer: idles when nothing moves, and make targets.** The window
-  drops to 30 frames a second without input while the wind blows or a
-  beacon blinks, stops drawing when the scene is still, and draws nothing
-  while hidden. `make forest-export`, `viewer-fonts`, `viewer-build` and
-  `viewer-run` export and build it from the repository root.
-- **Forest Viewer: canvas textures, Mysterium's light, a smaller moon.** The
-  exhibit export records what the game draws on its runtime canvases, and
-  the viewer replays it: the sundial's horizon and hour ring and the
-  floodlights' pools. Mysterium's point light lights it at night, the
-  weather vane lags the wind as the game's does, the moon is half the
-  game's size, and the helical rotor's floodlight is dimmed to 0.6.
-- **Forest Viewer: sign lamps at night and the game's fonts.** The signs and
-  the redwood's plaque light up at night as in the game, and
-  `fetch_fonts.sh` fetches Cormorant Garamond and Source Sans 3 for their
-  faces.
-- **Forest Viewer: signposts, genre marks and the redwood's plaque.** Each
-  grove's signpost with its board and species plate, the genre mark on each
-  stop plaza, and the lectern plaque at the redwood, painted as the game
-  paints them. The forest export writes their places and text.
-- **Forest Viewer: textured forest floor and brick.** The ground is a
-  photographed forest floor at its true size with its normal map (Poly
-  Haven, from the local cache, or the game's own copy), and the roads,
-  rings and plazas are the game's brick.
-- **Forest Viewer: sky, moon and stars.** The game's sky dome, sun disc
-  and moon (its map, phase and earthshine) and the Yale Bright Star
-  catalog's stars, for the export's time. At night the moon lights the
-  forest and casts ray-traced shadows, and the exposure rises a little.
-- **Forest Viewer: grass tufts and rocks.** The game's floor litter, in the
-  same places and colors. The grass sways in the wind; the rocks cast
-  ray-traced shadows.
-- **The native forest is part of the app's package.** The Forest Viewer's
-  renderer, cart and tour are now the `NativeForest` target of
-  `GutenbergKGKit`. The viewer is a shell over it.
-  `make mac-archive` and `make mac-dev` stage the forest's data in the Mac
-  app. `make viewer-fonts` is gone; the sign fonts are in the package.
-- **Forest export: conifer and maple colors.** The export gave every
-  species the season's broadleaf palette and dropped conifer needles with
-  the season's density. It now picks colors as `Trees.tsx` does: evergreen
-  needles all year, a species' own season colors, the shifted palette for
-  the rest.
-- **Forest Viewer: keys no longer stick.** A key let go while the window
-  was not in front, or while Command was down, kept the camera moving.
-  The viewer now lets go of every key when the window loses focus or
-  Command is pressed, as the game does on blur, and Esc stops everything.
-- **Forest Viewer: gentler wind.** The leaf wind blows at 0.6 of the game's
-  strength by default; `--wind S` sets it, 1 for the game's.
-- **Forest Viewer: controls.** W A S D walk level, so looking up or down no
-  longer slows you across the ground. A trackpad's two-finger scroll turns
-  the camera instead of quietly changing speed; `-` and `=` or a mouse wheel
-  change speed, and the title shows it.
 
 ---
 

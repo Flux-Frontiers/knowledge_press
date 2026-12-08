@@ -169,12 +169,12 @@ function ReadingVoiceChoice() {
       </select>
     </label>
     <label className="grid gap-2">Reading speed · {rate.toFixed(2)}×
-      <input type="range" min="0.8" max="1.3" step="0.05" value={rate} onChange={(e) => setPreferences({ readRate: Number(e.target.value) })} />
+      <input type="range" min="0.1" max="1.3" step="0.05" value={rate} onChange={(e) => setPreferences({ readRate: Number(e.target.value) })} />
     </label>
     <p className="-mt-2 text-xs text-muted">
       Voices come from this device. More natural ones can be downloaded in Settings &gt; Accessibility &gt;
-      Spoken Content &gt; Voices on iPhone and iPad (System Settings on a Mac); they appear here when this
-      browser offers them.
+      Read &amp; Speak (Spoken Content on some versions) &gt; Voices on iPhone and iPad (System Settings on a
+      Mac); they appear here when this browser offers them.
     </p>
   </>);
 }
