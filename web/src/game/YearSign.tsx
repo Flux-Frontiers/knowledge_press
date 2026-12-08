@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Forest } from "./forest";
 import { fireworksView } from "./exhibits";
 import { useGame } from "./store";
-import { DIGITS, digitLight, dropped, dropTime, signYear, yearShow } from "./newYearDrop";
+import { DIGITS, digitLight, dropped, dropTime, shownYear, yearShow } from "./newYearDrop";
 
 const GOLD = "#d4af5a", COPPER = "#c77c48";
 /** A digit's grid step, the foot of the sign, and a digit's pitch, in meters. */
@@ -51,9 +51,7 @@ export function YearSign({ forest }: { forest: Forest }) {
   const [year, setYear] = useState<number | null>(null);
   const timeline = useGame((s) => s.timelineYear !== null);
   useFrame(() => {
-    // A show played on another day, to try it, puts up the next year.
-    const now = new Date();
-    const want = signYear(now) ?? (yearShow.t === null ? null : now.getFullYear() + 1);
+    const want = shownYear(new Date(), yearShow.t !== null && yearShow.tried);
     if (want !== year) setYear(want);
   });
   return year === null || timeline ? null : <Sign forest={forest} year={year} />;

@@ -88,14 +88,21 @@
             struct Fixture: Decodable {
                 struct Case: Decodable { let now: [Int], last: [Int]?, dark: Bool, show: String? }
                 struct Volley: Decodable { let at: Double, shells: Int }
-                let cases: [Case], short: [Volley], full: [Volley]
+                struct Drop: Decodable {
+                    struct Lead: Decodable { let now: [Int], lead: Double }
+                    struct Sign: Decodable { let now: [Int], year: Int?, time: Float? }
+                    let lit, shell: Double, digits: [[[SIMD2<Float>]]]
+                    /// Seconds, how far down, the first and last digits' light, and the height watched between 50 and 10 m.
+                    let times: [[Float?]], leads: [Lead], signs: [Sign]
+                }
+                let cases: [Case], short: [Volley], full: [Volley], drop: Drop
                 /// x, z and yaw, for a forest 280 m in radius.
                 let batteries: [[Float]]
             }
             let url = try #require(Bundle.module.url(forResource: "forest_new_year", withExtension: "json", subdirectory: "Fixtures"))
             let game = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
             let calendar = Calendar(identifier: .gregorian)
-            func at(_ t: [Int]) -> Date { calendar.date(from: DateComponents(year: t[0], month: t[1], day: t[2], hour: t[3], minute: t[4]))! }
+            func at(_ t: [Int]) -> Date { calendar.date(from: DateComponents(year: t[0], month: t[1], day: t[2], hour: t[3], minute: t[4], second: t.count > 5 ? t[5] : 0))! }
             for c in game.cases {
                 #expect(NewYear.due(at(c.now), last: c.last.map(at), dark: c.dark, calendar: calendar).map { "\($0)" } == c.show, "\(c)")
             }
@@ -104,6 +111,21 @@
             for (show, volleys) in [(NewYear.Show.short, game.short), (.full, game.full)] {
                 #expect(show.volleys.count == volleys.count && zip(show.volleys, volleys).allSatisfy { abs($0.at - $1.at) < 1e-6 && $0.shells == $1.shells })
             }
+            // The drop (newYearDrop.ts).
+            let drop = game.drop
+            #expect(NewYear.lit == drop.lit && NewYear.shell == drop.shell && YearSign.digits == drop.digits)
+            for c in drop.leads { #expect(NewYear.dropLead(at(c.now), calendar: calendar) == c.lead, "\(c)") }
+            for c in drop.signs {
+                #expect(YearSign.year(at(c.now), calendar: calendar) == c.year, "\(c)")
+                let time = YearSign.time(at(c.now), show: nil, calendar: calendar)
+                #expect((time.isFinite ? time : nil) == c.time, "\(c)")
+            }
+            for row in drop.times {
+                let t = row[0]!, gaze = YearSign.gaze(top: 50, sign: 10, t)
+                #expect(abs(YearSign.dropped(t) - row[1]!) < 1e-3 && abs(YearSign.light(t, digit: 0) - row[2]!) < 1e-3 && abs(YearSign.light(t, digit: 3) - row[3]!) < 1e-3, "\(row)")
+                #expect(gaze == nil ? row[4] == nil : row[4].map { abs($0 - gaze!) < 1e-3 } == true, "\(row)")
+            }
+            #expect(YearSign.shown(at([2026, 6, 1, 12, 0]), tried: true, calendar: calendar) == 2027 && YearSign.shown(at([2027, 1, 2, 0, 0]), tried: false, calendar: calendar) == nil)
         }
 
         /// The fence is the game's (fenceParts.ts).

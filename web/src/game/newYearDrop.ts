@@ -10,8 +10,8 @@ import { DROP } from "./fireworks";
  * 45 and 90 degrees, and every one ends in a pad.
  */
 
-/** Seconds into the full show, or null with none played; FireworksSky.tsx keeps it. */
-export const yearShow = { t: null as number | null };
+/** The full show: seconds into it, or null with none played, and whether it was played on another day, to try it. FireworksSky.tsx keeps it. */
+export const yearShow = { t: null as number | null, tried: false };
 
 /** Each digit's strokes, on a grid 4 wide and 6 tall, from the bottom left. */
 export const DIGITS: [number, number][][][] = [
@@ -32,6 +32,9 @@ export function signYear(now: Date): number | null {
   if (now.getMonth() === 11 && now.getDate() === 31 && now.getHours() >= 18) return now.getFullYear() + 1;
   return now.getMonth() === 0 && now.getDate() === 1 ? now.getFullYear() : null;
 }
+
+/** The year to put up: the sign's own, or the next one for a full show tried on another day. */
+export const shownYear = (now: Date, tried: boolean): number | null => signYear(now) ?? (tried ? now.getFullYear() + 1 : null);
 
 /**
  * How far into the drop the sign is, in seconds: the show's own time once one

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
-const { DIGITS, digitLight, dropGaze, dropped, dropTime, signYear } = require(`${process.env.FOREST_TEST_BUILD}/newYearDrop.js`);
+const { DIGITS, digitLight, dropGaze, dropped, dropTime, shownYear, signYear } = require(`${process.env.FOREST_TEST_BUILD}/newYearDrop.js`);
 
 test("every digit's strokes run at 0, 45 and 90 degrees, on the grid", () => {
   assert.equal(DIGITS.length, 10);
@@ -20,6 +20,8 @@ test("every digit's strokes run at 0, 45 and 90 degrees, on the grid", () => {
 test("the sign is up from 6 PM on New Year's Eve through New Year's Day, with the new year on it", () => {
   const years = [[2026, 11, 31, 17], [2026, 11, 31, 18], [2027, 0, 1, 0], [2027, 0, 1, 23], [2027, 0, 2, 0]].map((t) => signYear(new Date(...t)));
   assert.deepEqual(years, [null, 2027, 2027, 2027, null]);
+  // A full show tried on another day puts up the next year; midnight's own leaves nothing up on January 2.
+  assert.deepEqual([shownYear(new Date(2026, 5, 1), true), shownYear(new Date(2027, 0, 1, 12), false), shownYear(new Date(2027, 0, 2), false)], [2027, 2027, null]);
 });
 
 test("the sunburst comes down a notch a second and the year lights at midnight", () => {

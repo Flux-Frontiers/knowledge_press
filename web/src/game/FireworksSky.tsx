@@ -9,7 +9,7 @@ import type { Forest } from "./forest";
 import { sim } from "./sim";
 import { useGame, type GameStore } from "./store";
 import { signHeights } from "./YearSign";
-import { dropGaze, yearShow } from "./newYearDrop";
+import { dropGaze, signYear, yearShow } from "./newYearDrop";
 
 /** Points drawn a spark: its tail. */
 const TAIL = 8;
@@ -100,6 +100,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
           const view = fireworksView(forest.exhibits);
           if (view) game.requestJump(view);
           watching.current = { t: lead, gaze: (t) => dropGaze(top, year, t), still: year };
+          yearShow.tried = signYear(date) === null;
         }
         useGame.setState({ fireworksOffer: due === "short", askedShow: null });
       }
