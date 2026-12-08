@@ -290,6 +290,12 @@ static float3 applyFog(float3 lit, float viewDepth, float2 pixel, constant Frame
     return lit * v.a + v.rgb;
 }
 
+/// How far the ground past the forest has given way to the sky: not at all from the cart, which
+/// keeps its horizon, and fully from god's eye, high up and looking down.
+static float groundGone(constant Frame &f) {
+    return smoothstep(40.0, 120.0, f.camPos.y) * smoothstep(0.5, 0.85, -f.camFwd.y);
+}
+
 static float3 finish(float3 lit, float3 world, float2 pixel, constant Frame &f, texture3d<float> vol) {
     lit = applyFog(lit, dot(world - f.camPos.xyz, f.camFwd.xyz), pixel, f, vol);
     return aces(lit * f.params.y);
@@ -953,7 +959,13 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
     if (d.mode == 0 && d.pad0 == 2) return out(finishRedwood(lit, albedo, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
     if (d.mode == 0 && d.pad0 == 1) lit += treeLight(albedo, in.world, f);
     lit += d.emissive.rgb * (d.emissive.w > 0.5 ? glow.sample(smp, in.uv).rgb : float3(1.0));
-    return out(finish(lit, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
+    float3 shown = finish(lit, in.world, in.position.xy, f, fogVol);
+    if (d.mode == 3) {
+        float r = length(in.uv) / d.uvScale, soft = max(fwidth(r), 0.002);
+        float3 sky = applyFog(mix(f.horizon.rgb, f.fogTint.rgb, f.weather.y), f.fog.w * 2.0, in.position.xy, f, fogVol);
+        shown = mix(shown, aces(sky * f.params.y), smoothstep(1.0 - soft, 1.0 + soft, r) * groundGone(f));
+    }
+    return out(shown, alpha, in.world, f);
 }
 
 // --- exhibits (export_exhibits.mjs): the game's MeshStandardMaterial, moved by their groups ---
