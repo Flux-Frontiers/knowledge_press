@@ -65,8 +65,9 @@
         private(set) var plaque: ForestPlaque?
         /// The plaque open to read; the cart waits.
         private(set) var reading: ForestPlaque? { didSet { hold() } }
-        /// The list of keys is up; the cart waits.
-        var showsKeys = false { didSet { hold() } }
+        enum Help { case keys, about }
+        /// The list of keys or About is up; the cart waits.
+        var help: Help? { didSet { hold() } }
 
         /// The saved moots, newest first.
         @ObservationIgnored let moots: [Moot.Entry]
@@ -208,7 +209,7 @@
                 drive.onKey = { [weak self] code in self?.key(code) }
                 drive.onHelp = { [weak self] in
                     guard let self, !mooting, browse == nil else { return }
-                    showsKeys.toggle()
+                    help = help == nil ? .keys : nil
                 }
                 drive.onHidden = { [weak self] in self?.mootPlayer?.pause() }
                 drive.onTimelineOver = { [weak self] in self?.closeTimeline() }
@@ -263,7 +264,7 @@
             closeTimeline()
             closeMoots()
             nearby.pin(nil)
-            (query, panel, grove, browse, reading, showsKeys, clean) = ("", nil, nil, nil, nil, false, false)
+            (query, panel, grove, browse, reading, help, clean) = ("", nil, nil, nil, nil, nil, false)
             starting = true
             refresh()
         }
@@ -339,7 +340,7 @@
             closeTimeline()
             closeMoots()
             browse = nil
-            (starting, reading, showsKeys, flying, grove) = (false, nil, false, overhead, nil)
+            (starting, reading, help, flying, grove) = (false, nil, nil, overhead, nil)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
             at = SIMD2(pose.x, pose.z)
             refresh()
@@ -616,7 +617,7 @@
             if let exhibit = plaque.exhibit { update { $0.read(plaque: exhibit) } }
         }
 
-        private func hold() { drive?.held = reading != nil || showsKeys || mooting || browse != nil }
+        private func hold() { drive?.held = reading != nil || help != nil || mooting || browse != nil }
 
         func closePlaque() { reading = nil }
 
@@ -671,8 +672,8 @@
         private func tree(_ slug: String) -> ForestTree? { trees.first { $0.book.slug == slug } }
 
         private func key(_ code: UInt16) {
-            if showsKeys {
-                if code == 53 { showsKeys = false }  // Esc
+            if help != nil {
+                if code == 53 { help = nil }  // Esc
                 return
             }
             if starting {
@@ -797,11 +798,19 @@
                 .task { await host.load() }
         }
 
+        @ViewBuilder private var help: some View {
+            if host.help == .keys {
+                ForestKeys { host.help = nil }
+            } else if host.help == .about, let drive = host.drive {
+                ForestAbout(host: host, drive: drive) { host.help = nil }
+            }
+        }
+
         private var panels: some View {
             ZStack(alignment: .bottomLeading) {
                 if host.starting {
                     ForestStart(host: host)
-                    if host.showsKeys { ForestKeys { host.showsKeys = false } }
+                    help
                 } else if let drive = host.drive {
                     if !host.clean || host.stop != nil {
                         ForestCards(host: host, guide: drive.guide, settings: drive.settings)
@@ -814,7 +823,7 @@
                         .padding(.top, 76)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     if let tab = host.browse, let map = host.map { ForestBrowse(host: host, drive: drive, map: map, tab: tab) }
-                    if host.showsKeys { ForestKeys { host.showsKeys = false } }
+                    help
                     if let player = host.mootPlayer {
                         MootView(host: host, player: player, live: host.live)
                     } else if let live = host.live {

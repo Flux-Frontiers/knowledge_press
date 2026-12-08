@@ -133,7 +133,11 @@
                 row("Picture · \(picture.current?.name.lowercased() ?? "your own")", "sparkles") { host.panel = .picture }
                 row("Keys · ?", "keyboard") {
                     host.panel = nil
-                    host.showsKeys = true
+                    host.help = .keys
+                }
+                row("About and tonight's sky", "moon.stars") {
+                    host.panel = nil
+                    host.help = .about
                 }
                 row("Exit to the start screen", "rectangle.portrait.and.arrow.right") { host.exit() }
             }

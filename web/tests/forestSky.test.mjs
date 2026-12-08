@@ -34,6 +34,23 @@ test("the app's sky fixture is what the game gives", () => {
   else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
 });
 
+test("the app's tonight fixture is what the game gives", () => {
+  const { planetsTonight, tonight } = require(`${process.env.FOREST_TEST_BUILD}/tonight.js`);
+  const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_tonight.json", import.meta.url);
+  const deep = (v) => (typeof v === "number" ? round(v) : Array.isArray(v) ? v.map(deep)
+    : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x)])) : v);
+  const places = [{ lat: 40, lon: -75 }, { lat: -33.9, lon: 151.2 }, { lat: 69.6, lon: 18.9 }];
+  // Every 11 days and 5 hours for a year, round the places.
+  const now = Array.from({ length: 33 }, (_, i) => {
+    const at = 1796652000000 + i * 269 * 3600000, place = places[i % 3];
+    return deep({ place, ...tonight(at), planets: planetsTonight(at, place) });
+  });
+  // The midnight sun: no dark, so no planets.
+  assert(now.some((n) => !n.planets.rows.length && !n.planets.hidden.length));
+  if (process.env.UPDATE_FIXTURE) writeFileSync(path, "[\n" + now.map((c) => JSON.stringify(c)).join(",\n") + "\n]\n");
+  else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
+});
+
 test("the app's weather fixture is what the game gives", () => {
   const { overcast, weatherAt, weatherName } = require(`${process.env.FOREST_TEST_BUILD}/weather.js`);
   const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_weather.json", import.meta.url);

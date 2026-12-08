@@ -276,7 +276,7 @@ public final class ForestExport {
         starColors += planets(skyList[0]).map { SIMD4(Self.vec3($0["tint"]), 1) }
         showers = (m["showers"] as? [[String: Any]] ?? []).map { s in
             func n(_ k: String) -> Float { Float(s[k] as! Double) }
-            return Shower(key: s["key"] as! String, peak: n("peak"), zhr: n("zhr"), b: n("b"), v: n("v"), ra: s["ra"] as! Double, dec: s["dec"] as! Double)
+            return Shower(key: s["key"] as! String, name: s["name"] as! String, peak: n("peak"), zhr: n("zhr"), b: n("b"), v: n("v"), ra: s["ra"] as! Double, dec: s["dec"] as! Double)
         }
         // The export has the stars as they stand at its own moments: turned back from the first.
         let stamp = ISO8601DateFormatter(), first = skyList[0]

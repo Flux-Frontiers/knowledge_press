@@ -9,7 +9,7 @@ import simd
 
 /// One of the game's annual showers (meteors.ts SHOWERS).
 public struct Shower {
-    public let key: String
+    public let key, name: String
     /// Solar longitude of the peak, degrees.
     let peak: Float
     /// Zenithal hourly rate at the peak; it falls tenfold every 1 / b degrees from there.
