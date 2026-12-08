@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-08
+
 ### Added
 
 - **Holiday lights on the redwood,** after dark from December 25 through
@@ -20,11 +22,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The lighting of the redwood on December 25.** Your first ride after dark
   opens at the landing field with the tree dark. The lights run up it, and the
   sunburst comes on last.
-
-## [2.0.2] - 2026-12-08
-
-### Added
-
 - **The new year lights up on the redwood at midnight.** An Art Techno sunburst
   comes down the tree through New Year's Eve's last ten seconds and lights the
   year on its trunk. The view goes up to the top, and a great shell bursts over it.
