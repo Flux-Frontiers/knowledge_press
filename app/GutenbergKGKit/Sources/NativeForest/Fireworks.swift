@@ -15,7 +15,8 @@ struct Spark {
     /// The burst, or where a climbing shell sets off; w is when, in seconds of the volley.
     var from: SIMD4<Float>
     /// Meters a second, or a climbing shell's whole way; w is how many times larger than at 40 m it
-    /// all is, negative for a spark.
+    /// all is, negative for a spark. The great shell's glitter, smaller than any other (under 5), drifts
+    /// down twinkling.
     var way: SIMD4<Float>
     /// w is how long it lives.
     var color: SIMD4<Float>
@@ -75,19 +76,69 @@ struct Fireworks {
     /// :param guns: The batteries; the shells burst outside their circle.
     /// :param show: Bursts of every kind.
     init(_ device: MTLDevice, shells: Int, from camera: FlyCamera, guns: [Battery], show: Bool) {
-        let all = Self.volley(shells, from: camera, guns: guns, show: show)
+        self.init(device, Self.volley(shells, from: camera, guns: guns, show: show)) { all in
+            all.filter { $0.way.w > 0 }.map {
+                $0.from.w + Self.climb + simd_distance(SIMD3($0.from.x, $0.from.y, $0.from.z) + SIMD3($0.way.x, $0.way.y, $0.way.z), camera.position) / 343
+            }
+        }
+    }
+
+    /// The great shell, with its launch and then its burst, a roll of bangs.
+    ///
+    /// :param top: The redwood's height; it stands at the hub.
+    init(_ device: MTLDevice, greatFrom top: Float, seenBy camera: FlyCamera) {
+        self.init(device, Self.greatShell(top: top)) { _ in
+            func away(_ y: Float) -> Float { simd_distance(SIMD3(0, y, 0), camera.position) / 343 }
+            let burst = Self.greatClimb + away(top + Self.greatOver)
+            return [away(top), burst, burst + 0.03, burst + 0.07, burst + 0.16]
+        }
+    }
+
+    private init(_ device: MTLDevice, _ all: [Spark], bangs: ([Spark]) -> [Float]) {
         buffer = device.makeBuffer(bytes: all, length: all.count * MemoryLayout<Spark>.stride, options: .storageModeShared)!
         count = all.count
         seconds = all.map { $0.from.w + $0.color.w }.max() ?? 0
-        bangs = all.filter { $0.way.w > 0 }.map {
-            $0.from.w + Self.climb + simd_distance(SIMD3($0.from.x, $0.from.y, $0.from.z) + SIMD3($0.way.x, $0.way.y, $0.way.z), camera.position) / 343
-        }
+        self.bangs = bangs(all)
     }
 
     /// :returns: False once it is over.
     mutating func step(_ dt: Float) -> Bool {
         (before, time) = (time, time + dt)
         return time < seconds
+    }
+
+    /// Seconds the great shell climbs, and how far over the redwood's top it bursts, in meters.
+    static let greatClimb: Float = 2.4, greatOver: Float = 120
+
+    /// The height over the hub to watch: the shell, its burst, then the glitter coming down; nil once
+    /// it is over.
+    ///
+    /// :param t: Seconds since it went up.
+    static func greatGaze(top: Float, _ t: Float) -> Float? {
+        if t > greatClimb + 7 { return nil }
+        if t < greatClimb { return top + greatOver * (1 - powf(1 - t / greatClimb, 2)) }
+        return top + greatOver - (greatOver + top / 2) * simd_smoothstep(greatClimb + 1, greatClimb + 6, t)
+    }
+
+    /// The full show's last shell: one great one off the redwood's top, trailing glitter. Its burst
+    /// rains glitter down all round the tree.
+    static func greatShell(top: Float) -> [Spark] {
+        func rand(_ a: Float, _ b: Float) -> Float { .random(in: a..<b) }
+        // Even over the sphere.
+        func any(_ v: Float) -> SIMD3<Float> {
+            let y = rand(-1, 1), a = rand(0, 2 * .pi), q = sqrtf(1 - y * y)
+            return SIMD3(q * cosf(a), y, q * sinf(a)) * v
+        }
+        func tint() -> SIMD3<Float> { rand(0, 1) < 0.3 ? SIMD3(1, 0.85, 0.65) : gold }
+        let shell = Spark(from: SIMD4(0, top, 0, 0), way: SIMD4(0, greatOver, 0, 12), color: SIMD4(1, 0.85, 0.6, greatClimb))
+        let trail = (0..<900).map { _ in
+            let t = rand(0, 1)
+            return Spark(from: SIMD4(0, top + greatOver * (1 - (1 - t) * (1 - t)), 0, t * greatClimb), way: SIMD4(any(rand(1, 7)), -2.5), color: SIMD4(tint(), rand(1, 2.5)))
+        }
+        let shower = (0..<5000).map { _ in
+            Spark(from: SIMD4(0, top + greatOver, 0, greatClimb), way: SIMD4(any(170 * cbrtf(rand(0.05, 1))), -4), color: SIMD4(tint(), rand(6, 10)))
+        }
+        return [shell] + trail + shower
     }
 
     /// The shells go up one after another, side by side across the way the camera looks, and look as
@@ -132,11 +183,13 @@ enum NewYear {
     enum Show {
         case short, full
 
-        /// The volleys: seconds into the show, and how many shells.
+        /// The volleys: seconds into the show, and how many shells; 0 is the great shell, which ends the full show.
         var volleys: [(at: Double, shells: Int)] {
             let calm = stride(from: 0.0, to: self == .short ? 30 : 90, by: 3).map { (at: $0, shells: Int($0) % 2 == 0 ? 3 : 4) }
             let end = calm.last!.at + 4
-            return calm + (0..<(self == .short ? 4 : 14)).map { (at: end + Double($0) * 0.9, shells: 6) }
+            let finale = (0..<(self == .short ? 4 : 14)).map { (at: end + Double($0) * 0.9, shells: 6) }
+            // Once the sky has cleared.
+            return calm + finale + (self == .full ? [(at: end + 18, shells: 0)] : [])
         }
     }
 

@@ -37,6 +37,15 @@ public struct FlyCamera {
         return FlyCamera(eye: SIMD3(sinf(a) * 62, 8, cosf(a) * 62), target: SIMD3(0, redwood * 0.4 + 62 * tanf(swing.y), 0), fov: 58)
     }
 
+    /// Turned part of the way to a point, the short way round.
+    func turned(to p: SIMD3<Float>, _ weight: Float) -> FlyCamera {
+        let to = FlyCamera(eye: position, target: p, fov: fov)
+        var c = self
+        c.yaw += remainderf(to.yaw - yaw, 2 * .pi) * weight
+        c.pitch = min(1.4, pitch + (to.pitch - pitch) * weight)
+        return c
+    }
+
     public var forward: SIMD3<Float> {
         SIMD3(-sinf(yaw) * cosf(pitch), sinf(pitch), -cosf(yaw) * cosf(pitch))
     }

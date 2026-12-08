@@ -1214,14 +1214,18 @@ fragment MeteorFrag meteorFragment(MeteorOut in [[stage_in]], float2 pc [[point_
 /// Fireworks.swift Spark.
 struct Spark {
     float4 from;    // w: when it sets off
-    float4 way;     // w: 1 for a climbing shell
+    float4 way;     // w: its size, over 0 for a climbing shell, from -5 to 0 for glitter
     float4 color;   // w: how long it lives
 };
 
+static bool isGlitter(Spark s) { return s.way.w < 0.0 && s.way.w > -5.0; }
+
 static float3 sparkAt(Spark s, float age) {
-    // A shell slows to its burst; a spark slows in the air, so the burst holds its round shape, and falls.
+    // A shell slows to its burst; a spark slows in the air, so the burst holds its round shape, and falls,
+    // glitter at 20 m a second in the end.
     if (s.way.w > 0.0) return s.from.xyz + s.way.xyz * (1.0 - pow(1.0 - age / s.color.w, 2.0));
-    return s.from.xyz + s.way.xyz * (1.0 - exp(-1.6 * age)) / 1.6 + float3(0.0, 1.715 * s.way.w * age * age, 0.0);
+    float fall = isGlitter(s) ? -20.0 * (age - 1.0 + exp(-age)) : 1.715 * s.way.w * age * age;
+    return s.from.xyz + s.way.xyz * (1.0 - exp(-1.6 * age)) / 1.6 + float3(0.0, fall, 0.0);
 }
 
 /// A spark and its tail: where it was over the last moments, fainter and smaller going back.
@@ -1246,6 +1250,7 @@ vertex MeteorOut sparkVertex(uint vid [[vertex_id]], uint iid [[instance_id]], c
     float4 c = f.curViewProj * float4(at, 1.0), p = f.prevViewProj * float4(sparkAt(s, max(a + time.y - time.x, 0.0)), 1.0);
     o.motion = c.w > 0.0 && p.w > 0.0 ? (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5) : float2(0.0);
     float fade = 1.0 - age / s.color.w, level = s.way.w > 0.0 ? 1.0 : fade * fade;
+    if (isGlitter(s)) level = min(1.0, 3.0 * fade) * (0.2 + 1.3 * pow(0.5 + 0.5 * sin(age * (14.0 + fmod(abs(s.way.x) * 7.0, 10.0)) + s.way.z * 5.0), 4.0));
     // Bright enough to show by day; white-hot as it bursts.
     float3 color = mix(s.color.rgb, float3(1.0, 0.9, 0.75), s.way.w > 0.0 ? 0.0 : exp(-9.0 * age) * 0.6);
     o.size = clamp(260.0 * abs(s.way.w) / c.w, 1.5, 8.0) * (1.0 - 0.6 * back) * f.screen.y / 900.0;

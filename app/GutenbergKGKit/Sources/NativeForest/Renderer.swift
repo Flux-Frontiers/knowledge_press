@@ -737,11 +737,13 @@ public final class ForestRenderer {
 
     /// Sends up fireworks ahead of a camera, from the mortars round the forest.
     ///
+    /// :param shells: How many; 0 is the great shell, off the redwood's top.
     /// :param show: Bursts of every kind.
     /// :returns: When each shell's bang is heard, in seconds from now.
     @discardableResult
     public func launchFireworks(shells: Int, from camera: FlyCamera, show: Bool = false) -> [Float] {
-        let volley = Fireworks(device, shells: shells, from: camera, guns: Battery.all(world: export.worldRadius), show: show)
+        let volley = shells == 0 ? Fireworks(device, greatFrom: export.redwoodHeight, seenBy: camera)
+            : Fireworks(device, shells: shells, from: camera, guns: Battery.all(world: export.worldRadius), show: show)
         fireworks.append(volley)
         return volley.bangs
     }

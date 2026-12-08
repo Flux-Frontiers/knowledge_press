@@ -100,6 +100,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// New Year's Eve's show: when the last one started, and what is left of it.
     private var newYearAt: Date?
     private var newYear: (start: Double, volleys: [(at: Double, shells: Int)])?
+    /// The great shell the view of a reader sitting still follows, until they touch a control: seconds
+    /// since it went up, how far the view has turned to it, and the height it watches.
+    private var watching: Float?
+    private var gaze: (weight: Float, y: Float) = (0, 0)
     private lazy var names: GroveNames = {
         // Short names; those that crowd their neighbors stand past their grove's north edge (GroveLabels.tsx).
         let lifted: Set = ["sacred-texts", "american-literature", "russian-literature", "ancient-classical"]
@@ -362,7 +366,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         guard let next = show.volleys.first else { return newYear = nil }
         guard now - show.start >= next.at else { return }
         newYear!.volleys.removeFirst()
-        if canCelebrate, now - show.start < next.at + 1 { sounds.bang(after: renderer.launchFireworks(shells: next.shells, from: camera, show: true)) }
+        if canCelebrate, now - show.start < next.at + 1 {
+            sounds.bang(after: renderer.launchFireworks(shells: next.shells, from: camera, show: true))
+            if next.shells == 0 { watching = 0 }
+        }
     }
 
     /// Takes a picture of the forest, with nothing over it, at the window's full resolution.
@@ -579,8 +586,27 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
                 onOverhead?(false)
             }
         } else {
-            camera = ground
+            camera = gaze.weight > 0.001 ? ground.turned(to: SIMD3(0, gaze.y, 0), gaze.weight) : ground
         }
+    }
+
+    /// With Reduce Motion on, the view cuts to the sky over the redwood and back, and holds still between.
+    private func watchGreatShell(_ input: CartInput, dt: Float) {
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if let t = watching {
+            watching = t + dt
+            if let y = Fireworks.greatGaze(top: renderer.export.redwoodHeight, t + dt), canCelebrate, !input.isActive, !input.dragging, abs(renderer.cart?.speed ?? 0) < 0.3 {
+                gaze.y = still ? renderer.export.redwoodHeight + Fireworks.greatOver * 0.55 : y
+            } else {
+                watching = nil
+            }
+        }
+        let to: Float = watching == nil ? 0 : 1
+        if still, gaze.weight != to {
+            gaze.weight = to
+            cut()
+        }
+        gaze.weight += (to - gaze.weight) * (1 - expf(-3 * dt))
     }
 
     /// Back to the full rate, drawing again if the view had stopped.
@@ -614,6 +640,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         let before = camera.position, yaw = camera.yaw
         let input = input()
         if !held, !circling, !inTimeline { renderer.ride(cartView, input, &ground, dt: dt, busy: guide.speaking) }
+        watchGreatShell(input, dt: dt)
         look(input, dt: dt)
         dragged = .zero
         // On the tour, steered, coasting, or the view still gliding: not idle yet.

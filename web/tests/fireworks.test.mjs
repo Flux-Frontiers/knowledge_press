@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 
-const { bangs, batteries, CLIMB, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
+const { bangs, batteries, CLIMB, greatBangs, greatGaze, greatShell, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
 
 let seed = 1;
 const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -37,6 +37,20 @@ test("a quest's three shells burst one after another, and are heard after they a
     const heard = at - i * SHELL_GAP - CLIMB;
     assert.ok(heard > 0.7 && heard < 1.2, `${heard}`);
   });
+});
+
+test("the full show ends with one great shell off the redwood's top, once the sky has cleared", () => {
+  assert.ok(showVolleys("short").every((v) => v.shells > 0));
+  const [last, great] = showVolleys("full").slice(-2);
+  assert.deepEqual([last.shells, great.shells], [6, 0]);
+  // The last volley's longest willow.
+  assert.ok(great.at - last.at > 5 * SHELL_GAP + CLIMB + 3.12);
+  const [shell, ...glitter] = greatShell(rng, 50);
+  assert.deepEqual(shell.from, [0, 50, 0, 0]);
+  assert.ok(glitter.every((s) => s.way[3] < 0 && s.way[3] > -5 && s.from[0] === 0 && s.from[1] >= 50 && s.from[1] <= 170));
+  assert.deepEqual([0, 2.4, 9, 10].map((t) => greatGaze(50, t)), [50, 170, 25, null]);
+  const heard = greatBangs(50, [0, 2, 200]);
+  assert.ok(heard[0] < 1 && heard[1] > shell.color[3]);
 });
 
 // The Mac app's native forest has the same shows (Fireworks.swift NewYear).

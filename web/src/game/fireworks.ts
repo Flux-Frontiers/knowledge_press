@@ -14,7 +14,8 @@ export type Spark = {
   from: Vec4;
   /**
    * Meters a second, or a climbing shell's whole way; then how many times
-   * larger than at 40 m it all is, negative for a spark.
+   * larger than at 40 m it all is, negative for a spark. The great shell's
+   * glitter, smaller than any other (under 5), drifts down twinkling.
    */
   way: Vec4;
   /** Linear color; then how long it lives. */
@@ -126,6 +127,60 @@ export function volley(rng: () => number, eye: Vec3, ahead: Vec3, guns: Battery[
   return sparks;
 }
 
+/** Seconds the great shell climbs, and how far over the redwood's top it bursts, in meters. */
+const GREAT = { climb: 2.4, over: 120 };
+
+/**
+ * The full show's last shell: one great one off the redwood's top, trailing
+ * glitter. Its burst rains glitter down all round the tree.
+ *
+ * :param rng: Random numbers in [0, 1).
+ * :param top: The redwood's height; it stands at the hub.
+ */
+export function greatShell(rng: () => number, top: number): Spark[] {
+  const rand = (a: number, b: number) => a + (b - a) * rng();
+  // Even over the sphere.
+  const any = (v: number): Vec3 => {
+    const y = rand(-1, 1), a = rand(0, 2 * Math.PI), q = Math.sqrt(1 - y * y);
+    return [q * Math.cos(a) * v, y * v, q * Math.sin(a) * v];
+  };
+  const tint = (): Vec3 => (rng() < 0.3 ? [1, 0.85, 0.65] : GOLD);
+  const { climb, over } = GREAT;
+  const sparks: Spark[] = [{ from: [0, top, 0, 0], way: [0, over, 0, 12], color: [1, 0.85, 0.6, climb] }];
+  for (let i = 0; i < 500; i++) {
+    const t = rng();
+    sparks.push({ from: [0, top + over * (1 - (1 - t) ** 2), 0, t * climb], way: [...any(rand(1, 7)), -2.5], color: [...tint(), rand(1, 2.5)] });
+  }
+  for (let i = 0; i < 2000; i++) {
+    sparks.push({ from: [0, top + over, 0, climb], way: [...any(170 * Math.cbrt(rand(0.05, 1))), -4], color: [...tint(), rand(6, 10)] });
+  }
+  return sparks;
+}
+
+/**
+ * The height over the hub to watch: the shell, its burst, then the glitter
+ * coming down; null once it is over.
+ *
+ * :param t: Seconds since it went up.
+ */
+export function greatGaze(top: number, t: number): number | null {
+  const { climb, over } = GREAT;
+  if (t > climb + 7) return null;
+  if (t < climb) return top + over * (1 - (1 - t / climb) ** 2);
+  const f = Math.min(1, Math.max(0, (t - climb - 1) / 5));
+  return top + over - (over + top / 2) * f * f * (3 - 2 * f);
+}
+
+/** The height to watch when the view must hold still. */
+export const greatStill = (top: number) => top + GREAT.over * 0.55;
+
+/** When the great shell's launch, and then its burst, a roll of bangs, are heard at `eye`, in seconds. */
+export function greatBangs(top: number, eye: Vec3): number[] {
+  const away = (y: number) => Math.hypot(eye[0], eye[1] - y, eye[2]) / 343;
+  const burst = GREAT.climb + away(top + GREAT.over);
+  return [away(top), burst, burst + 0.03, burst + 0.07, burst + 0.16];
+}
+
 /** When each shell's bang is heard at `eye`, in seconds of the volley. */
 export function bangs(sparks: Spark[], eye: Vec3): number[] {
   return sparks.filter((s) => s.way[3] > 0).map(({ from, way }) =>
@@ -134,11 +189,13 @@ export function bangs(sparks: Spark[], eye: Vec3): number[] {
 
 export type Show = "short" | "full";
 
-/** A New Year's show's volleys: seconds into it, and how many shells. */
+/** A New Year's show's volleys: seconds into it, and how many shells; 0 is the great shell, which ends the full show. */
 export function showVolleys(show: Show): { at: number; shells: number }[] {
   const calm = Array.from({ length: show === "short" ? 10 : 30 }, (_, i) => ({ at: i * 3, shells: i % 2 === 0 ? 3 : 4 }));
   const end = calm[calm.length - 1]!.at + 4;
-  return [...calm, ...Array.from({ length: show === "short" ? 4 : 14 }, (_, i) => ({ at: end + i * 0.9, shells: 6 }))];
+  const finale = Array.from({ length: show === "short" ? 4 : 14 }, (_, i) => ({ at: end + i * 0.9, shells: 6 }));
+  // Once the sky has cleared.
+  return [...calm, ...finale, ...(show === "full" ? [{ at: end + 18, shells: 0 }] : [])];
 }
 
 /**
