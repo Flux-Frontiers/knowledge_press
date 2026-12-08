@@ -117,4 +117,5 @@ test("weather names read well", () => {
   assert.equal(weatherName(o.soup), "Dense fog");
   assert.equal(weatherName(o.clear), "Clear");
   assert.equal(weatherName(o.clouds), "Overcast");
+  assert.equal(weatherName({ ...o.clear, cloud: 0.2 }), "Partly cloudy");
 });

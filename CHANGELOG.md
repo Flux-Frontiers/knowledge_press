@@ -346,6 +346,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **A sky with a few clouds is called "Partly cloudy".** The weather line in
+  the forest's settings said "Clear" until about a third of the sky was
+  covered. Both forests.
 - **The web forest's timeline no longer drops a frame at every year in
   WebKit** (Safari, and every browser on iPhone and iPad). Each year the
   timeline played, the redwood's plaque was redrawn with the new count of
