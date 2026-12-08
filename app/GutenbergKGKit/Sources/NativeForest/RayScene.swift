@@ -29,6 +29,8 @@ final class RayScene {
     /// Each tree's bark, in the order of `ForestExport.growth`; the redwood's needle cards, with room for a few more.
     let trees: [Int]
     let cards: Range<Int>
+    /// The rocks, in the order of `ForestExport.rocks`.
+    let rocks: Range<Int>
     private var redwoodParts: (MTLPrimitiveAccelerationStructureDescriptor, MTLAccelerationStructure)?
     /// The cart's load: its instance, or -1 with no cart, and its structure, big enough for a full cart.
     let load: Int
@@ -129,15 +131,12 @@ final class RayScene {
             redwoodParts = pending.last
         }
         // Rocks cast shadows, as in the game; grass does not.
+        let firstRock = descriptors.count
         if let rock = export.rockMesh, !export.rocks.isEmpty {
             let ri = primitive(pos: rock.pos, index: rock.index)
-            for r in export.rocks {
-                var m = simd_float4x4(r.quat)
-                m.columns.0 *= r.scale.x; m.columns.1 *= r.scale.y; m.columns.2 *= r.scale.z
-                m.columns.3 = SIMD4(r.pos, 1)
-                instance(m, ri)
-            }
+            for r in export.rocks { instance(Self.place(r), ri) }
         }
+        rocks = firstRock..<descriptors.count
         for m in mortars { instance(matrix_identity_float4x4, primitive(pos: m.pos, index: m.index)) }
         let fence = Fence.mesh(world: export.worldRadius), panel = primitive(pos: fence.pos, index: fence.index)
         let panels = Fence.ring(world: export.worldRadius).panels
@@ -226,6 +225,10 @@ final class RayScene {
         instances = top.instanceDescriptorBuffer!
         self.top = top
         refitScratch = device.makeBuffer(length: max(topSizes.refitScratchBufferSize, 16), options: .storageModePrivate)!
+    }
+
+    static func place(_ l: ForestExport.Litter) -> simd_float4x4 {
+        Builder.translate(l.pos) * simd_float4x4(l.quat) * simd_float4x4(diagonal: SIMD4(l.scale, 1))
     }
 
     /// Where a needle card no limb holds waits: a speck under the ground.

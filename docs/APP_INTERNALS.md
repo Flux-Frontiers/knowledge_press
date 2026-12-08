@@ -274,11 +274,14 @@ with tools you already have is a format you can debug.
 
 ## 9. The forest inside the app
 
-The **Forest** tab runs the web forest from `web/`, the same build the Pages
+On iPhone, iPad and Intel Macs, the **Forest** tab runs the web forest from `web/`, the same build the Pages
 site serves, inside a `WKWebView`. It is not a port. One forest is
 maintained, and the app adds three things the browser cannot give it: the
 files come from the app bundle, the book text comes from the corpus packs,
-and a small bridge lets the forest and the app talk to each other.
+and a small bridge lets the forest and the app talk to each other. A Mac with
+Apple silicon runs the native forest (`NativeForest`, drawn with Metal) in its
+place, behind the same events and commands; the rest of this section is about
+the web one.
 
 ```
   WKWebView ── kp-forest://forest/index.html, assets/…, catalog.json

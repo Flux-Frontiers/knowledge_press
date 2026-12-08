@@ -41,11 +41,12 @@ targets:
       - path: Corpus
         type: folder
       # The web forest's build, staged like the corpus; see app/ios/project.yml.
+      # Intel Macs show it.
       # `make mac-stage-forest` fills it.
       - path: Forest
         type: folder
-      # The native forest's data, empty in a release until it replaces the web
-      # forest. `make mac-stage-native` fills it.
+      # The native forest's data, which Macs with Apple silicon show.
+      # `make mac-stage-native` fills it, and `make mac-archive` runs that.
       - path: NativeForest
         type: folder
     dependencies:

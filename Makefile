@@ -659,8 +659,9 @@ mac-unstage-native:
 #
 # Sandboxed, like the App Store build, so it stages the corpus too: its
 # Application Support is the app's container, not the one `swift run` fills.
-# The forest is only ever read from the bundle, so it is staged as well.
-mac-dev: mac-stage-corpus mac-stage-forest mac-generate
+# The forest is only ever read from the bundle, so both are staged as well:
+# the native one, and the web one for Intel Macs.
+mac-dev: mac-stage-corpus mac-stage-forest mac-stage-native mac-generate
 	@$(ios_resolve_team); \
 	cd app/macos && xcodebuild CURRENT_PROJECT_VERSION=$(APP_BUILD) -project KnowledgePress.xcodeproj \
 	  -scheme KnowledgePress -destination 'platform=macOS' \
@@ -677,8 +678,9 @@ mac-dev-run: mac-dev
 # the Apple Distribution identity and a Mac App Store profile, which grants
 # PCC, so this keeps the entitlements file: PCC plus the App Sandbox the
 # store requires. Stages the corpus and the forest for ios-archive's reasons.
-# Leaves the native forest out until it replaces the web one.
-mac-archive: mac-stage-corpus mac-stage-forest mac-unstage-native mac-generate
+# The native forest is the one a Mac with Apple silicon shows. The web one is
+# for the Intel Macs macOS 26 still runs on; drop mac-stage-forest to leave it out.
+mac-archive: mac-stage-corpus mac-stage-forest mac-stage-native mac-generate
 	@$(ios_resolve_team); \
 	cd app/macos && xcodebuild CURRENT_PROJECT_VERSION=$(APP_BUILD) -project KnowledgePress.xcodeproj \
 	  -scheme KnowledgePress -destination 'generic/platform=macOS' \

@@ -15,15 +15,19 @@ import Foundation
 public actor WorkerClient {
     private let baseURL: URL
     private let secret: String
+    /// The worker's MOOT_TOKEN, sent with every moot request when not empty.
+    let mootToken: String
     private let session: URLSession
     private let decoder = JSONDecoder()
 
     /// :param baseURL: Worker base URL, e.g. `http://localhost:8000`.
     /// :param secret: Shared secret (sent as `input.secret` when non-empty).
+    /// :param mootToken: The worker's MOOT_TOKEN (sent as `input.token` when non-empty).
     /// :param session: Injectable session for testing.
-    public init(baseURL: URL, secret: String = "", session: URLSession = .shared) {
+    public init(baseURL: URL, secret: String = "", mootToken: String = "", session: URLSession = .shared) {
         self.baseURL = baseURL
         self.secret = secret
+        self.mootToken = mootToken
         self.session = session
     }
 

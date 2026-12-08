@@ -46,6 +46,11 @@ public struct ForestSettings: Equatable {
     public var sounds = Sounds.medium
     /// The cart's brisk pace rather than the gentle one.
     public var brisk = false
+    /// How fast the cart turns, against the game's 1.
+    public var steering = 1.0
+    public static let steerings = [0.5, 0.75, 1, 1.5]
+    /// Grass and rocks on the forest floor.
+    public var undergrowth = true
     /// The tour reads aloud.
     public var narrate = false
     public var minimap = true
@@ -62,13 +67,18 @@ public struct ForestSettings: Equatable {
         weather = kept["weather"] as? Bool ?? weather
         sounds = (kept["sounds"] as? String).flatMap(Sounds.init) ?? sounds
         brisk = kept["brisk"] as? Bool ?? brisk
+        steering = (kept["steering"] as? Double).flatMap { Self.steerings.contains($0) ? $0 : nil } ?? steering
+        undergrowth = kept["undergrowth"] as? Bool ?? undergrowth
         narrate = kept["narrate"] as? Bool ?? narrate
         minimap = kept["minimap"] as? Bool ?? minimap
         silent = kept["silent"] as? Bool ?? silent
     }
 
+    /// As on a first run, in this season at this time.
+    init(season: String, time: String) { (self.season, self.time) = (season, time) }
+
     func save(_ defaults: UserDefaults) {
-        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "sounds": sounds.rawValue, "brisk": brisk, "narrate": narrate, "minimap": minimap, "silent": silent] as [String: Any], forKey: Self.key)
+        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "sounds": sounds.rawValue, "brisk": brisk, "steering": steering, "undergrowth": undergrowth, "narrate": narrate, "minimap": minimap, "silent": silent] as [String: Any], forKey: Self.key)
     }
 }
 

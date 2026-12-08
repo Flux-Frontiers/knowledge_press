@@ -126,6 +126,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   turns to follow it. **Watch from the landing field**, offered as a show
   starts, takes you to the best view. The bangs follow the forest's sound volume
   and carry on an iPad's or iPhone's own speakers. A quest's fireworks bang too.
+- **The rest of the web forest's settings, on the Mac.** The native forest's
+  Settings gain steering response, undergrowth, **Reset settings** and **Start
+  over**. The app's Settings gain a voice for each side of a moot, and the
+  worker's moot token, which comes over from the web forest if it was set
+  there.
 - **The visitor lands in the native forest too.** When the landing field's
   event is on, a craft comes down on it, as in the web forest, and its cart
   plants the Art Techno tree: with shadows, the meteor swarm, the drone, and a
@@ -289,6 +294,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **The Mac app ships the native forest.** `make mac-archive` and
+  `make mac-dev` stage it, and Macs with Apple silicon show it. It takes over
+  the press, quests and moots from the web forest. The web forest stays in the
+  app for Intel Macs, where the native one has never been run.
 - **No grass tufts in winter,** in the web forest or the native one. The rocks
   still show on the snow.
 - **Fewer draws for the web forest's floodlights.** Each ring of ground lamps

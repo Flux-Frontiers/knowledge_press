@@ -156,6 +156,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
             throw ExportError(description: "no Metal device")
         }
+        // An Intel Mac has never drawn it; the app shows the web forest there.
+        guard device.supportsFamily(.apple7) else { throw ExportError(description: "\(device.name) is not an M1 or later") }
         srand48(Int(Date().timeIntervalSince1970))   // other meteors every run
         let (renderer, upscaler) = try await Task.detached(priority: .userInitiated) {
             let export = try ForestExport(dir: dir)
@@ -516,13 +518,15 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.fogDensity = now.fog.density
         renderer.wind = now.wind
         renderer.cart?.brisk = now.brisk
+        renderer.cart?.response = Float(now.steering)
+        renderer.undergrowth = now.undergrowth
         let aloud = now.narrate && !now.silent
         if guide.narrate != aloud { guide.narrate = aloud }
         guard let old else { return }
         now.save(.standard)
         if now.season != old.season { renderer.applySeason(now.season) }
         if now.time != old.time { setClock() }
-        if now.season != old.season || now.fog != old.fog {
+        if now.season != old.season || now.fog != old.fog || now.undergrowth != old.undergrowth {
             renderer.forgetHistory()
             upscaler.reset = true
             pace = ForestPace()
@@ -530,6 +534,15 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         wake()
         tickSounds()
         if now.season != old.season { onSeason?() }
+    }
+
+    /// Every setting as on a first run, the picture and the tour's welcome too.
+    ///
+    /// :param season: The date's.
+    public func resetSettings(season: String) {
+        settings.now = ForestSettings(season: season, time: SkyTime.live.rawValue)
+        pick(nil)
+        UserDefaults.standard.removeObject(forKey: "tourHeard")
     }
 
     /// Takes a picture level, or with nil starts over from the best and lets the speed decide.

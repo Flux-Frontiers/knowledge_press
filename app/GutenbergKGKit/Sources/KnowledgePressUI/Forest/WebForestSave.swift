@@ -14,6 +14,16 @@
         /// The entry holding the press and the rest of the progress (store.ts SAVE_KEY).
         static let progressKey = "kpf-library-v1"
 
+        /// The worker's moot token in the web forest's settings, if one is set.
+        static func mootToken(in entries: [String: String]) -> String? {
+            struct Save: Decodable {
+                struct Preferences: Decodable { let mootToken: String? }
+                let preferences: Preferences?
+            }
+            let save = entries[progressKey].flatMap { try? JSONDecoder().decode(Save.self, from: Data($0.utf8)) }
+            return save?.preferences?.mootToken.flatMap { $0.isEmpty ? nil : $0 }
+        }
+
         private var loaded: CheckedContinuation<Bool, Never>?
 
         /// :param store: Where the web forest's page keeps its data.

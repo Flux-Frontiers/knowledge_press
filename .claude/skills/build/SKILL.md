@@ -115,7 +115,9 @@ open app/macos/build/Build/Products/Debug/KnowledgePress.app   # or make mac-dev
   `pgrep -fl 'KnowledgePress.app/Contents/MacOS'`. Another session's dev
   build, or the App Store copy, may be open. Don't quit someone else's; ask
   Eric. A second instance shares the same data containers.
-- `mac-dev` copies the 743 MB corpus into `app/macos/Corpus` each time.
+- `mac-dev` copies the 743 MB corpus into `app/macos/Corpus` each time, and
+  exports the native forest afresh (20 s). `make -o mac-stage-corpus -o
+  mac-stage-native mac-dev` keeps what is staged.
 - `swift run KnowledgePress` from `app/GutenbergKGKit` is the fast loop for
   the SwiftUI shell. It has no Info.plist, so version-dependent features
   (the What's New sheet) stay off.
