@@ -56,9 +56,12 @@ public struct SplashOverlay<Content: View>: View {
     @State private var showSplash = true
     @State private var opening = FirstLine.all.randomElement()!
     @State private var splashOpacity: Double = 1
+    private let skip: Bool
     private let content: Content
 
-    public init(@ViewBuilder content: () -> Content) {
+    /// :param skip: Go straight to the content, and leave What's New for the next launch.
+    public init(skip: Bool = false, @ViewBuilder content: () -> Content) {
+        self.skip = skip
         self.content = content()
     }
 
@@ -76,7 +79,8 @@ public struct SplashOverlay<Content: View>: View {
             }
         }
         // After the splash, so the notes are not hidden under it.
-        .modifier(WhatsNewOnUpdate(ready: !showSplash))
+        .modifier(WhatsNewOnUpdate(ready: !showSplash && !skip))
+        .onChange(of: skip, initial: true) { if skip { dismiss() } }
     }
 
     private func dismiss() {

@@ -716,12 +716,16 @@ public final class AppModel {
         forest.show(tree: slug)
     }
 
+    /// A link to the fireworks was opened this launch, so the splash and What's New keep out of their way.
+    public private(set) var openedByLink = false
+
     /// Open a link to the app: `knowledgepress://newyears`, the App Store's New Year's event,
     /// plays a fireworks show in the forest. Any other link only opens the app.
     ///
     /// :param url: The link.
     public func open(_ url: URL) {
         guard url.scheme == "knowledgepress", url.host() == "newyears" else { return }
+        openedByLink = true
         sectionRequest = SectionRequest(section: .forest)
         forest.send(.newyears)
     }
