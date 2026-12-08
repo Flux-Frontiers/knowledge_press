@@ -98,7 +98,7 @@
         @Test func weatherIsTheGames() throws {
             let url = try #require(Bundle.module.url(forResource: "forest_weather", withExtension: "json", subdirectory: "Fixtures"))
             let cases = try JSONDecoder().decode([Weather].self, from: Data(contentsOf: url))
-            #expect(Set(cases.map(\.name)).isSuperset(of: ["Clear", "Cloudy", "Overcast", "Mist", "Fog", "Dense fog"]))
+            #expect(Set(cases.map(\.name)).isSuperset(of: ["Clear", "Partly cloudy", "Cloudy", "Overcast", "Mist", "Fog", "Dense fog"]))
             for c in cases {
                 let w = ForestWeather.at(Date(timeIntervalSince1970: c.at), morning: c.morning)
                 #expect(abs(w.fog - c.fog) < 1e-6 && abs(w.cloud - c.cloud) < 1e-6 && abs(w.overcast - c.overcast) < 1e-6 && w.name == c.name, "\(c.at)")

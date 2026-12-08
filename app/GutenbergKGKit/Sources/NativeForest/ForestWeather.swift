@@ -63,7 +63,7 @@ public struct ForestWeather: Equatable {
         case .mist: "Mist"
         case .fog: "Fog"
         case .soup: "Dense fog"
-        case .clear: cloud > 0.7 ? "Overcast" : cloud > 0.35 ? "Cloudy" : "Clear"
+        case .clear: cloud > 0.7 ? "Overcast" : cloud > 0.35 ? "Cloudy" : cloud > 0.05 ? "Partly cloudy" : "Clear"
         }
     }
 
