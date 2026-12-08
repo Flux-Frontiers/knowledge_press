@@ -1,23 +1,24 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Color, IcosahedronGeometry, type InstancedMesh, Matrix4, MeshBasicMaterial } from "three";
+import { DROP } from "./fireworks";
 import type { Forest } from "./forest";
 import { bulbLight } from "./newYearDrop";
 import { lamps } from "./sky";
 import { useGame } from "./store";
 
 /** A light's radius, in meters. */
-const BULB = 0.17;
+const BULB = 0.14;
 
 /**
- * The redwood's holiday lights: one a book, at its limb's tip, in its grove's color, on after dark.
+ * The redwood's holiday lights: a string along each book's limb, its grove's color and gold by turns, on after dark.
  *
  * :param time: Seconds into the New Year's drop, which dims them.
  */
 export function RedwoodLights({ forest, time }: { forest: Forest; time: () => number }) {
   const { lights } = forest.corpusTree;
   const ref = useRef<InstancedMesh>(null);
-  const geometry = useMemo(() => new IcosahedronGeometry(BULB, 1), []);
+  const geometry = useMemo(() => new IcosahedronGeometry(BULB, 0), []);
   const material = useMemo(() => new MeshBasicMaterial({ toneMapped: false }), []);
   useEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
   const bulbs = useMemo(() => {
@@ -27,7 +28,7 @@ export function RedwoodLights({ forest, time }: { forest: Forest; time: () => nu
       // The groves' colors are for signs by day: as light, brighter and purer.
       const color = new Color(l.color);
       color.getHSL(hsl);
-      return { color: color.setHSL(hsl.h, Math.min(1, hsl.s * 1.5), Math.max(0.62, hsl.l)), up: (l.y - low) / (high - low || 1) };
+      return { color: color.setHSL(hsl.h, 1, 0.58), up: (l.y - low) / (high - low || 1) };
     });
   }, [lights]);
   const shown = useRef("");
@@ -43,7 +44,7 @@ export function RedwoodLights({ forest, time }: { forest: Forest; time: () => nu
 
   useFrame(() => {
     const mesh = ref.current!;
-    const night = lamps(useGame.getState().sky).up, t = Math.min(time(), 60);
+    const night = lamps(useGame.getState().sky).up, t = Math.min(time(), DROP.shell + 1);
     mesh.visible = night > 0.01;
     const now = `${night} ${t}`;
     if (!mesh.visible || now === shown.current) return;

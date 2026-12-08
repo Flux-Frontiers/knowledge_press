@@ -26,6 +26,9 @@ const TRUNK_STEP = 0.75;
 /** Horizontal reach of the lowest and highest limbs, before the book's own factor. */
 const REACH_MAX = 13;
 const REACH_MIN = 1.8;
+/** Meters between a limb's holiday lights, nearly, and the color of every other one. */
+const LIGHT_GAP = 1.5;
+export const LIGHT_GOLD = "#ffc65a";
 /** Book trees are capped at this height (growTree.placeCrown). */
 const BOOK_TREE_CAP = 30;
 
@@ -53,7 +56,7 @@ export type CorpusTree = {
    * (x along the spray, z across it), quaternion (x, y, z, w), shade 0-7.
    */
   foliage: { count: number; pos: Float32Array; scale: Float32Array; quat: Float32Array; shade: Uint8Array };
-  /** A light at each limb's tip, for the holidays (RedwoodLights.tsx), in its book's grove color. */
+  /** A string of lights along each limb, for the holidays (RedwoodLights.tsx): its book's grove color and gold by turns, from the tip in. */
   lights: { x: number; y: number; z: number; color: string }[];
 };
 
@@ -155,9 +158,13 @@ export function growCorpusTree(sources: LimbSource[], height?: number): CorpusTr
       const [x, y, z] = at(u);
       prev = push(x, y, z, prev, limbR[i]! * (1 - 0.8 * u));
     }
-    // Hung from the last spray, clear of its needles.
-    const [tx, ty, tz] = at(1);
-    lights.push({ x: tx + ax * 0.7, y: ty - 0.45, z: tz + az * 0.7, color: t.color });
+    // Hung under the limb, to either side of it and past its tip, clear of the needles.
+    const bulbs = Math.max(2, Math.round(reach / LIGHT_GAP));
+    for (let b = 0; b < bulbs; b++) {
+      const [x, y, z] = at(1 - (0.8 * b) / bulbs);
+      const out = b ? 0 : 0.7, side = b ? (b % 4 < 2 ? 0.5 : -0.5) : 0;
+      lights.push({ x: x + ax * out - az * side, y: y - 0.45, z: z + az * out + ax * side, color: b % 2 ? LIGHT_GOLD : t.color });
+    }
     // Sprays along the outer two-thirds, a few set off to either side to fill the crown.
     const count = Math.max(2, Math.round(reach * 0.6));
     const size = 0.7 + 0.5 * Math.min(1, reach / REACH_MAX);
