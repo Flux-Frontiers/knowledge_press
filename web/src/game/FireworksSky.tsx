@@ -45,7 +45,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
       const spread = Math.min(0.6, Math.tan((fov * Math.PI) / 360) * aspect * 0.8);
       const sparks = volley(Math.random, eye, [ahead.x, ahead.y, ahead.z], guns, shells, kinds, spread);
       group.add(sparkPoints(sparks));
-      if (kinds) bang(bangs(sparks, eye));
+      bang(bangs(sparks, eye));
     };
 
     for (const p of [...group.children] as SparkPoints[]) {

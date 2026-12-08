@@ -639,7 +639,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         stepNewYear(now)
         // They wait for a view of the sky from the cart.
         if shells > 0, canCelebrate, !renderer.celebrating {
-            renderer.launchFireworks(shells: shells, from: camera)
+            sounds.bang(after: renderer.launchFireworks(shells: shells, from: camera))
             shells = 0
         }
         if renderer.celebrating { lastInput = now }
