@@ -41,6 +41,35 @@
             }
         }
 
+        @Test func aMootCutsOffABookOnlyWhileItPlays() throws {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            try Data(
+                #"""
+                {"exhibits": [], "plaques": [], "chunks": [], "trees": [{"x": 0, "z": 0, "trunk": 1, "light": [8, 12], "book": {"slug": "a",
+                 "title": "", "book": "", "author": "", "genre": "g", "genreLabel": "", "chunks": 1, "excerpt": "", "tags": []}}]}
+                """#.utf8
+            ).write(to: dir.appendingPathComponent("manifest.json"))
+            let host = try #require(NativeForestHost(root: dir, file: nil, readWeb: { [:] }))
+            let book = BookReading(voice: ReadAloud(speaker: SilentSpeaker()))
+            host.listening = book
+            let chapter = try JSONDecoder().decode(ChapterContent.self, from: Data(#"{"title": "I", "text": "It began."}"#.utf8))
+            book.read(.init(key: "g/", title: "", goesOn: true, voice: { (nil, 1) }, chapter: { _ in chapter }), sectionId: "1", content: chapter, from: 0)
+            func play() throws { host.play(MootPlayer(try moot(try fixture()["pack"]), speaker: SilentSpeaker()), as: "m") }
+            try play()
+            #expect(book.state == .paused)
+            host.closeMoots()
+            #expect(book.state == .playing)
+            // One the listener paused stays so.
+            book.pause()
+            try play()
+            host.closeMoots()
+            #expect(book.state == .paused)
+            host.exit()
+            #expect(book.at == nil)
+        }
+
         @Test func aMootPlaysTurnByTurn() throws {
             let name = "moots-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
             defer { defaults.removePersistentDomain(forName: name) }

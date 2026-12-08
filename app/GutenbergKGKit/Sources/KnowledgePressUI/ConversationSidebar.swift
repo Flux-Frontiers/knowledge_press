@@ -26,7 +26,6 @@ enum SidebarItem: Hashable {
     init(_ section: AppModel.SectionRequest.Section) {
         switch section {
         case .chat: self = .chat
-        case .browse: self = .browse
         case .forest: self = .forest
         }
     }

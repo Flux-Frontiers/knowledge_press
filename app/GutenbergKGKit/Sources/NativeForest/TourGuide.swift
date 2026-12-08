@@ -18,6 +18,8 @@ public final class TourGuide: ObservableObject {
     public var showing: Bool { card != nil }
     /// Off until asked for, as in the game.
     public var narrate = false { didSet { if !narrate { hush() } } }
+    /// Something else has the voice; the cards still show.
+    var silenced: () -> Bool = { false }
     /// Told every line, for a run with no window.
     public var log: ((String) -> Void)?
 
@@ -116,7 +118,7 @@ public final class TourGuide: ObservableObject {
     public func announce(_ text: String) { say(text, queue: true) }
 
     private func say(_ text: String, queue: Bool) {
-        guard narrate else { return }
+        guard narrate, !silenced() else { return }
         if !queue { hush() }
         let u = AVSpeechUtterance(string: text)
         // The system's own voice if it speaks English.

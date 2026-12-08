@@ -52,12 +52,6 @@ struct BrowseView: View {
             }
         }
         .task(id: model.genres) { await loadShelf() }
-        // A book opened from its tree: on appearing, and while already up.
-        .onChange(of: model.browseRequest, initial: true) { _, request in
-            guard let request else { return }
-            path = request
-            model.browseRequest = nil
-        }
         .overlay(alignment: .bottom) {
             if let loadError {
                 Label(loadError, systemImage: "exclamationmark.triangle")
@@ -169,7 +163,7 @@ struct BrowseView: View {
                 genre: genre, book: book, title: title, browser: browser, loadError: $loadError)
         case .reader(let genre, let book, let sectionId, let block):
             ChapterReaderView(
-                genre: genre, book: book, sectionId: sectionId, startBlock: block, browser: browser,
+                page: BookPage(model, genre: genre, book: book, title: "", sectionId: sectionId, block: block),
                 loadError: $loadError)
         }
     }
@@ -340,65 +334,74 @@ private struct ChapterListView: View {
 }
 
 private struct ChapterReaderView: View {
-    @Environment(AppModel.self) private var model
-    let genre: String
-    let book: String
-    @State var sectionId: String
-    /// The block to open the first chapter at; when nil, where the book was
-    /// left if this is that chapter.
-    let startBlock: Int?
-    let browser: any CorpusBrowser
+    @State private var page: BookPage
     @Binding var loadError: String?
-    @State private var content: ChapterContent?
-    /// Set when a chapter was read to its end, so the next one is read too.
-    @State private var goOn = false
-    /// The book's author voice from `core.pack`, for the automatic voice.
-    @State private var authorVoice: AuthorVoice?
 
-    /// The chapter cut into blocks once, when it loads, not on every highlight.
-    @State private var blocks: [ChapterBlocks.Block] = []
-
-    /// The block at the top of the page; -1 is the chapter heading.
-    @State private var topBlock: Int?
-    /// The chapter `content` holds, which trails `sectionId` while the next one loads.
-    @State private var loadedId: String?
-    /// A block to scroll to once the chapter is laid out.
-    @State private var restoreTo: Int?
-    /// Whether the page's position is the reader's to save: not until a
-    /// restore has landed, or the top of the page would overwrite the place.
-    @State private var tracking = false
-    /// The start block, or the place the book was left, is applied once.
-    @State private var started = false
-
-    private var key: String { ReadingMarks.key(genre: genre, book: book) }
-    private var here: Int { max(0, topBlock ?? 0) }
-
-    /// The block being read aloud, or -1.
-    private var readingBlock: Int {
-        model.reading.state == .idle ? -1 : model.reading.block
+    init(page: BookPage, loadError: Binding<String?>) {
+        _page = State(initialValue: page)
+        _loadError = loadError
     }
 
     var body: some View {
+        ChapterPage(page: page)
+            .navigationTitle(page.content?.title ?? "Chapter")
+            // The chapter heading is already the first thing in the body; a
+            // large title above it printed "CHAPTER I." twice on the iPhone.
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                if page.content != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(action: page.toggleBookmark) {
+                            Label(
+                                page.marked ? "Remove Bookmark" : "Bookmark",
+                                systemImage: page.marked ? "bookmark.fill" : "bookmark")
+                        }
+                    }
+                }
+                if page.voiced {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(action: page.toggleReading) {
+                            Label(
+                                page.reading == .playing ? "Pause reading" : "Read aloud",
+                                systemImage: page.reading == .playing ? "pause.fill" : "play.fill")
+                        }
+                    }
+                }
+            }
+            .onChange(of: page.problem) { _, problem in loadError = problem }
+            // Leaving the chapter for the list, another tab or another book stops the voice.
+            .onDisappear { page.closed() }
+    }
+}
+
+/// A chapter's text, which follows the voice and keeps the reader's place.
+struct ChapterPage: View {
+    let page: BookPage
+
+    var body: some View {
+        @Bindable var page = page
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    if let content {
+                    if let content = page.content {
                         Text(content.title ?? "")
                             .kpFont(.title2, weight: .bold)
                             .id(-1)
-                        ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                        ForEach(Array(page.blocks.enumerated()), id: \.offset) { index, block in
                             BlockText(block: block)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background(
-                                    index == readingBlock ? Color.accentColor.opacity(0.12) : .clear,
+                                    index == page.readingBlock ? Color.accentColor.opacity(0.12) : .clear,
                                     in: RoundedRectangle(cornerRadius: 6)
                                 )
                                 .padding(.horizontal, -6)
                                 .contentShape(Rectangle())
                                 // While a reading is going, tap a paragraph to read from it.
                                 .onTapGesture {
-                                    if model.reading.state != .idle, !block.spoken.isEmpty { read(from: index) }
+                                    if page.reading != .idle, !block.spoken.isEmpty { page.read(from: index) }
                                 }
                                 .id(index)
                         }
@@ -412,110 +415,28 @@ private struct ChapterReaderView: View {
                 .padding()
                 .frame(maxWidth: 700, alignment: .leading)
             }
-            .onChange(of: readingBlock) { _, block in
-                guard block >= 0, model.reading.state == .playing else { return }
+            .onChange(of: page.readingBlock) { _, block in
+                guard block >= 0, page.reading == .playing else { return }
                 withAnimation { proxy.scrollTo(block, anchor: .center) }
             }
-            .scrollPosition(id: $topBlock, anchor: .top)
-            .onChange(of: sectionId) { _, _ in
-                tracking = false
-                proxy.scrollTo(-1, anchor: .top)
-            }
-            .task(id: restoreTo) {
-                guard let block = restoreTo else { return }
+            .scrollPosition(id: $page.topBlock, anchor: .top)
+            .onChange(of: page.sectionId) { _, _ in proxy.scrollTo(-1, anchor: .top) }
+            .task(id: page.restoreTo) {
+                guard let block = page.restoreTo else { return }
                 // Let the loaded chapter lay out before scrolling into it.
                 try? await Task.sleep(for: .milliseconds(80))
                 proxy.scrollTo(block, anchor: .top)
-                restoreTo = nil
-                leave(at: block)
-                tracking = true
-            }
-            .onChange(of: topBlock) { _, _ in
-                if tracking, loadedId == sectionId { leave(at: here) }
+                page.landed(at: block)
             }
         }
-        .navigationTitle(content?.title ?? "Chapter")
-        // The chapter heading is already the first thing in the body; a
-        // large title above it printed "CHAPTER I." twice on the iPhone.
-        #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .toolbar {
-            if content != nil {
-                ToolbarItem(placement: .primaryAction) {
-                    let marked = model.readingMarks.isMarked(key, sectionId: sectionId, block: here)
-                    Button(action: toggleBookmark) {
-                        Label(
-                            marked ? "Remove Bookmark" : "Bookmark",
-                            systemImage: marked ? "bookmark.fill" : "bookmark")
-                    }
-                }
-            }
-            if blocks.contains(where: { !$0.spoken.isEmpty }) {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(action: toggleReading) {
-                        Label(
-                            model.reading.state == .playing ? "Pause reading" : "Read aloud",
-                            systemImage: model.reading.state == .playing ? "pause.fill" : "play.fill")
-                    }
-                }
-            }
-        }
-        .task(id: sectionId) { await load() }
-        .task { authorVoice = await browser.authorVoice(genre: genre, book: book) }
-        // Leaving the chapter for the list, another tab or another book stops the voice.
-        .onDisappear { model.reading.stop() }
-    }
-
-    /// Remember the place: this chapter, this block.
-    private func leave(at block: Int) {
-        model.readingMarks.leave(key, at: ReadingMark(
-            sectionId: sectionId, block: block, chapterTitle: content?.title ?? sectionId))
-    }
-
-    /// Bookmark the block at the top of the page, or take its bookmark away.
-    private func toggleBookmark() {
-        let block = here
-        if let mark = model.readingMarks.saved[key]?.first(where: { $0.sectionId == sectionId && $0.block == block }) {
-            model.readingMarks.remove(key, id: mark.id)
-            return
-        }
-        let text = blocks.indices.contains(block) ? blocks[block].runs.map(\.text).joined() : ""
-        model.readingMarks.add(key, ReadingMark(
-            sectionId: sectionId, block: block, chapterTitle: content?.title ?? sectionId,
-            excerpt: ReadingMarks.excerpt(text)))
-    }
-
-    private func toggleReading() {
-        switch model.reading.state {
-        case .playing: model.reading.pause()
-        case .paused: model.reading.resume()
-        case .idle: read(from: 0)
-        }
-    }
-
-    private func read(from index: Int) {
-        model.reading.read(
-            blocks.map(\.spoken), from: index,
-            voiceID: readingVoiceID(chosen: model.readVoiceID, want: authorVoice), rate: model.readRate
-        ) {
-            if let next = content?.nextId {
-                goOn = true
-                sectionId = next
-            }
-        }
-    }
-
-    /// Turn the chapter by hand: a reading stops.
-    private func turn(to id: String?) {
-        guard let id else { return }
-        model.reading.stop()
-        sectionId = id
+        .onChange(of: page.model.bookReading.at) { _, _ in page.follow() }
+        .task(id: page.sectionId) { await page.load() }
+        .task { await page.loadVoice() }
     }
 
     private func pager(_ content: ChapterContent) -> some View {
         HStack {
-            Button("◀︎ Previous") { turn(to: content.prevId) }
+            Button("◀︎ Previous") { page.turn(to: content.prevId) }
                 .disabled(content.prevId == nil)
             Spacer()
             if let index = content.index, let total = content.total {
@@ -524,37 +445,11 @@ private struct ChapterReaderView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Next ▶︎") { turn(to: content.nextId) }
+            Button("Next ▶︎") { page.turn(to: content.nextId) }
                 .disabled(content.nextId == nil)
         }
         .kpFont(.callout)
         .padding(.top, 8)
-    }
-
-    private func load() async {
-        do {
-            let loaded = try await browser.chapter(genre: genre, book: book, sectionId: sectionId)
-            blocks = ChapterBlocks.blocks(loaded.text, title: loaded.title ?? "")
-            content = loaded
-            loadedId = sectionId
-            loadError = nil
-            var start: Int?
-            if !started {
-                started = true
-                let last = model.readingMarks.last[key]
-                start = startBlock ?? (last?.sectionId == sectionId ? last?.block : nil)
-            }
-            if let start, start > 0, !blocks.isEmpty {
-                restoreTo = min(start, blocks.count - 1)
-            } else {
-                leave(at: 0)
-                tracking = true
-            }
-            if goOn {
-                goOn = false
-                read(from: 0)
-            }
-        } catch { loadError = error.localizedDescription }
     }
 }
 

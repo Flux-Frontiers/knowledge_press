@@ -327,11 +327,17 @@ public final class AppModel {
 
     // MARK: Reading aloud
 
-    /// The Browse reader's read-aloud queue: one, so two chapters never
-    /// speak at once. Starting it quiets the forest's own reading.
-    @ObservationIgnored private(set) lazy var reading: ReadAloud = {
-        let reading = ReadAloud()
-        reading.onStart = { [weak self] in self?.quietForest() }
+    /// The book being read aloud, from Browse or the native forest: one, so
+    /// two never speak at once. Starting it quiets the forest's own voices.
+    /// The place in the book moves on with the voice.
+    @ObservationIgnored private(set) lazy var bookReading: BookReading = {
+        let voice = ReadAloud()
+        voice.onStart = { [weak self] in self?.quietForest() }
+        let reading = BookReading(voice: voice)
+        reading.onBlock = { [weak self] at, block in
+            self?.readingMarks.leave(
+                at.key, at: ReadingMark(sectionId: at.sectionId, block: block, chapterTitle: at.chapterTitle))
+        }
         return reading
     }()
 
@@ -636,8 +642,9 @@ public final class AppModel {
         @ObservationIgnored private(set) lazy var nativeForest: NativeForestHost? = {
             let host = NativeForestHost()
             host?.onEvent = { [weak self] event in self?.forestDid(event) }
-            host?.onRead = { [weak self] book in
-                self?.openBook(genre: book.genre, book: book.book, title: book.title)
+            host?.listening = bookReading
+            host?.page = { [weak self] book in
+                self.map { BookPage($0, genre: book.genre, book: book.book, title: book.title, goesOn: true) }
             }
             host?.worker = { [weak self] in
                 guard let self, hasWorkerURL else { return nil }
@@ -677,13 +684,12 @@ public final class AppModel {
     }
 
     /// A part of the app something asked to bring forward: the Forest tab for
-    /// a book's tree, or Browse for a book opened from its tree. Each shell owns its own tab or sidebar selection and
+    /// a book's tree. Each shell owns its own tab or sidebar selection and
     /// follows this; a fresh `id` per request means asking twice for the same
     /// place still moves there.
     struct SectionRequest: Equatable {
         enum Section: Equatable {
             case chat
-            case browse
             case forest
         }
         let id = UUID()
@@ -697,17 +703,6 @@ public final class AppModel {
     /// reader typing (the forest's Ask about this book). The chat takes it and
     /// clears it.
     var chatDraft: String?
-
-    /// Where Browse should open, put there by something other than the reader
-    /// browsing (the native forest's Open the book). Browse takes it and
-    /// clears it.
-    var browseRequest: [BrowseStep]?
-
-    /// Open one book's chapters in Browse.
-    func openBook(genre: String, book: String, title: String) {
-        browseRequest = [.books(genre), .chapters(genre: genre, book: book, title: title)]
-        sectionRequest = SectionRequest(section: .browse)
-    }
 
     /// Show the forest, beside one book's tree with its card open.
     ///

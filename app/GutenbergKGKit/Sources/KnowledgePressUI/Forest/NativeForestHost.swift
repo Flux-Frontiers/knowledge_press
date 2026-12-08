@@ -65,6 +65,8 @@
         private(set) var plaque: ForestPlaque?
         /// The plaque open to read; the cart waits.
         private(set) var reading: ForestPlaque? { didSet { hold() } }
+        /// The book open to read; the cart waits.
+        private(set) var open: (book: ForestTree.Book, page: BookPage)? { didSet { hold() } }
         enum Help { case keys, about }
         /// The list of keys or About is up; the cart waits.
         var help: Help? { didSet { hold() } }
@@ -139,8 +141,12 @@
         @ObservationIgnored let awards: ForestAwards
         @ObservationIgnored let catalog: ForestCatalog
         @ObservationIgnored var onEvent: (ForestEvent) -> Void = { _ in }
-        /// Opens a book in the app's reader.
-        @ObservationIgnored var onRead: (ForestTree.Book) -> Void = { _ in }
+        /// Makes a book's page.
+        @ObservationIgnored var page: (ForestTree.Book) -> BookPage? = { _ in nil }
+        /// The app's reading aloud. A book opened here goes on being read after its page closes.
+        @ObservationIgnored var listening: BookReading?
+        /// A moot cut the book off; it goes on once the moot closes.
+        @ObservationIgnored private var cutOff = false
         /// Told the moot token set in the web forest's settings, when its progress is taken over.
         @ObservationIgnored var onWebToken: (String) -> Void = { _ in }
         /// Looks up where the reader is, for the sky; it may ask them.
@@ -208,10 +214,22 @@
                 }
                 drive.onKey = { [weak self] code in self?.key(code) }
                 drive.onHelp = { [weak self] in
-                    guard let self, !mooting, browse == nil else { return }
+                    guard let self, !mooting, browse == nil, open == nil else { return }
                     help = help == nil ? .keys : nil
                 }
-                drive.onHidden = { [weak self] in self?.mootPlayer?.pause() }
+                drive.onHidden = { [weak self] in
+                    guard let self else { return }
+                    mootPlayer?.pause()
+                    // Another tab has no way to stop the book; behind another window it goes on.
+                    if self.drive?.view.window == nil, listening?.goesOn == true { listening?.pause() }
+                }
+                drive.bookVoice = { [weak self] in
+                    switch self?.listening?.state {
+                    case .playing: .speaking
+                    case .paused: .paused
+                    case .idle, nil: .none
+                    }
+                }
                 drive.onTimelineOver = { [weak self] in self?.closeTimeline() }
                 drive.onOverhead = { [weak self] up in self?.look(up) }
                 drive.onClick = { [weak self] in self?.clicked(from: $0, along: $1) }
@@ -263,6 +281,8 @@
         func exit() {
             closeTimeline()
             closeMoots()
+            open = nil
+            listening?.stop()
             nearby.pin(nil)
             (query, panel, grove, browse, reading, help, clean) = ("", nil, nil, nil, nil, nil, false)
             starting = true
@@ -339,7 +359,7 @@
             guard let drive else { return }
             closeTimeline()
             closeMoots()
-            browse = nil
+            (browse, open) = (nil, nil)
             (starting, reading, help, flying, grove) = (false, nil, nil, overhead, nil)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
             at = SIMD2(pose.x, pose.z)
@@ -401,6 +421,10 @@
             update { $0.watch(moot: id) }
             // The moot has the voice, not the tour or an award.
             drive?.guide.hush()
+            if listening?.state == .playing {
+                listening?.pause()
+                cutOff = true
+            }
             player.play()
         }
 
@@ -410,6 +434,10 @@
                 mootPlayer.pause()
                 drive?.ring(speaker: nil)
                 self.mootPlayer = nil
+            }
+            if cutOff {
+                cutOff = false
+                listening?.resume()
             }
             live?.close()
             live = nil
@@ -598,10 +626,24 @@
             }
         }
 
-        /// Opens a book in the app's reader.
+        /// Opens a book over the forest.
         func read(_ book: ForestTree.Book) {
             update { $0.read(book.slug, night: drive?.isNight == true) }
-            onRead(book)
+            closeTimeline()
+            open = page(book).map { (book, $0) }
+        }
+
+        /// Opens the book being read aloud.
+        func openListening() {
+            guard let key = listening?.at?.key,
+                let tree = trees.first(where: { ReadingMarks.key(genre: $0.book.genre, book: $0.book.book) == key })
+            else { return }
+            read(tree.book)
+        }
+
+        func closeBook() {
+            open = nil
+            drive?.takeKeys()
         }
 
         func ask() { if let card { onEvent(.ask(slug: card.book.slug)) } }
@@ -617,7 +659,7 @@
             if let exhibit = plaque.exhibit { update { $0.read(plaque: exhibit) } }
         }
 
-        private func hold() { drive?.held = reading != nil || help != nil || mooting || browse != nil }
+        private func hold() { drive?.held = reading != nil || open != nil || help != nil || mooting || browse != nil }
 
         func closePlaque() { reading = nil }
 
@@ -684,6 +726,18 @@
             if mooting {
                 if code == 53 { closeMoots() }  // Esc
                 if code == 49 { mootPlayer?.toggle() }  // Space
+                return
+            }
+            if let page = open?.page {
+                switch code {
+                case 53: closeBook()  // Esc
+                case 49: if page.voiced { page.toggleReading() }  // Space
+                case 123: page.turn(to: page.content?.prevId)  // Left
+                case 124: page.turn(to: page.content?.nextId)  // Right
+                case 125: page.scroll?(0.4)  // Down
+                case 126: page.scroll?(-0.4)  // Up
+                default: break
+                }
                 return
             }
             let tab: Browse? = [5: .groves, 11: .books, 37: .press][code]  // G, B, L
@@ -813,7 +867,13 @@
                     help
                 } else if let drive = host.drive {
                     if !host.clean || host.stop != nil {
-                        ForestCards(host: host, guide: drive.guide, settings: drive.settings)
+                        // The tour's card fills the space above the strip.
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForestCards(host: host, guide: drive.guide, settings: drive.settings)
+                            if let reading = host.listening, host.open == nil {
+                                ListeningStrip(host: host, reading: reading).padding([.horizontal, .bottom], 16)
+                            }
+                        }
                         ForestFoot(host: host, drive: drive, settings: drive.settings)
                     }
                     ForestBar(host: host, drive: drive, settings: drive.settings, picture: drive.picture)
@@ -823,6 +883,7 @@
                         .padding(.top, 76)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     if let tab = host.browse, let map = host.map { ForestBrowse(host: host, drive: drive, map: map, tab: tab) }
+                    if let open = host.open { ForestReader(host: host, book: open.book, page: open.page) }
                     help
                     if let player = host.mootPlayer {
                         MootView(host: host, player: player, live: host.live)
