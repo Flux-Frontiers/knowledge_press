@@ -13,6 +13,7 @@ import Testing
 @MainActor
 final class SilentSpeaker: Speaker {
     var onEnd: (Int, Bool) -> Void = { _, _ in }
+    var onWord: (Int) -> Void = { _ in }
     var said: [(text: String, token: Int)] = []
     var paused = 0
     var resumed = 0

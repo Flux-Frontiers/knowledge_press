@@ -23,6 +23,8 @@ public enum ForestEvent: Equatable, Sendable {
     case ask(slug: String)
     /// Reset all settings: clear what the app keeps for the forest.
     case resetSettings
+    /// Something about the forest's voice, which the app speaks (web/src/game/hostSpeech.ts).
+    case speech(ForestSpeechRequest)
 
     /// The WebKit message handler's name, on both sides.
     public static let handlerName = "forest"
@@ -48,12 +50,69 @@ public enum ForestEvent: Equatable, Sendable {
             self = .resetSettings
             return
         }
+        if let request = ForestSpeechRequest(kind: kind, fields: fields) {
+            self = .speech(request)
+            return
+        }
         guard let slug = fields["slug"] as? String, !slug.isEmpty else { return nil }
         switch kind {
         case "tree": self = .tree(slug: slug)
         case "pressed": self = .pressed(slug: slug)
         case "ask": self = .ask(slug: slug)
         default: return nil
+        }
+    }
+}
+
+/// What the forest asks of the app's voice.
+public enum ForestSpeechRequest: Equatable, Sendable {
+    /// Say this after what is being said.
+    case speak(ForestUtterance)
+    /// Stop, and forget what is waiting.
+    case cancel
+    case pause
+    case resume
+
+    init?(kind: String, fields: [String: Any]) {
+        switch kind {
+        case "speak":
+            guard let utterance = ForestUtterance(fields: fields) else { return nil }
+            self = .speak(utterance)
+        case "speechCancel": self = .cancel
+        case "speechPause": self = .pause
+        case "speechResume": self = .resume
+        default: return nil
+        }
+    }
+}
+
+/// One thing for the forest to say.
+public struct ForestUtterance: Equatable, Sendable {
+    /// The page's number for it, sent back when it ends.
+    public let id: Int
+    /// The `epoch` of the last `ForestCommand.quiet` the page had heard.
+    public let epoch: Int
+    public let text: String
+    public let rate: Double
+    /// One author for a book, two for a moot, none for narration.
+    public let wants: [AuthorVoice]
+    /// The voice names chosen in the forest's settings, one per author; "" for automatic.
+    public let chosen: [String]
+    /// Which of `wants` is speaking.
+    public let speaker: Int
+
+    init?(fields: [String: Any]) {
+        guard let id = fields["id"] as? Int, let epoch = fields["epoch"] as? Int,
+            let text = fields["text"] as? String, let rate = fields["rate"] as? Double,
+            let wants = fields["wants"] as? [[String: Any]], let chosen = fields["chosen"] as? [String],
+            let speaker = fields["speaker"] as? Int,
+            wants.count <= 2, chosen.count == wants.count, (0..<max(1, wants.count)).contains(speaker)
+        else { return nil }
+        (self.id, self.epoch, self.text, self.rate) = (id, epoch, text, rate)
+        (self.chosen, self.speaker) = (chosen, speaker)
+        self.wants = wants.map {
+            AuthorVoice(
+                gender: ($0["gender"] as? String).flatMap(AuthorVoice.Gender.init), accent: $0["accent"] as? String)
         }
     }
 }
@@ -67,16 +126,26 @@ public enum ForestCommand: Equatable, Sendable {
     /// The app's worker address, empty for none. Live moots use it.
     case worker(url: String)
     /// Stop reading a book aloud and any narration: the app's reader is about to speak.
-    case quiet
+    /// `epoch` counts these; an utterance the page sent before hearing it is refused.
+    case quiet(epoch: Int)
+    /// The app's English voices, by name, for the forest's settings.
+    case voices(names: [String], epoch: Int)
+    /// An utterance is being said.
+    case saying(id: Int)
+    /// An utterance ended, or was cut off or refused.
+    case said(id: Int, finished: Bool)
 
     /// The command as the JSON `host.ts` parses.
     public var json: String {
-        let fields: [String: String]
+        let fields: [String: Any]
         switch self {
         case .goto(let slug): fields = ["kind": "goto", "slug": slug]
         case .home: fields = ["kind": "home"]
         case .worker(let url): fields = ["kind": "worker", "url": url]
-        case .quiet: fields = ["kind": "quiet"]
+        case .quiet(let epoch): fields = ["kind": "quiet", "epoch": epoch]
+        case .voices(let names, let epoch): fields = ["kind": "voices", "names": names, "epoch": epoch]
+        case .saying(let id): fields = ["kind": "saying", "id": id]
+        case .said(let id, let finished): fields = ["kind": "said", "id": id, "finished": finished]
         }
         let data = (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])) ?? Data()
         return String(decoding: data, as: UTF8.self)

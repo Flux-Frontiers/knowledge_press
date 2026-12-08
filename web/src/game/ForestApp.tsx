@@ -18,7 +18,7 @@ import { DOUBLE_LEAVES } from "./Environment";
 import { resetSim, teleportSim } from "./sim";
 import { clearResume, readResume, saveResume } from "./resume";
 import { OWNED_SHOT } from "./cinema";
-import { hush, unlockSpeechOnGesture } from "./speech";
+import { hush, unlockSpeechOnGesture, voiceHeard } from "./speech";
 import { stopBook } from "./bookReading";
 import { solarHour, stepAmbience } from "./ambience";
 import { readerTarget, useGame } from "./store";
@@ -52,8 +52,7 @@ export function ForestApp() {
       const now = performance.now();
       const s = useGame.getState();
       const on = s.playing && !s.preferences.silent && document.visibilityState === "visible";
-      const duck = typeof speechSynthesis !== "undefined" && speechSynthesis.speaking;
-      stepAmbience(on ? s.preferences.sounds : 0, s.sky.daylight, s.sky.morning, s.season, duck, (now - last) / 1000, s.preferences.motion,
+      stepAmbience(on ? s.preferences.sounds : 0, s.sky.daylight, s.sky.morning, s.season, voiceHeard(), (now - last) / 1000, s.preferences.motion,
         solarHour(s.sky.time, s.place?.lon ?? null), s.sky.evening);
       last = now;
     }, 1000);
@@ -135,6 +134,7 @@ export function ForestApp() {
       const st = useGame.getState();
       if (command.kind === "worker") { st.setHostWorker(command.url); return; }
       if (command.kind === "quiet") { stopBook(); hush(); return; }
+      if (command.kind !== "goto" && command.kind !== "home") return; // hostSpeech.ts hears the rest
       const slug = command.kind === "goto" ? command.slug : null;
       const tree = slug ? treeBySlug(slug, forest.trees) : undefined;
       if (slug && !tree) return;

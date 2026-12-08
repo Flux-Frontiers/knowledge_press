@@ -94,8 +94,9 @@ cannot.
    the app and open it again.
 
 A Mac comes with no natural American man's voice, so until you download one
-a woman reads Twain. In the forest on an iPhone or iPad, the voices are the
-ones Safari offers, which leave out downloads.
+a woman reads Twain. The forest in the app uses the same voices as Browse,
+downloads included. On an iPhone or iPad it has its own voice choices, in the
+forest's Settings.
 
 ## Corpus information
 

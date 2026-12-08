@@ -11,6 +11,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The forest on iPhone and iPad reads in your downloaded voices.** Books,
+  moots and the tour are now spoken by the app, with the voices Browse uses, so
+  Aaron reads Twain there too. The web forest in a browser is unchanged.
+- **One voice at a time in the app.** Reading that starts in the forest pauses
+  Browse's, and going on in Browse stops the forest's and pauses a moot.
+
 ## [2.0.1] - 2026-12-08
 
 ### Added

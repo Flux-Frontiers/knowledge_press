@@ -2,10 +2,15 @@
  * The grove narration, spoken with the browser's own speech synthesis (the
  * Web Speech API). On Apple devices that is the system's voices, the same ones
  * AVSpeechSynthesizer uses; nothing is downloaded. Where there is no speech
- * synthesis (Node, some embedded browsers) every call does nothing.
+ * synthesis (Node, some embedded browsers) every call does nothing. Inside
+ * the app, the app speaks instead and picks the voices (hostSpeech.ts).
  */
 
+import { hostSynth, setCast } from "./hostSpeech";
+
 function synth(): SpeechSynthesis | null {
+  const app = hostSynth();
+  if (app) return app;
   return typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
 }
 
@@ -258,11 +263,12 @@ export function speak(text: string, queue = false, line?: MootLine): void {
     const u = new SpeechSynthesisUtterance(text);
     const pair = line ? voicePair(voices, line.chosen, line.wants) : null;
     const voice = pair && line ? pair[line.speaker] : englishVoice(voices);
-    if (voice) u.voice = voice;
+    if (voice && !hostSynth()) u.voice = voice; // the app's are names only, and WebKit throws on them
     u.lang = voice?.lang ?? "en-US";
     u.rate = pair ? MOOT_RATE : 0.95;
     // One voice for both speakers: tell them apart by pitch.
     if (pair && line && pair[0] === pair[1]) u.pitch = SHARED_PITCH[line.speaker];
+    if (line) setCast(u, { wants: line.wants ?? [ANY, ANY], chosen: line.chosen ?? ["", ""], speaker: line.speaker });
     u.onend = u.onerror = () => {
       if (!s.speaking && !s.pending) active = false;
       line?.onEnd?.();
@@ -296,14 +302,15 @@ let unlocked = false;
  * iOS and iPadOS Safari ignore `speak()` until the page has spoken once from
  * a tap. The tour narrates from the render loop, never from a tap, so
  * without this an iPad tour is silent however the narration setting is set.
- * A silent utterance is enough to open the gate.
+ * A silent utterance is enough to open the gate. The app has no such gate,
+ * and an utterance there would pause its own reader, so nothing is sent.
  *
  * :param force: Prime again even if it has been done. Once was not enough on
  *     an iPad Pro, so turning narration on does it afresh; it also clears a
  *     paused engine, which Safari can leave behind.
  */
 export function unlockSpeech(force = false): void {
-  if (unlocked && !force) return;
+  if ((unlocked && !force) || hostSynth()) return;
   const s = synth();
   if (!s) return;
   unlocked = true;
@@ -371,6 +378,11 @@ export function hush(): void {
   waiting = false;
   active = false;
   synth()?.cancel();
+}
+
+/** True while anything is being said, a book included. */
+export function voiceHeard(): boolean {
+  return synth()?.speaking ?? false;
 }
 
 /** True while an utterance started by `speak` is still being said. */
@@ -455,9 +467,10 @@ function readBlock(r: Reading, from: number): void {
   r.interrupted = false;
   const u = new SpeechSynthesisUtterance(r.blocks[i]!);
   const voice = readingVoice(loadVoices(s), r.chosen, r.want);
-  if (voice) u.voice = voice;
+  if (voice && !hostSynth()) u.voice = voice; // the app's are names only, and WebKit throws on them
   u.lang = voice?.lang ?? "en-US";
   u.rate = r.rate ?? 0.95;
+  setCast(u, { wants: [r.want ?? ANY], chosen: [r.chosen ?? ""], speaker: 0 });
   r.local = voice?.localService !== false;
   u.onstart = u.onboundary = () => { r.progress = Date.now(); };
   const ended = (failed: boolean) => {
