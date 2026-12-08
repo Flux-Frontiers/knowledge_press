@@ -109,10 +109,16 @@ voice, the reading speed and the moot voices back to their defaults.
 
 On New Year's Eve there are fireworks over the forest, by your Mac's clock. A
 short show goes up when you start driving after 6 PM and again every hour,
-once the forest's sky is dark. The full show is at midnight, and you still get
-it if you come by before 2 AM. It ends with one great shell off the redwood's
-top; if you are sitting still, the view turns to follow it until you touch a
-control.
+once the forest's sky is dark. The full show is for midnight, and you still get
+it if you come by before 2 AM. It takes you to the landing field.
+
+From 6 PM the new year stands dark on the redwood's trunk, with a sunburst at
+the top of the tree. In the last ten seconds before midnight the sunburst comes
+down a notch a second. At midnight it lights the year, and a great shell goes up
+off the redwood's top. About a minute of fireworks follows, and a second great
+shell ends it. If you are sitting still, the view follows along until you touch
+a control. The year stays lit through New Year's Day, and the sign comes down
+after it.
 
 The landing field has the best view: open sky, with the redwood straight ahead.
 When a show starts, **Watch from the landing field** takes you there.

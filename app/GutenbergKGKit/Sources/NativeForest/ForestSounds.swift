@@ -14,9 +14,9 @@ final class ForestSounds {
         /// Its level at full weight.
         var level: Float {
             switch self {
-            case .crickets, .dawn: 1
-            case .frogs, .birds: 0.5
-            case .wind: 0.4
+            case .crickets, .dawn: 0.25
+            case .frogs, .birds: 0.125
+            case .wind: 0.1
             }
         }
     }
@@ -25,7 +25,7 @@ final class ForestSounds {
     enum Call: String, CaseIterable {
         case owl, woodpecker
 
-        var spec: (files: Int, every: Double, level: Float) { self == .owl ? (4, 45, 0.8) : (3, 70, 0.3) }
+        var spec: (files: Int, every: Double, level: Float) { self == .owl ? (4, 45, 0.2) : (3, 70, 0.075) }
     }
 
     /// What the sounds go by.
@@ -315,8 +315,8 @@ final class ForestSounds {
             gun.play()
         }
 
-        /// A recording in mono. The loops are mastered at -23 LUFS: at half volume they play at that,
-        /// at full 6 dB up.
+        /// A recording in mono. The loops are mastered at -23 LUFS: at half volume a level of 1 plays
+        /// them at that, at full 6 dB up.
         private func samples(_ name: String, level: Float) -> [Float]? {
             guard let file = try? AVAudioFile(forReading: dir.appendingPathComponent("\(name).m4a")), file.processingFormat.sampleRate == 44100,
                   let b = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),

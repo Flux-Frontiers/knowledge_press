@@ -29,6 +29,8 @@ struct Redwood {
     }
 
     let height: Double
+    /// The trunk's radius at the ground, under its root flare (corpusTree.ts trunkRadius).
+    var trunk: Double { (radii.first ?? 0) / 1.15 }
     private(set) var bark = MeshArrays(pos: [], normal: [], uv: [], index: [])
     private(set) var sprays: [Spray] = []
 

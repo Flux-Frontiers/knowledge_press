@@ -207,7 +207,7 @@ export type GameStore = {
   /** Quests done, by id (quests.ts); never undone. */
   quests: string[];
   markQuests: (ids: string[]) => void;
-  /** A New Year's show just started: the HUD offers the way to the fireworks' view. */
+  /** An evening's short New Year's show just started: the HUD offers the way to the fireworks' view. */
   fireworksOffer: boolean;
   /** A New Year's show asked for by the app's link; FireworksSky.tsx plays it and clears this. */
   askedShow: Show | null;

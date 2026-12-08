@@ -27,6 +27,8 @@ struct Options {
     var year: Int?
     /// Snapshot: seconds into a volley of fireworks.
     var fireworks: Float?
+    /// Snapshot: seconds into the New Year's drop, with next year's sign on the redwood.
+    var newYear: Float?
     var snapshot: URL?
     var size = (1920, 1080)
     var frames = 30
@@ -91,6 +93,7 @@ struct Options {
             case "--year": year = Int(next())
             case "--books": books = Int(next()) ?? 0
             case "--fireworks": fireworks = f()
+            case "--newyear": newYear = f()
             case "--snapshot": snapshot = URL(fileURLWithPath: next())
             case "--size": size = (Int(next()) ?? 1920, Int(next()) ?? 1080)
             case "--frames": frames = Int(next()) ?? frames

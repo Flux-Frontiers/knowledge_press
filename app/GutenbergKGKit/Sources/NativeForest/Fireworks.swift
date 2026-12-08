@@ -177,20 +177,41 @@ struct Fireworks {
     }
 }
 
-/// New Year's Eve's fireworks, by the Mac's clock: from 6 in the evening a short show for a reader
-/// who has seen none, and again every hour; the full one at midnight, or for whoever comes by 2.
+/// New Year's Eve's fireworks, by the Mac's clock (fireworks.ts): from 6 in the evening a short show
+/// for a reader who has seen none, and again every hour; the full one for midnight, its drop
+/// (YearSign.swift) starting before it, or for whoever comes by 2.
 enum NewYear {
+    /// The full show's drop, in seconds of the show: the year lights at `lit`, midnight; the great
+    /// shell goes up at `shell`.
+    static let lit: Double = 10, shell: Double = 13
+
     enum Show {
         case short, full
 
-        /// The volleys: seconds into the show, and how many shells; 0 is the great shell, which ends the full show.
+        /// The volleys: seconds into the show, and how many shells; 0 is a great shell, after the drop and
+        /// again to end the full show.
         var volleys: [(at: Double, shells: Int)] {
-            let calm = stride(from: 0.0, to: self == .short ? 30 : 90, by: 3).map { (at: $0, shells: Int($0) % 2 == 0 ? 3 : 4) }
+            // The full one opens with the drop, its great shell, and the glitter coming down.
+            let open = self == .full ? NewYear.shell + 10 : 0
+            let calm = (0..<(self == .short ? 10 : 8)).map { (at: open + Double($0) * 3, shells: $0 % 2 == 0 ? 3 : 4) }
             let end = calm.last!.at + 4
             let finale = (0..<(self == .short ? 4 : 14)).map { (at: end + Double($0) * 0.9, shells: 6) }
             // Once the sky has cleared.
-            return calm + finale + (self == .full ? [(at: end + 18, shells: 0)] : [])
+            return self == .short ? calm + finale : [(at: NewYear.shell, shells: 0)] + calm + finale + [(at: end + 18, shells: 0)]
         }
+    }
+
+    /// The midnight of the New Year's Eve or Day that `now` is in.
+    private static func midnight(_ now: Date, _ calendar: Calendar) -> Date {
+        let c = calendar.dateComponents([.year, .month], from: now)
+        return calendar.date(from: DateComponents(year: c.year! + (c.month == 12 ? 1 : 0), month: 1, day: 1))!
+    }
+
+    /// Seconds into the drop that a full show starts, so the year lights on the stroke of midnight; 0
+    /// for one after it.
+    static func dropLead(_ now: Date, calendar: Calendar = .current) -> Double {
+        let s = now.timeIntervalSince(midnight(now, calendar)) + lit
+        return s > 0 && s < lit ? s : 0
     }
 
     /// The show to start now, if any.
@@ -198,10 +219,9 @@ enum NewYear {
     /// :param last: When the last one started; nil with none yet.
     /// :param dark: The forest's sky is dark enough for the evening's shows.
     static func due(_ now: Date, last: Date?, dark: Bool, calendar: Calendar = .current) -> Show? {
+        let midnight = midnight(now, calendar), drop = midnight.addingTimeInterval(-lit)
+        if now >= drop, now < midnight.addingTimeInterval(2 * 3600) { return last.map { $0 >= drop } == true ? nil : .full }
         let c = calendar.dateComponents([.month, .day, .hour], from: now)
-        if c.month == 1, c.day == 1, c.hour! < 2 {
-            return last.map { $0 >= calendar.startOfDay(for: now) } == true ? nil : .full
-        }
         guard c.month == 12, c.day == 31, c.hour! >= 18, dark else { return nil }
         return last.map { calendar.isDate($0, equalTo: now, toGranularity: .hour) } == true ? nil : .short
     }

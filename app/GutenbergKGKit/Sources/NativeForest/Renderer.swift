@@ -418,6 +418,11 @@ public final class ForestRenderer {
     public var rider: SIMD2<Float>?
     private var meteors = MeteorSky()
     private var fireworks: [Fireworks] = []
+    /// The New Year's sign on the redwood (YearSign.swift): the year on it, seconds into its drop, and
+    /// the way one face looks, to the fireworks' view; nil takes it down. The timeline hides it.
+    public var yearSign: (year: Int, time: Float, yaw: Float)?
+    private var yearRig: YearSignRig?
+    private lazy var trunkRadius = Float(Redwood(export.growth.map(\.book), full: Double(export.redwoodHeight), year: nil).trunk)
     /// A shower pinned to its peak, or a multiple of the real rates; the game's `?meteors=`.
     public var meteorPin = MeteorPin()
     /// How strongly the meteors show; they need no limiting magnitude.
@@ -1308,6 +1313,25 @@ public final class ForestRenderer {
         }
     }
 
+    /// The New Year's sign, with the exhibits' pipeline.
+    private func drawYearSign(_ enc: MTLRenderCommandEncoder, eye: SIMD3<Float>, _ f: inout FrameUniforms) {
+        guard let sign = yearSign, year == nil else { return yearRig = nil }
+        if yearRig?.year != sign.year || yearRig?.yaw != sign.yaw { yearRig = YearSignRig(device, year: sign.year, trunk: trunkRadius, yaw: sign.yaw) }
+        enc.setFragmentTexture(moonMap, index: 3)
+        enc.setFragmentSamplerState(sampler, index: 0)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
+        enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+        enc.setVertexBuffer(dummy, offset: 0, index: 2)
+        for p in yearRig!.draws(time: sign.time, eye: eye, redwood: export.redwoodHeight) {
+            var d = p.draw
+            enc.setVertexBuffer(p.pos, offset: 0, index: 0)
+            enc.setVertexBuffer(p.normal, offset: 0, index: 1)
+            enc.setVertexBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 5)
+            enc.setFragmentBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 1)
+            enc.drawIndexedPrimitives(type: .triangle, indexCount: p.count, indexType: .uint32, indexBuffer: p.index, indexBufferOffset: 0)
+        }
+    }
+
     /// Makes the fog volume for this render size, if it changed.
     private func prepareFog(_ size: (Int, Int)) {
         let grid = ((size.0 + Self.fogPixels - 1) / Self.fogPixels, (size.1 + Self.fogPixels - 1) / Self.fogPixels, Self.fogSlices)
@@ -1773,6 +1797,7 @@ public final class ForestRenderer {
         enc.setRenderPipelineState(pipes.exhibitPipeline)
         drawExhibits(enc, exPoses, planes, additive: false, &f)
         enc.setCullMode(.none)
+        drawYearSign(enc, eye: camera.position, &f)
         enc.setRenderPipelineState(pipes.meshPipeline)
         for m in signMeshes where stands(m.year) { drawMesh(enc, m, &f) }
         // No grass stands above the snow.

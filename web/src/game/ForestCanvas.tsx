@@ -10,6 +10,7 @@ import { FireworksSky } from "./FireworksSky";
 import { setScreenshotCapture } from "./screenshot";
 import { Trees } from "./Trees";
 import { World } from "./World";
+import { YearSign } from "./YearSign";
 import { FLY_IN } from "./cinema";
 import { FlyIn } from "./FlyIn";
 import { useGame } from "./store";
@@ -65,6 +66,7 @@ export function ForestCanvas({ forest, onDrawn }: {
       <GroveLabels forest={forest} />
       <Player forest={forest} playing={playing} />
       <FireworksSky forest={forest} />
+      <YearSign forest={forest} />
       {FLY_IN ? <FlyIn forest={forest} /> : null}
       <StartPace on={!playing} />
     </Canvas>

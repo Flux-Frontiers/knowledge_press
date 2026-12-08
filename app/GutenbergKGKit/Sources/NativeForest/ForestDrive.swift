@@ -106,9 +106,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// New Year's Eve's show: when the last one started, and what is left of it.
     private var newYearAt: Date?
     private var newYear: (start: Double, volleys: [(at: Double, shells: Int)])?
-    /// The great shell the view of a reader sitting still follows, until they touch a control: seconds
-    /// since it went up, how far the view has turned to it, and the height it watches.
-    private var watching: Float?
+    /// The full show's drop (YearSign.swift): when it began, and whether on another day, to try it.
+    private var drop: (start: Double, tried: Bool)?
+    /// The way one face of the New Year's sign looks: to the fireworks' view.
+    public var signYaw: Float = 0
+    /// What the view of a reader sitting still follows, until they touch a control: the drop, or a
+    /// great shell, and seconds into it; how far the view has turned to it, and the height it watches.
+    private var watching: (t: Float, drop: Bool)?
     private var gaze: (weight: Float, y: Float) = (0, 0)
     private lazy var names: GroveNames = {
         // Short names; those that crowd their neighbors stand past their grove's north edge (GroveLabels.tsx).
@@ -135,8 +139,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var hasTimeline: Bool { renderer.hasTimeline }
     /// Told when driving, the tour or a jump ends the timeline.
     public var onTimelineOver: (() -> Void)?
-    /// Told when a New Year's show starts.
-    public var onFireworks: (() -> Void)?
+    /// Told when a New Year's show starts, and whether it is the full one.
+    public var onFireworks: ((Bool) -> Void)?
     /// Told when `overhead` or `atWheel` changes.
     public var onOverhead: ((Bool) -> Void)?
     private var cartView = Cart.View.behind
@@ -368,11 +372,16 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         if let due { play(due) }
     }
 
+    /// The full show starts as far into its drop as midnight asks, and is watched from the fireworks'
+    /// view, where `onFireworks` takes the reader.
     func play(_ show: NewYear.Show) {
-        newYearAt = Date()
-        newYear = (CACurrentMediaTime(), show.volleys)
+        let date = Date(), lead = show == .full ? NewYear.dropLead(date) : 0, start = CACurrentMediaTime() - lead
+        newYearAt = date
+        newYear = (start, show.volleys)
+        drop = show == .full ? (start, YearSign.year(date) == nil) : nil
         wake()
-        onFireworks?()
+        onFireworks?(show == .full)
+        if show == .full { watching = (Float(lead), true) }
     }
 
     /// The reader has a view of the sky from the cart.
@@ -387,7 +396,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         newYear!.volleys.removeFirst()
         if canCelebrate, now - show.start < next.at + 1 {
             sounds.bang(after: renderer.launchFireworks(shells: next.shells, from: camera, show: true))
-            if next.shells == 0 { watching = 0 }
+            if next.shells == 0 { watching = (0, false) }
         }
     }
 
@@ -670,13 +679,18 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
     }
 
-    /// With Reduce Motion on, the view cuts to the sky over the redwood and back, and holds still between.
+    /// With Reduce Motion on, the view cuts to the year, then the sky over the redwood, and back, and holds still between.
     private func watchGreatShell(_ input: CartInput, dt: Float) {
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if let t = watching {
-            watching = t + dt
-            if let y = Fireworks.greatGaze(top: renderer.export.redwoodHeight, t + dt), canCelebrate, !input.isActive, !input.dragging, abs(renderer.cart?.speed ?? 0) < 0.3 {
-                gaze.y = still ? renderer.export.redwoodHeight + Fireworks.greatOver * 0.55 : y
+        if let w = watching {
+            let t = w.t + dt, top = renderer.export.redwoodHeight, sign = YearSignRig.heights(redwood: top)
+            watching = (t, w.drop)
+            let y = w.drop ? YearSign.gaze(top: sign.top, sign: sign.year, t) : Fireworks.greatGaze(top: top, t)
+            if let y, canCelebrate, !input.isActive, !input.dragging, abs(renderer.cart?.speed ?? 0) < 0.3 {
+                let to = still ? (w.drop ? sign.year : top + Fireworks.greatOver * 0.55) : y
+                // From the year to the sky over it, held still, is a cut too.
+                if still, gaze.weight == 1, gaze.y != to { cut() }
+                gaze.y = to
             } else {
                 watching = nil
             }
@@ -745,6 +759,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.stepMeteors(dt)
         renderer.stepFireworks(dt)
         stepNewYear(now)
+        let date = Date()
+        renderer.yearSign = YearSign.shown(date, tried: drop?.tried == true).map { ($0, YearSign.time(date, show: drop.map { now - $0.start }), signYaw) }
         // They wait for a view of the sky from the cart.
         if shells > 0, canCelebrate, !renderer.celebrating {
             sounds.bang(after: renderer.launchFireworks(shells: shells, from: camera))
