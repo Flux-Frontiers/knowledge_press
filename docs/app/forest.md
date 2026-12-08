@@ -92,7 +92,9 @@ Weather is off until you turn it on.
 On New Year's Eve there are fireworks over the forest, by your Mac's clock. A
 short show goes up when you start driving after 6 PM and again every hour,
 once the forest's sky is dark. The full show is at midnight, and you still get
-it if you come by before 2 AM.
+it if you come by before 2 AM. It ends with one great shell off the redwood's
+top; if you are sitting still, the view turns to follow it until you touch a
+control.
 
 ### Picture quality
 

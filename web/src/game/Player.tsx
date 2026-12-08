@@ -4,7 +4,7 @@ import { Group, MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { Cart, FRONT_WHEEL_R, WHEEL_R } from "./Cart";
 import { wheelViewPose } from "./wheelMap";
 import { cartLoad, NEUTRAL_SPINE } from "./cartLoad";
-import { cinema, OWNED_SHOT } from "./cinema";
+import { cinema, gaze, OWNED_SHOT } from "./cinema";
 import { ORBIT_LOOK, ORBIT_R, ORBIT_RATE, ORBIT_UP } from "./startOrbit";
 import { EXPOSURE } from "./Environment";
 import { atGroveStop, treesNear, type Forest } from "./forest";
@@ -423,6 +423,14 @@ export function Player({ forest, playing }: { forest: Forest; playing: boolean }
       if (cinema.weight > 0.001) {
         state.camera.position.lerp(camPos.set(...cinema.cam), cinema.weight);
         lookAt.lerp(camPos.set(...cinema.look), cinema.weight);
+      }
+      if (gaze.weight > 0.001) {
+        // The short way round, and up.
+        const p = state.camera.position;
+        const turn = (from: number, to: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * gaze.weight;
+        const yaw = turn(Math.atan2(lookAt.x - p.x, lookAt.z - p.z), Math.atan2(-p.x, -p.z));
+        const up = Math.min(1.4, turn(Math.atan2(lookAt.y - p.y, Math.hypot(lookAt.x - p.x, lookAt.z - p.z)), Math.atan2(gaze.y - p.y, Math.hypot(p.x, p.z))));
+        lookAt.set(p.x + Math.sin(yaw) * Math.cos(up), p.y + Math.sin(up), p.z + Math.cos(yaw) * Math.cos(up));
       }
     }
     // `?ufocam` and `?flyin` (cinema.ts) own the camera outright, over any mode or flight.
