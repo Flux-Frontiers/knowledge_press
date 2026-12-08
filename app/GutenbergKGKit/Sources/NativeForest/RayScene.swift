@@ -162,12 +162,14 @@ final class RayScene {
         var exhibitInstances: [[Int]] = [], exhibitStill: [Int] = []
         for e in exhibits {
             // The cart waits under the ground until it is driven.
-            let rest = e.isCart ? e.poses(0).map { ForestRenderer.cartAway * $0 } : e.poses(0)
+            // The visitor is built as it ends up, and then hidden until it comes.
+            let rest = e.isCart ? e.poses(0).map { ForestRenderer.cartAway * $0 } : e.visitor.map { e.poses(Visitor($0, time: VisitorScript.end)).world } ?? e.poses(0)
+            var branch: Int?
             var nodeIndex = Array(repeating: -1, count: e.nodes.count)
             exhibitStill.append(-1)
             for node in -1..<e.nodes.count {
                 var pos: [Float] = [], index: [UInt32] = []
-                for (k, p) in e.parts.enumerated() where p.node == node && !e.materials[p.material].additive {
+                for (k, p) in e.parts.enumerated() where p.node == node && p.casts && !e.materials[p.material].additive {
                     // A redwood that grows stands there instead, and casts nothing (Wheel.swift).
                     if k == Exhibit.Wheel.pin, e.hasStuds(export.tour?.stops.count ?? 0) { continue }
                     if e.isCart, Exhibit.isParkedLoad(node: node, e.materials[p.material]) { continue }
@@ -176,7 +178,9 @@ final class RayScene {
                     index += p.mesh.index.map { $0 + base }
                 }
                 guard !index.isEmpty else { continue }
-                let blas = primitive(pos: pos, index: index)
+                let isBranch = node >= 0 && e.nodes[node].visitor?.part == .seg
+                let blas = (isBranch ? branch : nil) ?? primitive(pos: pos, index: index)
+                if isBranch { branch = blas }
                 if node >= 0 { nodeIndex[node] = descriptors.count } else { exhibitStill[exhibitStill.count - 1] = descriptors.count }
                 instance(node >= 0 ? rest[node] : matrix_identity_float4x4, blas)
             }

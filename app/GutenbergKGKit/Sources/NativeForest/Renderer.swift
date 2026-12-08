@@ -104,13 +104,15 @@ struct ExhibitGPU {
     let uv: MTLBuffer?
     let index: MTLBuffer
     let indexCount: Int
-    let node: Int
+    var node: Int
     let cull: MTLCullMode
     let additive: Bool
     var casts = true
     /// Its constants for the time of day shown; applyTime sets the lamps' share from `material`.
     var draw: ExhibitDraw
     var material: ExhibitMaterial
+    /// ExhibitPart.tag.
+    var tag = ""
     var map: MTLTexture?
     var normalMap: MTLTexture?
     var metalRough: MTLTexture?
@@ -354,12 +356,33 @@ public final class ForestRenderer {
     public var isNight: Bool { sky.isNight }
     /// True when a beacon blinks: with the lights on and a mast in the export. The window keeps drawing for it.
     public var blinking: Bool { sky.isLit && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
-    /// The exhibits' point lights, the first four, packed for FrameUniforms; unused slots are off.
-    private lazy var pointLights: (pos: [SIMD4<Float>], color: [SIMD4<Float>], year: [Int?]) = {
-        let l = Array(exhibits.flatMap(\.lights).prefix(4)), years = exhibits.flatMap { e in e.lights.map { _ in e.year } }.prefix(4)
-        let pad = Array(repeating: SIMD4<Float>.zero, count: 4 - l.count)
-        return (l.map { SIMD4($0.pos, $0.distance) } + pad, l.map { SIMD4($0.color * $0.intensity, 1) } + pad, years + pad.map { _ in nil })
-    }()
+    /// The exhibits' point lights that are on, the first four, packed for FrameUniforms: the visitor's
+    /// lamp, and by night the others.
+    private var pointLights: [(pos: SIMD4<Float>, color: SIMD4<Float>)] {
+        var on: [(pos: SIMD4<Float>, color: SIMD4<Float>)] = []
+        func add(_ l: ExhibitLight, _ intensity: Float) { if intensity > 0 { on.append((SIMD4(l.pos, l.distance), SIMD4(l.color * intensity, 1))) } }
+        for e in exhibits where e.visitor != nil { if let visitor { e.lights.forEach { add($0, visitor.lamp(daylight: sky.daylight)) } } }
+        for e in exhibits where e.visitor == nil && sky.isLit && stands(e.year) { e.lights.forEach { add($0, $0.intensity) } }
+        return on.prefix(4) + Array(repeating: (.zero, .zero), count: max(0, 4 - on.count))
+    }
+    /// The visitor event's landing, once it starts; nil before, and with no event on.
+    public internal(set) var visitorTime: Float? {
+        get { visitor?.time }
+        set { visitor = newValue.flatMap { t in visitorRig.map { Visitor($0, time: t) } }; light(visitorBooks) }
+    }
+    var visitor: Visitor?
+    var visitorRig: VisitorRig? { exhibits.lazy.compactMap(\.visitor).first }
+    /// Its groups last frame, for motion vectors, and which show; nil while it is hidden.
+    private var visitorPoses: (world: [simd_float4x4], shown: [Bool])?
+    /// They are its last.
+    private var visitorSettled = false
+    private var visitorHidden = false
+    private var visitorBooks = 0
+    /// Lights the tree's dies for the books pressed.
+    private func light(_ books: Int) {
+        visitorBooks = books
+        if let rig = visitorRig { visitor?.lit = ArtTree.lit(dies: rig.tree.leaves.count, pressed: books, books: export.trees.count) }
+    }
     private var ground: GPUMesh
 
     private let tiers: Int
@@ -389,7 +412,7 @@ public final class ForestRenderer {
     /// A shower pinned to its peak, or a multiple of the real rates; the game's `?meteors=`.
     public var meteorPin = MeteorPin()
     /// How strongly the meteors show; they need no limiting magnitude.
-    private var meteorOpacity: Float { powf((1 - sky.daylight) * clearAir, 2) }
+    private var meteorOpacity: Float { max(powf(1 - sky.daylight, 2), 0.8 * (visitor?.swarm ?? 0)) * clearAir * clearAir }
     /// True when the sky is dark enough for meteors. The window keeps drawing for them.
     public var meteorsFall: Bool { meteorOpacity > 0.01 && !export.showers.isEmpty }
     /// The showers whose radiants are up at the time of day shown.
@@ -692,7 +715,7 @@ public final class ForestRenderer {
         jp.columns.2.y += 2 * jitter.y / Float(size.1)
         let jvp = jp * view
         let strength: Float = wind ? windStrength : 0
-        let point = pointLights, on = point.year.map { sky.isLit && stands($0) ? Float(1) : 0 }
+        let point = pointLights
         return FrameUniforms(
             viewProj: jvp, invViewProj: jvp.inverse,
             curViewProj: vp, prevViewProj: prevViewProj ?? vp,
@@ -715,8 +738,8 @@ public final class ForestRenderer {
             // Stars come out as the sky darkens, the brightest first (Environment.tsx).
             skyLook: SIMD4(sky.warmth, starOpacity, 6 - 12 * sky.daylight, nightLight * powf(1 - sky.daylight, 2)),
             zenith: SIMD4(zenith, 0), horizon: SIMD4(horizon, 0),
-            pointPos: (point.pos[0], point.pos[1], point.pos[2], point.pos[3]),
-            pointColor: (point.color[0] * on[0], point.color[1] * on[1], point.color[2] * on[2], point.color[3] * on[3]),
+            pointPos: (point[0].pos, point[1].pos, point[2].pos, point[3].pos),
+            pointColor: (point[0].color, point[1].color, point[2].color, point[3].color),
             treeAt: litTree.tree.map { export.trees[$0] } ?? SIMD4(0, 0, 1, 1),
             // Trees.tsx treeLight: color times TREE_LIGHT_STRENGTH.
             treeGlow: SIMD4(ForestExport.hexColor("#ffe2c0") * 0.5 * litTree.amount, 0),
@@ -757,7 +780,7 @@ public final class ForestRenderer {
     public func stepMeteors(_ dt: Float) {
         let pinned = export.showers.first { $0.key == meteorPin.shower }
         meteors.step(dt, showers: export.showers, lon: pinned?.peak ?? sky.solarLon, radiants: sky.radiants,
-                     boost: meteorsFall ? meteorPin.boost : 0)
+                     boost: meteorsFall ? meteorPin.boost : 0, swarm: visitor?.swarm ?? 0)
     }
 
     /// The lantern cart; nil until it is first driven.
@@ -1066,9 +1089,15 @@ public final class ForestRenderer {
             return t
         }
         var triangles = 0, skipped = 0
+        // The visitor's tree: three shapes, many pieces.
+        var shapes: [String: ExhibitGPU] = [:]
         exhibitParts = exhibits.map { e in
             e.parts.compactMap { p -> ExhibitGPU? in
                 let m = e.materials[p.material]
+                if p.node >= 0, e.nodes[p.node].visitor?.part.rawValue == p.tag, var same = shapes[p.tag] {
+                    same.node = p.node
+                    return same
+                }
                 // A canvas texture the export could not carry, on added light: nothing to add.
                 if m.additive && m.canvas && m.drawing == nil { skipped += 1; return nil }
                 let map = m.drawing.map(paint) ?? image(m.map, srgb: true), nmap = image(m.normalMap, srgb: false), mr = image(m.metalRoughMap, srgb: false)
@@ -1079,12 +1108,14 @@ public final class ForestRenderer {
                 if m.unlit { flags |= 8 }
                 if m.additive { flags |= 16 }
                 triangles += p.mesh.index.count / 3
-                return ExhibitGPU(
+                let part = ExhibitGPU(
                     pos: buffer(p.mesh.pos), normal: buffer(p.mesh.normal!), uv: p.mesh.uv.map(buffer), index: buffer(p.mesh.index),
                     indexCount: p.mesh.index.count, node: p.node, cull: m.side == 2 ? .none : m.side == 1 ? .front : .back,
-                    additive: m.additive,
+                    additive: m.additive, casts: p.casts,
                     draw: ExhibitDraw(color: m.color, normalScale: m.normalScale, metalness: m.metalness, roughness: m.roughness, flags: flags),
-                    material: m, map: map, normalMap: nmap, metalRough: mr)
+                    material: m, tag: p.tag, map: map, normalMap: nmap, metalRough: mr)
+                if !p.tag.isEmpty { shapes[p.tag] = part }
+                return part
             }
         }
         if let i = exhibits.firstIndex(where: \.isCart) {
@@ -1108,6 +1139,7 @@ public final class ForestRenderer {
     ///
     /// :param books: In the order pressed, each in its grove's color.
     public func show(load books: [(slug: String, genre: String)]) {
+        light(books.count)
         guard let i = exhibits.firstIndex(where: \.isCart), let parkedLoad else { return }
         exhibitParts[i].removeSubrange(cartParts...)
         var all: [SIMD3<Float>] = []
@@ -1191,6 +1223,24 @@ public final class ForestRenderer {
                 }
                 return (now, prev)
             }
+            if e.visitor != nil {
+                guard let visitor else {
+                    if !visitorHidden {
+                        let rest = e.poses(0)
+                        for (n, index) in (rayScene?.exhibitInstances[i] ?? []).enumerated() where index >= 0 { moves.append((index, RayScene.speck(rest[n], at: e.center))) }
+                        (visitorHidden, visitorPoses, cartMoved) = (true, nil, true)
+                    }
+                    return ([], [])
+                }
+                let prev = visitorPoses
+                if let prev, visitor.atRest, visitorSettled { return (prev.world, prev.world) }
+                let now = e.poses(visitor)
+                (visitorPoses, visitorSettled, visitorHidden, cartMoved) = (now, visitor.atRest, false, true)
+                for (n, index) in (rayScene?.exhibitInstances[i] ?? []).enumerated() where index >= 0 {
+                    moves.append((index, now.shown[n] ? now.world[n] : RayScene.speck(now.world[n], at: e.center)))
+                }
+                return (now.world, prev?.world ?? now.world)
+            }
             let now = e.poses(f.wind.x)
             if let rs = rayScene {
                 let there = stands(e.year)
@@ -1208,28 +1258,37 @@ public final class ForestRenderer {
     }
 
     private func drawExhibits(_ enc: MTLRenderCommandEncoder, _ poses: [(now: [simd_float4x4], prev: [simd_float4x4])],
-                              _ planes: [SIMD4<Float>], additive: Bool, _ f: inout FrameUniforms) {
+                              _ planes: [SIMD4<Float>], additive: Bool, visitorOnly: Bool = false, _ f: inout FrameUniforms) {
         // The beacons blink at night, a quarter second in every second and a half, by the clock
         // rather than the wind's (WindSculptures.tsx Beacon).
         let beaconOn = sky.isLit && fmod(Date().timeIntervalSince(started), 1.5) < 0.25
         enc.setFragmentTexture(moonMap, index: 3)
         enc.setFragmentSamplerState(sampler, index: 0)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
+        enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+        let litDies = visitor?.litDies ?? []
         for (i, e) in exhibits.enumerated() {
+            // The visitor's beams hang in the air, so they come after everything else.
+            if e.visitor != nil ? visitorPoses == nil || additive != visitorOnly : visitorOnly { continue }
             // The cart's sphere goes where it does.
             if e.isCart && cart == nil || !stands(e.year) { continue }
             let at = e.isCart ? cart!.matrix * SIMD4(e.center, 1) : SIMD4(e.center, 1)
-            guard FlyCamera.sphereVisible(planes, SIMD3(at.x, at.y, at.z), e.radius) else { continue }
-            for p in exhibitParts[i] where p.additive == additive && p.draw.color.w > 0 && p.indexCount > 0 {
+            // It comes in from far off.
+            guard visitor?.over == false && e.visitor != nil || FlyCamera.sphereVisible(planes, SIMD3(at.x, at.y, at.z), e.radius) else { continue }
+            for p in exhibitParts[i] where p.additive == additive && p.indexCount > 0 {
                 var d = p.draw
+                if e.visitor != nil, let visitor {
+                    guard visitorPoses!.shown[p.node] else { continue }
+                    d.color = visitor.color(e.nodes[p.node], tag: p.tag, of: d.color, litDies: litDies)
+                }
+                guard d.color.w > 0 else { continue }
                 if p.node >= 0 { d.model = poses[i].now[p.node]; d.prevModel = poses[i].prev[p.node] }
                 if let b = p.material.beacon, beaconOn { d.emissive = SIMD4(b * 3, 0) }
                 enc.setCullMode(p.cull)
                 enc.setVertexBuffer(p.pos, offset: 0, index: 0)
                 enc.setVertexBuffer(p.normal, offset: 0, index: 1)
                 enc.setVertexBuffer(p.uv ?? dummy, offset: 0, index: 2)
-                enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
                 enc.setVertexBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 5)
-                enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
                 enc.setFragmentBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 1)
                 enc.setFragmentTexture(p.map, index: 0)
                 enc.setFragmentTexture(p.normalMap, index: 4)
@@ -1712,6 +1771,13 @@ public final class ForestRenderer {
         }
 
         defer {
+            if visitor != nil {
+                enc.setDepthStencilState(depthTest)
+                enc.setRenderPipelineState(pipes.exhibitAddPipeline)
+                drawExhibits(enc, exPoses, planes, additive: true, visitorOnly: true, &f)
+                enc.setCullMode(.none)
+                enc.setDepthStencilState(depthWrite)
+            }
             drawTrail(enc, rider ?? SIMD2(camera.position.x, camera.position.z), &f)
             drawFireworks(enc, &f)
         }
@@ -1876,7 +1942,7 @@ public final class ForestRenderer {
                 enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32, indexBuffer: m.index, indexBufferOffset: 0, instanceCount: m.copies)
             }
             if pass.map == ShadowMaps.count - 1 {
-                drawExhibitShadows(enc, vp, moving: true) { i, n in self.exhibits[i].isCart ? nil : self.exhibits[i].poses(0)[n] }
+                drawExhibitShadows(enc, vp, moving: true) { i, n in self.exhibits[i].isCart || self.exhibits[i].visitor != nil ? nil : self.exhibits[i].poses(0)[n] }
             }
         }
         enc.setRenderPipelineState(pipes.shadowMesh)
@@ -1929,7 +1995,9 @@ public final class ForestRenderer {
         guard let sm = shadowMaps, shadows, sky.lightCasts else { return }
         for map in 0..<ShadowMaps.count - 1 {
             let enc = shadowEncoder(cb, sm.movers, slice: map, clear: true)
-            drawExhibitShadows(enc, sm.viewProj[map], moving: true) { i, n in n < poses[i].now.count ? poses[i].now[n] : nil }
+            drawExhibitShadows(enc, sm.viewProj[map], moving: true) { i, n in
+                n < poses[i].now.count && (self.exhibits[i].visitor == nil || self.visitorPoses?.shown[n] == true) ? poses[i].now[n] : nil
+            }
             enc.endEncoding()
         }
     }
