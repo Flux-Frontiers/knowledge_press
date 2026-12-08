@@ -12,6 +12,7 @@ import { clearTourHeard } from "./tourScript";
 import type { Portrait } from "./portrait";
 import type { GroundCamera } from "./godEye";
 import { host } from "./host";
+import type { Show } from "./fireworks";
 import { bookBySlug } from "./catalog";
 import { bookShown } from "./timeline";
 import { stopBook, type BookReading } from "./bookReading";
@@ -208,6 +209,8 @@ export type GameStore = {
   markQuests: (ids: string[]) => void;
   /** A New Year's show just started: the HUD offers the way to the fireworks' view. */
   fireworksOffer: boolean;
+  /** A New Year's show asked for by the app's link; FireworksSky.tsx plays it and clears this. */
+  askedShow: Show | null;
   /** Counts volleys of fireworks asked for (a quest done); FireworksSky.tsx launches one per change. */
   fireworks: number;
   launchFireworks: () => void;
@@ -424,6 +427,7 @@ export const useGame = create<GameStore>((set, get) => ({
   plaques: initial.plaques,
   quests: initial.quests,
   fireworksOffer: false,
+  askedShow: null,
   fireworks: 0,
   launchFireworks: () => set({ fireworks: get().fireworks + 1 }),
   markQuests: (ids) => {

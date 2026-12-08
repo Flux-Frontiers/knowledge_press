@@ -69,6 +69,10 @@ targets:
         # number (git commit count) at build time.
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        # knowledgepress://newyears, the App Store event's link (AppModel.open).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.fluxfrontiers.knowledgepress
+            CFBundleURLSchemes: [knowledgepress]
         # Without this, every single upload stops to ask the export-compliance
         # question by hand. False is correct here: the app uses no encryption
         # beyond HTTPS, which is exempt.

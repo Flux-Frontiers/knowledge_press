@@ -24,6 +24,7 @@ export type HostEvent =
 export type HostCommand =
   | { kind: "goto"; slug: string } // fly to this tree and open its card
   | { kind: "home" } // back to the corpus redwood
+  | { kind: "newyears" } // a New Year's show now, from the landing field
   | { kind: "worker"; url: string } // the app's worker address, "" for none
   | { kind: "quiet"; epoch: number } // stop reading a book aloud and any narration: the app's reader is about to speak
   | { kind: "voices"; names: string[]; epoch: number } // the app's English voices, for Settings
@@ -51,7 +52,7 @@ export function parseCommand(json: unknown): HostCommand | null {
   }
   if (!c || typeof c !== "object") return null;
   const { kind, slug, url, epoch, names, id, finished } = c as Record<string, unknown>;
-  if (kind === "home") return { kind };
+  if (kind === "home" || kind === "newyears") return { kind };
   if (kind === "quiet" && typeof epoch === "number") return { kind, epoch };
   if (kind === "voices" && typeof epoch === "number" && Array.isArray(names)) return { kind, epoch, names: names.map(String) };
   if (kind === "saying" && typeof id === "number") return { kind, id };

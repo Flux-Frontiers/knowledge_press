@@ -7,6 +7,8 @@ import { StartScreen } from "./StartScreen";
 import { TouchControls } from "./TouchControls";
 import { installControlsTest } from "./controlsTest";
 import { searchWithTree, treeBySlug, treeFromSearch } from "./deepLink";
+import { fireworksView } from "./exhibits";
+import { linkedShow } from "./fireworks";
 import { host } from "./host";
 import { commonFrame, portraitPose, shotSlug, treeExtent, type Extent, type Frame } from "./portrait";
 import { getForest, treeApproach, type Forest, type TreeSite } from "./forest";
@@ -64,8 +66,8 @@ export function ForestApp() {
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => {
-    // For true sunrise and sunset (location.ts).
-    if (playing) requestPlace(useGame.getState().place, useGame.getState().setPlace);
+    // For true sunrise and sunset (location.ts). Not over the New Year's link's show: the next Enter asks.
+    if (playing && !useGame.getState().askedShow) requestPlace(useGame.getState().place, useGame.getState().setPlace);
   }, [playing]);
 
   useEffect(() => {
@@ -131,6 +133,23 @@ export function ForestApp() {
     st.requestJump(treeApproach(tree, f.home.x, f.home.z), tree.book.title);
   };
 
+  // The app's New Year's link (host.ts `newyears`): once the forest is drawn, straight to the landing
+  // field, with everything else closed, and a show. By day the sky goes to night for it.
+  const [newYears, setNewYears] = useState(false);
+  useEffect(() => {
+    const view = forest && drawn && newYears ? fireworksView(forest.exhibits) : null;
+    if (!forest || !view) return;
+    setNewYears(false);
+    resume.current = null;
+    const st = useGame.getState();
+    if (!st.playing) resetSim(forest);
+    st.exit();
+    useGame.setState({ askedShow: linkedShow(new Date()) });
+    play();
+    if (st.sky.daylight >= 0.2) st.setTimeMode("night");
+    st.requestJump(view);
+  }, [forest, drawn, newYears, play]);
+
   // Commands from an app host. Without one nothing is ever dispatched.
   const announced = useRef(false);
   useEffect(() => {
@@ -139,6 +158,7 @@ export function ForestApp() {
       const st = useGame.getState();
       if (command.kind === "worker") { st.setHostWorker(command.url); return; }
       if (command.kind === "quiet") { stopBook(); hush(); return; }
+      if (command.kind === "newyears") { setNewYears(true); return; }
       if (command.kind !== "goto" && command.kind !== "home") return; // hostSpeech.ts hears the rest
       const slug = command.kind === "goto" ? command.slug : null;
       const tree = slug ? treeBySlug(slug, forest.trees) : undefined;

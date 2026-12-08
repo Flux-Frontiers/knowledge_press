@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 
-const { bangs, batteries, CLIMB, greatBangs, greatGaze, greatShell, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
+const { bangs, batteries, CLIMB, greatBangs, greatGaze, greatShell, linkedShow, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
 
 let seed = 1;
 const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -51,6 +51,11 @@ test("the full show ends with one great shell off the redwood's top, once the sk
   assert.deepEqual([0, 2.4, 9, 10].map((t) => greatGaze(50, t)), [50, 170, 25, null]);
   const heard = greatBangs(50, [0, 2, 200]);
   assert.ok(heard[0] < 1 && heard[1] > shell.color[3]);
+});
+
+test("the app's link plays a short show on any day, and the full one after midnight on New Year's Day", () => {
+  const shows = [[2026, 11, 8, 12], [2026, 11, 31, 23], [2027, 0, 1, 1], [2027, 0, 1, 2]].map((t) => linkedShow(new Date(...t)));
+  assert.deepEqual(shows, ["short", "short", "full", "short"]);
 });
 
 // The Mac app's native forest has the same shows (Fireworks.swift NewYear).

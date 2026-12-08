@@ -198,6 +198,9 @@ export function showVolleys(show: Show): { at: number; shells: number }[] {
   return [...calm, ...finale, ...(show === "full" ? [{ at: end + 18, shells: 0 }] : [])];
 }
 
+/** The show a link asks for: the full one while it is due, after midnight on New Year's Day, else a short one. */
+export const linkedShow = (now: Date): Show => newYearShow(now, null, false) ?? "short";
+
 /**
  * The New Year's show to start now, by the device's clock, or null: from 6 in
  * the evening a short one for a reader who has seen none, and again every

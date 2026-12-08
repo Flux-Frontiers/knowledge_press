@@ -11,6 +11,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **A link to the New Year's fireworks,** on iPhone and iPad:
+  `knowledgepress://newyears` opens the forest at the landing field and plays a
+  show at once, on any day. By day the forest's sky goes to night for it. It is
+  the link for the App Store's New Year's event.
+
 ### Changed
 
 - **The forest on iPhone and iPad reads in your downloaded voices.** Books,

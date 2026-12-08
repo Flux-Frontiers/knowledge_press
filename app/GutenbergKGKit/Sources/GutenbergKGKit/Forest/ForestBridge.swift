@@ -123,6 +123,8 @@ public enum ForestCommand: Equatable, Sendable {
     case goto(slug: String)
     /// Back to the corpus redwood.
     case home
+    /// A New Year's show now, from the landing field.
+    case newyears
     /// The app's worker address, empty for none. Live moots use it.
     case worker(url: String)
     /// Stop reading a book aloud and any narration: the app's reader is about to speak.
@@ -141,6 +143,7 @@ public enum ForestCommand: Equatable, Sendable {
         switch self {
         case .goto(let slug): fields = ["kind": "goto", "slug": slug]
         case .home: fields = ["kind": "home"]
+        case .newyears: fields = ["kind": "newyears"]
         case .worker(let url): fields = ["kind": "worker", "url": url]
         case .quiet(let epoch): fields = ["kind": "quiet", "epoch": epoch]
         case .voices(let names, let epoch): fields = ["kind": "voices", "names": names, "epoch": epoch]
