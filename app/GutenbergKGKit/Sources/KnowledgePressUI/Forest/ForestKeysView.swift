@@ -26,6 +26,7 @@
                 "Books and plaques",
                 [("E", "Press the book, or read the plaque"), ("R", "Open the book"), ("Click", "A tree for its card, a plaque, or the redwood for every book"), ("Esc", "Close or dismiss")]
             ),
+            ("An open book", [("Space", "Read aloud, or pause"), ("Left Right", "Previous or next chapter"), ("Up Down", "Scroll")]),
             (
                 "Game controller",
                 [("Sticks", "Left drives, right looks around"), ("A", "Press the book, or read the plaque"), ("Triggers", "Left brakes, right goes faster")]
@@ -47,8 +48,8 @@
                             .labelStyle(.iconOnly).buttonStyle(.plain).focusable(false)
                     }
                     HStack(alignment: .top, spacing: 24) {
-                        column(Self.groups.prefix(4))
-                        column(Self.groups.dropFirst(4))
+                        column(Self.groups.prefix(5))
+                        column(Self.groups.dropFirst(5))
                     }
                 }
                 .forestPanel(width: 680)

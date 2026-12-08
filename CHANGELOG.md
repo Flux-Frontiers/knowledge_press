@@ -296,9 +296,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Forest Viewer: grass tufts and rocks.** The game's floor litter, in the
   same places and colors. The grass sways in the wind; the rocks cast
   ray-traced shadows.
+- **Books open over the native forest.** R, or **Open the book**, shows the
+  book where you left it, with its chapters and bookmarks, and closing it
+  puts you back at the tree. It used to switch to Browse.
+- **Listen to a book while you drive the native forest.** Close a book that
+  is being read aloud and the reading goes on, chapter after chapter. A strip
+  at the bottom left pauses it, stops it or opens the book again.
 
 ### Changed
 
+- **Read aloud starts where you left the chapter,** not at its top, and your
+  place moves on with the voice. iPhone, iPad and Mac.
 - **The Mac app ships the native forest.** `make mac-archive` and
   `make mac-dev` stage it, and Macs with Apple silicon show it. It takes over
   the press, quests and moots from the web forest. The web forest stays in the
@@ -346,6 +354,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Bookmarking a chapter just opened at your place** could mark its top
+  instead. iPhone, iPad and Mac.
 - **A sky with a few clouds is called "Partly cloudy".** The weather line in
   the forest's settings said "Clear" until about a third of the sky was
   covered. Both forests.

@@ -1,7 +1,7 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 //
-// Reading a chapter aloud in the Browse reader, one block per utterance, on
+// Reading a chapter aloud, one block per utterance, on
 // AVSpeechSynthesizer. The queue follows the web forest's (speech.ts): a
 // token per utterance so the end of a cut-off one is ignored, a pause that
 // holds the engine mid-sentence, and a block said again from its start when
@@ -36,6 +36,8 @@ final class ReadAloud {
 
     /// Called when a reading starts, so the forest's own reading can stop.
     @ObservationIgnored var onStart: () -> Void = {}
+    /// Told each block as it is said.
+    @ObservationIgnored var onBlock: (Int) -> Void = { _ in }
 
     @ObservationIgnored private let speaker: Speaker
     @ObservationIgnored private var blocks: [String] = []
@@ -114,6 +116,7 @@ final class ReadAloud {
         block = i
         state = .playing
         speaker.speak(blocks[i], voiceID: voiceID, rate: rate, pitch: 1, token: token)
+        onBlock(i)
     }
 
     private func ended(_ ended: Int, finished: Bool) {

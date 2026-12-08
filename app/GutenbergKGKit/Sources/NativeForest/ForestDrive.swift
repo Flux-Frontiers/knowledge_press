@@ -42,6 +42,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var onRide: ((Ride) -> Void)?
     /// A click in the forest, as a ray from the eye: where it starts and which way it goes.
     public var onClick: ((SIMD3<Float>, SIMD3<Float>) -> Void)?
+    /// What a book being read aloud is doing. Until it is stopped the tour and the awards say
+    /// nothing, and the forest's sounds are quieter while it speaks.
+    public enum BookVoice { case none, paused, speaking }
+    public var bookVoice: () -> BookVoice = { .none } {
+        didSet { guide.silenced = { [weak self] in self.map { $0.bookVoice() != .none } ?? false } }
+    }
     /// Told when the forest goes out of sight: another tab, or the window hidden or covered.
     public var onHidden: (() -> Void)?
     /// The cart, a tour's too, waits while the reader reads something over the forest.
@@ -250,11 +256,11 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         settings.clock = at
     }
 
-    /// The sounds for now: none out of sight or on the start screen, and quieter under the tour's voice.
+    /// The sounds for now: none out of sight or on the start screen, and quieter under the tour's voice or a book's.
     private func tickSounds() {
         let sky = renderer.sky
         sounds.show(ForestSounds.Scene(
-            volume: view.isShown && !circling && !settings.now.silent ? settings.now.sounds.volume : 0, duck: guide.speaking,
+            volume: view.isShown && !circling && !settings.now.silent ? settings.now.sounds.volume : 0, duck: guide.speaking || bookVoice() == .speaking,
             daylight: Double(sky.daylight), morning: sky.morning, evening: sky.evening, season: renderer.season, wind: renderer.wind,
             hour: ForestSounds.solarHour(settings.clock, lon: place.lon)))
     }

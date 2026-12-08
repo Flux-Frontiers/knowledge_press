@@ -79,9 +79,22 @@ lanterns lead to the nearest.
 
 ### Read a book
 
-**Open the book** on a tree's card opens it in **Browse**, so your place and
-bookmarks are the same ones you see there. See
-[Browse and read the books](browse.md).
+**Open the book** on a tree's card, or ++r++, opens the book over the forest,
+where you left it. Your place and bookmarks are the same ones you see in
+[Browse](browse.md).
+
+| Key | Action |
+| --- | --- |
+| **Space** | Read aloud, or pause |
+| **Left / Right** | Previous / next chapter |
+| **Up / Down** | Scroll the page |
+| **Esc** | Close the book |
+
+Close the book while it is being read aloud and the reading goes on as you
+drive, chapter after chapter. A strip at the bottom left pauses it, stops it
+or opens the book again. Until you stop the book, the guided tour shows its
+cards without speaking. A moot pauses the book, and so does leaving the
+Forest tab. Exit to the start screen stops it.
 
 ### Season, sky and weather
 
