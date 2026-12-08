@@ -18,6 +18,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Aaron reads Twain there too. The web forest in a browser is unchanged.
 - **One voice at a time in the app.** Reading that starts in the forest pauses
   Browse's, and going on in Browse stops the forest's and pauses a moot.
+- **The forest's sounds start quieter,** at 40%, not 50%. On the Mac, Medium is
+  now 40%. A level already saved in the web forest is kept.
 
 ## [2.0.1] - 2026-12-08
 

@@ -29,7 +29,7 @@ public struct ForestSettings: Equatable {
             switch self {
             case .off: 0
             case .quiet: 0.25
-            case .medium: 0.5
+            case .medium: 0.4
             case .loud: 1
             }
         }
