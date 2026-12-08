@@ -11,6 +11,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **The new year lights up on the redwood at midnight.** An Art Techno sunburst
+  comes down the tree through New Year's Eve's last ten seconds and lights the
+  year on its trunk. The view goes up to the top, and a great shell bursts over it.
+
+### Changed
+
+- **The midnight fireworks start at the landing field,** wherever you were, and
+  last about a minute after the great shell.
+- **The forest's sounds are much quieter:** the crickets, frogs, birds, dawn
+  chorus, wind, owl and woodpecker each play at a quarter of their old level. The
+  volume setting works as before.
+
 ## [2.0.2] - 2026-12-08
 
 ### Added

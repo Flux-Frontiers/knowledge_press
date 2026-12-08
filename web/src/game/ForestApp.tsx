@@ -8,7 +8,7 @@ import { TouchControls } from "./TouchControls";
 import { installControlsTest } from "./controlsTest";
 import { searchWithTree, treeBySlug, treeFromSearch } from "./deepLink";
 import { fireworksView } from "./exhibits";
-import { linkedShow } from "./fireworks";
+import { linkedShow, newYearShow } from "./fireworks";
 import { host } from "./host";
 import { commonFrame, portraitPose, shotSlug, treeExtent, type Extent, type Frame } from "./portrait";
 import { getForest, treeApproach, type Forest, type TreeSite } from "./forest";
@@ -66,8 +66,8 @@ export function ForestApp() {
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => {
-    // For true sunrise and sunset (location.ts). Not over the New Year's link's show: the next Enter asks.
-    if (playing && !useGame.getState().askedShow) requestPlace(useGame.getState().place, useGame.getState().setPlace);
+    // For true sunrise and sunset (location.ts). Not over a New Year's show: a later Enter asks.
+    if (playing && !useGame.getState().askedShow && !newYearShow(new Date(), null, true)) requestPlace(useGame.getState().place, useGame.getState().setPlace);
   }, [playing]);
 
   useEffect(() => {

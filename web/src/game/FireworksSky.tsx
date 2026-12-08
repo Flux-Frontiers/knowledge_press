@@ -3,10 +3,13 @@ import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, type PerspectiveCamera, Points, ShaderMaterial, Vector3 } from "three";
 import { bang } from "./ambience";
 import { cinema, gaze } from "./cinema";
-import { bangs, batteries, greatBangs, greatGaze, greatShell, greatStill, newYearShow, SHELLS, showVolleys, volley, type Show } from "./fireworks";
+import { bangs, batteries, dropLead, greatBangs, greatGaze, greatShell, greatStill, newYearShow, SHELLS, showVolleys, volley, type Show } from "./fireworks";
+import { fireworksView } from "./exhibits";
 import type { Forest } from "./forest";
 import { sim } from "./sim";
 import { useGame, type GameStore } from "./store";
+import { signHeights } from "./YearSign";
+import { dropGaze, signYear, yearShow } from "./newYearDrop";
 
 /** Points drawn a spark: its tail. */
 const TAIL = 8;
@@ -23,20 +26,21 @@ function canCelebrate(s: GameStore): boolean {
  * Fireworks from the mortars round the forest: a volley each time a quest is done (store
  * `fireworks`), and New Year's Eve's shows (fireworks.ts). A quest's waits for
  * a view of the sky from the cart; a show's volleys due meanwhile are missed.
- * The view of a rider sitting still follows the full show's great shell, until they touch a control.
+ * The view of a rider sitting still follows the full show's drop (newYearDrop.ts) and great shells, until they touch a control.
  * The app's New Year's link (store `askedShow`),
  * `?newyear=full` or `?newyear=short` plays a show at once.
  */
 export function FireworksSky({ forest }: { forest: Forest }) {
   const seen = useRef(useGame.getState().fireworks);
-  const show = useRef<{ last: Date | null; checked: number; start: number; left: { at: number; shells: number }[] }>({ last: null, checked: 0, start: 0, left: [] });
+  const show = useRef<{ last: Date | null; checked: number; start: number; left: { at: number; shells: number }[]; full: boolean }>({ last: null, checked: 0, start: 0, left: [], full: false });
   const gl = useThree((s) => s.gl);
   const group = useMemo(() => new Group(), []);
   const forced = useMemo(() => {
     const pick = new URLSearchParams(window.location.search).get("newyear");
     return pick === "full" || pick === "short" ? pick : null;
   }, []);
-  const watching = useRef<number | null>(null);
+  /** What the view follows: a height for each second of it, null once over, and one to hold still at. */
+  const watching = useRef<{ t: number; gaze: (t: number) => number | null; still: number } | null>(null);
   useEffect(() => () => { gaze.weight = 0; }, []);
   const guns = useMemo(() => batteries(forest.worldRadius), [forest]);
 
@@ -49,7 +53,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
       if (!shells) {
         group.add(sparkPoints(greatShell(Math.random, forest.corpusTree.height)));
         bang(greatBangs(forest.corpusTree.height, eye));
-        watching.current = 0;
+        watching.current = { t: 0, gaze: (t) => greatGaze(forest.corpusTree.height, t), still: greatStill(forest.corpusTree.height) };
         return;
       }
       // A phone held upright sees less to the sides.
@@ -60,11 +64,12 @@ export function FireworksSky({ forest }: { forest: Forest }) {
       bang(bangs(sparks, eye));
     };
 
-    if (watching.current !== null) {
-      watching.current += Math.min(delta, 0.1);
-      const y = greatGaze(forest.corpusTree.height, watching.current);
+    const w = watching.current;
+    if (w) {
+      w.t += Math.min(delta, 0.1);
+      const y = w.gaze(w.t);
       if (y === null || !can || cinema.idle === 0 || Math.abs(sim.speed) > 0.3) watching.current = null;
-      else gaze.y = game.preferences.motion ? y : greatStill(forest.corpusTree.height);
+      else gaze.y = game.preferences.motion ? y : w.still;
     }
     // With motion off, a cut there and a cut back.
     gaze.weight += ((watching.current === null ? 0 : 1) - gaze.weight) * (game.preferences.motion ? 1 - Math.exp(-3 * Math.min(delta, 0.1)) : 1);
@@ -87,10 +92,20 @@ export function FireworksSky({ forest }: { forest: Forest }) {
       const date = new Date();
       const due: Show | null = game.askedShow ?? (forced && !s.last ? forced : newYearShow(date, s.last, game.sky.daylight < 0.2));
       if (due) {
-        Object.assign(s, { last: date, start: now, left: showVolleys(due) });
-        useGame.setState({ fireworksOffer: true, askedShow: null });
+        const lead = due === "full" ? dropLead(date) : 0;
+        Object.assign(s, { last: date, start: now - lead, left: showVolleys(due), full: due === "full" });
+        if (due === "full") {
+          const { top, year } = signHeights(forest.corpusTree.height);
+          // It opens at the landing field, wherever the rider was.
+          const view = fireworksView(forest.exhibits);
+          if (view) game.requestJump(view);
+          watching.current = { t: lead, gaze: (t) => dropGaze(top, year, t), still: year };
+          yearShow.tried = signYear(date) === null;
+        }
+        useGame.setState({ fireworksOffer: due === "short", askedShow: null });
       }
     }
+    yearShow.t = s.full ? now - s.start : null;
     const next = s.left[0];
     if (!next || now - s.start < next.at) return;
     s.left.shift();
