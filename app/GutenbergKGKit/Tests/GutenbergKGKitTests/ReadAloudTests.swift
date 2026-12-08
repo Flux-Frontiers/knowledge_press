@@ -148,6 +148,12 @@ struct ReadAloudTests {
 
         relaunched.resetAllSettings()
         #expect(relaunched.readVoiceID.isEmpty)
-        #expect(relaunched.readRate == AppModel.defaultReadRate)
+        #expect(relaunched.readRate == 0.8)
+
+        // The forest's own reset, which the Mac's forest reads by too.
+        (model.readVoiceID, model.readRate) = ("com.apple.voice.compact.en-GB.Daniel", 1.2)
+        model.forestDid(.resetSettings)
+        #expect(model.readVoiceID.isEmpty)
+        #expect(model.readRate == 0.8)
     }
 }

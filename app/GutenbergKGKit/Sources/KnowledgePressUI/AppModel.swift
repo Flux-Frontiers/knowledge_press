@@ -352,7 +352,7 @@ public final class AppModel {
     }
 
     /// How fast the reader reads, as a multiple of the system's normal rate:
-    /// 0.80 to 1.30, the forest's range.
+    /// 0.10 to 1.30, the forest's range.
     var readRate: Double {
         get { storedReadRate }
         set {
@@ -367,7 +367,7 @@ public final class AppModel {
 
     static let readVoiceKey = "readVoice"
     static let readRateKey = "readRate"
-    static let defaultReadRate = 0.5
+    static let defaultReadRate = 0.8
 
     static func initialImageResolution() -> ImageResolution {
         guard let stored = defaults.string(forKey: imageResolutionKey),
@@ -736,6 +736,7 @@ public final class AppModel {
         case .resetSettings:
             (workerURLString, mootToken) = ("", "")
             mootVoices = ["", ""]
+            (readVoiceID, readRate) = ("", AppModel.defaultReadRate)
         case .speech:
             break  // ForestHost's own
         }

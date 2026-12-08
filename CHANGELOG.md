@@ -20,9 +20,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Browse's, and going on in Browse stops the forest's and pauses a moot.
 - **Daniel reads British men** in the app, and translated ones, once his
   Enhanced or Premium copy is downloaded. Jamie's Premium copy used to win.
-- **Books are read more slowly by default,** at 0.50×, not 0.95×. With Apple's
-  voices in the app that takes about a quarter longer. A speed already saved is
-  kept.
+- **Books are read a little more slowly by default,** at 0.80×, not 0.95×. A
+  speed already saved is kept until you reset settings.
+- **The forest's Reset settings, in the app, also resets the reading voice and
+  speed** that Browse and the Mac's forest use.
 - **The forest's sounds stop while a voice speaks,** and come back after. They
   used to play on quietly, and on an iPhone they made the voice clip.
 - **A book's title has room on a phone.** In the forest's reader the buttons
