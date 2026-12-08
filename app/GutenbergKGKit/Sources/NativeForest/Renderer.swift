@@ -133,6 +133,8 @@ struct GPUMesh {
     var lamp: (day: SIMD3<Float>, night: SIMD3<Float>)? = nil
     /// The year it comes into the timeline; nil stands throughout.
     var year: Int? = nil
+    /// Copies drawn round the hub (MeshDraw.pad1).
+    var copies = 1
 }
 
 struct CullParams {
@@ -343,6 +345,8 @@ public final class ForestRenderer {
     private var redwood: GPUMesh?
     /// Signposts and plaques: upright, lit by their own normals, drawn with the bark.
     private var signMeshes: [GPUMesh] = []
+    /// The mortars and the fence, which cast shadows; they are in `signMeshes` too.
+    private var edgeMeshes: [GPUMesh] = []
     /// The exhibits (Exhibits.swift) and their parts on the GPU, exhibit by exhibit.
     let exhibits: [Exhibit]
     private var exhibitParts: [[ExhibitGPU]] = []
@@ -659,7 +663,7 @@ public final class ForestRenderer {
 
         if lightings.contains(.rays) {
             let start = Date()
-            let rs = try RayScene(device: device, queue: device.makeCommandQueue()!, export: export, exhibits: exhibits)
+            let rs = try RayScene(device: device, queue: device.makeCommandQueue()!, export: export, exhibits: exhibits, mortars: Self.mortars(world: export.worldRadius).map(\.mesh))
             print(String(format: "ray scene: %d primitive structures, %.0fM triangles, %d instances, built in %.1f s",
                          rs.blas.count, Double(rs.triangles) / 1e6, export.sprays.count + bark.count + 1 + export.rocks.count,
                          Date().timeIntervalSince(start)))
@@ -669,7 +673,7 @@ public final class ForestRenderer {
             print("no ray-tracing hardware: shadow maps")
         }
         buildSigns(mesh: mesh)
-        buildMortars(mesh: mesh)
+        buildEdge(mesh: mesh)
         buildExhibits(loader)
         applyTime(time)
     }
@@ -976,7 +980,7 @@ public final class ForestRenderer {
 
     /// The fireworks' mortars (Mortars.tsx): batteries all round the forest, each a timber rack of five
     /// fanned tubes and, behind it, three big steel guns in a box of sand.
-    private func buildMortars(mesh: (MeshArrays, MeshDraw, MTLTexture?, MTLTexture?) -> GPUMesh) {
+    private static func mortars(world: Float) -> [(mesh: MeshArrays, color: String)] {
         var tubes = Builder(), steel = Builder(), mouths = Builder(), wood = Builder(), sand = Builder()
         func tube(_ b: inout Builder, _ r: Float, _ length: Float, lean: Float, _ at: SIMD3<Float>) {
             let m = Builder.translate(at) * Builder.rotateX(lean)
@@ -986,7 +990,7 @@ public final class ForestRenderer {
             mouths.local = m * Builder.translate(SIMD3(0, length + 0.004, 0)) * Builder.rotateX(-.pi / 2)
             mouths.circle(r * 0.86, segments: 12)
         }
-        for g in Battery.all(world: export.worldRadius) {
+        for g in Battery.all(world: world) {
             let o = SIMD3(g.at.x, 0, g.at.y)
             (tubes.origin, steel.origin, mouths.origin, wood.origin, sand.origin) = (o, o, o, o, o)
             (tubes.yaw, steel.yaw, mouths.yaw, wood.yaw, sand.yaw) = (g.yaw, g.yaw, g.yaw, g.yaw, g.yaw)
@@ -1004,10 +1008,26 @@ public final class ForestRenderer {
             }
             sand.box(SIMD3(0.95, 0.42, 0), SIMD3(0.68, 0.04, 2.08))
         }
+        return [(tubes.mesh, "#8a4a2c"), (steel.mesh, "#59605f"), (mouths.mesh, "#070707"), (wood.mesh, "#7a6243"), (sand.mesh, "#b59f72")]
+    }
+
+    /// What stands round the forest's edge: the mortars, and the fence (Fence.tsx).
+    private func buildEdge(mesh: (MeshArrays, MeshDraw, MTLTexture?, MTLTexture?) -> GPUMesh) {
         let white = Faces.texture(device, device.makeCommandQueue()!, [255, 255, 255, 255], 1, 1)
-        for (b, hex) in [(tubes, "#8a4a2c"), (steel, "#59605f"), (mouths, "#070707"), (wood, "#7a6243"), (sand, "#b59f72")] {
-            signMeshes.append(mesh(b.mesh, MeshDraw(color: SIMD4(ForestExport.hexColor(hex), 1), mode: 0, uvScale: 1), white, nil))
+        func add(_ m: MeshArrays, _ hex: String, copies: Int = 1, glow: Float = 0) {
+            let color = ForestExport.hexColor(hex)
+            var g = mesh(m, MeshDraw(color: SIMD4(color, 1), mode: 0, uvScale: 1, pad0: 3, pad1: UInt32(copies)), white, nil)
+            g.copies = copies
+            if glow > 0 { g.lamp = (.zero, color * glow) }
+            edgeMeshes.append(g)
         }
+        let world = export.worldRadius, panels = Fence.ring(world: world).panels
+        for m in Self.mortars(world: world) { add(m.mesh, m.color) }
+        add(Fence.mesh(world: world, .iron), "#151b18", copies: panels)
+        add(Fence.mesh(world: world, .copper), "#c77c48", copies: panels)
+        add(Fence.mesh(world: world, .gold), "#d4af5a", copies: panels, glow: 0.6)
+        add(Fence.mesh(world: world, .die), "#2f8f74", copies: panels, glow: 0.6)
+        signMeshes += edgeMeshes
     }
 
     /// The exhibits' parts on the GPU. Textures the game paints on canvases at runtime (the
@@ -1786,7 +1806,7 @@ public final class ForestRenderer {
     /// Brings the shadow maps up to date round a point.
     private func drawShadowMaps(_ cb: MTLCommandBuffer, at: SIMD3<Float>) {
         guard let sm = shadowMaps, shadows, sky.lightCasts else { return }
-        for pass in sm.passes(at: at, light: sky.lightDir) { drawShadows(cb, pass) }
+        for pass in sm.passes(at: at, light: sky.lightDir) { drawShadows(cb, pass, edge: true) }
     }
 
     /// Brings the sky grid up to date with the season.
@@ -1813,8 +1833,8 @@ public final class ForestRenderer {
         }
     }
 
-    /// Draws everything that casts, or a part of it, into a depth map.
-    private func drawShadows(_ cb: MTLCommandBuffer, _ pass: ShadowMaps.Pass) {
+    /// Draws everything that casts, or a part of it, into a depth map; the mortars and the fence only with `edge`.
+    private func drawShadows(_ cb: MTLCommandBuffer, _ pass: ShadowMaps.Pass, edge: Bool = false) {
         let tier = min(ShadowMaps.tier[pass.map], tiers - 1)
         do {
             let blit = cb.makeBlitCommandEncoder()!
@@ -1845,6 +1865,14 @@ public final class ForestRenderer {
         var vp = pass.viewProj
         if pass.part == 0 {
             drawExhibitShadows(enc, vp, moving: false) { _, _ in nil }
+            for m in edge ? edgeMeshes : [] {
+                var copies = UInt32(m.copies)
+                enc.setRenderPipelineState(pipes.shadowRing)
+                enc.setVertexBuffer(m.pos, offset: 0, index: 0)
+                enc.setVertexBytes(&vp, length: 64, index: 3)
+                enc.setVertexBytes(&copies, length: 4, index: 4)
+                enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32, indexBuffer: m.index, indexBufferOffset: 0, instanceCount: m.copies)
+            }
             if pass.map == ShadowMaps.count - 1 {
                 drawExhibitShadows(enc, vp, moving: true) { i, n in self.exhibits[i].isCart ? nil : self.exhibits[i].poses(0)[n] }
             }
@@ -1991,6 +2019,6 @@ public final class ForestRenderer {
         enc.setFragmentTexture(m.glow, index: 5)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32,
-                                  indexBuffer: m.index, indexBufferOffset: 0)
+                                  indexBuffer: m.index, indexBufferOffset: 0, instanceCount: m.copies)
     }
 }

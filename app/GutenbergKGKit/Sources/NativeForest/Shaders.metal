@@ -116,7 +116,9 @@ struct MeshDraw {
                         // 6 a painted decal on the ground (texture with its alpha, premultiplied),
                         // 8 added light: emissive times the texture's red, unlit (a lamp's spill)
     float uvScale;
-    uint pad0, pad1;    // mode 0: pad0 is 1 for a book tree's bark, 2 for the redwood's, for their night light;
+    uint pad0, pad1;    // mode 0: pad0 is 1 for a book tree's bark, 2 for the redwood's, for their night light,
+                        // 3 for the mortars and the fence, which take more of the sky's light;
+                        // pad1 is how many copies stand round the hub, 0 or 1 for one;
                         // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map,
                         // pad1 is 1 in winter: snow, with the photo's light and dark but not its color
     float4 emissive;    // light given off, linear rgb; w 1 multiplies it by the glow texture
@@ -824,7 +826,14 @@ struct MeshOut {
     float alpha;
 };
 
-vertex MeshOut meshVertex(uint vid [[vertex_id]],
+/// Copy `i` of `n` round the hub.
+static float3 roundHub(float3 v, uint i, uint n) {
+    if (i == 0) return v;
+    float a = 2.0 * M_PI_F * float(i) / float(n), c = cos(a), s = sin(a);
+    return float3(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
+}
+
+vertex MeshOut meshVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
                           const device packed_float3 *pos [[buffer(0)]],
                           const device packed_float3 *normal [[buffer(1)]],
                           const device float2 *uv [[buffer(2)]],
@@ -832,10 +841,10 @@ vertex MeshOut meshVertex(uint vid [[vertex_id]],
                           constant Frame &f [[buffer(4)]],
                           constant MeshDraw &d [[buffer(5)]]) {
     MeshOut o;
-    float3 w = float3(pos[vid]);
+    float3 w = roundHub(float3(pos[vid]), iid, d.pad1);
     o.position = f.viewProj * float4(w, 1.0);
     o.world = w;
-    o.normal = d.mode == 0 ? float3(normal[vid]) : float3(0, 1, 0);
+    o.normal = d.mode == 0 ? roundHub(float3(normal[vid]), iid, d.pad1) : float3(0, 1, 0);
     o.uv = uv[vid] * d.uvScale;
     o.alpha = d.mode == 2 || d.mode == 5 ? alpha[vid] : 1.0;
     return o;
@@ -960,8 +969,10 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
         float3 m = normalMap.sample(smp, uv).xyz * 2.0 - 1.0;
         n = normalize(float3(m.x, m.z, m.y));
     }
-    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, false, in.position.xy, f, TRACE),
-                       skyOpen(in.world, n, in.position.xy, f, TRACE));
+    float open = skyOpen(in.world, n, in.position.xy, f, TRACE);
+    // Nothing stands near them to throw light back, and their dark paint would read as black.
+    if (d.mode == 0 && d.pad0 == 3) open *= 2.5;
+    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, false, in.position.xy, f, TRACE), open);
     if (d.mode == 0 && d.pad0 == 2) return out(finishRedwood(lit, albedo, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
     if (d.mode == 0 && d.pad0 == 1) lit += treeLight(albedo, in.world, f);
     lit += d.emissive.rgb * (d.emissive.w > 0.5 ? glow.sample(smp, in.uv).rgb : float3(1.0));
@@ -1337,6 +1348,14 @@ vertex float4 shadowMeshVertex(uint vid [[vertex_id]],
                                const device packed_float3 *pos [[buffer(0)]],
                                constant float4x4 &vp [[buffer(3)]]) {
     return vp * float4(float3(pos[vid]), 1.0);
+}
+
+/// The mortars and the fence: `copies` of a mesh round the hub.
+vertex float4 shadowRingVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                               const device packed_float3 *pos [[buffer(0)]],
+                               constant float4x4 &vp [[buffer(3)]],
+                               constant uint &copies [[buffer(4)]]) {
+    return vp * float4(roundHub(float3(pos[vid]), iid, copies), 1.0);
 }
 
 struct ShadowCardOut {

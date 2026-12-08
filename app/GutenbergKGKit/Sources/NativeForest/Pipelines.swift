@@ -10,6 +10,7 @@ final class ForestPipelines {
     let addSky: MTLComputePipelineState
     let shadowSpray: MTLRenderPipelineState
     let shadowMesh: MTLRenderPipelineState
+    let shadowRing: MTLRenderPipelineState
     let shadowRock: MTLRenderPipelineState
     let shadowCard: MTLRenderPipelineState
     let trailPipeline: MTLRenderPipelineState
@@ -128,6 +129,7 @@ final class ForestPipelines {
         }
         shadowSpray = try shadow("shadowSprayVertex")
         shadowMesh = try shadow("shadowMeshVertex")
+        shadowRing = try shadow("shadowRingVertex")
         shadowRock = try shadow("shadowCardVertex")
         shadowCard = try shadow("shadowCardVertex", "shadowCardFragment")
     }
