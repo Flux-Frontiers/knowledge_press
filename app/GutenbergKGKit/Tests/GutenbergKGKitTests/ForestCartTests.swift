@@ -94,6 +94,8 @@
                     let lit, shell: Double, digits: [[[SIMD2<Float>]]]
                     /// Seconds, how far down, the first and last digits' light, and the height watched between 50 and 10 m.
                     let times: [[Float?]], leads: [Lead], signs: [Sign]
+                    struct Lights: Decodable { let now: [Int], up: Bool, time: Float? }
+                    let bulbs: [[Float?]], lights: [Lights]
                 }
                 let cases: [Case], short: [Volley], full: [Volley], drop: Drop
                 /// x, z and yaw, for a forest 280 m in radius.
@@ -119,6 +121,15 @@
                 #expect(YearSign.year(at(c.now), calendar: calendar) == c.year, "\(c)")
                 let time = YearSign.time(at(c.now), show: nil, calendar: calendar)
                 #expect((time.isFinite ? time : nil) == c.time, "\(c)")
+            }
+            for c in drop.lights {
+                let time = YearSign.Lighting.time(at(c.now), played: nil, calendar: calendar)
+                #expect(YearSign.lightsUp(at(c.now), calendar: calendar) == c.up && (time.isFinite ? time : nil) == c.time, "\(c)")
+            }
+            for row in drop.bulbs {
+                let t = row[0]!, ups: [Float] = [0, 0.5, 1]
+                let ours: [Float?] = ups.map { YearSign.bulb(t, up: $0) } + ups.map { YearSign.Lighting.bulb(t, up: $0) } + [YearSign.Lighting.sunburst(t), YearSign.Lighting.gaze(foot: 20, top: 60, t)]
+                #expect(zip(ours, row.dropFirst()).allSatisfy { $0 == nil ? $1 == nil : $1.map { [a = $0!] b in abs(a - b) < 1e-3 } == true }, "\(row)")
             }
             for row in drop.times {
                 let t = row[0]!, gaze = YearSign.gaze(top: 50, sign: 10, t)

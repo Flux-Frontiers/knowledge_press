@@ -26,6 +26,9 @@ const TRUNK_STEP = 0.75;
 /** Horizontal reach of the lowest and highest limbs, before the book's own factor. */
 const REACH_MAX = 13;
 const REACH_MIN = 1.8;
+/** Meters between a limb's holiday lights, nearly, and the color of every other one. */
+const LIGHT_GAP = 1.5;
+export const LIGHT_GOLD = "#ffc65a";
 /** Book trees are capped at this height (growTree.placeCrown). */
 const BOOK_TREE_CAP = 30;
 
@@ -35,6 +38,8 @@ export type LimbSource = {
   z: number;
   height: number;
   trunkRadius: number;
+  /** Its grove's color. */
+  color: string;
 };
 
 export type CorpusTree = {
@@ -51,6 +56,8 @@ export type CorpusTree = {
    * (x along the spray, z across it), quaternion (x, y, z, w), shade 0-7.
    */
   foliage: { count: number; pos: Float32Array; scale: Float32Array; quat: Float32Array; shade: Uint8Array };
+  /** A string of lights along each limb, for the holidays (RedwoodLights.tsx): its book's grove color and gold by turns, from the tip in. */
+  lights: { x: number; y: number; z: number; color: string }[];
 };
 
 /**
@@ -109,6 +116,7 @@ export function growCorpusTree(sources: LimbSource[], height?: number): CorpusTr
   // emitBark widens the trunk's first ring by 1.3 for its own flare.
   const baseRadius = radii[0]! * 1.3;
 
+  const lights: CorpusTree["lights"] = [];
   const fPos: number[] = [];
   const fScale: number[] = [];
   const fQuat: number[] = [];
@@ -149,6 +157,13 @@ export function growCorpusTree(sources: LimbSource[], height?: number): CorpusTr
       const u = j / m;
       const [x, y, z] = at(u);
       prev = push(x, y, z, prev, limbR[i]! * (1 - 0.8 * u));
+    }
+    // Hung under the limb, to either side of it and past its tip, clear of the needles.
+    const bulbs = Math.max(2, Math.round(reach / LIGHT_GAP));
+    for (let b = 0; b < bulbs; b++) {
+      const [x, y, z] = at(1 - (0.8 * b) / bulbs);
+      const out = b ? 0 : 0.7, side = b ? (b % 4 < 2 ? 0.5 : -0.5) : 0;
+      lights.push({ x: x + ax * out - az * side, y: y - 0.45, z: z + az * out + ax * side, color: b % 2 ? LIGHT_GOLD : t.color });
     }
     // Sprays along the outer two-thirds, a few set off to either side to fill the crown.
     const count = Math.max(2, Math.round(reach * 0.6));
@@ -194,5 +209,6 @@ export function growCorpusTree(sources: LimbSource[], height?: number): CorpusTr
       quat: new Float32Array(fQuat),
       shade: Uint8Array.from(fShade),
     },
+    lights,
   };
 }

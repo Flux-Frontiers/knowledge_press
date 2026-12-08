@@ -9,7 +9,7 @@ import type { Forest } from "./forest";
 import { sim } from "./sim";
 import { useGame, type GameStore } from "./store";
 import { signHeights } from "./YearSign";
-import { dropGaze, signYear, yearShow } from "./newYearDrop";
+import { dropGaze, lighting, lightingDay, lightingGaze, signYear, yearShow } from "./newYearDrop";
 
 /** Points drawn a spark: its tail. */
 const TAIL = 8;
@@ -29,6 +29,7 @@ function canCelebrate(s: GameStore): boolean {
  * The view of a rider sitting still follows the full show's drop (newYearDrop.ts) and great shells, until they touch a control.
  * The app's New Year's link (store `askedShow`),
  * `?newyear=full` or `?newyear=short` plays a show at once.
+ * On December 25 the redwood is lit (newYearDrop.ts) for a rider's first ride after dark, with no fireworks; `?newyear=lighting` plays that.
  */
 export function FireworksSky({ forest }: { forest: Forest }) {
   const seen = useRef(useGame.getState().fireworks);
@@ -43,6 +44,10 @@ export function FireworksSky({ forest }: { forest: Forest }) {
   const watching = useRef<{ t: number; gaze: (t: number) => number | null; still: number } | null>(null);
   useEffect(() => () => { gaze.weight = 0; }, []);
   const guns = useMemo(() => batteries(forest.worldRadius), [forest]);
+
+  const lightingStart = useRef<number | null>(null);
+  const tryLighting = useMemo(() => new URLSearchParams(window.location.search).get("newyear") === "lighting", []);
+  useEffect(() => { if (tryLighting) lighting.t = 0; }, [tryLighting]);
 
   useFrame(({ camera, size }, delta) => {
     const game = useGame.getState();
@@ -103,8 +108,15 @@ export function FireworksSky({ forest }: { forest: Forest }) {
           yearShow.tried = signYear(date) === null;
         }
         useGame.setState({ fireworksOffer: due === "short", askedShow: null });
+      } else if (lightingStart.current === null && !s.left.length && game.sky.daylight < 0.2 && (tryLighting || lightingDay(date))) {
+        lightingStart.current = now;
+        const { top } = signHeights(forest.corpusTree.height), foot = forest.corpusTree.height * 0.5;
+        const view = fireworksView(forest.exhibits);
+        if (view) game.requestJump(view);
+        watching.current = { t: 0, gaze: (t) => lightingGaze(foot, top, t), still: (foot + top) / 2 };
       }
     }
+    if (lightingStart.current !== null) lighting.t = now - lightingStart.current;
     yearShow.t = s.full ? now - s.start : null;
     const next = s.left[0];
     if (!next || now - s.start < next.at) return;

@@ -18,6 +18,8 @@
                 let vertices, triangles, sprays: Int
                 /// Every 37th vertex: position, normal, uv. Every 11th spray: position, scale, quaternion, shade.
                 let bark, cards: [[Double]]
+                /// Each holiday light: position, and 1 for a gold one.
+                let lights: [[Double]]
             }
             let full: Double
             let books: [Redwood.Book]
@@ -54,6 +56,8 @@
                     let s = r.sprays[i]
                     return [s.pos.x, s.pos.y, s.pos.z, s.scale.x, s.scale.y, s.scale.z, s.quat.x, s.quat.y, s.quat.z, s.quat.w, Double(s.shade)]
                 }
+                let lights = r.lights.map { [$0.pos.x, $0.pos.y, $0.pos.z, $0.book == nil ? 1 : 0] }
+                #expect(lights.count == g.lights.count && zip(lights, g.lights).allSatisfy { zip($0, $1).allSatisfy { abs($0 - $1) < 2e-5 } })
                 #expect(zip(bark + cards, g.bark + g.cards).allSatisfy { zip($0, $1).allSatisfy { abs($0 - $1) < 2e-5 } }, "year \(g.year ?? 0)")
             }
         }

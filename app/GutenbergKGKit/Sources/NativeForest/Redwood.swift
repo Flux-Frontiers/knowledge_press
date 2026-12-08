@@ -28,7 +28,14 @@ struct Redwood {
         let shade: Int
     }
 
+    /// A holiday light (RedwoodLights.tsx): where it hangs, and the book whose grove's color it has; nil is gold.
+    struct Light {
+        let pos: SIMD3<Double>
+        let book: String?
+    }
+
     let height: Double
+    private(set) var lights: [Light] = []
     /// The trunk's radius at the ground, under its root flare (corpusTree.ts trunkRadius).
     var trunk: Double { (radii.first ?? 0) / 1.15 }
     private(set) var bark = MeshArrays(pos: [], normal: [], uv: [], index: [])
@@ -91,6 +98,12 @@ struct Redwood {
             for j in 1...m {
                 let u = Double(j) / Double(m)
                 prev = push(at(u), prev, limbR[i] * (1 - 0.8 * u))
+            }
+            // Hung under the limb, to either side of it and past its tip, clear of the needles.
+            let bulbs = max(2, Int((reach / 1.5 + 0.5).rounded(.down)))
+            for b in 0..<bulbs {
+                let out = b == 0 ? 0.7 : 0, side = b == 0 ? 0 : b % 4 < 2 ? 0.5 : -0.5
+                lights.append(Light(pos: at(1 - 0.8 * Double(b) / Double(bulbs)) + SIMD3(ax * out - az * side, -0.45, az * out + ax * side), book: b % 2 == 0 ? book.slug : nil))
             }
             let count = max(2, Int((reach * 0.6 + 0.5).rounded(.down))), size = 0.7 + 0.5 * min(1, reach / 13)
             for c in 0..<count {

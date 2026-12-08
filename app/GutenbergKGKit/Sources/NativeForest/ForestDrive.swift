@@ -110,9 +110,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private var drop: (start: Double, tried: Bool)?
     /// The way one face of the New Year's sign looks: to the fireworks' view.
     public var signYaw: Float = 0
-    /// What the view of a reader sitting still follows, until they touch a control: the drop, or a
-    /// great shell, and seconds into it; how far the view has turned to it, and the height it watches.
-    private var watching: (t: Float, drop: Bool)?
+    /// When the redwood's lighting began, if it has.
+    private var lighting: Double?
+    /// What the view of a reader sitting still follows, until they touch a control, and seconds into it;
+    /// how far the view has turned to it, and the height it watches.
+    private enum Sight { case drop, shell, lighting }
+    private var watching: (t: Float, sight: Sight)?
     private var gaze: (weight: Float, y: Float) = (0, 0)
     private lazy var names: GroveNames = {
         // Short names; those that crowd their neighbors stand past their grove's north edge (GroveLabels.tsx).
@@ -139,7 +142,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var hasTimeline: Bool { renderer.hasTimeline }
     /// Told when driving, the tour or a jump ends the timeline.
     public var onTimelineOver: (() -> Void)?
-    /// Told when a New Year's show starts, and whether it is the full one.
+    /// Told when a New Year's show or the redwood's lighting starts, and whether it opens at the
+    /// fireworks' view: the full show and the lighting do.
     public var onFireworks: ((Bool) -> Void)?
     /// Told when `overhead` or `atWheel` changes.
     public var onOverhead: ((Bool) -> Void)?
@@ -362,14 +366,30 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     }
 
     /// Starts New Year's Eve's show when it is time. Debug builds play one at once with
-    /// `-ForestNewYear full` or `short`.
+    /// `-ForestNewYear full` or `short`, or the redwood's lighting with `lighting`; `lights` only puts them up.
     private func tickNewYear() {
         guard view.isShown, canCelebrate else { return }
         var due = NewYear.due(Date(), last: newYearAt, dark: renderer.sky.daylight < 0.2)
         #if DEBUG
-            if newYearAt == nil, let pick = UserDefaults.standard.string(forKey: "ForestNewYear") { due = pick == "full" ? .full : .short }
+            if newYearAt == nil, let pick = Self.tried { due = pick == "full" ? .full : pick == "short" ? .short : nil }
         #endif
-        if let due { play(due) }
+        if let due { return play(due) }
+        // December 25: the reader's first ride after dark sees the redwood lit, with no fireworks.
+        if lighting == nil, newYear == nil, renderer.sky.daylight < 0.2, YearSign.Lighting.isDay(Date()) || Self.tried == "lighting" {
+            lighting = CACurrentMediaTime()
+            wake()
+            onFireworks?(true)
+            watching = (0, .lighting)
+        }
+    }
+
+    /// What a debug build was asked to try.
+    private static var tried: String? {
+        #if DEBUG
+            UserDefaults.standard.string(forKey: "ForestNewYear")
+        #else
+            nil
+        #endif
     }
 
     /// The full show starts as far into its drop as midnight asks, and is watched from the fireworks'
@@ -381,7 +401,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         drop = show == .full ? (start, YearSign.year(date) == nil) : nil
         wake()
         onFireworks?(show == .full)
-        if show == .full { watching = (Float(lead), true) }
+        if show == .full { watching = (Float(lead), .drop) }
     }
 
     /// The reader has a view of the sky from the cart.
@@ -396,7 +416,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         newYear!.volleys.removeFirst()
         if canCelebrate, now - show.start < next.at + 1 {
             sounds.bang(after: renderer.launchFireworks(shells: next.shells, from: camera, show: true))
-            if next.shells == 0 { watching = (0, false) }
+            if next.shells == 0 { watching = (0, .shell) }
         }
     }
 
@@ -684,10 +704,14 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if let w = watching {
             let t = w.t + dt, top = renderer.export.redwoodHeight, sign = YearSignRig.heights(redwood: top)
-            watching = (t, w.drop)
-            let y = w.drop ? YearSign.gaze(top: sign.top, sign: sign.year, t) : Fireworks.greatGaze(top: top, t)
+            watching = (t, w.sight)
+            let (y, held) = switch w.sight {
+            case .drop: (YearSign.gaze(top: sign.top, sign: sign.year, t), sign.year)
+            case .shell: (Fireworks.greatGaze(top: top, t), top + Fireworks.greatOver * 0.55)
+            case .lighting: (YearSign.Lighting.gaze(foot: top * 0.5, top: sign.top, t), (top * 0.5 + sign.top) / 2)
+            }
             if let y, canCelebrate, !input.isActive, !input.dragging, abs(renderer.cart?.speed ?? 0) < 0.3 {
-                let to = still ? (w.drop ? sign.year : top + Fireworks.greatOver * 0.55) : y
+                let to = still ? held : y
                 // From the year to the sky over it, held still, is a cut too.
                 if still, gaze.weight == 1, gaze.y != to { cut() }
                 gaze.y = to
@@ -760,7 +784,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.stepFireworks(dt)
         stepNewYear(now)
         let date = Date()
-        renderer.yearSign = YearSign.shown(date, tried: drop?.tried == true).map { ($0, YearSign.time(date, show: drop.map { now - $0.start }), signYaw) }
+        if let lighting, now - lighting < Double(YearSign.Lighting.end) { lastInput = now }
+        let year = YearSign.shown(date, tried: drop?.tried == true), tryLights = Self.tried?.hasPrefix("light") == true
+        // With no year up the sunburst waits at the top.
+        renderer.yearSign = year == nil && !tryLights && !YearSign.lightsUp(date) ? nil
+            : (year, year == nil ? 0 : YearSign.time(date, show: drop.map { now - $0.start }), signYaw,
+               YearSign.Lighting.time(date, played: lighting.map { now - $0 } ?? (Self.tried == "lighting" ? 0 : nil)))
         // They wait for a view of the sky from the cart.
         if shells > 0, canCelebrate, !renderer.celebrating {
             sounds.bang(after: renderer.launchFireworks(shells: shells, from: camera))

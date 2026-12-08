@@ -418,11 +418,13 @@ public final class ForestRenderer {
     public var rider: SIMD2<Float>?
     private var meteors = MeteorSky()
     private var fireworks: [Fireworks] = []
-    /// The New Year's sign on the redwood (YearSign.swift): the year on it, seconds into its drop, and
-    /// the way one face looks, to the fireworks' view; nil takes it down. The timeline hides it.
-    public var yearSign: (year: Int, time: Float, yaw: Float)?
+    /// The redwood's holiday lights, and the New Year's sign (YearSign.swift): the year on it, or nil for the
+    /// lights and sunburst alone; seconds into its drop; the way one face looks, to the fireworks' view; and
+    /// seconds into the redwood's lighting. Nil takes it all down. The timeline hides it.
+    public var yearSign: (year: Int?, time: Float, yaw: Float, lit: Float)?
     private var yearRig: YearSignRig?
-    private lazy var trunkRadius = Float(Redwood(export.growth.map(\.book), full: Double(export.redwoodHeight), year: nil).trunk)
+    private lazy var wholeRedwood = Redwood(export.growth.map(\.book), full: Double(export.redwoodHeight), year: nil)
+    private lazy var redwoodLights = RedwoodLightsRig(device, wholeRedwood.lights, colors: export.bookColors)
     /// A shower pinned to its peak, or a multiple of the real rates; the game's `?meteors=`.
     public var meteorPin = MeteorPin()
     /// How strongly the meteors show; they need no limiting magnitude.
@@ -1313,16 +1315,16 @@ public final class ForestRenderer {
         }
     }
 
-    /// The New Year's sign, with the exhibits' pipeline.
+    /// The New Year's sign and the redwood's lights, with the exhibits' pipeline.
     private func drawYearSign(_ enc: MTLRenderCommandEncoder, eye: SIMD3<Float>, _ f: inout FrameUniforms) {
         guard let sign = yearSign, year == nil else { return yearRig = nil }
-        if yearRig?.year != sign.year || yearRig?.yaw != sign.yaw { yearRig = YearSignRig(device, year: sign.year, trunk: trunkRadius, yaw: sign.yaw) }
+        if yearRig == nil || yearRig!.year != sign.year || yearRig!.yaw != sign.yaw { yearRig = YearSignRig(device, year: sign.year, trunk: Float(wholeRedwood.trunk), yaw: sign.yaw) }
         enc.setFragmentTexture(moonMap, index: 3)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
         enc.setVertexBuffer(dummy, offset: 0, index: 2)
-        for p in yearRig!.draws(time: sign.time, eye: eye, redwood: export.redwoodHeight) {
+        for p in yearRig!.draws(time: sign.time, lit: sign.lit, eye: eye, redwood: export.redwoodHeight) {
             var d = p.draw
             enc.setVertexBuffer(p.pos, offset: 0, index: 0)
             enc.setVertexBuffer(p.normal, offset: 0, index: 1)
@@ -1330,6 +1332,17 @@ public final class ForestRenderer {
             enc.setFragmentBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 1)
             enc.drawIndexedPrimitives(type: .triangle, indexCount: p.count, indexType: .uint32, indexBuffer: p.index, indexBufferOffset: 0)
         }
+        guard sky.lamps > 0.01, redwoodLights != nil else { return }
+        redwoodLights!.light(night: sky.lamps, time: sign.time, lit: sign.lit)
+        let l = redwoodLights!
+        var d = ExhibitDraw(color: SIMD4(1, 1, 1, 1), metalness: 0, roughness: 1, flags: 1 | 8 | 32)
+        enc.setVertexBuffer(l.pos, offset: 0, index: 0)
+        enc.setVertexBuffer(l.normal, offset: 0, index: 1)
+        enc.setVertexBuffer(l.uv, offset: 0, index: 2)
+        enc.setVertexBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 5)
+        enc.setFragmentBytes(&d, length: MemoryLayout<ExhibitDraw>.stride, index: 1)
+        enc.setFragmentTexture(l.colors, index: 0)
+        enc.drawIndexedPrimitives(type: .triangle, indexCount: l.count, indexType: .uint32, indexBuffer: l.index, indexBufferOffset: 0)
     }
 
     /// Makes the fog volume for this render size, if it changed.

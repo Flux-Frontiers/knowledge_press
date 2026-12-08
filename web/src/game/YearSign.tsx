@@ -4,8 +4,9 @@ import { BoxGeometry, type BufferGeometry, Color, CylinderGeometry, type Group, 
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Forest } from "./forest";
 import { fireworksView } from "./exhibits";
+import { RedwoodLights } from "./RedwoodLights";
 import { useGame } from "./store";
-import { DIGITS, digitLight, dropped, dropTime, shownYear, yearShow } from "./newYearDrop";
+import { DIGITS, digitLight, dropped, dropTime, lighting, lightingStar, lightingTime, lightsUp, shownYear, yearShow } from "./newYearDrop";
 
 const GOLD = "#d4af5a", COPPER = "#c77c48";
 /** A digit's grid step, the foot of the sign, and a digit's pitch, in meters. */
@@ -46,18 +47,23 @@ function burst() {
   return { gold: rays(0, BURST, 0.2), copper: rays(0.5, BURST * 0.68, 0.14), chip: new BoxGeometry(1.5, 1.5, 0.24), die: new BoxGeometry(0.9, 0.9, 0.34), core: new BoxGeometry(0.4, 0.4, 0.42) };
 }
 
-/** The New Year's sign on the redwood (newYearDrop.ts). One face looks at the landing field, the fireworks' view. */
+/** `?newyear=lights` puts up the holiday lights on any day, and `?newyear=lighting` plays their lighting. */
+const LIGHTS = typeof window !== "undefined" && /[?&]newyear=light(s|ing)\b/.test(window.location.search);
+
+/** The redwood's holiday lights and sunburst, and the New Year's sign (newYearDrop.ts). One face looks at the landing field, the fireworks' view. */
 export function YearSign({ forest }: { forest: Forest }) {
-  const [year, setYear] = useState<number | null>(null);
+  /** The year on the sign, null for the lights and sunburst alone; undefined with nothing up. */
+  const [up, setUp] = useState<number | null | undefined>(undefined);
   const timeline = useGame((s) => s.timelineYear !== null);
   useFrame(() => {
-    const want = shownYear(new Date(), yearShow.t !== null && yearShow.tried);
-    if (want !== year) setYear(want);
+    const now = new Date();
+    const want = shownYear(now, yearShow.t !== null && yearShow.tried) ?? (LIGHTS || lightsUp(now) ? null : undefined);
+    if (want !== up) setUp(want);
   });
-  return year === null || timeline ? null : <Sign forest={forest} year={year} />;
+  return up === undefined || timeline ? null : <Sign forest={forest} year={up} />;
 }
 
-function Sign({ forest, year }: { forest: Forest; year: number }) {
+function Sign({ forest, year }: { forest: Forest; year: number | null }) {
   const { height, trunkRadius } = forest.corpusTree;
   const parts = useMemo(() => {
     // Square round the trunk, clear of its root flare.
@@ -70,18 +76,18 @@ function Sign({ forest, year }: { forest: Forest; year: number }) {
       half,
       box: new BoxGeometry(side, HEIGHT, side),
       frame: merge([...frame(0.06, 0.12), ...frame(0.24, 0.04)]),
-      digits: String(year).split("").map((d) => digit(Number(d))),
+      digits: String(year ?? "").split("").map((d) => digit(Number(d))),
       burst: burst(),
     };
   }, [trunkRadius, year]);
   const m = useMemo(() => ({
     obsidian: new MeshStandardMaterial({ color: "#0b100e", roughness: 0.35, metalness: 0.3 }),
     frame: new MeshStandardMaterial({ color: GOLD, emissive: GOLD, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.3 }),
-    digits: parts.digits.map(() => new MeshBasicMaterial({ toneMapped: false })),
-    gold: new MeshBasicMaterial({ color: "#ffd777", toneMapped: false }),
-    copper: new MeshBasicMaterial({ color: COPPER, toneMapped: false }),
-    die: new MeshBasicMaterial({ color: "#2f8f74", toneMapped: false }),
-    core: new MeshBasicMaterial({ color: "#ede6d3", toneMapped: false }),
+    digits: parts.digits.map(() => new MeshBasicMaterial({ toneMapped: false, fog: false })),
+    gold: new MeshBasicMaterial({ color: "#ffd777", toneMapped: false, fog: false }),
+    copper: new MeshBasicMaterial({ color: COPPER, toneMapped: false, fog: false }),
+    die: new MeshBasicMaterial({ color: "#2f8f74", toneMapped: false, fog: false }),
+    core: new MeshBasicMaterial({ color: "#ede6d3", toneMapped: false, fog: false }),
   }), [parts]);
   useEffect(() => () => {
     const { box, frame, digits, burst: b } = parts;
@@ -93,11 +99,19 @@ function Sign({ forest, year }: { forest: Forest; year: number }) {
     const v = fireworksView(forest.exhibits);
     return v ? Math.atan2(v.x, v.z) : 0;
   }, [forest]);
-  const colors = useMemo(() => ({ off: new Color("#2a2415"), on: new Color("#ffd777") }), []);
+  const colors = useMemo(() => ({ off: new Color("#4a3f24"), on: new Color("#ffd777") }), []);
 
+  // With no year up the sunburst waits at the top.
+  const time = () => (year === null ? 0 : dropTime(new Date(), yearShow.t));
   useFrame(({ camera: { position: p } }) => {
-    const t = dropTime(new Date(), yearShow.t);
+    const t = time();
     m.digits.forEach((d, i) => d.color.lerpColors(colors.off, colors.on, digitLight(t, i)));
+    // Dark glass until the redwood is lit.
+    const star = 0.12 + 0.88 * lightingStar(lightingTime(new Date(), lighting.t));
+    m.gold.color.set("#ffd777").multiplyScalar(star);
+    m.copper.color.set(COPPER).multiplyScalar(star);
+    m.die.color.set("#2f8f74").multiplyScalar(star);
+    m.core.color.set("#ede6d3").multiplyScalar(star);
     const s = sun.current;
     if (!s) return;
     // It turns to the camera, riding outside the trunk, or over its top.
@@ -109,7 +123,8 @@ function Sign({ forest, year }: { forest: Forest; year: number }) {
 
   return (
     <>
-      <group position={[0, FOOT + HEIGHT / 2, 0]} rotation={[0, yaw, 0]}>
+      <RedwoodLights forest={forest} time={time} />
+      {year !== null && <group position={[0, FOOT + HEIGHT / 2, 0]} rotation={[0, yaw, 0]}>
         <mesh geometry={parts.box} material={m.obsidian} />
         {[0, 1, 2, 3].map((k) => (
           <group key={k} rotation={[0, (k * Math.PI) / 2, 0]}>
@@ -117,7 +132,7 @@ function Sign({ forest, year }: { forest: Forest; year: number }) {
             {parts.digits.map((g, i) => <mesh key={i} geometry={g} material={m.digits[i]!} position={[0, (1.5 - i) * PITCH, parts.half + 0.03]} />)}
           </group>
         ))}
-      </group>
+      </group>}
       <group ref={sun}>
         <mesh geometry={parts.burst.gold} material={m.gold} />
         <mesh geometry={parts.burst.copper} material={m.copper} />

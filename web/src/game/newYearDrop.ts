@@ -33,6 +33,45 @@ export function signYear(now: Date): number | null {
   return now.getMonth() === 0 && now.getDate() === 1 ? now.getFullYear() : null;
 }
 
+/** The redwood's holiday lights, and the sunburst at its top, are up: December 25 through January 2. */
+export const lightsUp = (now: Date): boolean => (now.getMonth() === 11 && now.getDate() >= 25) || (now.getMonth() === 0 && now.getDate() <= 2);
+
+/**
+ * How bright a holiday light is, 0 to 1: they dim for the drop, then come back
+ * from the lowest up, with the view, and the top one sets off the great shell.
+ *
+ * :param up: The light's height among them, 0 to 1.
+ */
+export function bulbLight(t: number, up: number): number {
+  const from = DROP.lit + 1.2;
+  const back = Math.min(1, Math.max(0, (t - from - up * (DROP.shell - from - 0.2)) / 0.2));
+  return Math.max(1 - 0.9 * Math.min(1, t), back);
+}
+
+/** The lighting of the redwood, on December 25: seconds into it, or null with none played. FireworksSky.tsx keeps it. */
+export const lighting = { t: null as number | null };
+
+/** The lighting, in seconds: the lights run up the tree between `from` and `to`, then the sunburst comes on at `star`. */
+export const LIGHTING = { from: 2.5, to: 10, star: 10.5, end: 14 };
+
+/** December 25, when the redwood stays dark until a rider has seen it lit. */
+export const lightingDay = (now: Date): boolean => now.getMonth() === 11 && now.getDate() === 25;
+
+/** How far into the lighting the redwood is, in seconds: not begun on its day until one is played, and over on any other. */
+export const lightingTime = (now: Date, played: number | null): number => played ?? (lightingDay(now) ? 0 : Infinity);
+
+/** How bright the lighting has a light, 0 to 1, from the lowest (`up` 0) to the highest (1). */
+export const lightingBulb = (t: number, up: number): number => Math.min(1, Math.max(0, (t - LIGHTING.from - up * (LIGHTING.to - LIGHTING.from - 0.3)) / 0.3));
+
+/** How bright the lighting has the sunburst, 0 to 1. */
+export const lightingStar = (t: number): number => Math.min(1, Math.max(0, (t - LIGHTING.star) / 0.4));
+
+/** The height to watch during the lighting: up the tree with the lights, then the sunburst; null once over. */
+export function lightingGaze(foot: number, top: number, t: number): number | null {
+  if (t > LIGHTING.end) return null;
+  return foot + (top - foot) * Math.min(1, Math.max(0, (t - LIGHTING.from) / (LIGHTING.to - LIGHTING.from)));
+}
+
 /** The year to put up: the sign's own, or the next one for a full show tried on another day. */
 export const shownYear = (now: Date, tried: boolean): number | null => signYear(now) ?? (tried ? now.getFullYear() + 1 : null);
 
