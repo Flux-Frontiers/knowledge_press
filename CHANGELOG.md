@@ -11,19 +11,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-08
+
 ### Added
 
-- **`web/scripts/contextLoss.mjs`** checks that the web forest comes back
-  after its WebGL context is lost and restored. It forces a loss and a
-  restore in headless Chromium and WebKit (start screen, day, night, and a
-  touch screen) and compares the frame after with the frame before: draw
-  calls, triangles and colors. three's renderer already recovers the
-  context; all seven cases pass with no change to the forest. A forced loss
-  is not a real one, so it cannot show what a phone does.
-- **A test for the forest's shader patches.** The web forest replaces lines
-  of three's own shaders by exact text. `make web-test` now checks that each
-  of those lines, and each name the patches use, is still in three, so an
-  upgrade that moves one fails the tests and not the picture.
+- **The Mac app has a new forest,** drawn with Metal for Macs with Apple
+  silicon: real leaf sizes, shadows and sky shading, ray-traced on M3 and
+  later. It takes over your press, quests and moots from the web forest.
+  Places and bookmarks in books opened in the web forest do not come over.
+  Intel Macs, iPhone and iPad keep the web forest.
+- **Books open over the native forest.** R, or **Open the book**, shows the
+  book where you left it, with its chapters and bookmarks, and closing it
+  puts you back at the tree.
+- **Listen to a book while you drive the native forest.** Close a book that
+  is being read aloud and the reading goes on, chapter after chapter. A strip
+  at the bottom left pauses it, stops it or opens the book again.
 - **The native forest has shadows on M1 and M2.** Those chips have no
   ray-tracing hardware, so they get shadow maps; M3 and later keep ray
   tracing. The Forest Viewer's `--lighting rays|maps` picks one.
@@ -31,9 +33,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   forest holds how much sky each place sees, so crowns and grove floors
   darken as they do with ray tracing, without rays. The Forest Viewer's
   `--sky-grid` uses it with ray-traced shadows too.
-- **Forest Viewer: picture levels.** Best, High, Balanced and Fast each set
-  the shadows, sky shading and leaves together. Switch live with keys 1 to
-  4 or in the panel on screen, which also shows the speed; Tab hides it.
 - **The native forest's picture levels in the Mac app.** Picture, in the
   three-dot menu, shows the level and opens the choices. Automatic, the
   default, steps down from the best level only if the forest runs slowly.
@@ -93,11 +92,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The timeline in the native forest.** T, or the three-dot menu,
   grows the forest by literary date: each tree and exhibit appears in its
   year, and the redwood grows with them. Play, pause or drag the slider, and
-  drag to look round. It needs a new export (`make mac-stage-native`).
+  drag to look round.
 - **Moots in the native forest.** M, or the three-dot menu, lists the saved moots. Each plays turn by turn, read aloud in
   voices that fit the two authors, with the speaking tree ringed in the
-  forest, and counts toward Moot-goer. It needs a new export
-  (`make mac-stage-native`).
+  forest, and counts toward Moot-goer.
 - **Live moots in the native forest.** With a worker set in the app's
   Settings, **Hold a new moot** takes two books, a topic and a length, and
   plays each turn as the worker makes it. A finished one is kept under
@@ -105,8 +103,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The minimap in the native forest,** at the top right: the ring roads,
   the groves, the exhibits, a search's answers and you. Click a grove to
   list its books, anything else to jump there. It is put away in god's eye
-  and the timeline, and the three-dot menu turns it off for good. It needs a
-  new export (`make mac-stage-native`).
+  and the timeline, and the three-dot menu turns it off for good.
 - **The web forest's buttons in the native forest.** A title card at the top
   left; at the top right, clean view, the next view, home and a three-dot
   menu with everything else; the search at the bottom center and the guided
@@ -164,10 +161,78 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Browse in the native forest.** A button at the top right, or G, B and L:
   the groves and exhibits, every book with a filter, and your press, each a
   jump away. A click on the redwood's trunk opens the books. The press can be
-  emptied there. The names of each grove's trees need a new export
-  (`make mac-stage-native`).
+  emptied there.
 - **The Mac app's window opens at 1440 x 900** the first time, and then at
   the size you left it.
+
+### Changed
+
+- **Read aloud starts where you left the chapter,** not at its top, and your
+  place moves on with the voice. iPhone, iPad and Mac.
+- **No grass tufts in winter,** in the web forest or the native one. The rocks
+  still show on the snow.
+- **Fewer draws for the web forest's floodlights.** Each ring of ground lamps
+  is two draws, not two a lamp: 60 meshes become 18. The grass and rocks take
+  only the GPU memory they use, about 0.5 MB less. Nothing looks different.
+- **The web forest is lighter in a desktop browser.** A browser can be on
+  any machine, so it now works as an iPad does: shadows reach 60 m round the
+  cart and fade in as a grove nears, the shadow map is redrawn only when
+  stale, and groves past 60 m draw fewer leaves, shadows on or off. At the
+  hub at High leaves, a frame that redraws shadows goes from 11.6M triangles
+  to 6.2M, the others from 3.9M to 2.6M, and the map takes about 64 MB, not
+  256. The map is finer, so the cart's boards and spokes cast clear shadows.
+  The Mac app keeps whole-forest shadows and every leaf.
+- **Less work when the web forest's sky moves.** The sky is worked out again
+  every 5 seconds, and each time React went over the roads, signs, redwood
+  and exhibits too. It now skips them unless their lamps are changing. That
+  takes about 0.7 ms by day, from 2. Nothing looks different, and no frame
+  was being dropped.
+- **Less work each frame in the web forest.** A weather pinned in the
+  address (`?weather=`) is read once, not parsed again every frame. At
+  night the tree light finds its tree by the tree's own number, not by
+  searching the whole list. Nothing looks different.
+- **The native forest draws faster.** It no longer traces rays whose answer
+  is never seen: about a quarter off each frame on an M4 Pro, with the same
+  picture.
+
+### Fixed
+
+- **Bookmarking a chapter just opened at your place** could mark its top
+  instead. iPhone, iPad and Mac.
+- **A sky with a few clouds is called "Partly cloudy".** The weather line in
+  the forest's settings said "Clear" until about a third of the sky was
+  covered. Both forests.
+- **The web forest's timeline no longer drops a frame at every year in
+  WebKit** (Safari, and every browser on iPhone and iPad). Each year the
+  timeline played, the redwood's plaque was redrawn with the new count of
+  books and its two textures sent to the GPU again: about 16 ms in WebKit
+  on a Mac, where it was measured. The plaque now waits until the year has
+  rested for about half a second, so while the timeline plays it shows the
+  count from before. In a full play, frames over 25 ms fell from 167 to 8,
+  all 8 on years an exhibit arrives. On an iPad mini (A20 Pro) the frame
+  rate while the timeline played went from 56 to 60. Chrome was not
+  affected.
+- **The native forest's ground no longer shows its photo repeating** in rows
+  toward the horizon.
+- **Native forest: winter's leaves cast ray-traced shadows.** Most of the
+  leaves winter keeps had lost theirs.
+
+### For developers
+
+- **`web/scripts/contextLoss.mjs`** checks that the web forest comes back
+  after its WebGL context is lost and restored. It forces a loss and a
+  restore in headless Chromium and WebKit (start screen, day, night, and a
+  touch screen) and compares the frame after with the frame before: draw
+  calls, triangles and colors. three's renderer already recovers the
+  context; all seven cases pass with no change to the forest. A forced loss
+  is not a real one, so it cannot show what a phone does.
+- **A test for the forest's shader patches.** The web forest replaces lines
+  of three's own shaders by exact text. `make web-test` now checks that each
+  of those lines, and each name the patches use, is still in three, so an
+  upgrade that moves one fails the tests and not the picture.
+- **Forest Viewer: picture levels.** Best, High, Balanced and Fast each set
+  the shadows, sky shading and leaves together. Switch live with keys 1 to
+  4 or in the panel on screen, which also shows the speed; Tab hides it.
 - **Forest Viewer: a cheatsheet of its keys,** `CHEATSHEET.md`.
 - **Forest Viewer: the guided tour.** I sets off in the cart round every
   grove and back to the redwood, as the game's ring tour does, with its
@@ -296,83 +361,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Forest Viewer: grass tufts and rocks.** The game's floor litter, in the
   same places and colors. The grass sways in the wind; the rocks cast
   ray-traced shadows.
-- **Books open over the native forest.** R, or **Open the book**, shows the
-  book where you left it, with its chapters and bookmarks, and closing it
-  puts you back at the tree. It used to switch to Browse.
-- **Listen to a book while you drive the native forest.** Close a book that
-  is being read aloud and the reading goes on, chapter after chapter. A strip
-  at the bottom left pauses it, stops it or opens the book again.
-
-### Changed
-
-- **Read aloud starts where you left the chapter,** not at its top, and your
-  place moves on with the voice. iPhone, iPad and Mac.
-- **The Mac app ships the native forest.** `make mac-archive` and
-  `make mac-dev` stage it, and Macs with Apple silicon show it. It takes over
-  the press, quests and moots from the web forest. The web forest stays in the
-  app for Intel Macs, where the native one has never been run.
-- **No grass tufts in winter,** in the web forest or the native one. The rocks
-  still show on the snow.
-- **Fewer draws for the web forest's floodlights.** Each ring of ground lamps
-  is two draws, not two a lamp: 60 meshes become 18. The grass and rocks take
-  only the GPU memory they use, about 0.5 MB less. Nothing looks different.
-- **The web forest is lighter in a desktop browser.** A browser can be on
-  any machine, so it now works as an iPad does: shadows reach 60 m round the
-  cart and fade in as a grove nears, the shadow map is redrawn only when
-  stale, and groves past 60 m draw fewer leaves, shadows on or off. At the
-  hub at High leaves, a frame that redraws shadows goes from 11.6M triangles
-  to 6.2M, the others from 3.9M to 2.6M, and the map takes about 64 MB, not
-  256. The map is finer, so the cart's boards and spokes cast clear shadows.
-  The Mac app keeps whole-forest shadows and every leaf.
-- **Less work when the web forest's sky moves.** The sky is worked out again
-  every 5 seconds, and each time React went over the roads, signs, redwood
-  and exhibits too. It now skips them unless their lamps are changing. That
-  takes about 0.7 ms by day, from 2. Nothing looks different, and no frame
-  was being dropped.
-- **Less work each frame in the web forest.** A weather pinned in the
-  address (`?weather=`) is read once, not parsed again every frame. At
-  night the tree light finds its tree by the tree's own number, not by
-  searching the whole list. Nothing looks different.
 - **The native forest is part of the app's package.** The Forest Viewer's
   renderer, cart and tour are now the `NativeForest` target of
-  `GutenbergKGKit`, the first step to a native forest in the Mac app. The
-  viewer is a shell over it. The apps do not use it yet.
-- **The Mac app's Forest tab can run the native forest.** A build that
-  carries it (`make mac-stage-native`) opens in the lantern cart at home
-  with the game's keys. The tree you stop at shows its book, to press, open
-  in Browse or ask about, and Tree buttons go to it. Books pressed there
-  are kept only until the app quits. App Store builds keep the web forest
-  for now.
-- **The native forest draws faster.** It no longer traces rays whose answer
-  is never seen: about a quarter off each frame on an M4 Pro, with the same
-  picture.
-- **The native forest's data can go in the Mac app.** A forest export now
-  holds its textures and each tree's book, and the sign fonts are in the
-  package. `make mac-stage-native` puts an export in the Mac app; App Store
-  archives leave it out for now. `make viewer-fonts` is gone. Make exports
-  again to keep the photo floor.
-
-### Fixed
-
-- **Bookmarking a chapter just opened at your place** could mark its top
-  instead. iPhone, iPad and Mac.
-- **A sky with a few clouds is called "Partly cloudy".** The weather line in
-  the forest's settings said "Clear" until about a third of the sky was
-  covered. Both forests.
-- **The web forest's timeline no longer drops a frame at every year in
-  WebKit** (Safari, and every browser on iPhone and iPad). Each year the
-  timeline played, the redwood's plaque was redrawn with the new count of
-  books and its two textures sent to the GPU again: about 16 ms in WebKit
-  on a Mac, where it was measured. The plaque now waits until the year has
-  rested for about half a second, so while the timeline plays it shows the
-  count from before. In a full play, frames over 25 ms fell from 167 to 8,
-  all 8 on years an exhibit arrives. On an iPad mini (A20 Pro) the frame
-  rate while the timeline played went from 56 to 60. Chrome was not
-  affected.
-- **The native forest's ground no longer shows its photo repeating** in rows
-  toward the horizon.
-- **Native forest: winter's leaves cast ray-traced shadows.** Most of the
-  leaves winter keeps had lost theirs.
+  `GutenbergKGKit`. The viewer is a shell over it.
+  `make mac-archive` and `make mac-dev` stage the forest's data in the Mac
+  app. `make viewer-fonts` is gone; the sign fonts are in the package.
 - **Forest export: conifer and maple colors.** The export gave every
   species the season's broadleaf palette and dropped conifer needles with
   the season's density. It now picks colors as `Trees.tsx` does: evergreen
@@ -384,7 +377,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Command is pressed, as the game does on blur, and Esc stops everything.
 - **Forest Viewer: gentler wind.** The leaf wind blows at 0.6 of the game's
   strength by default; `--wind S` sets it, 1 for the game's.
-
 - **Forest Viewer: controls.** W A S D walk level, so looking up or down no
   longer slows you across the ground. A trackpad's two-finger scroll turns
   the camera instead of quietly changing speed; `-` and `=` or a mouse wheel
