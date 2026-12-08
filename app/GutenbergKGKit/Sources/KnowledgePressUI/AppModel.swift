@@ -367,7 +367,7 @@ public final class AppModel {
 
     static let readVoiceKey = "readVoice"
     static let readRateKey = "readRate"
-    static let defaultReadRate = 0.95
+    static let defaultReadRate = 0.5
 
     static func initialImageResolution() -> ImageResolution {
         guard let stored = defaults.string(forKey: imageResolutionKey),

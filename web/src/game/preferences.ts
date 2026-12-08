@@ -142,7 +142,7 @@ export function readPreferences(value?: Partial<Preferences>): Preferences {
     readingSize: value?.readingSize && value.readingSize in READING_SIZES ? value.readingSize : systemReadingSize(),
     readVoice: typeof value?.readVoice === "string" ? value.readVoice : "",
     readRate: typeof value?.readRate === "number" && Number.isFinite(value.readRate)
-      ? Math.max(0.1, Math.min(1.3, value.readRate)) : 0.95,
+      ? Math.max(0.1, Math.min(1.3, value.readRate)) : 0.5,
     readingAt: readingAt(value?.readingAt),
     bookmarks: bookmarks(value?.bookmarks),
     mootWorker: typeof value?.mootWorker === "string" && value.mootWorker.trim() ? value.mootWorker.trim() : "",
