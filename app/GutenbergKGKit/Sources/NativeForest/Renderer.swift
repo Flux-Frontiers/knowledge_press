@@ -381,7 +381,7 @@ public final class ForestRenderer {
     /// Where the cart is while it is ridden; the trail starts there, not at the camera.
     public var rider: SIMD2<Float>?
     private var meteors = MeteorSky()
-    private var fireworks: Fireworks?
+    private var fireworks: [Fireworks] = []
     /// A shower pinned to its peak, or a multiple of the real rates; the game's `?meteors=`.
     public var meteorPin = MeteorPin()
     /// How strongly the meteors show; they need no limiting magnitude.
@@ -729,13 +729,23 @@ public final class ForestRenderer {
             fogTint: SIMD4(fogTint, 0))
     }
 
-    /// Sends up fireworks ahead of a camera, in place of any still going.
-    public func launchFireworks(shells: Int, from camera: FlyCamera) { fireworks = Fireworks(device, shells: shells, from: camera) }
+    /// Sends up fireworks ahead of a camera, past the farthest grove.
+    ///
+    /// :param show: Bursts of every kind.
+    /// :returns: When each shell's bang is heard, in seconds from now.
+    @discardableResult
+    public func launchFireworks(shells: Int, from camera: FlyCamera, show: Bool = false) -> [Float] {
+        // A grove's farthest crowns stand past its radius.
+        let past = export.rings.map { hypotf($0.x, $0.z) + (export.groveRadii[$0.genre] ?? 0) }.max() ?? export.worldRadius
+        let volley = Fireworks(device, shells: shells, from: camera, past: past + 20, show: show)
+        fireworks.append(volley)
+        return volley.bangs
+    }
 
     /// Fireworks are going off.
-    public var celebrating: Bool { fireworks != nil }
+    public var celebrating: Bool { !fireworks.isEmpty }
 
-    public func stepFireworks(_ dt: Float) { if fireworks?.step(dt) == false { fireworks = nil } }
+    public func stepFireworks(_ dt: Float) { fireworks = fireworks.compactMap { var f = $0; return f.step(dt) ? f : nil } }
 
     /// Moves the meteors on and lights new ones.
     public func stepMeteors(_ dt: Float) {
@@ -1695,16 +1705,19 @@ public final class ForestRenderer {
     }
 
     private func drawFireworks(_ enc: MTLRenderCommandEncoder, _ f: inout FrameUniforms) {
-        guard let fireworks else { return }
-        var time = SIMD2(fireworks.time, fireworks.before), tail = UInt32(Fireworks.tail)
+        guard celebrating else { return }
+        var tail = UInt32(Fireworks.tail)
         enc.setRenderPipelineState(pipes.sparkPipeline)
         enc.setDepthStencilState(depthTest)
-        enc.setVertexBuffer(fireworks.buffer, offset: 0, index: 0)
-        enc.setVertexBytes(&time, length: 8, index: 1)
         enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
         enc.setVertexBytes(&tail, length: 4, index: 3)
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
-        enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: Fireworks.tail, instanceCount: fireworks.count)
+        for volley in fireworks {
+            var time = SIMD2(volley.time, volley.before)
+            enc.setVertexBuffer(volley.buffer, offset: 0, index: 0)
+            enc.setVertexBytes(&time, length: 8, index: 1)
+            enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: Fireworks.tail, instanceCount: volley.count)
+        }
     }
 
     private func shadowEncoder(_ cb: MTLCommandBuffer, _ target: MTLTexture, slice: Int = 0, clear: Bool) -> MTLRenderCommandEncoder {

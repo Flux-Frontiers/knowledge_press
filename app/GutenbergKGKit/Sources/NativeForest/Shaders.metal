@@ -1129,7 +1129,7 @@ struct Spark {
 static float3 sparkAt(Spark s, float age) {
     // A shell slows to its burst; a spark slows in the air, so the burst holds its round shape, and falls.
     if (s.way.w > 0.0) return s.from.xyz + s.way.xyz * (1.0 - pow(1.0 - age / s.color.w, 2.0));
-    return s.from.xyz + s.way.xyz * (1.0 - exp(-1.6 * age)) / 1.6 - float3(0.0, 1.715 * age * age, 0.0);
+    return s.from.xyz + s.way.xyz * (1.0 - exp(-1.6 * age)) / 1.6 + float3(0.0, 1.715 * s.way.w * age * age, 0.0);
 }
 
 /// A spark and its tail: where it was over the last moments, fainter and smaller going back.
@@ -1141,21 +1141,22 @@ vertex MeteorOut sparkVertex(uint vid [[vertex_id]], uint iid [[instance_id]], c
     float back = float(vid) / float(tail), lag = back * (s.way.w > 0.0 ? 0.12 : 0.2);
     float age = time.x - s.from.w, a = age - lag;
     MeteorOut o;
-    if (age < 0.0 || age > s.color.w || a < 0.0) {
+    float3 at = sparkAt(s, max(a, 0.0));
+    // Not yet, over, or fallen to the ground.
+    if (age < 0.0 || age > s.color.w || a < 0.0 || at.y < 0.0) {
         o.position = float4(0.0, 0.0, -1.0, 1.0);
         o.size = 0.0;
         o.color = float3(0.0);
         o.motion = float2(0.0);
         return o;
     }
-    float3 at = sparkAt(s, a);
     o.position = f.viewProj * float4(at, 1.0);
     float4 c = f.curViewProj * float4(at, 1.0), p = f.prevViewProj * float4(sparkAt(s, max(a + time.y - time.x, 0.0)), 1.0);
     o.motion = c.w > 0.0 && p.w > 0.0 ? (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5) : float2(0.0);
     float fade = 1.0 - age / s.color.w, level = s.way.w > 0.0 ? 1.0 : fade * fade;
     // Bright enough to show by day; white-hot as it bursts.
     float3 color = mix(s.color.rgb, float3(1.0, 0.9, 0.75), s.way.w > 0.0 ? 0.0 : exp(-9.0 * age) * 0.6);
-    o.size = clamp(260.0 / c.w, 1.5, 8.0) * (1.0 - 0.6 * back) * f.screen.y / 900.0;
+    o.size = clamp(260.0 * abs(s.way.w) / c.w, 1.5, 8.0) * (1.0 - 0.6 * back) * f.screen.y / 900.0;
     o.color = color * level * (1.0 - back) * (1.0 - back) * 3.0;
     return o;
 }
