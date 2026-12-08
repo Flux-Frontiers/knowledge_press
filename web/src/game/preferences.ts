@@ -131,7 +131,7 @@ export function readPreferences(value?: Partial<Preferences>): Preferences {
     stats: value?.stats === true,
     silent: value?.silent === true,
     sounds: typeof value?.sounds === "number" && Number.isFinite(value.sounds)
-      ? Math.max(0, Math.min(1, value.sounds)) : 0.5,
+      ? Math.max(0, Math.min(1, value.sounds)) : 0.4,
     fog: value?.fog && value.fog in FOG_SCALE ? value.fog : "normal",
     weather: value?.weather === true,
     narrate: value?.narrate === true,

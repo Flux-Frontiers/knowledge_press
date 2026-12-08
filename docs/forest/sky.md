@@ -147,8 +147,8 @@ Recorded sounds of the outdoors follow the sky and the season.
 Wind runs under all of it. It is silent while **Wind and gentle cart
 motion** is off.
 
-The sounds quiet while a voice reads aloud, and stop while the forest is
-hidden or in **Silent mode**. **Forest sounds**, under **Environment** in
+The sounds stop while a voice speaks, and while the forest is hidden or in
+**Silent mode**. **Forest sounds**, under **Environment** in
 [settings](settings.md#environment), sets the volume or turns them off.
 
 The recordings are CC0, from Freesound. `web/public/sounds/CREDITS.md` in

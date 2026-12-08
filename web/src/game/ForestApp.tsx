@@ -18,7 +18,7 @@ import { DOUBLE_LEAVES } from "./Environment";
 import { resetSim, teleportSim } from "./sim";
 import { clearResume, readResume, saveResume } from "./resume";
 import { OWNED_SHOT } from "./cinema";
-import { hush, unlockSpeechOnGesture } from "./speech";
+import { hush, unlockSpeechOnGesture, voiceHeard } from "./speech";
 import { stopBook } from "./bookReading";
 import { solarHour, stepAmbience } from "./ambience";
 import { readerTarget, useGame } from "./store";
@@ -44,19 +44,23 @@ export function ForestApp() {
     const id = window.setInterval(() => useGame.getState().tickSky(), 5000);
     return () => window.clearInterval(id);
   }, []);
-  // The forest's sounds follow the sky and season; quieter under a voice, off while hidden,
-  // before Enter, and in silent mode, as the visitor's hum is.
+  // The forest's sounds follow the sky and season; off under a voice, which they clip on an
+  // iPhone, while hidden, before Enter, and in silent mode, as the visitor's hum is.
   useEffect(() => {
-    let last = performance.now();
+    let last = performance.now(), heard = -Infinity, wasVoice = false;
     const id = window.setInterval(() => {
       const now = performance.now();
+      if (voiceHeard()) heard = now;
+      // Off as soon as a voice starts; back once it has stopped for longer than the gap between two lines.
+      const voice = now - heard < 2000;
+      if (voice === wasVoice && now - last < 1000) return;
+      wasVoice = voice;
       const s = useGame.getState();
       const on = s.playing && !s.preferences.silent && document.visibilityState === "visible";
-      const duck = typeof speechSynthesis !== "undefined" && speechSynthesis.speaking;
-      stepAmbience(on ? s.preferences.sounds : 0, s.sky.daylight, s.sky.morning, s.season, duck, (now - last) / 1000, s.preferences.motion,
+      stepAmbience(on ? s.preferences.sounds : 0, s.sky.daylight, s.sky.morning, s.season, voice, (now - last) / 1000, s.preferences.motion,
         solarHour(s.sky.time, s.place?.lon ?? null), s.sky.evening);
       last = now;
-    }, 1000);
+    }, 200);
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => {
@@ -135,6 +139,7 @@ export function ForestApp() {
       const st = useGame.getState();
       if (command.kind === "worker") { st.setHostWorker(command.url); return; }
       if (command.kind === "quiet") { stopBook(); hush(); return; }
+      if (command.kind !== "goto" && command.kind !== "home") return; // hostSpeech.ts hears the rest
       const slug = command.kind === "goto" ? command.slug : null;
       const tree = slug ? treeBySlug(slug, forest.trees) : undefined;
       if (slug && !tree) return;

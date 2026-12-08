@@ -223,13 +223,14 @@ export function ReaderPanel({ book }: { book: Book }) {
         className="flex h-[92dvh] w-full max-w-3xl flex-col rounded-xl border border-border bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="flex items-start gap-3 border-b border-border p-4 sm:px-6">
-          <div className="min-w-0 flex-1">
+        {/* On a phone the buttons get a row of their own, above the title; beside it they leave it no room. */}
+        <header className="flex flex-wrap items-start gap-x-3 border-b border-border px-4 pt-2 pb-3 sm:flex-nowrap sm:px-6 sm:py-4">
+          <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
             <p className="text-xs tracking-wide text-muted uppercase">{book.genreLabel}</p>
             <h2 id="reader-title" className="font-display text-2xl leading-tight sm:text-3xl">{book.title}</h2>
             <p className="text-sm text-muted">{book.author}</p>
           </div>
-          <div className="flex shrink-0 items-center">
+          <div className="-ml-3 flex shrink-0 items-center sm:ml-0">
             {voiced ? (
               <button type="button" onClick={toggleReading}
                 className="grid size-11 place-items-center rounded-md text-primary"
@@ -264,7 +265,7 @@ export function ReaderPanel({ book }: { book: Book }) {
             </button>
           </div>
           <button type="button" autoFocus onClick={close}
-            className="grid size-11 shrink-0 place-items-center rounded-md text-muted" aria-label="Close the book">
+            className="-mr-3 ml-auto grid size-11 shrink-0 sm:mx-0 place-items-center rounded-md text-muted" aria-label="Close the book">
             <X className="size-5" strokeWidth={1.75} />
           </button>
         </header>

@@ -26,6 +26,7 @@ import type { Exhibit } from "./exhibits";
 import { treeApproach, type Forest } from "./forest";
 import { reflectionMap } from "./FlameOfKnowledge";
 import { setHum, sigh } from "./hum";
+import { voiceHeard } from "./speech";
 import { ExhibitPlaque } from "./Signposts";
 import { sim, wrapAngle } from "./sim";
 import { useGame } from "./store";
@@ -720,7 +721,7 @@ function Visitor({ exhibit, forest, face, m }: { exhibit: Exhibit; forest: Fores
     // The drone: loud in flight, fading once down, quieter with distance.
     const near = 1 / (1 + Math.hypot(state.camera.position.x - exhibit.x, state.camera.position.z - exhibit.z) / 25);
     const phase = landingT < VISITOR_END ? 1 - 0.6 * p.legs : Math.max(0, 0.4 - (landingT - VISITOR_END) * 0.1);
-    setHum(s.paused || s.preferences.silent ? 0 : phase * near);
+    setHum(s.paused || s.preferences.silent || voiceHeard() ? 0 : phase * near);
   });
 
   return (

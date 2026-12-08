@@ -13,6 +13,7 @@
 // `AppModel` owns the host, so leaving the tab -- or the iPad folding from
 // the sidebar layout to the tab layout -- does not restart the forest.
 
+import AVFoundation
 import GutenbergKGKit
 import SwiftUI
 import WebKit
@@ -54,6 +55,7 @@ final class ForestHost: NSObject {
         self.server = root.map { ForestServer(root: $0, browser: browser) }
             .flatMap { $0.isStaged ? $0 : nil }
         super.init()
+        speech.send = { [weak self] in self?.evaluate($0) }
     }
 
     /// The forest folder in the app bundle, if the build has one.
@@ -78,6 +80,9 @@ final class ForestHost: NSObject {
     /// What the app does with the forest's events. Set by `AppModel`, which
     /// owns this host; called on the main actor.
     @ObservationIgnored var onEvent: (ForestEvent) -> Void = { _ in }
+
+    /// The forest's voice.
+    @ObservationIgnored let speech = ForestSpeech()
 
     /// The web view, created and loaded on first use.
     ///
@@ -125,10 +130,17 @@ final class ForestHost: NSObject {
         if pageReady { evaluate(.worker(url: url)) }
     }
 
-    /// Stop the forest's own reading aloud, when the page is up. Nothing is
-    /// held for later: a page still loading has nothing to stop.
+    /// Stop the forest's own reading aloud: its voice at once, then the page,
+    /// when it is up. A page still loading has nothing to stop.
     func quiet() {
-        if pageReady { evaluate(.quiet) }
+        speech.takeOver()
+        if pageReady { evaluate(.quiet(epoch: speech.epoch)) }
+    }
+
+    /// Tell the page which voices this device has, when it is up.
+    func sendVoices() {
+        speech.voicesChanged()
+        if pageReady { evaluate(.voices(names: englishVoices().map(\.name), epoch: speech.epoch)) }
     }
 
     /// Deliver a command now if the page is listening, or when it says `ready`.
@@ -151,8 +163,10 @@ final class ForestHost: NSObject {
     /// An event the page posted: `ready` flushes the waiting command, the
     /// rest go to the app.
     fileprivate func receive(_ event: ForestEvent) {
+        if case .speech(let request) = event { return speech.receive(request) }
         if case .ready = event {
             pageReady = true
+            sendVoices()
             evaluate(.worker(url: workerURL))
             if let pendingCommand {
                 self.pendingCommand = nil
@@ -190,7 +204,7 @@ final class ForestHost: NSObject {
         // the page's localStorage until they move into the app, and a
         // non-persistent store would empty the press on every launch.
         configuration.websiteDataStore = .default()
-        // Narration uses speechSynthesis; keep audio from waiting on a tap.
+        // Keep the forest's sounds from waiting on a tap.
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.preferences.isElementFullscreenEnabled = true
         #if os(iOS)
@@ -330,11 +344,13 @@ extension ForestHost: WKNavigationDelegate {
     /// is not listening until it says `ready` again.
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         pageReady = false
+        speech.stop()
     }
 
     /// The web process was killed -- on a phone, usually for memory. Reload
     /// rather than leave a blank tab.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        speech.stop()
         webView.reload()
     }
 }
@@ -447,6 +463,10 @@ private struct WebForestView: View {
         // On showing the tab and on every change, including from a Mac's
         // separate Settings window.
         .task(id: model.workerURLString) { host.setWorker(url: model.workerURLString) }
+        .onReceive(
+            NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
+                .receive(on: RunLoop.main)
+        ) { _ in host.sendVoices() }
         .alert(
             host.confirmation?.message ?? "",
             isPresented: Binding(

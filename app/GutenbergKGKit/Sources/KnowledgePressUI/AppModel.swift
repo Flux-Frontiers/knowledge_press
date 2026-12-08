@@ -633,6 +633,7 @@ public final class AppModel {
     @ObservationIgnored private(set) lazy var forest: ForestHost = {
         let host = ForestHost(root: ForestHost.bundledRoot(), browser: ModelBrowser(model: self))
         host.onEvent = { [weak self] event in self?.forestDid(event) }
+        host.speech.onStart = { [weak self] in self?.bookReading.pause() }
         return host
     }()
 
@@ -735,6 +736,8 @@ public final class AppModel {
         case .resetSettings:
             (workerURLString, mootToken) = ("", "")
             mootVoices = ["", ""]
+        case .speech:
+            break  // ForestHost's own
         }
     }
 

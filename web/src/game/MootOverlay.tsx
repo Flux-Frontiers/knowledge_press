@@ -1,5 +1,6 @@
 import { ChevronRight, Pause, Play, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { BOOKS } from "./catalog";
 import type { Forest } from "./forest";
 import type { Book } from "./catalogTypes";
@@ -343,6 +344,8 @@ function MootPlayback({ moot, forest, onClose, live }: { moot: Moot; forest: For
 
   // Esc settings, or the window losing focus, pause the moot with the forest.
   useEffect(() => { if (paused) setPlaying(false); }, [paused]);
+  // So does the app's own reader starting, at once: the turn it cuts off must not bring on the next.
+  useEffect(() => host.on((c) => { if (c.kind === "quiet") flushSync(() => setPlaying(false)); }), []);
 
   // Speak the newest turn, or give it reading time when muted; then show the next.
   useEffect(() => {

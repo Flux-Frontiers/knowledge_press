@@ -17,6 +17,8 @@ protocol Speaker: AnyObject {
     /// Called with an utterance's token when it ends: true when it was said
     /// to the end, false when it was cut off.
     var onEnd: (Int, Bool) -> Void { get set }
+    /// Called with an utterance's token at each of its words.
+    var onWord: (Int) -> Void { get set }
     func speak(_ text: String, voiceID: String?, rate: Double, pitch: Double, token: Int)
     func pause()
     func resume()
@@ -34,7 +36,7 @@ final class ReadAloud {
     /// The block being said, or held at; -1 when idle.
     private(set) var block = -1
 
-    /// Called when a reading starts, so the forest's own reading can stop.
+    /// Called when a reading starts or goes on, so the forest's own reading can stop.
     @ObservationIgnored var onStart: () -> Void = {}
     /// Told each block as it is said.
     @ObservationIgnored var onBlock: (Int) -> Void = { _ in }
@@ -83,6 +85,7 @@ final class ReadAloud {
     /// Go on: mid-sentence after `pause()`, else from the start of the block.
     func resume() {
         guard state == .paused else { return }
+        onStart()
         if held {
             held = false
             speaker.resume()
@@ -131,14 +134,19 @@ final class ReadAloud {
     }
 }
 
+/// The English voices on this device, novelty voices left out.
+func englishVoices() -> [AVSpeechSynthesisVoice] {
+    AVSpeechSynthesisVoice.speechVoices()
+        .filter { $0.language.hasPrefix("en") && !$0.voiceTraits.contains(.isNoveltyVoice) }
+}
+
 /// The voices a reader can choose in Settings: English, no novelty voices,
 /// by name.
 ///
 /// :returns: (identifier, label) pairs, the label naming the accent and an
 ///     Enhanced or Premium copy.
 func readingVoiceChoices() -> [(id: String, label: String)] {
-    AVSpeechSynthesisVoice.speechVoices()
-        .filter { $0.language.hasPrefix("en") && !$0.voiceTraits.contains(.isNoveltyVoice) }
+    englishVoices()
         .sorted { ($0.name, $0.language) < ($1.name, $1.language) }
         .map { voice in
             let quality: String =
@@ -195,12 +203,21 @@ private func installedVoices() -> [InstalledVoice] {
 @MainActor
 final class SystemSpeaker: NSObject, Speaker, AVSpeechSynthesizerDelegate {
     var onEnd: (Int, Bool) -> Void = { _, _ in }
+    var onWord: (Int) -> Void = { _ in }
     private let synthesizer = AVSpeechSynthesizer()
-    private var tokens: [ObjectIdentifier: Int] = [:]
+    /// Each utterance is kept until its end is heard, so a new one cannot get its identity.
+    private var tokens: [ObjectIdentifier: (token: Int, utterance: AVSpeechUtterance)] = [:]
+    private let ownAudio: Bool
 
-    override init() {
+    /// :param ownAudio: On iPhone and iPad, speak outside the app's audio session, so starting
+    ///     and stopping never touches another speaker's.
+    init(ownAudio: Bool = false) {
+        self.ownAudio = ownAudio
         super.init()
         synthesizer.delegate = self
+        #if os(iOS)
+            synthesizer.usesApplicationAudioSession = !ownAudio
+        #endif
     }
 
     func speak(_ text: String, voiceID: String?, rate: Double, pitch: Double, token: Int) {
@@ -210,7 +227,7 @@ final class SystemSpeaker: NSObject, Speaker, AVSpeechSynthesizerDelegate {
         let scaled = AVSpeechUtteranceDefaultSpeechRate * Float(rate)
         utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate, max(AVSpeechUtteranceMinimumSpeechRate, scaled))
         utterance.pitchMultiplier = Float(pitch)
-        tokens[ObjectIdentifier(utterance)] = token
+        tokens[ObjectIdentifier(utterance)] = (token, utterance)
         synthesizer.speak(utterance)
     }
 
@@ -234,8 +251,16 @@ final class SystemSpeaker: NSObject, Speaker, AVSpeechSynthesizerDelegate {
         Task { @MainActor in self.end(id, finished: false) }
     }
 
+    nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString characterRange: NSRange,
+        utterance: AVSpeechUtterance
+    ) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in if let token = self.tokens[id]?.token { self.onWord(token) } }
+    }
+
     private func end(_ id: ObjectIdentifier, finished: Bool) {
-        guard let token = tokens.removeValue(forKey: id) else { return }
+        guard let token = tokens.removeValue(forKey: id)?.token else { return }
         onEnd(token, finished)
     }
 
@@ -250,6 +275,7 @@ final class SystemSpeaker: NSObject, Speaker, AVSpeechSynthesizerDelegate {
     /// background mode, so locking the screen still stops it.
     private func activateAudio(_ on: Bool) {
         #if os(iOS)
+            guard !ownAudio else { return }
             let session = AVAudioSession.sharedInstance()
             if on {
                 try? session.setCategory(.playback, mode: .spokenAudio)
