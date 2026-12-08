@@ -15,6 +15,7 @@ import { disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, SPUR_
 import { CompassRose } from "./CompassRose";
 import { CorpusRedwood } from "./CorpusRedwood";
 import { Cart } from "./Cart";
+import { Fence } from "./Fence";
 import { FlameOfKnowledge } from "./FlameOfKnowledge";
 import { GroveMarks } from "./GroveMarks";
 import { Mysterium } from "./Mysterium";
@@ -110,6 +111,7 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
         <LanternTrail forest={forest} selectedGrove={selectedGrove} query={query} searchPick={searchPick} />
         <Signposts forest={forest} />
         <Mortars forest={forest} />
+        <Fence forest={forest} />
         <CompassRose forest={forest} />
         <GroveMarks forest={forest} />
 

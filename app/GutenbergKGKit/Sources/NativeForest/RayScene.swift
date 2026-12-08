@@ -36,7 +36,7 @@ final class RayScene {
     private let top: MTLInstanceAccelerationStructureDescriptor
     private let refitScratch: MTLBuffer
 
-    init(device: MTLDevice, queue: MTLCommandQueue, export: ForestExport, exhibits: [Exhibit]) throws {
+    init(device: MTLDevice, queue: MTLCommandQueue, export: ForestExport, exhibits: [Exhibit], mortars: [MeshArrays]) throws {
         guard device.supportsRaytracing else { throw ExportError(description: "this GPU has no ray tracing") }
         let N = export.perLeaf
         var structures: [MTLAccelerationStructure] = []
@@ -137,6 +137,12 @@ final class RayScene {
                 m.columns.3 = SIMD4(r.pos, 1)
                 instance(m, ri)
             }
+        }
+        for m in mortars { instance(matrix_identity_float4x4, primitive(pos: m.pos, index: m.index)) }
+        let fence = Fence.mesh(world: export.worldRadius), panel = primitive(pos: fence.pos, index: fence.index)
+        let panels = Fence.ring(world: export.worldRadius).panels
+        for i in 0..<panels {
+            instance(simd_float4x4(simd_quatf(angle: -2 * .pi * Float(i) / Float(panels), axis: SIMD3(0, 1, 0))), panel)
         }
         // The redwood's needle cards: not opaque, so the shadow query tests their texture's alpha.
         let firstCard = descriptors.count

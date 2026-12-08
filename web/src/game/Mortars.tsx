@@ -17,7 +17,7 @@ export function Mortars({ forest }: { forest: Forest }) {
       const m = new InstancedMesh(geometry, new MeshStandardMaterial({ color, metalness, roughness: 0.7 }), at.length);
       at.forEach((t, i) => m.setMatrixAt(i, t));
       m.frustumCulled = false;
-      m.receiveShadow = true;
+      m.castShadow = m.receiveShadow = true;
       return m;
     });
   }, [forest]);

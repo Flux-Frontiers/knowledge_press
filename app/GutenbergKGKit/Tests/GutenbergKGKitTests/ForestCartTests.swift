@@ -105,5 +105,18 @@
                 #expect(show.volleys.count == volleys.count && zip(show.volleys, volleys).allSatisfy { abs($0.at - $1.at) < 1e-6 && $0.shells == $1.shells })
             }
         }
+
+        /// The fence is the game's (fenceParts.ts).
+        @Test func fence() throws {
+            struct Fixture: Decodable { let panels: Int, width: Float, middle: Float, parts: [Fence.Part] }
+            let url = try #require(Bundle.module.url(forResource: "forest_fence", withExtension: "json", subdirectory: "Fixtures"))
+            let game = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url)), ring = Fence.ring(world: 286)
+            #expect(ring.panels == game.panels && abs(ring.width - game.width) < 1e-3 && abs(ring.middle - game.middle) < 1e-3)
+            #expect(Fence.parts.count == game.parts.count)
+            for (a, b) in zip(Fence.parts, game.parts) {
+                #expect(a.color == b.color && abs(a.depth - b.depth) < 1e-3 && a.shape.count == b.shape.count
+                    && zip(a.shape, b.shape).allSatisfy { simd_distance($0, $1) < 1e-3 })
+            }
+        }
     }
 #endif

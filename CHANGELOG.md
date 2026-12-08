@@ -125,6 +125,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Every firework goes up past the farthest grove,** quests' too, from real
   mortars: 24 batteries ring the forest, out past where the cart can go. They
   look as large from anywhere. The web forest's shells now climb and leave tails.
+- **A fence rings the forest,** on the Mac, iPhone, iPad and the web: slim iron
+  pickets with copper and gold traces running through them into a chip in
+  every post. It stands just past where the cart can go, inside the mortars.
+  The gold and the chips light up at dusk. The mortars now cast shadows, and
+  their shaded side is lighter in the native forest.
 - **Game controllers in the native forest.** As in the web forest, the left
   stick or the d-pad drives, the right stick looks around, A presses the
   book, and the triggers brake and hurry. A also starts the drive from the
