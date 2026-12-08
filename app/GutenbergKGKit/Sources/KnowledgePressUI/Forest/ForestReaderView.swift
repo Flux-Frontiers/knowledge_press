@@ -58,7 +58,21 @@
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            .background { arrows }
             .task { await page.open() }
+        }
+
+        /// The arrow keys when the text has the keys, as after a click in it.
+        private var arrows: some View {
+            Group {
+                Button("Previous chapter") { page.turn(to: page.content?.prevId) }.keyboardShortcut(.leftArrow, modifiers: [])
+                Button("Next chapter") { page.turn(to: page.content?.nextId) }.keyboardShortcut(.rightArrow, modifiers: [])
+                Button("Scroll up") { page.scroll?(-0.4) }.keyboardShortcut(.upArrow, modifiers: [])
+                Button("Scroll down") { page.scroll?(0.4) }.keyboardShortcut(.downArrow, modifiers: [])
+            }
+            .focusable(false)
+            .opacity(0)
+            .accessibilityHidden(true)
         }
 
         private func button(_ name: String, _ image: String, _ act: @escaping () -> Void) -> some View {
@@ -110,7 +124,7 @@
         func makeNSView(context: Context) -> NSView {
             let view = NSView()
             page.scroll = { [weak view] share in
-                guard let view, let pane = Self.scrollView(beside: view) else { return }
+                guard let view, let pane = Self.scrollView(over: view) else { return }
                 let clip = pane.contentView
                 var to = clip.bounds
                 to.origin.y += to.height * share * (clip.isFlipped ? 1 : -1)
@@ -132,12 +146,11 @@
 
         func updateNSView(_ view: NSView, context: Context) {}
 
-        /// The scroll view in the nearest view around this one that holds one.
-        private static func scrollView(beside view: NSView) -> NSScrollView? {
-            func find(_ view: NSView) -> NSScrollView? {
-                view as? NSScrollView ?? view.subviews.lazy.compactMap(find).first
-            }
-            return sequence(first: view, next: \.superview).lazy.compactMap(find).first
+        /// The front scroll view over this view's middle; a list behind the book may have one too.
+        private static func scrollView(over view: NSView) -> NSScrollView? {
+            func all(_ view: NSView) -> [NSScrollView] { (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(all) }
+            let frame = view.convert(view.bounds, to: nil), middle = NSPoint(x: frame.midX, y: frame.midY)
+            return view.window?.contentView.map(all)?.last { $0.convert($0.bounds, to: nil).contains(middle) }
         }
     }
 
