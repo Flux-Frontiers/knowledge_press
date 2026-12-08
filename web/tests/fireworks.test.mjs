@@ -71,3 +71,19 @@ test("the app's New Year's fixture is what the game gives", () => {
   if (process.env.UPDATE_FIXTURE) writeFileSync(path, JSON.stringify(now) + "\n");
   else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
 });
+
+test("the fireworks' view is open: the redwood straight ahead, every other crown low", () => {
+  const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const { fireworksView } = require(`${process.env.FOREST_TEST_BUILD}/exhibits.js`);
+  const { exhibits, leaves } = getForest();
+  const { x, z, yaw } = fireworksView(exhibits);
+  const ahead = [-Math.sin(yaw), -Math.cos(yaw)], away = Math.hypot(x, z);
+  assert.ok(Math.hypot(x + ahead[0] * away, z + ahead[1] * away) < 1e-6 && away > 40, `${away}`);
+  let top = 0;
+  for (let i = 0; i < leaves.count; i++) {
+    const dx = leaves.pos[i * 3] - x, dz = leaves.pos[i * 3 + 2] - z, d = Math.hypot(dx, dz);
+    if (dx * ahead[0] + dz * ahead[1] > d * 0.77) top = Math.max(top, (Math.atan2(leaves.pos[i * 3 + 1] - 2.5, d) * 180) / Math.PI);
+  }
+  // The lowest shells burst 15 degrees up.
+  assert.ok(top < 15, `a crown ${top.toFixed(1)} degrees up`);
+});

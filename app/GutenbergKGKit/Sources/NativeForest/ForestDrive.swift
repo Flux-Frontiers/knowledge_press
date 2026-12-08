@@ -121,6 +121,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var hasTimeline: Bool { renderer.hasTimeline }
     /// Told when driving, the tour or a jump ends the timeline.
     public var onTimelineOver: (() -> Void)?
+    /// Told when a New Year's show starts.
+    public var onFireworks: (() -> Void)?
     /// Told when `overhead` or `atWheel` changes.
     public var onOverhead: ((Bool) -> Void)?
     private var cartView = Cart.View.behind
@@ -354,6 +356,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         newYearAt = Date()
         newYear = (CACurrentMediaTime(), show.volleys)
         wake()
+        onFireworks?()
     }
 
     /// The reader has a view of the sky from the cart.

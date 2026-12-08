@@ -38,6 +38,11 @@ public struct ForestMap: Decodable, Sendable {
     /// the edge of the world.
     public let reach: Float
 
+    /// Where to watch fireworks from (exhibits.ts fireworksView): the landing field, open all round, facing the redwood.
+    public var fireworksView: Stand? {
+        exhibits.first { $0.id == "landing" }.map { Stand(x: $0.stand.x, z: $0.stand.z, yaw: atan2f($0.stand.x, $0.stand.z)) }
+    }
+
     private struct Redwood: Decodable { let height, baseRadius: Float }
     private let redwood: Redwood?
 

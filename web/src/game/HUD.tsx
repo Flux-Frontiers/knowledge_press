@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { goToShot, OWNED_SHOT } from "./cinema";
 import { COARSE_POINTER } from "./Environment";
 import { useCorpusTree } from "./CorpusRedwood";
-import { exhibitApproach, type Exhibit } from "./exhibits";
+import { exhibitApproach, fireworksView, type Exhibit } from "./exhibits";
 import { bookMatchesQuery, groveApproach, searchTrees, treeApproach, type Forest, type Grove, type TreeSite } from "./forest";
 import { GenreGlyph } from "./GenreGlyph";
 import { SPECIES, speciesFor } from "./species";
@@ -11,7 +11,7 @@ import { freshlyDone, QUESTS, questProgress } from "./quests";
 import { AchievementsList, AwardCard, useAwards } from "./AwardCard";
 import { saveScreenshot } from "./screenshot";
 import { SEASON_ORDER, SEASONS } from "./seasons";
-import { wrapAngle, yawToward } from "./sim";
+import { sim, wrapAngle, yawToward } from "./sim";
 import { ReaderPanel } from "./Reader";
 import { stopBook, toggleBook } from "./bookReading";
 import { LiveMootPlayer, MootList, MootPlayer } from "./MootOverlay";
@@ -542,6 +542,7 @@ export function HUD({ forest }: { forest: Forest }) {
         </div>
       ) : null}
 
+      <FireworksOffer forest={forest} />
       <AwardCard />
       {browsing ? <BrowsePanel forest={forest} /> : null}
       {plaque ? <PlaquePanel plaque={plaque} forest={forest} /> : null}
@@ -598,6 +599,33 @@ function flyToTree(t: TreeSite) {
 function jumpHome(forest: Forest) {
   useGame.getState().selectGrove(null);
   useGame.getState().requestJump(forest.home, "Home · the corpus redwood");
+}
+
+/** A New Year's show has started: for 12 seconds, the way to the fireworks' view for a rider elsewhere. */
+function FireworksOffer({ forest }: { forest: Forest }) {
+  const offered = useGame((s) => s.fireworksOffer);
+  const clean = useGame((s) => s.cleanView);
+  useEffect(() => {
+    if (!offered) return;
+    const t = window.setTimeout(() => useGame.setState({ fireworksOffer: false }), 12000);
+    return () => window.clearTimeout(t);
+  }, [offered]);
+  const view = useMemo(() => fireworksView(forest.exhibits), [forest]);
+  if (!offered || clean || !view || Math.hypot(view.x - sim.x, view.z - sim.z) < 8) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        useGame.setState({ fireworksOffer: false });
+        useGame.getState().selectGrove(null);
+        useGame.getState().requestJump(view);
+        (document.activeElement as HTMLElement | null)?.blur();
+      }}
+      className="pointer-events-auto absolute top-20 left-1/2 min-h-11 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-4 text-sm"
+    >
+      Watch from the landing field
+    </button>
+  );
 }
 
 function jumpToExhibit(e: Exhibit) {

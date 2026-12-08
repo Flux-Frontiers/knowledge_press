@@ -85,7 +85,10 @@ export function FireworksSky({ forest }: { forest: Forest }) {
       s.checked = now;
       const date = new Date();
       const due: Show | null = forced && !s.last ? forced : newYearShow(date, s.last, game.sky.daylight < 0.2);
-      if (due) Object.assign(s, { last: date, start: now, left: showVolleys(due) });
+      if (due) {
+        Object.assign(s, { last: date, start: now, left: showVolleys(due) });
+        useGame.setState({ fireworksOffer: true });
+      }
     }
     const next = s.left[0];
     if (!next || now - s.start < next.at) return;
