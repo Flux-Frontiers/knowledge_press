@@ -256,11 +256,11 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         settings.clock = at
     }
 
-    /// The sounds for now: none out of sight or on the start screen, and quieter under the tour's voice or a book's.
+    /// The sounds for now: none out of sight or on the start screen, nor under the tour's voice, a moot's or a book's.
     private func tickSounds() {
         let sky = renderer.sky
         sounds.show(ForestSounds.Scene(
-            volume: view.isShown && !circling && !settings.now.silent ? settings.now.sounds.volume : 0, duck: guide.speaking || bookVoice() == .speaking,
+            volume: view.isShown && !circling && !settings.now.silent ? settings.now.sounds.volume : 0, voice: guide.speaking || bookVoice() == .speaking,
             daylight: Double(sky.daylight), morning: sky.morning, evening: sky.evening, season: renderer.season, wind: renderer.wind,
             hour: ForestSounds.solarHour(settings.clock, lon: place.lon)))
     }

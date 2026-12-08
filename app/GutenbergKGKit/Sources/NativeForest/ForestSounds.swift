@@ -32,8 +32,8 @@ final class ForestSounds {
     struct Scene {
         /// 0, which stops them, to 1.
         var volume: Float = 0
-        /// Lower, under a voice.
-        var duck = false
+        /// A voice is speaking, which stops them too.
+        var voice = false
         /// The sky's, 0 to 1 (SkyMoment).
         var daylight = 0.0, morning = 0.0, evening = 0.0
         var season = "summer"
@@ -228,7 +228,7 @@ final class ForestSounds {
 
         func step(_ scene: Scene, dt: Double) {
             func ease(_ a: Float, _ b: Float, over s: Double) -> Float { b + (a - b) * Float(exp(-dt / s)) }
-            volume = ease(volume, scene.volume * (scene.duck ? 0.35 : 1), over: 0.6)
+            volume = ease(volume, scene.voice ? 0 : scene.volume, over: 0.6)
             master.outputVolume = volume
             guard scene.volume > 0, engine.isRunning else { return }
             let mix = scene.mix

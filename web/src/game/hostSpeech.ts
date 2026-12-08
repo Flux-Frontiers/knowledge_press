@@ -61,6 +61,7 @@ host.on((c) => {
 const engine = {
   get speaking() { return queue.length > 0; },
   get pending() { return queue.length > 1; },
+  get paused() { return paused; },
   getVoices: () => names.map((name) => ({ name, lang: "en-US", default: false, localService: true, voiceURI: name })),
   speak(u: SpeechSynthesisUtterance) {
     const id = ++nextId;

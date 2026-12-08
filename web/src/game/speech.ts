@@ -380,9 +380,10 @@ export function hush(): void {
   synth()?.cancel();
 }
 
-/** True while anything is being said, a book included. */
+/** True while anything is being said, a book included; a paused voice is not heard. */
 export function voiceHeard(): boolean {
-  return synth()?.speaking ?? false;
+  const s = synth();
+  return s ? s.speaking && !s.paused : false;
 }
 
 /** True while an utterance started by `speak` is still being said. */
