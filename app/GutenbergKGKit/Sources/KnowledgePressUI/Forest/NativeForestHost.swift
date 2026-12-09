@@ -250,7 +250,6 @@
                 #endif
                 if event == "visitor" { drive.stageVisitor(seen: UserDefaults.standard.bool(forKey: Self.visitorSeen)) }
                 drive.onFireworks = { [weak self] full in self?.showFireworks(full: full) }
-                drive.christmas = { ForestSeason.christmas($0) }
                 drive.signYaw = map?.fireworksView?.yaw ?? 0
                 self.drive = drive
                 if let place { drive.place = place }

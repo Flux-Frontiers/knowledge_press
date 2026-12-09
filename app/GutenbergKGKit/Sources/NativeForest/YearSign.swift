@@ -246,7 +246,7 @@ struct YearSignRig {
     }
 }
 
-/// Christmas in the forest (ForestLights.tsx): the lights on the book trees.
+/// The holidays in the forest (ForestLights.tsx): the lights on the book trees.
 enum ForestLights {
     /// Where a tree's lights hang: on its leaves' twigs, evenly through them, so along every limb
     /// (newYearDrop.ts treeLights).

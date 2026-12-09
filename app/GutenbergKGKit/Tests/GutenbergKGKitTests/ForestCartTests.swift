@@ -95,7 +95,7 @@
                     let lit, shell: Double, digits: [[[SIMD2<Float>]]]
                     /// Seconds, how far down, the first and last digits' light, and the height watched between 50 and 10 m.
                     let times: [[Float?]], leads: [Lead], signs: [Sign]
-                    struct Lights: Decodable { let now: [Int], up, christmas: Bool, time: Float? }
+                    struct Lights: Decodable { let now: [Int], up: Bool, time: Float? }
                     let bulbs: [[Float?]], lights: [Lights], trees: [[Int]]
                 }
                 let cases: [Case], short: [Volley], full: [Volley], drop: Drop
@@ -126,7 +126,7 @@
             for c in drop.lights {
                 let time = YearSign.Lighting.time(at(c.now), played: nil, calendar: calendar)
                 #expect(YearSign.lightsUp(at(c.now), calendar: calendar) == c.up && (time.isFinite ? time : nil) == c.time, "\(c)")
-                #expect(ForestSeason.christmas(at(c.now), calendar: calendar) == c.christmas, "\(c)")
+                #expect(ForestSeason.holidays(at(c.now), calendar: calendar) == c.up, "\(c)")
             }
             #expect([ForestLights.on(100..<110, height: 7), ForestLights.on(5..<1005, height: 7)] == drop.trees)
             for row in drop.bulbs {

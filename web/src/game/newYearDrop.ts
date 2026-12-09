@@ -33,13 +33,10 @@ export function signYear(now: Date): number | null {
   return now.getMonth() === 0 && now.getDate() === 1 ? now.getFullYear() : null;
 }
 
-/** The redwood's holiday lights, and the sunburst at its top, are up: December 25 through January 2. */
+/** The holidays, December 25 through January 2: the redwood's lights, and the sunburst at its top, are up, and it is winter everywhere, with every book's tree lit (ForestLights.tsx). */
 export const lightsUp = (now: Date): boolean => (now.getMonth() === 11 && now.getDate() >= 25) || (now.getMonth() === 0 && now.getDate() <= 2);
 
-/** Christmas in the forest: December 25 through 30, winter everywhere, with every book's tree lit (ForestLights.tsx). */
-export const christmas = (now: Date): boolean => now.getMonth() === 11 && now.getDate() >= 25 && now.getDate() <= 30;
-
-/** `?newyear=lights` puts up the holiday lights and Christmas on any day, and `?newyear=lighting` plays the redwood's lighting. */
+/** `?newyear=lights` has the holidays on any day, and `?newyear=lighting` plays the redwood's lighting. */
 export const LIGHTS = typeof window !== "undefined" && /[?&]newyear=light(s|ing)\b/.test(window.location?.search);
 
 /** Lights on a book's tree for each meter of its height. */

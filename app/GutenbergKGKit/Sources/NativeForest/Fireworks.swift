@@ -226,9 +226,9 @@ enum NewYear {
         var volleys: [(at: Double, shells: Int)] {
             // The full one opens with the drop, its great shell, and the glitter coming down.
             let open = self == .full ? NewYear.shell + 10 : 0
-            let calm = (0..<(self == .short ? 10 : 8)).map { (at: open + Double($0) * 3, shells: $0 % 2 == 0 ? 3 : 4) }
+            let calm = (0..<(self == .short ? 4 : 8)).map { (at: open + Double($0) * 3, shells: $0 % 2 == 0 ? 3 : 4) }
             let end = calm.last!.at + 4
-            let finale = (0..<(self == .short ? 4 : 14)).map { (at: end + Double($0) * 0.9, shells: 6) }
+            let finale = (0..<(self == .short ? 3 : 14)).map { (at: end + Double($0) * 0.9, shells: 6) }
             // Once the sky has cleared.
             return self == .short ? calm + finale : [(at: NewYear.shell, shells: 0)] + calm + finale + [(at: end + 18, shells: 0)]
         }

@@ -1266,14 +1266,14 @@ fragment MeteorFrag sparkFragment(MeteorOut in [[stage_in]], float2 pc [[point_c
     return { float4(lit, 0.0), in.motion };
 }
 
-/// One of Christmas's lights on the book trees (ForestLights.tsx).
+/// One of the holiday lights on the book trees (ForestLights.tsx).
 struct ForestLight {
     float4 at;
     float4 color;
 };
 
 vertex MeteorOut forestLightVertex(uint vid [[vertex_id]], const device ForestLight *lights [[buffer(0)]],
-                                   constant float3 &night [[buffer(1)]], constant Frame &f [[buffer(2)]]) {
+                                   constant float4 &night [[buffer(1)]], constant Frame &f [[buffer(2)]]) {
     float4 at = float4(lights[vid].at.xyz, 1.0);
     MeteorOut o;
     o.position = f.viewProj * at;
@@ -1288,7 +1288,11 @@ vertex MeteorOut forestLightVertex(uint vid [[vertex_id]], const device ForestLi
     o.size = clamp(size, 3.0, 64.0);
     o.color = lights[vid].color.rgb * night.x * clamp(size / 3.0, 0.35, 1.0) * exp(-c.w * 0.004);
     // The redwood's lighting ends by lighting them, from the forest's edge in.
-    o.color *= saturate((night.y - 1.5 * (1.0 - min(length(at.xz) / night.z, 1.0))) / 0.3);
+    float rim = min(length(at.xz) / night.z, 1.0);
+    o.color *= saturate((night.y - 1.5 * (1.0 - rim)) / 0.3);
+    // They dim for the New Year's drop. The great shell's gold lights them again as it lands, from the
+    // redwood out: 6 s after NewYear.shell.
+    o.color *= max(1.0 - 0.9 * min(night.w, 1.0), saturate((night.w - 19.0 - 3.0 * rim) / 0.3));
     return o;
 }
 

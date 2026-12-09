@@ -12,9 +12,10 @@
   landing field with the forest dark. Lights run up the redwood and its sunburst
   comes on. Then a shell goes up from every battery round the forest at once, and
   the book trees light from the forest's edge in.
-- **Christmas in the forest,** December 25 through 30: it opens in winter
-  everywhere, and after dark all 265 book trees are lit, in their grove's color
-  and gold. Pick another season and the lights go off.
+- **The holidays in the forest,** December 25 through January 2: it opens in
+  winter everywhere, and after dark all 265 book trees are lit, in their grove's
+  color and gold. They dim for the New Year's drop, and the great shell's gold
+  lights them again as it lands. Pick another season and the lights go off.
 - **The new year lights up on the redwood at midnight.** An Art Techno sunburst
   comes down the tree through New Year's Eve's last ten seconds and lights the
   year on its trunk. The view goes up to the top, and a great shell bursts over it.
@@ -42,6 +43,7 @@
   now sit above it, not beside it, where they squeezed it to a word a line.
 - **The forest's sounds start quieter,** at 25%, not 50%; on the Mac that is
   Quiet. A level already saved is kept until you reset settings.
+- **New Year's Eve's hourly fireworks are shorter:** about 20 seconds, not 40.
 - **The midnight fireworks start at the landing field,** wherever you were, and
   last about a minute after the great shell.
 - **The forest's sounds are much quieter:** the crickets, frogs, birds, dawn

@@ -230,9 +230,9 @@ export function dropLead(now: Date): number {
 export function showVolleys(show: Show): { at: number; shells: number }[] {
   // The full one opens with the drop, its great shell, and the glitter coming down.
   const open = show === "full" ? DROP.shell + 10 : 0;
-  const calm = Array.from({ length: show === "short" ? 10 : 8 }, (_, i) => ({ at: open + i * 3, shells: i % 2 === 0 ? 3 : 4 }));
+  const calm = Array.from({ length: show === "short" ? 4 : 8 }, (_, i) => ({ at: open + i * 3, shells: i % 2 === 0 ? 3 : 4 }));
   const end = calm[calm.length - 1]!.at + 4;
-  const finale = Array.from({ length: show === "short" ? 4 : 14 }, (_, i) => ({ at: end + i * 0.9, shells: 6 }));
+  const finale = Array.from({ length: show === "short" ? 3 : 14 }, (_, i) => ({ at: end + i * 0.9, shells: 6 }));
   // Once the sky has cleared.
   return show === "short" ? [...calm, ...finale] : [{ at: DROP.shell, shells: 0 }, ...calm, ...finale, { at: end + 18, shells: 0 }];
 }
