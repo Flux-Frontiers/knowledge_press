@@ -1273,7 +1273,7 @@ struct ForestLight {
 };
 
 vertex MeteorOut forestLightVertex(uint vid [[vertex_id]], const device ForestLight *lights [[buffer(0)]],
-                                   constant float &night [[buffer(1)]], constant Frame &f [[buffer(2)]]) {
+                                   constant float3 &night [[buffer(1)]], constant Frame &f [[buffer(2)]]) {
     float4 at = float4(lights[vid].at.xyz, 1.0);
     MeteorOut o;
     o.position = f.viewProj * at;
@@ -1286,7 +1286,9 @@ vertex MeteorOut forestLightVertex(uint vid [[vertex_id]], const device ForestLi
     float zoom = length(float3(f.curViewProj[0][1], f.curViewProj[1][1], f.curViewProj[2][1]));
     float size = f.screen.y * zoom * 0.35 / max(c.w, 0.01);
     o.size = clamp(size, 3.0, 64.0);
-    o.color = lights[vid].color.rgb * night * clamp(size / 3.0, 0.35, 1.0) * exp(-c.w * 0.004);
+    o.color = lights[vid].color.rgb * night.x * clamp(size / 3.0, 0.35, 1.0) * exp(-c.w * 0.004);
+    // The redwood's lighting ends by lighting them, from the forest's edge in.
+    o.color *= saturate((night.y - 1.5 * (1.0 - min(length(at.xz) / night.z, 1.0))) / 0.3);
     return o;
 }
 

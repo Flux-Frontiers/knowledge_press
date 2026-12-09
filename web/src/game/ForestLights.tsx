@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, type Points, ShaderMaterial } from "three";
 import { LIGHT_GOLD } from "./corpusTree";
 import { bookMatchesQuery, type Forest } from "./forest";
-import { christmas, LIGHTS, treeLights } from "./newYearDrop";
+import { christmas, LIGHTING, lighting, LIGHTS, lightingTime, treeLights } from "./newYearDrop";
 import { lamps } from "./sky";
 import { useGame } from "./store";
 import { bookShown } from "./timeline";
@@ -37,14 +37,16 @@ export function ForestLights({ forest }: { forest: Forest }) {
   useEffect(() => () => geometry.dispose(), [geometry]);
   const material = useMemo(() => new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending,
-    uniforms: { night: { value: 0 }, scale: { value: 1 } },
-    vertexShader: `uniform float night; uniform float scale; attribute vec3 tint; varying vec3 vColor;
+    uniforms: { night: { value: 0 }, scale: { value: 1 }, wave: { value: 0 }, radius: { value: forest.worldRadius } },
+    vertexShader: `uniform float night; uniform float scale; uniform float wave; uniform float radius; attribute vec3 tint; varying vec3 vColor;
       void main() {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         // The glow is 0.35 m in radius. Past the smallest point it dims instead, and the haze takes some.
         float size = scale * projectionMatrix[1][1] * 0.35 / gl_Position.w;
         gl_PointSize = clamp(size, 3.0, 64.0);
         vColor = tint * night * clamp(size / 3.0, 0.35, 1.0) * exp(-gl_Position.w * 0.004);
+        // The redwood's lighting ends by lighting them, from the forest's edge in.
+        vColor *= clamp((wave - 1.5 * (1.0 - min(length(position.xz) / radius, 1.0))) / 0.3, 0.0, 1.0);
       }`,
     fragmentShader: `varying vec3 vColor;
       void main() {
@@ -54,13 +56,14 @@ export function ForestLights({ forest }: { forest: Forest }) {
         gl_FragColor = vec4(vColor * a, 1.0);
         #include <colorspace_fragment>
       }`,
-  }), []);
+  }), [forest]);
   useEffect(() => () => material.dispose(), [material]);
 
   useFrame(({ gl }) => {
     const s = useGame.getState(), night = lamps(s.sky).up;
     ref.current!.visible = night > 0.01 && s.season === "winter" && !s.portrait && (LIGHTS || christmas(new Date()));
     material.uniforms.night!.value = night;
+    material.uniforms.wave!.value = Math.min(lightingTime(new Date(), lighting.t) - LIGHTING.forest, 10);
     // Twice a clip unit's half height in pixels: a radius to a width.
     material.uniforms.scale!.value = gl.domElement.height;
   });

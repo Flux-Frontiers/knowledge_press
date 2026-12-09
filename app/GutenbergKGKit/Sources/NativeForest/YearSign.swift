@@ -57,6 +57,8 @@ enum YearSign {
         static let from: Float = 2.5, to: Float = 10, star: Float = 10.5, end: Float = 14
         /// Every battery fires, once the view is back down.
         static let salute: Double = 15
+        /// The shells burst, and light the book trees, from the forest's edge in.
+        static let forest: Float = 15.9
 
         static func isDay(_ now: Date, calendar: Calendar = .current) -> Bool {
             let c = calendar.dateComponents([.month, .day], from: now)

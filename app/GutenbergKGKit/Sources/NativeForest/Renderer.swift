@@ -1921,11 +1921,12 @@ public final class ForestRenderer {
             forestLights = (device.makeBuffer(bytes: lights.isEmpty ? [(.zero, .zero)] : lights, length: max(lights.count, 1) * 32, options: .storageModeShared)!, lights.count)
         }
         guard let l = forestLights, l.count > 0 else { return }
-        var night = sky.lamps
+        // How far up they are, seconds since the redwood's lighting lit them, and the forest's radius.
+        var night = SIMD3(sky.lamps, min((yearSign?.lit ?? .infinity) - YearSign.Lighting.forest, 10), export.worldRadius)
         enc.setRenderPipelineState(pipes.forestLightPipeline)
         enc.setDepthStencilState(depthTest)
         enc.setVertexBuffer(l.buffer, offset: 0, index: 0)
-        enc.setVertexBytes(&night, length: 4, index: 1)
+        enc.setVertexBytes(&night, length: 16, index: 1)
         enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
         enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: l.count)
     }
