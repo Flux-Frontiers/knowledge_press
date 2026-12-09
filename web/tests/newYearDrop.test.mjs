@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
-const { bulbLight, DIGITS, digitLight, dropGaze, dropped, dropTime, LIGHTING, lightingBulb, lightingGaze, lightingStar, lightingTime, lightsUp, shownYear, signYear } = require(`${process.env.FOREST_TEST_BUILD}/newYearDrop.js`);
+const { bulbLight, christmas, DIGITS, digitLight, dropGaze, dropped, dropTime, LIGHTING, lightingBulb, lightingGaze, lightingStar, lightingTime, lightsUp, shownYear, signYear, treeLights } = require(`${process.env.FOREST_TEST_BUILD}/newYearDrop.js`);
 
 test("every digit's strokes run at 0, 45 and 90 degrees, on the grid", () => {
   assert.equal(DIGITS.length, 10);
@@ -54,4 +54,14 @@ test("on December 25 the redwood is dark until it is lit, from the lowest light 
   assert.deepEqual([lightingBulb(0, 0), lightingBulb(3, 0), lightingBulb(3, 1), lightingBulb(LIGHTING.to + 0.01, 1), lightingBulb(Infinity, 1)], [0, 1, 0, 1, 1]);
   assert.deepEqual([0, LIGHTING.to, 11, Infinity].map(lightingStar), [0, 0, 1, 1]);
   assert.deepEqual([0, LIGHTING.to, 13, 15].map((t) => lightingGaze(20, 60, t)), [20, 60, 60, null]);
+});
+
+test("at Christmas, December 25 through 30, every book's tree is lit", () => {
+  assert.deepEqual([[2026, 11, 24, 23], [2026, 11, 25, 0], [2026, 11, 30, 23], [2026, 11, 31, 0], [2027, 0, 1, 0]].map((t) => christmas(new Date(...t))), [false, true, true, false, false]);
+  const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const { trees } = getForest();
+  const lights = trees.map((t) => treeLights(t));
+  assert.ok(lights.every((l, i) => l.length > 0 && new Set(l).size === l.length && l.every((k) => k >= trees[i].leafStart && k < trees[i].leafStart + trees[i].leafCount)));
+  const all = lights.flat().length;
+  assert.ok(all > 5000 && all < 30000, `${all}`);
 });

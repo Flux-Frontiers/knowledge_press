@@ -107,6 +107,12 @@ the redwood dark. Lights run up the tree, one string along every book's limb in
 its grove's color and gold, and the sunburst at the top comes on last. They are
 lit every night through January 2.
 
+The lighting ends with a shell from every battery of mortars round the forest at
+once, and the book trees light from the forest's edge in. From December 25
+through 30 the forest opens in winter everywhere, and all 265 book trees are lit
+after dark, in their grove's color and gold. Pick another season and their
+lights go off.
+
 On New Year's Eve there are fireworks over the forest, by your device's clock.
 A short show goes up when you start driving after 6 PM and again every hour,
 once the forest's sky is dark. The full show is for midnight, and you still get
@@ -118,6 +124,9 @@ down a notch a second. At midnight it lights the year, and a great shell goes up
 off the redwood's top. About a minute of fireworks follows, and a second great
 shell ends it. The view follows along until you touch a control. The year stays
 lit through New Year's Day. The bangs follow the forest's sound volume.
+
+The lighting and the midnight show set fog to its thinnest (off on the Mac) and
+turn off random weather and Silent mode. The settings stay that way afterward.
 
 The landing field has the best view: open sky, with the redwood straight ahead.
 When a show starts, **Watch from the landing field** takes you there.

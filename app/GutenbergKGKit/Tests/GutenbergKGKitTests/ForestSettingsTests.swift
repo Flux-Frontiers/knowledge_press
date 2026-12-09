@@ -15,6 +15,8 @@ struct ForestSettingsTests {
         ("2026-10-14", false, "autumn"), ("2026-10-14", true, "spring"), ("2026-01-15", false, "winter"),
         ("2026-07-04", false, "summer"), ("2026-04-01", false, "spring"), ("2026-06-22", false, "summer"),
         ("2026-06-20", false, "spring"),
+        // Christmas is winter everywhere.
+        ("2026-12-27", true, "winter"), ("2027-01-05", true, "summer"),
     ])
     func seasonIsTheGames(day: String, south: Bool, season: String) throws {
         let date = try #require(ISO8601DateFormatter().date(from: "\(day)T12:00:00Z"))
