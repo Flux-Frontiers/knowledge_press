@@ -381,11 +381,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         // December 25: the reader's first ride after dark sees the redwood lit, and then every battery fires one shell.
         if lighting == nil, newYear == nil, renderer.sky.daylight < 0.2, YearSign.Lighting.isDay(Date()) || Self.tried == "lighting" {
             lighting = CACurrentMediaTime()
-            // It wants clear air, and its bangs heard. Saved, as any setting is.
-            var clear = settings.now
-            (clear.fog, clear.weather, clear.silent) = (.off, false, false)
-            settings.now = clear
-            renderer.weather = .clear
+            clearTheAir()
             wake()
             onFireworks?(true)
             watching = (0, .lighting)
@@ -410,7 +406,19 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         drop = show == .full ? (start, YearSign.year(date) == nil) : nil
         wake()
         onFireworks?(show == .full)
-        if show == .full { watching = (Float(lead), .drop) }
+        if show == .full {
+            clearTheAir()
+            watching = (Float(lead), .drop)
+        }
+    }
+
+    /// The full show and the redwood's lighting want clear air, and their bangs heard. Saved, as any
+    /// setting is.
+    private func clearTheAir() {
+        var clear = settings.now
+        (clear.fog, clear.weather, clear.silent) = (.off, false, false)
+        settings.now = clear
+        renderer.weather = .clear
     }
 
     /// The reader has a view of the sky from the cart.

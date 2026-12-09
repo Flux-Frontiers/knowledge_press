@@ -23,6 +23,12 @@ function canCelebrate(s: GameStore): boolean {
     && !s.readingSlug && !s.plaque && !s.mootId && !s.mootsOpen && !s.catalogOpen && !s.atlasOpen && !s.libraryOpen && !s.helpOpen;
 }
 
+/** The full show and the redwood's lighting want clear air, and their bangs heard. Saved, as any setting is. */
+function clearTheAir() {
+  useGame.getState().setPreferences({ fog: "clear", weather: false, silent: false });
+  Object.assign(weather, WEATHER_OVERRIDES.clear);
+}
+
 /**
  * Fireworks from the mortars round the forest: a volley each time a quest is done (store
  * `fireworks`), and New Year's Eve's shows (fireworks.ts). A quest's waits for
@@ -102,6 +108,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
         const lead = due === "full" ? dropLead(date) : 0;
         Object.assign(s, { last: date, start: now - lead, left: showVolleys(due), full: due === "full" });
         if (due === "full") {
+          clearTheAir();
           const { top, year } = signHeights(forest.corpusTree.height);
           // It opens at the landing field, wherever the rider was.
           const view = fireworksView(forest.exhibits);
@@ -112,9 +119,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
         useGame.setState({ fireworksOffer: due === "short", askedShow: null });
       } else if (lightingStart.current === null && !s.left.length && game.sky.daylight < 0.2 && (tryLighting || lightingDay(date))) {
         lightingStart.current = now;
-        // It wants clear air, and its bangs heard. Saved, as any setting is.
-        game.setPreferences({ fog: "clear", weather: false, silent: false });
-        Object.assign(weather, WEATHER_OVERRIDES.clear);
+        clearTheAir();
         const { top } = signHeights(forest.corpusTree.height), foot = forest.corpusTree.height * 0.5;
         const view = fireworksView(forest.exhibits);
         if (view) game.requestJump(view);
