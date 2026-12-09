@@ -3,7 +3,7 @@ import { clearYourMoots } from "./yourMoots";
 import { clearLandingSeen } from "./events";
 import type { TimeOfDay } from "./daylight";
 import { effectiveTime, moonPhaseName, nextSunEvent, skyPlace, skyState, timeZonePlace, type Place, type SkyState, type TimeMode } from "./sky";
-import { christmas, LIGHTS } from "./newYearDrop";
+import { LIGHTS, lightsUp } from "./newYearDrop";
 import { seasonFor, type SeasonName } from "./seasons";
 import type { LiveRequest } from "./liveMoots";
 import { readPreferences, type Preferences } from "./preferences";
@@ -363,10 +363,10 @@ const initial = loadSave();
 let liveMoots = 0;
 
 /**
- * Each visit opens on the real season for the date and place, or Christmas's winter, with the clock
+ * Each visit opens on the real season for the date and place, or the holidays' winter, with the clock
  * on Live; settings or the bar can change either until the page is reloaded.
  */
-const autoSeason = (place: Place | null) => (LIGHTS || christmas(new Date()) ? "winter" : seasonFor(new Date(), place ?? timeZonePlace(new Date())));
+const autoSeason = (place: Place | null) => (LIGHTS || lightsUp(new Date()) ? "winter" : seasonFor(new Date(), place ?? timeZonePlace(new Date())));
 /** A season was picked this visit, so the place arriving later does not change it. */
 let seasonPicked = false;
 

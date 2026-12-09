@@ -33,8 +33,6 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private var skyTimer: Timer?
     private lazy var sounds = ForestSounds(dir: renderer.export.dir.appendingPathComponent("sounds"))
     private var soundTimer: Timer?
-    /// Whether every book's tree is lit on a date; the app's ForestSeason.christmas.
-    public var christmas: (Date) -> Bool = { _ in false }
     /// Told when the season changes.
     public var onSeason: (() -> Void)?
     /// The cart's x, z, yaw and speed, told about every 0.08 s while the forest is drawn, as the game does.
@@ -810,7 +808,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             }
         }
         let year = YearSign.shown(date, tried: drop?.tried == true), tryLights = Self.tried?.hasPrefix("light") == true
-        renderer.christmas = christmas(date)
+        renderer.forestLit = tryLights || YearSign.lightsUp(date)
         // With no year up the sunburst waits at the top.
         renderer.yearSign = year == nil && !tryLights && !YearSign.lightsUp(date) ? nil
             : (year, year == nil ? 0 : YearSign.time(date, show: drop.map { now - $0.start }), signYaw,

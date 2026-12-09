@@ -109,12 +109,12 @@ lit every night through January 2.
 
 The lighting ends with a shell from every battery of mortars round the forest at
 once, and the book trees light from the forest's edge in. From December 25
-through 30 the forest opens in winter everywhere, and all 265 book trees are lit
-after dark, in their grove's color and gold. Pick another season and their
-lights go off.
+through January 2 the forest opens in winter everywhere, and all 265 book trees
+are lit after dark, in their grove's color and gold. Pick another season and
+their lights go off.
 
 On New Year's Eve there are fireworks over the forest, by your device's clock.
-A short show goes up when you start driving after 6 PM and again every hour,
+A short show, about 20 seconds, goes up when you start driving after 6 PM and again every hour,
 once the forest's sky is dark. The full show is for midnight, and you still get
 it if you come by before 2 AM. It takes you to the landing field.
 

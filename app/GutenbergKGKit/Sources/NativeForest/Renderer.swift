@@ -424,7 +424,7 @@ public final class ForestRenderer {
     public var yearSign: (year: Int?, time: Float, yaw: Float, lit: Float)?
     private var yearRig: YearSignRig?
     /// Every book's tree is lit after dark in winter (ForestLights.tsx).
-    public var christmas = false
+    public var forestLit = false
     /// Those lights: a place and a color each, on the trees that show. Made when first drawn.
     private var forestLights: (buffer: MTLBuffer, count: Int)?
     private lazy var wholeRedwood = Redwood(export.growth.map(\.book), full: Double(export.redwoodHeight), year: nil)
@@ -1905,9 +1905,9 @@ public final class ForestRenderer {
         return s
     }
 
-    /// Christmas's lights on the book trees, as one cloud of glowing points.
+    /// The holiday lights on the book trees, as one cloud of glowing points.
     private func drawForestLights(_ enc: MTLRenderCommandEncoder, _ f: inout FrameUniforms) {
-        guard christmas, season == "winter", sky.lamps > 0.01, export.growth.count == export.treeSprays.count else { return }
+        guard forestLit, season == "winter", sky.lamps > 0.01, export.growth.count == export.treeSprays.count else { return }
         if forestLights == nil {
             let gold = RedwoodLightsRig.gold
             let lights = export.treeSprays.indices.filter { !isBare($0) }.flatMap { t -> [(SIMD4<Float>, SIMD4<Float>)] in
@@ -1921,8 +1921,8 @@ public final class ForestRenderer {
             forestLights = (device.makeBuffer(bytes: lights.isEmpty ? [(.zero, .zero)] : lights, length: max(lights.count, 1) * 32, options: .storageModeShared)!, lights.count)
         }
         guard let l = forestLights, l.count > 0 else { return }
-        // How far up they are, seconds since the redwood's lighting lit them, and the forest's radius.
-        var night = SIMD3(sky.lamps, min((yearSign?.lit ?? .infinity) - YearSign.Lighting.forest, 10), export.worldRadius)
+        // How far up they are, seconds since the redwood's lighting lit them, the forest's radius, and seconds into the drop.
+        var night = SIMD4(sky.lamps, min((yearSign?.lit ?? .infinity) - YearSign.Lighting.forest, 10), export.worldRadius, min(yearSign?.time ?? 0, 100))
         enc.setRenderPipelineState(pipes.forestLightPipeline)
         enc.setDepthStencilState(depthTest)
         enc.setVertexBuffer(l.buffer, offset: 0, index: 0)

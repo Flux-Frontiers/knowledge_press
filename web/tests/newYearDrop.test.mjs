@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
-const { bulbLight, christmas, DIGITS, digitLight, dropGaze, dropped, dropTime, LIGHTING, lightingBulb, lightingGaze, lightingStar, lightingTime, lightsUp, shownYear, signYear, treeLights } = require(`${process.env.FOREST_TEST_BUILD}/newYearDrop.js`);
+const { bulbLight, DIGITS, digitLight, dropGaze, dropped, dropTime, LIGHTING, lightingBulb, lightingGaze, lightingStar, lightingTime, lightsUp, shownYear, signYear, treeLights } = require(`${process.env.FOREST_TEST_BUILD}/newYearDrop.js`);
 
 test("every digit's strokes run at 0, 45 and 90 degrees, on the grid", () => {
   assert.equal(DIGITS.length, 10);
@@ -56,8 +56,7 @@ test("on December 25 the redwood is dark until it is lit, from the lowest light 
   assert.deepEqual([0, LIGHTING.to, 13, 15].map((t) => lightingGaze(20, 60, t)), [20, 60, 60, null]);
 });
 
-test("at Christmas, December 25 through 30, every book's tree is lit", () => {
-  assert.deepEqual([[2026, 11, 24, 23], [2026, 11, 25, 0], [2026, 11, 30, 23], [2026, 11, 31, 0], [2027, 0, 1, 0]].map((t) => christmas(new Date(...t))), [false, true, true, false, false]);
+test("every book's tree has holiday lights, on its own leaves", () => {
   const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
   const { trees } = getForest();
   const lights = trees.map((t) => treeLights(t));
