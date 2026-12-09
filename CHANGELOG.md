@@ -11,21 +11,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-### Added
-
-- **Christmas in the forest,** December 25 through 30: it opens in winter
-  everywhere, and after dark all 265 book trees are lit, in their grove's color
-  and gold. Pick another season and the lights go off.
-- **The lighting on December 25 now lights the whole forest.** After the redwood
-  and its sunburst, a shell goes up from every battery round the forest at once,
-  and the book trees light from the forest's edge in.
-
-### Changed
-
-- **The lighting and the midnight show clear the air.** They set fog to its
-  thinnest (off on the Mac) and turn off random weather and Silent mode, and the
-  settings stay that way.
-
 ## [2.0.2] - 2026-12-08
 
 ### Added
@@ -34,9 +19,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   January 2: a string along every book's limb, its grove's color and gold by
   turns, with the sunburst at the top. They dim for the New Year's drop and come
   back from the bottom up.
-- **The lighting of the redwood on December 25.** Your first ride after dark
-  opens at the landing field with the tree dark. The lights run up it, and the
-  sunburst comes on last.
+- **The lighting on December 25.** Your first ride after dark opens at the
+  landing field with the forest dark. Lights run up the redwood and its sunburst
+  comes on. Then a shell goes up from every battery round the forest at once, and
+  the book trees light from the forest's edge in.
+- **Christmas in the forest,** December 25 through 30: it opens in winter
+  everywhere, and after dark all 265 book trees are lit, in their grove's color
+  and gold. Pick another season and the lights go off.
 - **The new year lights up on the redwood at midnight.** An Art Techno sunburst
   comes down the tree through New Year's Eve's last ten seconds and lights the
   year on its trunk. The view goes up to the top, and a great shell bursts over it.
@@ -69,6 +58,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The forest's sounds are much quieter:** the crickets, frogs, birds, dawn
   chorus, wind, owl and woodpecker each play at a quarter of their old level. The
   volume setting works as before.
+- **The lighting and the midnight show clear the air.** They set fog to its
+  thinnest (off on the Mac) and turn off random weather and Silent mode, and the
+  settings stay that way.
 
 ### Fixed
 
