@@ -8,6 +8,7 @@ import { fireworksView } from "./exhibits";
 import type { Forest } from "./forest";
 import { sim } from "./sim";
 import { useGame, type GameStore } from "./store";
+import { weather, WEATHER_OVERRIDES } from "./weather";
 import { signHeights } from "./YearSign";
 import { dropGaze, LIGHTING, lighting, lightingDay, lightingGaze, signYear, yearShow } from "./newYearDrop";
 
@@ -111,6 +112,9 @@ export function FireworksSky({ forest }: { forest: Forest }) {
         useGame.setState({ fireworksOffer: due === "short", askedShow: null });
       } else if (lightingStart.current === null && !s.left.length && game.sky.daylight < 0.2 && (tryLighting || lightingDay(date))) {
         lightingStart.current = now;
+        // It wants clear air, and its bangs heard. Saved, as any setting is.
+        game.setPreferences({ fog: "clear", weather: false, silent: false });
+        Object.assign(weather, WEATHER_OVERRIDES.clear);
         const { top } = signHeights(forest.corpusTree.height), foot = forest.corpusTree.height * 0.5;
         const view = fireworksView(forest.exhibits);
         if (view) game.requestJump(view);
