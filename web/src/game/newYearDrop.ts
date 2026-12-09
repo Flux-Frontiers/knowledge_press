@@ -70,8 +70,8 @@ export function bulbLight(t: number, up: number): number {
 /** The lighting of the redwood, on December 25: seconds into it, or null with none played. FireworksSky.tsx keeps it. */
 export const lighting = { t: null as number | null };
 
-/** The lighting, in seconds: the lights run up the tree between `from` and `to`, then the sunburst comes on at `star`. */
-export const LIGHTING = { from: 2.5, to: 10, star: 10.5, end: 14 };
+/** The lighting, in seconds: the lights run up the tree between `from` and `to`, then the sunburst comes on at `star`. The view comes back down from `end`, and every battery fires at `salute`. */
+export const LIGHTING = { from: 2.5, to: 10, star: 10.5, end: 14, salute: 15 };
 
 /** December 25, when the redwood stays dark until a rider has seen it lit. */
 export const lightingDay = (now: Date): boolean => now.getMonth() === 11 && now.getDate() === 25;

@@ -55,6 +55,8 @@ enum YearSign {
     /// lights run up the tree, then the sunburst comes on.
     enum Lighting {
         static let from: Float = 2.5, to: Float = 10, star: Float = 10.5, end: Float = 14
+        /// Every battery fires, once the view is back down.
+        static let salute: Double = 15
 
         static func isDay(_ now: Date, calendar: Calendar = .current) -> Bool {
             let c = calendar.dateComponents([.month, .day], from: now)
@@ -242,6 +244,18 @@ struct YearSignRig {
     }
 }
 
+/// Christmas in the forest (ForestLights.tsx): the lights on the book trees.
+enum ForestLights {
+    /// Where a tree's lights hang: on its leaves' twigs, evenly through them, so along every limb
+    /// (newYearDrop.ts treeLights).
+    ///
+    /// :param leaves: The tree's range of the forest's leaves.
+    static func on(_ leaves: Range<Int>, height: Double) -> [Int] {
+        let n = min(leaves.count, Int((height * 5).rounded()))
+        return (0..<n).map { leaves.lowerBound + Int((Double($0) + 0.5) * Double(leaves.count) / Double(n)) }
+    }
+}
+
 /// The redwood's holiday lights on the GPU (RedwoodLights.tsx): one mesh, each light taking its color
 /// from its own texel.
 struct RedwoodLightsRig {
@@ -256,7 +270,7 @@ struct RedwoodLightsRig {
     /// :param colors: The books' grove colors, linear.
     init?(_ device: MTLDevice, _ lights: [Redwood.Light], colors: [String: SIMD3<Float>]) {
         guard let low = lights.map(\.pos.y).min(), let high = lights.map(\.pos.y).max() else { return nil }
-        let gold = ForestExport.hexColor("#ffc65a")
+        let gold = Self.gold
         var b = Builder(), uv: [Float] = []
         for (i, l) in lights.enumerated() {
             let from = b.pos.count
@@ -270,6 +284,8 @@ struct RedwoodLightsRig {
         self.device = device
         bulbs = lights.map { (Self.vivid($0.book.flatMap { colors[$0] } ?? gold), Float(($0.pos.y - low) / max(high - low, 1e-6))) }
     }
+
+    static let gold = ForestExport.hexColor("#ffc65a")
 
     /// A color as light: its hue, pure, at a lightness of 0.58 (three.js setHSL).
     static func vivid(_ c: SIMD3<Float>) -> SIMD3<Float> {

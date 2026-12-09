@@ -1266,6 +1266,37 @@ fragment MeteorFrag sparkFragment(MeteorOut in [[stage_in]], float2 pc [[point_c
     return { float4(lit, 0.0), in.motion };
 }
 
+/// One of Christmas's lights on the book trees (ForestLights.tsx).
+struct ForestLight {
+    float4 at;
+    float4 color;
+};
+
+vertex MeteorOut forestLightVertex(uint vid [[vertex_id]], const device ForestLight *lights [[buffer(0)]],
+                                   constant float &night [[buffer(1)]], constant Frame &f [[buffer(2)]]) {
+    float4 at = float4(lights[vid].at.xyz, 1.0);
+    MeteorOut o;
+    o.position = f.viewProj * at;
+    // Over the foliage it hangs in: the depth of a point 1 m nearer.
+    float4 near = f.viewProj * float4(at.xyz + normalize(f.camPos.xyz - at.xyz), 1.0);
+    if (near.w > 0.1) o.position.z = near.z / near.w * o.position.w;
+    float4 c = f.curViewProj * at, p = f.prevViewProj * at;
+    o.motion = c.w > 0.0 && p.w > 0.0 ? (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5) : float2(0.0);
+    // The glow is 0.35 m in radius. Past the smallest point it dims instead, and the haze takes some.
+    float zoom = length(float3(f.curViewProj[0][1], f.curViewProj[1][1], f.curViewProj[2][1]));
+    float size = f.screen.y * zoom * 0.35 / max(c.w, 0.01);
+    o.size = clamp(size, 3.0, 64.0);
+    o.color = lights[vid].color.rgb * night * clamp(size / 3.0, 0.35, 1.0) * exp(-c.w * 0.004);
+    return o;
+}
+
+fragment MeteorFrag forestLightFragment(MeteorOut in [[stage_in]], float2 pc [[point_coord]]) {
+    float r = length(pc - 0.5) * 2.0;
+    // The bulb, then its glow.
+    float a = 1.0 - smoothstep(0.3, 0.45, r) + 0.3 * pow(max(1.0 - r, 0.0), 2.0);
+    return { float4(in.color * a, 0.0), in.motion };
+}
+
 // --- fog volume passes -------------------------------------------------------
 
 kernel void fogInject(uint3 id [[thread_position_in_grid]],

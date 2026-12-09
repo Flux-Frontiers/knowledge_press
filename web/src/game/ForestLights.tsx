@@ -50,7 +50,7 @@ export function ForestLights({ forest }: { forest: Forest }) {
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         // The bulb, then its glow.
-        float a = smoothstep(0.45, 0.3, r) + 0.3 * pow(max(1.0 - r, 0.0), 2.0);
+        float a = 1.0 - smoothstep(0.3, 0.45, r) + 0.3 * pow(max(1.0 - r, 0.0), 2.0);
         gl_FragColor = vec4(vColor * a, 1.0);
         #include <colorspace_fragment>
       }`,

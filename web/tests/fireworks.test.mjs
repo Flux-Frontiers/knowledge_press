@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 
-const { bangs, batteries, CLIMB, DROP, dropLead, greatBangs, greatGaze, greatShell, linkedShow, NEAREST, newYearShow, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
+const { bangs, batteries, CLIMB, DROP, dropLead, greatBangs, greatGaze, greatShell, linkedShow, NEAREST, newYearShow, salute, SHELL_GAP, SHELLS, showVolleys, SPARKS, volley } = require(`${process.env.FOREST_TEST_BUILD}/fireworks.js`);
 
 let seed = 1;
 const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -36,6 +36,16 @@ test("a quest's three shells burst one after another, and are heard after they a
   bangs(sparks, [0, 2, 0]).forEach((at, i) => {
     const heard = at - i * SHELL_GAP - CLIMB;
     assert.ok(heard > 0.7 && heard < 1.2, `${heard}`);
+  });
+});
+
+test("the redwood's lighting ends with one shell from every battery, at once, bursting over it", () => {
+  const sparks = salute(rng, [0, 2, 60], guns), shells = sparks.filter((s) => s.way[3] > 0);
+  assert.equal(sparks.length, guns.length * (SPARKS + 1));
+  shells.forEach(({ from: [x, , z, up], way }, i) => {
+    const g = guns[i];
+    assert.ok(up === 0 && Math.hypot(g.x - x, g.z - z) < 1, "its own tube");
+    assert.ok(Math.hypot(x + way[0] - g.x, z + way[2] - g.z) < 20 && way[1] > 60, "over it");
   });
 });
 
@@ -78,7 +88,7 @@ test("the app's New Year's fixture is what the game gives", () => {
   ].map(([now, last, dark]) => ({ now, last, dark, show: newYearShow(at(now), at(last), dark) }));
   assert.deepEqual(cases.map((c) => c.show), [null, null, null, null, "short", "short", null, null, "short", null, "full", null, "full", "full", null]);
   assert.deepEqual([[2026, 12, 31, 23, 59, 49], [2026, 12, 31, 23, 59, 54], [2027, 1, 1, 0, 0], [2027, 1, 1, 1, 0]].map((t) => dropLead(at(t))), [0, 4, 0, 0]);
-  const { bulbLight, DIGITS, digitLight, dropGaze, dropped, dropTime, lightingBulb, lightingGaze, lightingStar, lightingTime, lightsUp, signYear } = require(`${process.env.FOREST_TEST_BUILD}/newYearDrop.js`);
+  const { bulbLight, christmas, DIGITS, digitLight, dropGaze, dropped, dropTime, lightingBulb, lightingGaze, lightingStar, lightingTime, lightsUp, signYear, treeLights } = require(`${process.env.FOREST_TEST_BUILD}/newYearDrop.js`);
   const round = (v) => (v === null || !Number.isFinite(v) ? null : +v.toFixed(4) + 0);
   const times = [0, 0.3, 1, 4.8, 9.59, 10, 10.05, 10.2, 10.41, 11.2, 12, 13, 15, 15.5, 60];
   // The drop (newYearDrop.ts): each time's fall, the light of the first and last digits, and the height watched between 50 and 10 m.
@@ -91,8 +101,10 @@ test("the app's New Year's fixture is what the game gives", () => {
     signs: [[2026, 12, 31, 17, 59], [2026, 12, 31, 18, 0], [2027, 1, 1, 0, 30], [2027, 1, 1, 2, 0], [2027, 1, 1, 23, 59], [2027, 1, 2, 0, 0]].map((t) => ({ now: t, year: signYear(at(t)), time: round(dropTime(at(t), null)) })),
     // Each time's holiday lights, lowest, middle and highest; the same in the redwood's lighting, its sunburst, and the height watched between 20 and 60 m.
     bulbs: [...times, 2.6, 6, 10.6, 14.5].map((t) => [t, ...[0, 0.5, 1].map((u) => bulbLight(t, u)), ...[0, 0.5, 1].map((u) => lightingBulb(t, u)), lightingStar(t), lightingGaze(20, 60, t)].map(round)),
-    // Whether the lights are up, and how far into the lighting the redwood is with none played; null is over.
-    lights: [[2026, 12, 24, 23, 59], [2026, 12, 25, 0, 0], [2026, 12, 26, 0, 0], [2027, 1, 2, 23, 59], [2027, 1, 3, 0, 0]].map((t) => ({ now: t, up: lightsUp(at(t)), time: round(lightingTime(at(t), null)) })),
+    // Whether the lights are up, whether it is Christmas, and how far into the lighting the redwood is with none played; null is over.
+    lights: [[2026, 12, 24, 23, 59], [2026, 12, 25, 0, 0], [2026, 12, 26, 0, 0], [2026, 12, 30, 23, 59], [2026, 12, 31, 0, 0], [2027, 1, 2, 23, 59], [2027, 1, 3, 0, 0]].map((t) => ({ now: t, up: lightsUp(at(t)), christmas: christmas(at(t)), time: round(lightingTime(at(t), null)) })),
+    // A book tree's lights at Christmas, by their leaves: 7 m tall, with 10 leaves and with 1,000.
+    trees: [treeLights({ height: 7, leafStart: 100, leafCount: 10 }), treeLights({ height: 7, leafStart: 5, leafCount: 1000 })],
   };
   const now = { cases, short: showVolleys("short"), full: showVolleys("full"), batteries: batteries(280).map((b) => [b.x, b.z, b.yaw].map((v) => +v.toFixed(4) + 0)), drop };
   if (process.env.UPDATE_FIXTURE) writeFileSync(path, JSON.stringify(now) + "\n");

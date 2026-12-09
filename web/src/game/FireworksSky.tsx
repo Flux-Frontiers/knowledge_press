@@ -3,13 +3,13 @@ import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, type PerspectiveCamera, Points, ShaderMaterial, Vector3 } from "three";
 import { bang } from "./ambience";
 import { cinema, gaze } from "./cinema";
-import { bangs, batteries, dropLead, greatBangs, greatGaze, greatShell, greatStill, newYearShow, SHELLS, showVolleys, volley, type Show } from "./fireworks";
+import { bangs, batteries, dropLead, greatBangs, greatGaze, greatShell, greatStill, newYearShow, salute, SHELLS, showVolleys, volley, type Show } from "./fireworks";
 import { fireworksView } from "./exhibits";
 import type { Forest } from "./forest";
 import { sim } from "./sim";
 import { useGame, type GameStore } from "./store";
 import { signHeights } from "./YearSign";
-import { dropGaze, lighting, lightingDay, lightingGaze, signYear, yearShow } from "./newYearDrop";
+import { dropGaze, LIGHTING, lighting, lightingDay, lightingGaze, signYear, yearShow } from "./newYearDrop";
 
 /** Points drawn a spark: its tail. */
 const TAIL = 8;
@@ -29,7 +29,7 @@ function canCelebrate(s: GameStore): boolean {
  * The view of a rider sitting still follows the full show's drop (newYearDrop.ts) and great shells, until they touch a control.
  * The app's New Year's link (store `askedShow`),
  * `?newyear=full` or `?newyear=short` plays a show at once.
- * On December 25 the redwood is lit (newYearDrop.ts) for a rider's first ride after dark, with no fireworks; `?newyear=lighting` plays that.
+ * On December 25 the redwood is lit (newYearDrop.ts) for a rider's first ride after dark, and then every battery fires one shell; `?newyear=lighting` plays that.
  */
 export function FireworksSky({ forest }: { forest: Forest }) {
   const seen = useRef(useGame.getState().fireworks);
@@ -46,6 +46,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
   const guns = useMemo(() => batteries(forest.worldRadius), [forest]);
 
   const lightingStart = useRef<number | null>(null);
+  const saluted = useRef(false);
   const tryLighting = useMemo(() => new URLSearchParams(window.location.search).get("newyear") === "lighting", []);
   useEffect(() => { if (tryLighting) lighting.t = 0; }, [tryLighting]);
 
@@ -117,6 +118,16 @@ export function FireworksSky({ forest }: { forest: Forest }) {
       }
     }
     if (lightingStart.current !== null) lighting.t = now - lightingStart.current;
+    if (lightingStart.current !== null && !saluted.current && lighting.t! >= LIGHTING.salute) {
+      saluted.current = true;
+      if (can && lighting.t! < LIGHTING.salute + 1) {
+        const eye: [number, number, number] = [camera.position.x, camera.position.y, camera.position.z];
+        const sparks = salute(Math.random, eye, guns);
+        group.add(sparkPoints(sparks));
+        // All 24 so close together would distort.
+        bang(bangs(sparks, eye).filter((_, i) => i % 4 === 0));
+      }
+    }
     yearShow.t = s.full ? now - s.start : null;
     const next = s.left[0];
     if (!next || now - s.start < next.at) return;
