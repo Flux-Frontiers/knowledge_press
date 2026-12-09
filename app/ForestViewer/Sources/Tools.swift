@@ -89,6 +89,7 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     let queue = device.makeCommandQueue()!
     var times: [Double] = []
     var stats = FrameStats()
+    renderer.christmas = o.christmas
     if let t = o.newYear {
         // One face looks at the camera.
         renderer.yearSign = (Calendar.current.component(.year, from: Date()) + 1, t, atan2f(camera.position.x, camera.position.z), .infinity)

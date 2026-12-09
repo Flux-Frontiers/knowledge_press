@@ -7,6 +7,7 @@ import { forestGodLimits, godPose, panGodView, zoomGodView } from "./godEye";
 import { GroveLabels } from "./GroveLabels";
 import { Player } from "./Player";
 import { FireworksSky } from "./FireworksSky";
+import { ForestLights } from "./ForestLights";
 import { setScreenshotCapture } from "./screenshot";
 import { Trees } from "./Trees";
 import { World } from "./World";
@@ -67,6 +68,7 @@ export function ForestCanvas({ forest, onDrawn }: {
       <Player forest={forest} playing={playing} />
       <FireworksSky forest={forest} />
       <YearSign forest={forest} />
+      <ForestLights forest={forest} />
       {FLY_IN ? <FlyIn forest={forest} /> : null}
       <StartPace on={!playing} />
     </Canvas>

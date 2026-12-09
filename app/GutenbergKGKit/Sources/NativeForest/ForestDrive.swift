@@ -33,6 +33,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private var skyTimer: Timer?
     private lazy var sounds = ForestSounds(dir: renderer.export.dir.appendingPathComponent("sounds"))
     private var soundTimer: Timer?
+    /// Whether every book's tree is lit on a date; the app's ForestSeason.christmas.
+    public var christmas: (Date) -> Bool = { _ in false }
     /// Told when the season changes.
     public var onSeason: (() -> Void)?
     /// The cart's x, z, yaw and speed, told about every 0.08 s while the forest is drawn, as the game does.
@@ -112,6 +114,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var signYaw: Float = 0
     /// When the redwood's lighting began, if it has.
     private var lighting: Double?
+    /// The shells that end it have had their moment.
+    private var saluted = false
     /// What the view of a reader sitting still follows, until they touch a control, and seconds into it;
     /// how far the view has turned to it, and the height it watches.
     private enum Sight { case drop, shell, lighting }
@@ -374,9 +378,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             if newYearAt == nil, let pick = Self.tried { due = pick == "full" ? .full : pick == "short" ? .short : nil }
         #endif
         if let due { return play(due) }
-        // December 25: the reader's first ride after dark sees the redwood lit, with no fireworks.
+        // December 25: the reader's first ride after dark sees the redwood lit, and then every battery fires one shell.
         if lighting == nil, newYear == nil, renderer.sky.daylight < 0.2, YearSign.Lighting.isDay(Date()) || Self.tried == "lighting" {
             lighting = CACurrentMediaTime()
+            clearTheAir()
             wake()
             onFireworks?(true)
             watching = (0, .lighting)
@@ -401,7 +406,19 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         drop = show == .full ? (start, YearSign.year(date) == nil) : nil
         wake()
         onFireworks?(show == .full)
-        if show == .full { watching = (Float(lead), .drop) }
+        if show == .full {
+            clearTheAir()
+            watching = (Float(lead), .drop)
+        }
+    }
+
+    /// The full show and the redwood's lighting want clear air, and their bangs heard. Saved, as any
+    /// setting is.
+    private func clearTheAir() {
+        var clear = settings.now
+        (clear.fog, clear.weather, clear.silent) = (.off, false, false)
+        settings.now = clear
+        renderer.weather = .clear
     }
 
     /// The reader has a view of the sky from the cart.
@@ -784,8 +801,16 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.stepFireworks(dt)
         stepNewYear(now)
         let date = Date()
-        if let lighting, now - lighting < Double(YearSign.Lighting.end) { lastInput = now }
+        if let lighting, !saluted {
+            lastInput = now
+            let since = now - lighting - YearSign.Lighting.salute
+            if since >= 0 {
+                saluted = true
+                if canCelebrate, since < 1 { sounds.bang(after: renderer.launchSalute(from: camera)) }
+            }
+        }
         let year = YearSign.shown(date, tried: drop?.tried == true), tryLights = Self.tried?.hasPrefix("light") == true
+        renderer.christmas = christmas(date)
         // With no year up the sunburst waits at the top.
         renderer.yearSign = year == nil && !tryLights && !YearSign.lightsUp(date) ? nil
             : (year, year == nil ? 0 : YearSign.time(date, show: drop.map { now - $0.start }), signYaw,

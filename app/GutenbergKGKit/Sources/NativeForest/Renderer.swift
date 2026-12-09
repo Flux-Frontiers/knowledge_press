@@ -423,6 +423,10 @@ public final class ForestRenderer {
     /// seconds into the redwood's lighting. Nil takes it all down. The timeline hides it.
     public var yearSign: (year: Int?, time: Float, yaw: Float, lit: Float)?
     private var yearRig: YearSignRig?
+    /// Every book's tree is lit after dark in winter (ForestLights.tsx).
+    public var christmas = false
+    /// Those lights: a place and a color each, on the trees that show. Made when first drawn.
+    private var forestLights: (buffer: MTLBuffer, count: Int)?
     private lazy var wholeRedwood = Redwood(export.growth.map(\.book), full: Double(export.redwoodHeight), year: nil)
     private lazy var redwoodLights = RedwoodLightsRig(device, wholeRedwood.lights, colors: export.bookColors)
     /// A shower pinned to its peak, or a multiple of the real rates; the game's `?meteors=`.
@@ -785,6 +789,16 @@ public final class ForestRenderer {
             : Fireworks(device, shells: shells, from: camera, guns: Battery.all(world: export.worldRadius), show: show)
         fireworks.append(volley)
         return volley.bangs
+    }
+
+    /// Sends up one shell from every battery at once.
+    ///
+    /// :returns: When its bangs are heard, in seconds from now.
+    @discardableResult
+    public func launchSalute(from camera: FlyCamera) -> [Float] {
+        let ring = Fireworks(device, saluteSeenBy: camera, guns: Battery.all(world: export.worldRadius))
+        fireworks.append(ring)
+        return ring.bangs
     }
 
     /// Fireworks are going off.
@@ -1493,11 +1507,17 @@ public final class ForestRenderer {
                           draw: MeshDraw(color: SIMD4(0, 0, 0, 0.85), mode: 1, uvScale: 1, emissive: SIMD4(ForestExport.hexColor(color), 0)))
     }
 
+    /// Tree `t` does not answer the search, or its year has not come.
+    private func isBare(_ t: Int) -> Bool {
+        answering?.contains(export.treeSprays[t].slug) == false || year != nil && !stands(export.growth[t].book.year)
+    }
+
     /// Gives each tree its leaves, or none when it does not answer the search or its year has not come.
     private func showLeaves() {
+        forestLights = nil
         let sp = sprays.contents().bindMemory(to: GPUSpray.self, capacity: export.sprays.count)
         for (t, tree) in export.treeSprays.enumerated() {
-            let bare = answering?.contains(tree.slug) == false || year != nil && !stands(export.growth[t].book.year)
+            let bare = isBare(t)
             // No season shows a leaf whose keep is past 1.
             for i in tree.sprays { sp[i].color.w = bare ? 2 : export.sprays[i].color.w }
         }
@@ -1835,6 +1855,7 @@ public final class ForestRenderer {
                 enc.setDepthStencilState(depthWrite)
             }
             drawTrail(enc, rider ?? SIMD2(camera.position.x, camera.position.z), &f)
+            drawForestLights(enc, &f)
             drawFireworks(enc, &f)
         }
         guard drawSprays else { return s }
@@ -1882,6 +1903,32 @@ public final class ForestRenderer {
             }
         }
         return s
+    }
+
+    /// Christmas's lights on the book trees, as one cloud of glowing points.
+    private func drawForestLights(_ enc: MTLRenderCommandEncoder, _ f: inout FrameUniforms) {
+        guard christmas, season == "winter", sky.lamps > 0.01, export.growth.count == export.treeSprays.count else { return }
+        if forestLights == nil {
+            let gold = RedwoodLightsRig.gold
+            let lights = export.treeSprays.indices.filter { !isBare($0) }.flatMap { t -> [(SIMD4<Float>, SIMD4<Float>)] in
+                let tree = export.treeSprays[t], color = RedwoodLightsRig.vivid(export.bookColors[tree.slug] ?? gold)
+                return ForestLights.on(tree.sprays, height: export.growth[t].book.height).enumerated().map { i, leaf in
+                    let s = export.sprays[leaf]
+                    return (s.posScale - SIMD4(0, s.lift, 0, 0), SIMD4(i % 2 == 1 ? gold : color, 0))
+                }
+            }
+            // A buffer cannot be empty.
+            forestLights = (device.makeBuffer(bytes: lights.isEmpty ? [(.zero, .zero)] : lights, length: max(lights.count, 1) * 32, options: .storageModeShared)!, lights.count)
+        }
+        guard let l = forestLights, l.count > 0 else { return }
+        // How far up they are, seconds since the redwood's lighting lit them, and the forest's radius.
+        var night = SIMD3(sky.lamps, min((yearSign?.lit ?? .infinity) - YearSign.Lighting.forest, 10), export.worldRadius)
+        enc.setRenderPipelineState(pipes.forestLightPipeline)
+        enc.setDepthStencilState(depthTest)
+        enc.setVertexBuffer(l.buffer, offset: 0, index: 0)
+        enc.setVertexBytes(&night, length: 16, index: 1)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
+        enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: l.count)
     }
 
     private func drawFireworks(_ enc: MTLRenderCommandEncoder, _ f: inout FrameUniforms) {

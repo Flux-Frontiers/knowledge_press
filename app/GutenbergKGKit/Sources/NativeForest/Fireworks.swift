@@ -76,10 +76,21 @@ struct Fireworks {
     /// :param guns: The batteries; the shells burst outside their circle.
     /// :param show: Bursts of every kind.
     init(_ device: MTLDevice, shells: Int, from camera: FlyCamera, guns: [Battery], show: Bool) {
-        self.init(device, Self.volley(shells, from: camera, guns: guns, show: show)) { all in
-            all.filter { $0.way.w > 0 }.map {
-                $0.from.w + Self.climb + simd_distance(SIMD3($0.from.x, $0.from.y, $0.from.z) + SIMD3($0.way.x, $0.way.y, $0.way.z), camera.position) / 343
-            }
+        self.init(device, Self.volley(shells, from: camera, guns: guns, show: show)) { Self.heard($0, at: camera.position) }
+    }
+
+    /// When each shell's bang is heard.
+    private static func heard(_ all: [Spark], at eye: SIMD3<Float>) -> [Float] {
+        all.filter { $0.way.w > 0 }.map {
+            $0.from.w + climb + simd_distance(SIMD3($0.from.x, $0.from.y, $0.from.z) + SIMD3($0.way.x, $0.way.y, $0.way.z), eye) / 343
+        }
+    }
+
+    /// One shell from every battery at once, and every fourth one's bang.
+    init(_ device: MTLDevice, saluteSeenBy camera: FlyCamera, guns: [Battery]) {
+        self.init(device, Self.salute(from: camera.position, guns: guns)) {
+            // All 24 so close together would distort.
+            Self.heard($0, at: camera.position).enumerated().filter { $0.offset % 4 == 0 }.map(\.element)
         }
     }
 
@@ -154,26 +165,48 @@ struct Fireworks {
             let way = simd_normalize(ahead + right * side), along = simd_dot(eye, way)
             // To the circle, or from outside it, or by its edge, far enough to look right.
             let edge = -along + sqrtf(max(0, along * along - simd_length_squared(eye) + past * past))
-            let away = max(edge, 240) * rand(1, 1.15), size = away / 40
+            let away = max(edge, 240) * rand(1, 1.15)
             let spot = eye + way * away
             let at = SIMD3(spot.x, camera.position.y + away * rand(0.28, 0.4), spot.y)
-            let start = Battery.muzzle(guns, to: at)
-            let burst = show ? Burst.allCases.randomElement()! : .ball, up = Float(s) * gap
-            let color = burst == .willow ? gold : colors[(first + s * 2) % colors.count], other = colors[(first + s * 2 + 1) % colors.count]
-            let speed = rand(11, 15) * size * (burst == .willow ? 0.8 : 1), lives = life * (burst == .willow ? 1.3 : 1)
-            // The ring's plane.
-            let tilt = simd_quatf(angle: rand(-0.6, 0.6), axis: SIMD3(1, 0, 0)) * simd_quatf(angle: rand(-0.6, 0.6), axis: SIMD3(0, 0, 1))
-            return [Spark(from: SIMD4(start, up), way: SIMD4(at - start, size), color: SIMD4(1, 0.75, 0.4, climb))]
-                + (0..<sparks).map { i in
-                    // Even over the sphere.
-                    let y = burst == .ring ? rand(-0.04, 0.04) : rand(-1, 1), a = rand(0, 2 * .pi), q = sqrtf(1 - y * y)
-                    let inner = burst == .twoColors && i % 3 == 0
-                    let v = speed * rand(0.85, 1) * (inner ? 0.5 : 1)
-                    var d = SIMD3(q * cosf(a), y, q * sinf(a))
-                    if burst == .ring { d = tilt.act(d) }
-                    return Spark(from: SIMD4(at, up + climb), way: SIMD4(d * v, -size), color: SIMD4(inner ? other : color, lives * rand(0.8, 1)))
-                }
+            return shell(from: Battery.muzzle(guns, to: at), to: at, size: away / 40, up: Float(s) * gap, tint: first + s * 2, show: show)
         }
+    }
+
+    /// The end of the redwood's lighting (YearSign.Lighting): one shell from every battery at once, in a
+    /// ring round the whole forest.
+    static func salute(from eye: SIMD3<Float>, guns: [Battery]) -> [Spark] {
+        guns.enumerated().flatMap { i, g -> [Spark] in
+            let away = max(simd_distance(g.at, SIMD2(eye.x, eye.z)), 240)
+            let at = SIMD3(g.at.x * 1.05, eye.y + away * .random(in: 0.28..<0.4), g.at.y * 1.05)
+            return shell(from: Battery.muzzle(guns, to: at), to: at, size: away / 40, up: 0, tint: i, show: true)
+        }
+    }
+
+    /// One shell: its climb, then its burst.
+    ///
+    /// :param start: The mouth of its tube.
+    /// :param at: Where it bursts.
+    /// :param size: How many times larger than at 40 m it is.
+    /// :param up: When it sets off, in seconds of the volley.
+    /// :param tint: Its place in `colors`, going round.
+    /// :param show: Any kind of burst, not only a ball.
+    private static func shell(from start: SIMD3<Float>, to at: SIMD3<Float>, size: Float, up: Float, tint: Int, show: Bool) -> [Spark] {
+        func rand(_ a: Float, _ b: Float) -> Float { .random(in: a..<b) }
+        let burst = show ? Burst.allCases.randomElement()! : .ball
+        let color = burst == .willow ? gold : colors[tint % colors.count], other = colors[(tint + 1) % colors.count]
+        let speed = rand(11, 15) * size * (burst == .willow ? 0.8 : 1), lives = life * (burst == .willow ? 1.3 : 1)
+        // The ring's plane.
+        let tilt = simd_quatf(angle: rand(-0.6, 0.6), axis: SIMD3(1, 0, 0)) * simd_quatf(angle: rand(-0.6, 0.6), axis: SIMD3(0, 0, 1))
+        return [Spark(from: SIMD4(start, up), way: SIMD4(at - start, size), color: SIMD4(1, 0.75, 0.4, climb))]
+            + (0..<sparks).map { i in
+                // Even over the sphere.
+                let y = burst == .ring ? rand(-0.04, 0.04) : rand(-1, 1), a = rand(0, 2 * .pi), q = sqrtf(1 - y * y)
+                let inner = burst == .twoColors && i % 3 == 0
+                let v = speed * rand(0.85, 1) * (inner ? 0.5 : 1)
+                var d = SIMD3(q * cosf(a), y, q * sinf(a))
+                if burst == .ring { d = tilt.act(d) }
+                return Spark(from: SIMD4(at, up + climb), way: SIMD4(d * v, -size), color: SIMD4(inner ? other : color, lives * rand(0.8, 1)))
+            }
     }
 }
 

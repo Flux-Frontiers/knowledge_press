@@ -89,8 +89,7 @@ export function volley(rng: () => number, eye: Vec3, ahead: Vec3, guns: Battery[
   const [hx, hz] = h < 1e-3 ? [0, -1] : [ahead[0] / h, ahead[2] / h];
   // No two in a row alike.
   const first = Math.floor(rng() * COLORS.length);
-  const sparks: Spark[] = [];
-  for (let s = 0; s < shells; s++) {
+  return Array.from({ length: shells }, (_, s) => {
     const side = spread * (((2 * s - (shells - 1)) / shells) + rand(-0.13, 0.13));
     const n = Math.hypot(1, side);
     const wx = (hx - hz * side) / n, wz = (hz + hx * side) / n;
@@ -98,31 +97,57 @@ export function volley(rng: () => number, eye: Vec3, ahead: Vec3, guns: Battery[
     const along = eye[0] * wx + eye[2] * wz;
     const edge = -along + Math.sqrt(Math.max(0, along * along - eye[0] ** 2 - eye[2] ** 2 + past * past));
     const away = Math.max(edge, NEAREST) * rand(1, 1.15);
-    const size = away / 40;
     const at: Vec3 = [eye[0] + wx * away, eye[1] + away * rand(0.28, 0.4), eye[2] + wz * away];
-    const start = muzzle(guns, at);
-    const burst = show ? BURSTS[Math.floor(rng() * BURSTS.length)]! : "ball";
-    const up = s * SHELL_GAP;
-    const color = burst === "willow" ? GOLD : COLORS[(first + s * 2) % COLORS.length]!;
-    const other = COLORS[(first + s * 2 + 1) % COLORS.length]!;
-    const speed = rand(11, 15) * size * (burst === "willow" ? 0.8 : 1);
-    const life = SPARK_LIFE * (burst === "willow" ? 1.3 : 1);
-    sparks.push({ from: [...start, up], way: [at[0] - start[0], at[1] - start[1], at[2] - start[2], size], color: [1, 0.75, 0.4, CLIMB] });
-    // The ring's plane.
-    const tx = rand(-0.6, 0.6), tz = rand(-0.6, 0.6);
-    for (let i = 0; i < SPARKS; i++) {
-      // Even over the sphere.
-      let y = burst === "ring" ? rand(-0.04, 0.04) : rand(-1, 1);
-      const a = rand(0, 2 * Math.PI), q = Math.sqrt(1 - y * y);
-      let x = q * Math.cos(a), z = q * Math.sin(a);
-      if (burst === "ring") {
-        [x, y] = [x * Math.cos(tz) - y * Math.sin(tz), x * Math.sin(tz) + y * Math.cos(tz)];
-        [y, z] = [y * Math.cos(tx) - z * Math.sin(tx), y * Math.sin(tx) + z * Math.cos(tx)];
-      }
-      const inner = burst === "twoColors" && i % 3 === 0;
-      const v = speed * rand(0.85, 1) * (inner ? 0.5 : 1);
-      sparks.push({ from: [...at, up + CLIMB], way: [x * v, y * v, z * v, -size], color: [...(inner ? other : color), life * rand(0.8, 1)] });
+    return shell(rng, muzzle(guns, at), at, away / 40, s * SHELL_GAP, first + s * 2, show);
+  }).flat();
+}
+
+/**
+ * The end of the redwood's lighting (newYearDrop.ts): one shell from every battery at once, in a ring
+ * round the whole forest.
+ *
+ * :param eye: The camera position.
+ */
+export function salute(rng: () => number, eye: Vec3, guns: Battery[]): Spark[] {
+  return guns.flatMap((g, i) => {
+    const away = Math.max(Math.hypot(g.x - eye[0], g.z - eye[2]), NEAREST);
+    const at: Vec3 = [g.x * 1.05, eye[1] + away * (0.28 + 0.12 * rng()), g.z * 1.05];
+    return shell(rng, muzzle(guns, at), at, away / 40, 0, i, true);
+  });
+}
+
+/**
+ * One shell: its climb, then its burst.
+ *
+ * :param start: The mouth of its tube.
+ * :param at: Where it bursts.
+ * :param size: How many times larger than at 40 m it is.
+ * :param up: When it sets off, in seconds of the volley.
+ * :param tint: Its place in COLORS, going round.
+ * :param show: Any kind of burst, not only a ball.
+ */
+function shell(rng: () => number, start: Vec3, at: Vec3, size: number, up: number, tint: number, show: boolean): Spark[] {
+  const rand = (a: number, b: number) => a + (b - a) * rng();
+  const burst = show ? BURSTS[Math.floor(rng() * BURSTS.length)]! : "ball";
+  const color = burst === "willow" ? GOLD : COLORS[tint % COLORS.length]!;
+  const other = COLORS[(tint + 1) % COLORS.length]!;
+  const speed = rand(11, 15) * size * (burst === "willow" ? 0.8 : 1);
+  const life = SPARK_LIFE * (burst === "willow" ? 1.3 : 1);
+  const sparks: Spark[] = [{ from: [...start, up], way: [at[0] - start[0], at[1] - start[1], at[2] - start[2], size], color: [1, 0.75, 0.4, CLIMB] }];
+  // The ring's plane.
+  const tx = rand(-0.6, 0.6), tz = rand(-0.6, 0.6);
+  for (let i = 0; i < SPARKS; i++) {
+    // Even over the sphere.
+    let y = burst === "ring" ? rand(-0.04, 0.04) : rand(-1, 1);
+    const a = rand(0, 2 * Math.PI), q = Math.sqrt(1 - y * y);
+    let x = q * Math.cos(a), z = q * Math.sin(a);
+    if (burst === "ring") {
+      [x, y] = [x * Math.cos(tz) - y * Math.sin(tz), x * Math.sin(tz) + y * Math.cos(tz)];
+      [y, z] = [y * Math.cos(tx) - z * Math.sin(tx), y * Math.sin(tx) + z * Math.cos(tx)];
     }
+    const inner = burst === "twoColors" && i % 3 === 0;
+    const v = speed * rand(0.85, 1) * (inner ? 0.5 : 1);
+    sparks.push({ from: [...at, up + CLIMB], way: [x * v, y * v, z * v, -size], color: [...(inner ? other : color), life * rand(0.8, 1)] });
   }
   return sparks;
 }

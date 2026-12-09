@@ -4,11 +4,22 @@
 import Foundation
 
 public enum ForestSeason {
+    /// Christmas in the forest: December 25 through 30, winter everywhere, with every book's tree lit
+    /// (newYearDrop.ts `christmas`). A debug build has it any day with `-ForestNewYear lights` or `lighting`.
+    public static func christmas(_ now: Date, calendar: Calendar = .current) -> Bool {
+        #if DEBUG
+            if UserDefaults.standard.string(forKey: "ForestNewYear")?.hasPrefix("light") == true { return true }
+        #endif
+        let c = calendar.dateComponents([.month, .day], from: now)
+        return c.month == 12 && (25...30).contains(c.day!)
+    }
+
     /// The season on a date by the sun's longitude, as the game opens on it (seasons.ts seasonFor,
-    /// sky.ts solarLongitude).
+    /// sky.ts solarLongitude), or Christmas's winter.
     ///
     /// :param south: South of the equator, where the seasons run half a year on.
     public static func on(_ date: Date, south: Bool = false) -> String {
+        if christmas(date) { return "winter" }
         let rad = Double.pi / 180
         // Days since J2000.
         let d = date.timeIntervalSince1970 / 86400 - 0.5 + 2_440_588 - 2_451_545

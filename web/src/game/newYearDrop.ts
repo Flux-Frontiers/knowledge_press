@@ -36,6 +36,25 @@ export function signYear(now: Date): number | null {
 /** The redwood's holiday lights, and the sunburst at its top, are up: December 25 through January 2. */
 export const lightsUp = (now: Date): boolean => (now.getMonth() === 11 && now.getDate() >= 25) || (now.getMonth() === 0 && now.getDate() <= 2);
 
+/** Christmas in the forest: December 25 through 30, winter everywhere, with every book's tree lit (ForestLights.tsx). */
+export const christmas = (now: Date): boolean => now.getMonth() === 11 && now.getDate() >= 25 && now.getDate() <= 30;
+
+/** `?newyear=lights` puts up the holiday lights and Christmas on any day, and `?newyear=lighting` plays the redwood's lighting. */
+export const LIGHTS = typeof window !== "undefined" && /[?&]newyear=light(s|ing)\b/.test(window.location?.search);
+
+/** Lights on a book's tree for each meter of its height. */
+const PER_METER = 5;
+
+/**
+ * Where a tree's lights hang: on its leaves' twigs, evenly through them, so along every limb.
+ *
+ * :returns: Places in forest.leaves.
+ */
+export function treeLights({ height, leafStart, leafCount }: { height: number; leafStart: number; leafCount: number }): number[] {
+  const n = Math.min(leafCount, Math.round(height * PER_METER));
+  return Array.from({ length: n }, (_, i) => leafStart + Math.floor(((i + 0.5) * leafCount) / n));
+}
+
 /**
  * How bright a holiday light is, 0 to 1: they dim for the drop, then come back
  * from the lowest up, with the view, and the top one sets off the great shell.
@@ -51,8 +70,8 @@ export function bulbLight(t: number, up: number): number {
 /** The lighting of the redwood, on December 25: seconds into it, or null with none played. FireworksSky.tsx keeps it. */
 export const lighting = { t: null as number | null };
 
-/** The lighting, in seconds: the lights run up the tree between `from` and `to`, then the sunburst comes on at `star`. */
-export const LIGHTING = { from: 2.5, to: 10, star: 10.5, end: 14 };
+/** The lighting, in seconds: the lights run up the tree between `from` and `to`, then the sunburst comes on at `star`. The view comes back down from `end`, every battery fires at `salute`, and its burst, at `forest`, lights the book trees, from the forest's edge in. */
+export const LIGHTING = { from: 2.5, to: 10, star: 10.5, end: 14, salute: 15, forest: 15.9 };
 
 /** December 25, when the redwood stays dark until a rider has seen it lit. */
 export const lightingDay = (now: Date): boolean => now.getMonth() === 11 && now.getDate() === 25;
