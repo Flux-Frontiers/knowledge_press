@@ -429,7 +429,7 @@ struct ForestView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        #if os(macOS)
+        #if canImport(NativeForest)
             if let native = model.nativeForest, !native.failed {
                 NativeForestView(host: native)
             } else {

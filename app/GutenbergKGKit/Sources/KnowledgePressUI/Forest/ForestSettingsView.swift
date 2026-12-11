@@ -1,7 +1,7 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import NativeForest
     import SwiftUI
 
@@ -26,7 +26,7 @@
                 choices("Steering response", ForestSettings.steerings, \.steering) { "\($0.formatted())×" }
                 choices("Undergrowth", [true, false], \.undergrowth) { $0 ? "On" : "Off" }
                 choices("Wind", [true, false], \.wind) { $0 ? "On" : "Off" }
-                choices("Tour reads aloud · Z", [true, false], \.narrate) { $0 ? "On" : "Off" }
+                choices(keyHint("Tour reads aloud · Z"), [true, false], \.narrate) { $0 ? "On" : "Off" }
                 Text("The worker, its moot token and the voices are in the app's Settings.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {

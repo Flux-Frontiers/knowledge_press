@@ -4,7 +4,7 @@
 // The native forest's achievements list, the card for a level just reached, and the quest lines
 // (the game's AwardCard.tsx and HUD.tsx).
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import SwiftUI
 

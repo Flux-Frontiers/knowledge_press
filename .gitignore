@@ -20,6 +20,8 @@ app/ios/Corpus/*
 # The staged web forest (make ios-stage-forest); only the placeholder is tracked.
 app/ios/Forest/*
 !app/ios/Forest/.gitkeep
+app/ios/NativeForest/*
+!app/ios/NativeForest/.gitkeep
 app/macos/KnowledgePress.xcodeproj/
 app/macos/Info.plist
 app/macos/KnowledgePress.entitlements

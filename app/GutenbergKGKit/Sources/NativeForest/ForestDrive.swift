@@ -1,4 +1,3 @@
-#if os(macOS)
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 //
@@ -15,7 +14,11 @@
 // Every other key goes to `onKey`. Idle, it paces itself as app/ForestViewer does: 30 frames a
 // second after half a second without input, none once nothing moves, and none while it is hidden.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import MetalKit
 import simd
 
@@ -178,7 +181,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         srand48(Int(Date().timeIntervalSince1970))   // other meteors every run
         let (renderer, upscaler) = try await Task.detached(priority: .userInitiated) {
             let export = try ForestExport(dir: dir)
+            #if os(macOS)
             let renderer = try ForestRenderer(device: device, export: export, k: export.perLeaf)
+            #else
+            // An iPad draws half the sprays, thins them smoothly, and gives small leaves simpler outlines.
+            let renderer = try ForestRenderer(device: device, export: export, k: export.perLeaf, leafShapes: true)
+            (renderer.leafComplexity, renderer.fadeLeaves, renderer.simpleLeaves) = (0.5, true, true)
+            #endif
             guard renderer.hasCart else { throw ExportError(description: "this export has no cart") }
             return (renderer, try Upscaler(device: device, presentFormat: .bgra8Unorm_srgb))
         }.value
@@ -191,7 +200,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         view = ForestMetalView(frame: .zero, device: device)
         choice = PictureChoice(gpu: device.name, defaults: .standard)
         super.init()
-        renderer.apply([choice.picked ?? choice.settled].compactMap { $0 }.first(where: renderer.qualities.contains) ?? renderer.qualities[0])
+        #if os(macOS)
+        let first = renderer.qualities[0]
+        #else
+        // Ray tracing is too slow on an iPad to start from; a reader can still pick it.
+        let first = renderer.qualities.first { $0.lighting == .maps } ?? renderer.qualities[0]
+        #endif
+        renderer.apply([choice.picked ?? choice.settled].compactMap { $0 }.first(where: renderer.qualities.contains) ?? first)
         goHome()
         apply(since: nil)
         setClock()
@@ -454,7 +469,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func stepVisitor(_ input: CartInput, _ now: Double, dt: Float) {
         guard staged, let rig = renderer.visitorRig, let cart = renderer.cart else { return }
         let field = rig.world(.zero), away = hypotf(cart.x - field.x, cart.z - field.z)
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let still = reduceMotion
         if renderer.visitor == nil, canCelebrate, away < 30 { renderer.visitorTime = 0 }
         stillFor = input.isActive || input.dragging ? 0 : stillFor + dt
         guard let before = renderer.visitor else { return }
@@ -504,7 +519,31 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     }
 
     /// Takes the keys back from a text field.
-    public func takeKeys() { view.window?.makeFirstResponder(view) }
+    public func takeKeys() {
+        #if os(macOS)
+        view.window?.makeFirstResponder(view)
+        #else
+        view.becomeFirstResponder()
+        #endif
+    }
+
+    /// The system's Reduce Motion.
+    private var reduceMotion: Bool {
+        #if os(macOS)
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #else
+        UIAccessibility.isReduceMotionEnabled
+        #endif
+    }
+
+    /// The display's pixels to a point.
+    private var pixelsPerPoint: CGFloat {
+        #if os(macOS)
+        view.window?.backingScaleFactor ?? 2
+        #else
+        view.contentScaleFactor
+        #endif
+    }
 
     /// Every grove on the ring.
     public var circuit: [String] { renderer.export.tour?.stops.map(\.genre) ?? [] }
@@ -717,7 +756,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
 
     /// With Reduce Motion on, the view cuts to the year, then the sky over the redwood, and back, and holds still between.
     private func watchGreatShell(_ input: CartInput, dt: Float) {
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let still = reduceMotion
         if let w = watching {
             let t = w.t + dt, top = renderer.export.redwoodHeight, sign = YearSignRig.heights(redwood: top)
             watching = (t, w.sight)
@@ -772,6 +811,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.cloudTime += dt
         last = now
         let before = camera.position, yaw = camera.yaw
+        #if os(iOS)
+        self.view.panning = god != nil
+        #endif
         let input = input()
         if !held, !circling, !inTimeline { renderer.ride(cartView, input, &ground, dt: dt, busy: guide.speaking) }
         watchGreatShell(input, dt: dt)
@@ -826,7 +868,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         let size = view.drawableSize
         guard size.width > 0, size.height > 0, let drawable = view.currentDrawable, let cb = queue.makeCommandBuffer() else { return }
         // Render at the display's point resolution: half on a Retina screen, full on a 1x one.
-        upscaler.prepare(output: Int(size.width), Int(size.height), scale: Float(1 / (view.window?.backingScaleFactor ?? 2)), mode: .temporal)
+        upscaler.prepare(output: Int(size.width), Int(size.height), scale: Float(1 / pixelsPerPoint), mode: .temporal)
         let jitter = upscaler.nextJitter()
         renderer.encode(cb, pass: upscaler.pass(), camera: camera, aspect: Float(size.width / size.height), jitter: jitter,
                         size: upscaler.inputSize, onStats: { _ in })
@@ -868,4 +910,3 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         (gpuMs, frames, reportAt) = (0, 0, now)
     }
 }
-#endif

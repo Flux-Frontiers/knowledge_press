@@ -1,7 +1,7 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import NativeForest
     import SwiftUI
@@ -89,7 +89,7 @@
                     TextField("Topic: virtue, jealousy, the sea", text: $topic)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit(start)
-                        .onExitCommand { drive.takeKeys() }
+                        .onEscape { drive.takeKeys() }
                     HStack {
                         Text("Turns")
                         ForEach(MootRequest.lengths, id: \.self) { n in
@@ -163,7 +163,7 @@
                         .textFieldStyle(.roundedBorder)
                         .focused($typing)
                         .onSubmit { if let first = matches.first { pick(first) } }
-                        .onExitCommand { drive.takeKeys() }
+                        .onEscape { drive.takeKeys() }
                     ForEach(matches, id: \.slug) { match in
                         Button { pick(match) } label: {
                             Text("\(match.title) · \(match.author)").lineLimit(1)

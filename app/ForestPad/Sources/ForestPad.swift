@@ -28,7 +28,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let scene = scene as? UIWindowScene else { return }
         UIApplication.shared.isIdleTimerDisabled = true
         window = UIWindow(windowScene: scene)
-        window!.rootViewController = ForestController()
+        let bare = CommandLine.arguments.contains("--bench") || CommandLine.arguments.contains("--bare")
+        window!.rootViewController = bare ? ForestController() : DriveController()
         window!.makeKeyAndVisible()
     }
 }

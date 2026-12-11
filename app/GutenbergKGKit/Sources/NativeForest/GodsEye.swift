@@ -6,6 +6,8 @@
 
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 import simd
 
@@ -185,6 +187,57 @@ final class GroveNames: NSView {
             let p = camera.screen(n.at)
             n.pill.isHidden = p == nil
             if let p { n.pill.position = CGPoint(x: (bounds.midX + CGFloat(p.x) * h).rounded(), y: (bounds.midY + CGFloat(p.y) * h).rounded()) }
+        }
+        CATransaction.commit()
+    }
+}
+#else
+/// The groves' names over the forest, in step with each frame. Touches go through it.
+final class GroveNames: UIView {
+    private let names: [(at: SIMD3<Float>, pill: CALayer, size: CGSize)]
+
+    /// :param groves: Each name, its color, and the place it stands over.
+    init(_ groves: [(label: String, color: String, at: SIMD3<Float>)]) {
+        names = groves.map { g in
+            let cream = UIColor(red: 0.953, green: 0.902, blue: 0.761, alpha: 1)
+            let text = NSAttributedString(string: g.label, attributes: [
+                .font: UIFont.systemFont(ofSize: 12.5, weight: .semibold), .foregroundColor: cream,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): cream.cgColor])
+            let w = ceil(text.size().width), size = CGSize(width: w + 16, height: 22)
+            let pill = CALayer(), words = CATextLayer(), line = CALayer()
+            pill.bounds = CGRect(origin: .zero, size: size)
+            pill.cornerRadius = 11
+            pill.backgroundColor = CGColor(red: 0.086, green: 0.129, blue: 0.243, alpha: 0.78)
+            words.string = text
+            words.contentsScale = 2
+            // A layer's y runs down here: the words on top, their line under them.
+            words.frame = CGRect(x: 8, y: 2, width: w + 1, height: 17)
+            line.frame = CGRect(x: 8, y: 17.5, width: w, height: 1.5)
+            let c = ForestExport.hexColor(g.color)
+            line.backgroundColor = CGColor(colorSpace: CGColorSpace(name: CGColorSpace.linearSRGB)!, components: [CGFloat(c.x), CGFloat(c.y), CGFloat(c.z), 1])
+            pill.addSublayer(words)
+            pill.addSublayer(line)
+            return (g.at, pill, size)
+        }
+        super.init(frame: .zero)
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        isUserInteractionEnabled = false
+        isHidden = true
+        names.forEach { layer.addSublayer($0.pill) }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not in a nib") }
+
+    /// Puts each name over its grove.
+    func follow(_ camera: FlyCamera) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let h = bounds.height / 2
+        for n in names {
+            let p = camera.screen(n.at)
+            n.pill.isHidden = p == nil
+            if let p { n.pill.position = CGPoint(x: (bounds.midX + CGFloat(p.x) * h).rounded(), y: (bounds.midY - CGFloat(p.y) * h).rounded()) }
         }
         CATransaction.commit()
     }
