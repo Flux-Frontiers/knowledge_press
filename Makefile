@@ -110,7 +110,7 @@ define unstage_forest
 	@echo "$(1) emptied."
 endef
 
-.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-run
+.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-run forest-picture-check
 
 # ---------------------------------------------------------------------------
 # The web forest (web/)
@@ -211,6 +211,17 @@ viewer-run: viewer-build
 	@test -f "$(FOREST_EXPORT)/manifest.json" \
 	  || { echo "No export in $(FOREST_EXPORT) -- run 'make forest-export' first."; exit 1; }
 	"$(VIEWER)" "$(FOREST_EXPORT)" $(VIEWER_ARGS)
+
+# Checks that this checkout draws the Metal forest as BASE does, at Best, Balanced and Fast,
+# on this Mac's GPU (about a minute). Run it before a release or a merge that touches
+# NativeForest. The export is the one mac-stage-native writes; the pictures stay in
+# PICTURE_OUT. See scripts/forest_picture_check.sh.
+PICTURE_BASE ?= origin/main
+PICTURE_EXPORT ?= app/macos/NativeForest
+PICTURE_OUT ?= app/ForestViewer/build/picture-check
+
+forest-picture-check:
+	scripts/forest_picture_check.sh "$(PICTURE_EXPORT)" "$(PICTURE_BASE)" "$(PICTURE_OUT)"
 
 # ---------------------------------------------------------------------------
 # The app icon (app/icon)
