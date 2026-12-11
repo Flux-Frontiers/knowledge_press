@@ -12,7 +12,8 @@ name: Web
 # books.tar.gz on the draft `book-text` release, and every build unpacks it into
 # web/public/books, so a pull request proves the download works too.
 
-# Runs on every PR and push to main, so its build can be a required check.
+# Runs on every PR into main or develop and every push to main, so its build
+# can be a required check.
 # The changes job decides whether anything the build covers changed; when
 # nothing did, the build is skipped, and a skipped required check counts as
 # passed. That keeps the old path filter's saving without leaving a required
@@ -21,7 +22,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
 
 concurrency:
