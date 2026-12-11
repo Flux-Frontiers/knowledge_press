@@ -110,6 +110,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// New Year's Eve's show: when the last one started, and what is left of it.
     private var newYearAt: Date?
     private var newYear: (start: Double, volleys: [(at: Double, shells: Int)])?
+    /// The show the app's New Year's link asked for, until it starts.
+    private var askedShow: NewYear.Show?
     /// The full show's drop (YearSign.swift): when it began, and whether on another day, to try it.
     private var drop: (start: Double, tried: Bool)?
     /// The way one face of the New Year's sign looks: to the fireworks' view.
@@ -387,11 +389,14 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// `-ForestNewYear full` or `short`, or the redwood's lighting with `lighting`; `lights` only puts them up.
     private func tickNewYear() {
         guard view.isShown, canCelebrate else { return }
-        var due = NewYear.due(Date(), last: newYearAt, dark: renderer.sky.daylight < 0.2)
+        var due = askedShow ?? NewYear.due(Date(), last: newYearAt, dark: renderer.sky.daylight < 0.2)
         #if DEBUG
             if newYearAt == nil, let pick = Self.tried { due = pick == "full" ? .full : pick == "short" ? .short : nil }
         #endif
-        if let due { return play(due) }
+        if let due {
+            askedShow = nil
+            return play(due)
+        }
         // December 25: the reader's first ride after dark sees the redwood lit, and then every battery fires one shell.
         if lighting == nil, newYear == nil, renderer.sky.daylight < 0.2, YearSign.Lighting.isDay(Date()) || Self.tried == "lighting" {
             lighting = CACurrentMediaTime()
@@ -400,6 +405,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             onFireworks?(true)
             watching = (0, .lighting)
         }
+    }
+
+    /// Plays a New Year's show, on any day, once the reader can see it. By day the sky goes to night for it.
+    public func askNewYear() {
+        askedShow = NewYear.linked(Date())
+        if renderer.sky.daylight >= 0.2 { settings.now.time = SkyTime.night.rawValue }
+        wake()
     }
 
     /// What a debug build was asked to try.

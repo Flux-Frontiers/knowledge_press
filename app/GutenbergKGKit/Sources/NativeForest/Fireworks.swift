@@ -247,6 +247,9 @@ enum NewYear {
         return s > 0 && s < lit ? s : 0
     }
 
+    /// The show a link asks for: the full one while it is due, after midnight on New Year's Day, else a short one.
+    static func linked(_ now: Date, calendar: Calendar = .current) -> Show { due(now, last: nil, dark: false, calendar: calendar) ?? .short }
+
     /// The show to start now, if any.
     ///
     /// :param last: When the last one started; nil with none yet.

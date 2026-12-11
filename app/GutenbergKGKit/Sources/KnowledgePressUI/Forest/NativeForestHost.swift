@@ -42,7 +42,8 @@
         private(set) var starting = true {
             didSet {
                 drive?.circling = starting
-                if oldValue, !starting { findPlace { [weak self] in self?.place = $0 } }
+                // Not over the New Year's link's show.
+                if oldValue, !starting, !newYearsAsked { findPlace { [weak self] in self?.place = $0 } }
             }
         }
         /// Where the sky is seen from; nil for the time zone's. South of the equator the seasons
@@ -168,6 +169,8 @@
         @ObservationIgnored private var loading = false
         /// The tree to open beside once the forest is built.
         @ObservationIgnored private var requestedTree: String?
+        /// The app's New Year's link was opened, and the forest is yet to be built.
+        @ObservationIgnored private(set) var newYearsAsked = false
 
         /// Whether this device can draw it: any Mac, where an Intel one fails later and shows the web
         /// forest, and an iPad with 8 GB, since the forest holds about 2. The Simulator has no MetalFX.
@@ -275,7 +278,7 @@
                 showWheel()
                 showLoad()
                 search()
-                if let requestedTree { show(tree: requestedTree) }
+                if newYearsAsked { newYears() } else if let requestedTree { show(tree: requestedTree) }
                 onEvent(.ready)
             } catch {
                 ForestHost.log("native forest: \(error)")
@@ -317,6 +320,20 @@
             guard let tree = tree(slug) else { return }
             go(to: tree, from: SIMD2(drive.home.x, drive.home.z))
             clean = false
+        }
+
+        /// The app's New Year's link: straight to the landing field, with everything else closed, and a
+        /// show, now or once the forest is built.
+        func newYears() {
+            newYearsAsked = true
+            guard let drive else { return }
+            defer { newYearsAsked = false }
+            guard let stand = map?.fireworksView else { return }
+            listening?.stop()
+            (query, panel, clean) = ("", nil, false)
+            jump(to: stand)
+            drive.askNewYear()
+            drive.takeKeys()
         }
 
         /// Puts the cart beside a tree the search found, on the side it comes from, and ends the search.
