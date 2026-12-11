@@ -654,7 +654,10 @@ public final class AppModel {
             host?.onWebToken = { [weak self] token in if self?.mootToken.isEmpty == true { self?.mootToken = token } }
             host?.place = ForestPlaceFinder.saved
             host?.findPlace = { ForestPlaceFinder.shared.find($0) }
-            host?.onFailure = { [weak self] slug in if let slug { self?.forest.show(tree: slug) } }
+            host?.onFailure = { [weak self, weak host] slug in
+                if let slug { self?.forest.show(tree: slug) }
+                if host?.newYearsAsked == true { self?.forest.send(.newyears) }
+            }
             return host
         }()
     #endif
@@ -727,6 +730,9 @@ public final class AppModel {
         guard url.scheme == "knowledgepress", url.host() == "newyears" else { return }
         openedByLink = true
         sectionRequest = SectionRequest(section: .forest)
+        #if canImport(NativeForest)
+            if let nativeForest, !nativeForest.failed { return nativeForest.newYears() }
+        #endif
         forest.send(.newyears)
     }
 
