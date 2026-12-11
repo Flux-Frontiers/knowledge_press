@@ -8,7 +8,9 @@
 //   right thumb  look around; in god's eye one finger moves the map and two zoom it
 //   a tap        a click
 //
-// A keyboard's keys are told by the Mac's key codes, which ForestDrive and the app read.
+// A keyboard's keys are told by the Mac's key codes, which ForestDrive and the app read. What each
+// touch and key means is TouchInput.swift's, which `swift test` checks on a Mac; this view only
+// hands it UIKit's events. The steps to check them on an iPad are in app/ios/README.md.
 
 import MetalKit
 import UIKit
@@ -17,7 +19,7 @@ public final class ForestMetalView: MTKView {
     public static let fullRate = 120, idleRate = 30
 
     /// The keys held down, by the Mac's key code.
-    public private(set) var keys = Set<UInt16>()
+    public var keys: Set<UInt16> { input.keys }
     /// A key pressed: its character in lower case, and its key code.
     public var onKey: ((String, UInt16) -> Void)?
     /// A finger moved, in points, down positive.
@@ -29,7 +31,7 @@ public final class ForestMetalView: MTKView {
     /// A pinch, as the size it grows things to.
     public var onPinch: ((CGFloat) -> Void)?
     /// The finger that looks around, or the middle of a pinch, in points from the view's lower left.
-    public private(set) var pointer = CGPoint.zero
+    public var pointer: CGPoint { input.pointer }
     /// Any touch or key, to wake the view from idle.
     public var onInput: (() -> Void)?
     /// Whether the view can be seen, told when that may have changed. Unseen (no window, or the
@@ -38,15 +40,13 @@ public final class ForestMetalView: MTKView {
     /// The Mac's mouse-look; a finger always looks.
     public var mouseLook = false
     /// One finger moves the map and none drives: god's eye.
-    public var panning = false { didSet { if panning != oldValue { letGo() } } }
+    public var panning: Bool {
+        get { input.panning }
+        set { input.panning = newValue }
+    }
 
     private var active = UIApplication.shared.applicationState == .active
-    private var sticks: UITouch?, looks: UITouch?
-    private var stickFrom = CGPoint.zero, stick = SIMD2<Float>.zero
-    /// How far each finger has gone since it came down, points: under `tap`, lifting it is a tap.
-    private var moved: [ObjectIdentifier: CGFloat] = [:]
-    private static let tap: CGFloat = 10, reach: CGFloat = 80
-    private var pinching = false
+    private var input = TouchInput<ObjectIdentifier>()
 
     public override init(frame: CGRect, device: MTLDevice?) {
         super.init(frame: frame, device: device)
@@ -68,15 +68,7 @@ public final class ForestMetalView: MTKView {
     required init(coder: NSCoder) { fatalError("not in a nib") }
 
     /// Lets go of every key and finger.
-    @objc public func releaseAll() {
-        keys.removeAll()
-        letGo()
-    }
-
-    private func letGo() {
-        (sticks, looks, stick) = (nil, nil, .zero)
-        moved.removeAll()
-    }
+    @objc public func releaseAll() { input.releaseAll() }
 
     public var isShown: Bool { window != nil && active }
 
@@ -100,62 +92,38 @@ public final class ForestMetalView: MTKView {
 
     // MARK: touches
 
-    /// A point of the view, from its lower left as the Mac's are.
-    private func up(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: bounds.height - p.y) }
-
     public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         onInput?()
-        for t in touches {
-            let p = t.location(in: self)
-            if !panning, p.x < bounds.midX, sticks == nil {
-                (sticks, stickFrom) = (t, p)
-            } else if looks == nil {
-                (looks, pointer) = (t, up(p))
-            } else {
-                continue
-            }
-            moved[ObjectIdentifier(t)] = 0
-        }
+        input.size = bounds.size
+        for t in touches { input.began(ObjectIdentifier(t), at: t.location(in: self)) }
     }
 
     public override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         onInput?()
+        input.size = bounds.size
         for t in touches {
-            let p = t.location(in: self), q = t.previousLocation(in: self)
-            guard let gone = moved[ObjectIdentifier(t)] else { continue }
-            moved[ObjectIdentifier(t)] = gone + hypot(p.x - q.x, p.y - q.y)
-            if t === sticks {
-                func axis(_ d: CGFloat) -> Float { max(-1, min(1, Float(d / Self.reach))) }
-                stick = SIMD2(axis(stickFrom.x - p.x), axis(stickFrom.y - p.y))
-            } else if t === looks, !pinching {
-                pointer = up(p)
-                onDrag?(p.x - q.x, p.y - q.y)
-            }
+            if let d = input.moved(ObjectIdentifier(t), to: t.location(in: self), from: t.previousLocation(in: self)) { onDrag?(d.x, d.y) }
         }
     }
 
     public override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         onInput?()
+        input.size = bounds.size
         for t in touches {
-            if let gone = moved.removeValue(forKey: ObjectIdentifier(t)), gone < Self.tap, !pinching { onClick?(up(t.location(in: self))) }
-            if t === sticks { (sticks, stick) = (nil, .zero) }
-            if t === looks { looks = nil }
+            if let p = input.ended(ObjectIdentifier(t), at: t.location(in: self)) { onClick?(p) }
         }
     }
 
     public override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches {
-            moved[ObjectIdentifier(t)] = nil
-            if t === sticks { (sticks, stick) = (nil, .zero) }
-            if t === looks { looks = nil }
-        }
+        for t in touches { input.cancelled(ObjectIdentifier(t)) }
     }
 
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {
-        pinching = g.state == .began || g.state == .changed
-        guard pinching else { return }
+        input.pinching = g.state == .began || g.state == .changed
+        guard input.pinching else { return }
         onInput?()
-        pointer = up(g.location(in: self))
+        input.size = bounds.size
+        input.pinched(at: g.location(in: self))
         onPinch?(g.scale)
         g.scale = 1
     }
@@ -165,25 +133,18 @@ public final class ForestMetalView: MTKView {
     public override var canBecomeFirstResponder: Bool { true }
 
     /// The Mac's key code for a key, of those the forest reads.
-    private static let codes: [UIKeyboardHIDUsage: UInt16] = [
-        .keyboardA: 0, .keyboardS: 1, .keyboardD: 2, .keyboardH: 4, .keyboardG: 5, .keyboardZ: 6, .keyboardC: 8, .keyboardB: 11,
-        .keyboardQ: 12, .keyboardW: 13, .keyboardE: 14, .keyboardR: 15, .keyboardT: 17, .keyboard1: 18, .keyboard2: 19, .keyboard3: 20,
-        .keyboard4: 21, .keyboard0: 29, .keyboardReturnOrEnter: 36, .keyboardL: 37, .keyboardM: 46, .keyboardSpacebar: 49,
-        .keyboardEscape: 53, .keyboardLeftShift: 56, .keyboardRightShift: 56, .keypadEnter: 76, .keyboardLeftArrow: 123,
-        .keyboardRightArrow: 124, .keyboardDownArrow: 125, .keyboardUpArrow: 126, .keyboardSlash: 44,
-    ]
+    private static func code(_ key: UIKey) -> UInt16? { TouchKeys.codes[key.keyCode.rawValue] }
 
     public override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         var passed = Set<UIPress>()
         for press in presses {
             // Command shortcuts are the app's.
-            guard let key = press.key, !key.modifierFlags.contains(.command), let code = Self.codes[key.keyCode] else {
+            guard let key = press.key, !key.modifierFlags.contains(.command), let code = Self.code(key) else {
                 passed.insert(press)
                 continue
             }
             onInput?()
-            if code == 53 { releaseAll() } else { keys.insert(code) }   // Esc lets go of every key
-            if code != 56 { onKey?(key.characters.lowercased(), code) }
+            if input.keyDown(code) { onKey?(key.characters.lowercased(), code) }
         }
         if !passed.isEmpty { super.pressesBegan(passed, with: event) }
     }
@@ -191,18 +152,18 @@ public final class ForestMetalView: MTKView {
     public override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         var passed = Set<UIPress>()
         for press in presses {
-            guard let code = press.key.flatMap({ Self.codes[$0.keyCode] }) else {
+            guard let code = press.key.flatMap(Self.code) else {
                 passed.insert(press)
                 continue
             }
-            keys.remove(code)
+            input.keyUp(code)
             onInput?()
         }
         if !passed.isEmpty { super.pressesEnded(passed, with: event) }
     }
 
     public override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        keys.removeAll()
+        input.keysCancelled()
         super.pressesCancelled(presses, with: event)
     }
 
@@ -212,17 +173,9 @@ public final class ForestMetalView: MTKView {
         onKey?(character, code)
     }
 
-    /// The left thumb and the held keys as the game reads them (input.ts): W/S drive, A/D steer,
-    /// Shift boosts, Space brakes, the arrows look around.
+    /// The left thumb and the held keys as the game reads them (TouchInput.cartInput).
     ///
     /// :param dragged: Radians dragged since the last frame.
-    public func cartInput(dragged: SIMD2<Float>) -> CartInput {
-        func axis(_ plus: UInt16, _ minus: UInt16, _ thumb: Float = 0) -> Float {
-            max(-1, min(1, thumb + (keys.contains(plus) ? 1 : 0) - (keys.contains(minus) ? 1 : 0)))
-        }
-        return CartInput(throttle: axis(13, 1, stick.y), steer: axis(0, 2, stick.x), boost: keys.contains(56), brake: keys.contains(49),
-                         look: axis(123, 124), pitch: axis(126, 125), dragLook: dragged.x, dragPitch: dragged.y,
-                         dragging: looks != nil && !panning)
-    }
+    public func cartInput(dragged: SIMD2<Float>) -> CartInput { input.cartInput(dragged: dragged) }
 }
 #endif
