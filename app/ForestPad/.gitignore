@@ -1,0 +1,4 @@
+NativeForest/
+build/
+*.xcodeproj
+Info.plist

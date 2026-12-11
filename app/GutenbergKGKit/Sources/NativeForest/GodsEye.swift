@@ -4,7 +4,9 @@
 // God's eye: the whole forest from above, handled as a map, and the dive back down to the cart
 // (godEye.ts). The grove names are GroveLabels.tsx's.
 
+#if os(macOS)
 import AppKit
+#endif
 import simd
 
 /// The view from above: over a point on the ground, at a height, leaning to the south.
@@ -137,6 +139,7 @@ extension FlyCamera {
     }
 }
 
+#if os(macOS)
 /// The groves' names over the forest, in step with each frame. Clicks go through it.
 final class GroveNames: NSView {
     private let names: [(at: SIMD3<Float>, pill: CALayer, size: CGSize)]
@@ -186,3 +189,4 @@ final class GroveNames: NSView {
         CATransaction.commit()
     }
 }
+#endif

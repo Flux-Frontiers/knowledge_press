@@ -1,3 +1,4 @@
+#if os(macOS)
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 //
@@ -133,3 +134,4 @@ public final class ForestMetalView: MTKView {
                          dragging: mouseLook || window?.isKeyWindow == true && NSEvent.pressedMouseButtons & 1 != 0)
     }
 }
+#endif

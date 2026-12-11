@@ -10,7 +10,11 @@
 // indirect indexed draw: instance i is visible spray i / k, rank i % k.
 
 import Metal
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import MetalKit
 import simd
 
@@ -72,6 +76,11 @@ struct SprayDraw {
     var k: UInt32
     var protoN: UInt32
     var leafGrow: Float
+    /// The next tier's k; `k` or 0 for no fade toward it.
+    var nextK: UInt32 = 0
+    var tierStart: Float = 0
+    var keepCover: UInt32 = 0
+    var pad: UInt32 = 0
 }
 
 struct MeshDraw {
@@ -152,6 +161,10 @@ struct CullParams {
     var twigDistance: Float
     /// The season's density: a spray shows when its keep value is under it.
     var density: Float = 1
+    /// The share of the sprays drawn.
+    var complexity: Float = 1
+    var buckets: UInt32
+    var simple: UInt32 = 0
 }
 
 struct TwigDraw {
@@ -267,6 +280,58 @@ public final class ForestRenderer {
     /// Meters out to which sprays keep the k dial's density; past it leaves halve with each
     /// sqrt 2 of distance. 0 turns distance tiers off.
     public var lodDistance: Float = 30
+    /// Leaves too small on screen to show their outlines are drawn with simpler ones. Only with
+    /// `leafShapes`; off on the Mac.
+    public var simpleLeaves = false
+    /// Built with the simpler outlines.
+    private let leafShapes: Bool
+    /// Each species' simpler outlines.
+    private var simpleShapes: [String: (mid: (vb: MTLBuffer, ib: MTLBuffer, count: Int), far: (vb: MTLBuffer, ib: MTLBuffer, count: Int))] = [:]
+    /// How far, in meters, each species' leaves show their whole outline, and the middle one.
+    private var shapeReach: [SIMD2<Float>] = []
+    /// `argsTemplate` with the simpler outlines, and what it was made for.
+    private var simpleArgs: (template: MTLBuffer, tier: Int, lod: Float)?
+    /// A species' buckets: its tiers, then the first tier's near and middle leaves.
+    private var buckets: Int { tiers + (leafShapes ? 2 : 0) }
+
+    /// The outline a bucket's leaves are drawn with. Past the first tier leaves grow as they thin,
+    /// and stay about as big on screen as where the thinning starts.
+    private func shape(_ si: Int, _ bucket: Int) -> (vb: MTLBuffer, ib: MTLBuffer, count: Int)? {
+        guard let full = shapes[export.species[si]] else { return nil }
+        guard simpleLeaves, let simple = simpleShapes[export.species[si]], bucket != tiers else { return full }
+        if bucket == tiers + 1 { return simple.mid }
+        if bucket == firstTier || lodDistance <= 0 { return simple.far }
+        return lodDistance < shapeReach[si].x ? full : lodDistance < shapeReach[si].y ? simple.mid : simple.far
+    }
+
+    /// The frame's empty indirect arguments, for the outlines in use.
+    private func emptyArgs() -> MTLBuffer {
+        guard simpleLeaves else { return argsTemplate }
+        if let a = simpleArgs, a.tier == firstTier, a.lod == lodDistance { return a.template }
+        var words: [UInt32] = []
+        for si in export.species.indices {
+            for bucket in 0..<buckets { words += [UInt32(shape(si, bucket)?.count ?? 0), 0, 0, 0, 0] }
+        }
+        let template = device.makeBuffer(bytes: words, length: words.count * 4, options: .storageModeShared)!
+        simpleArgs = (template, firstTier, lodDistance)
+        return template
+    }
+
+    /// Leaves thin smoothly with distance rather than tier by tier. Off on the Mac.
+    public var fadeLeaves = false
+    /// A test: the sprays are sorted into their buckets and none is drawn.
+    public var skipLeafDraw = false
+    /// A test: each species' buckets in `slot`, as index count x instance count; valid once its
+    /// command buffer has completed.
+    public func bucketCounts(slot s: Int) -> [String] {
+        let a = args[s].contents().bindMemory(to: UInt32.self, capacity: listBases.count * 5)
+        return export.species.enumerated().map { si, name in
+            "\(name) k=\(leavesAt(si, firstTier)): " + (0..<buckets).map { "\(a[(si * buckets + $0) * 5])x\(a[(si * buckets + $0) * 5 + 1])" }.joined(separator: " ")
+        }
+    }
+    /// The share of the passages drawn as sprays, the game's Leaf complexity: 1 is Ultra, 0.5 High,
+    /// 0.25 Medium, 0.1 Low. With ray tracing, the shadows still fall from them all.
+    public var leafComplexity: Float = 1 { didSet { if leafComplexity != oldValue { shadowMaps?.stale = true } } }
     /// Meters within which sprays draw their twigs; 0 draws none.
     var twigDistance: Float = 20
     /// The fewest leaves a far spray keeps.
@@ -479,7 +544,8 @@ public final class ForestRenderer {
     private var cartMoved = false
 
     /// :param lighting: Defaults to the best the GPU has the hardware for.
-    public init(device: MTLDevice, export: ForestExport, k: Int, lighting: ForestLighting? = nil) throws {
+    public init(device: MTLDevice, export: ForestExport, k: Int, lighting: ForestLighting? = nil, leafShapes: Bool = false) throws {
+        self.leafShapes = leafShapes
         self.device = device
         let lighting = lighting ?? .best(for: device)
         self.lighting = lighting
@@ -517,7 +583,7 @@ public final class ForestRenderer {
         sd.sAddressMode = .repeat; sd.tAddressMode = .repeat
         sd.maxAnisotropy = 8
         sampler = device.makeSamplerState(descriptor: sd)!
-        dummy = device.makeBuffer(length: 16)!
+        dummy = device.makeBuffer(length: 64)!   // an InstanceDescriptor, the largest thing it stands in for
 
         let ds = MTLDepthStencilDescriptor()
         ds.depthCompareFunction = .less
@@ -547,7 +613,7 @@ public final class ForestRenderer {
         var bases: [UInt32] = [], template: [UInt32] = [], total = 0
         for (si, name) in export.species.enumerated() {
             let indexCount = UInt32(shapes[name]?.count ?? 0)
-            for _ in 0..<tiers {
+            for _ in 0..<tiers + (leafShapes ? 2 : 0) {
                 bases.append(UInt32(total))
                 total += perSpecies[si]
                 template += [indexCount, 0, 0, 0, 0]
@@ -555,6 +621,22 @@ public final class ForestRenderer {
         }
         listBases = bases
         listBase = buffer(bases)
+        shapeReach = Array(repeating: .zero, count: max(export.species.count, 1))
+        if leafShapes {
+            for (si, name) in export.species.enumerated() {
+                guard let s = export.shapes[name] else { continue }
+                let simple = LeafShapes.simpler(s)
+                func gpu(_ s: LeafShapes.Shape) -> (vb: MTLBuffer, ib: MTLBuffer, count: Int) { (buffer(s.xy), buffer(s.index), s.index.count) }
+                simpleShapes[name] = (gpu(simple.mid), gpu(simple.far))
+                // A middling leaf's length, meters: 14 pixels or more shows the whole outline, 5 the
+                // middle one, in a picture 834 pixels high at 55 degrees.
+                let long = (stride(from: 1, to: s.xy.count, by: 2).map { s.xy[$0] }.max() ?? 1) - (stride(from: 1, to: s.xy.count, by: 2).map { s.xy[$0] }.min() ?? -1)
+                let sizes = export.sprays.lazy.filter { Int($0.species) == si }.map(\.posScale.w).sorted()
+                let leaf = long * export.protos[Int(export.sprays.first { Int($0.species) == si }?.proto ?? 0) * export.perLeaf].scale.y
+                    * (sizes.isEmpty ? 1 : sizes[sizes.count / 2])
+                shapeReach[si] = SIMD2(800 / 14, 800 / 5) * leaf
+            }
+        }
         // Twigs: one list a species, room for all its sprays.
         var tb: [UInt32] = [], twigTotal = 0
         for si in 0..<export.species.count { tb.append(UInt32(twigTotal)); twigTotal += perSpecies[si] }
@@ -950,8 +1032,10 @@ public final class ForestRenderer {
             var copy = px
             let ctx = CGContext(data: &copy, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            #if os(macOS)
             let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
             try? rep.representation(using: .png, properties: [:])?.write(to: dump.appendingPathComponent(String(format: "face-%02d.png", dumped)))
+            #endif
             dumped += 1
         }
         func face(_ b: Builder, _ px: [UInt8], _ w: Int, _ h: Int, lamps: [CGFloat], glow: Float) {
@@ -1114,8 +1198,10 @@ public final class ForestRenderer {
             if let dir = ProcessInfo.processInfo.environment["FOREST_FACES"],
                let cg = CGContext(data: &px, width: d.width, height: d.height, bitsPerComponent: 8, bytesPerRow: d.width * 4,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage() {
+                #if os(macOS)
                 try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?
                     .write(to: URL(fileURLWithPath: dir).appendingPathComponent("canvas-\(painted.count).png"))
+                #endif
             }
             return t
         }
@@ -1691,14 +1777,15 @@ public final class ForestRenderer {
 
         if drawSprays {
             let blit = cb.makeBlitCommandEncoder()!
-            blit.copy(from: argsTemplate, sourceOffset: 0, to: args[s], destinationOffset: 0, size: argsTemplate.length)
+            blit.copy(from: emptyArgs(), sourceOffset: 0, to: args[s], destinationOffset: 0, size: argsTemplate.length)
             blit.copy(from: twigArgsTemplate, sourceOffset: 0, to: twigArgs[s], destinationOffset: 0, size: twigArgsTemplate.length)
             blit.endEncoding()
             var c = CullParams(planes: (planes[0], planes[1], planes[2], planes[3], planes[4]),
                                camPos: SIMD4(camera.position, 1), sprayCount: UInt32(export.sprays.count),
                                tiers: UInt32(tiers), firstTier: UInt32(firstTier), protoN: UInt32(export.perLeaf),
                                lodDistance: lodDistance, wind: max(f.wind.z, f.wind.w),
-                               twigDistance: twigPos != nil ? twigDistance : 0, density: look.density)
+                               twigDistance: twigPos != nil ? twigDistance : 0, density: look.density, complexity: leafComplexity,
+                               buckets: UInt32(buckets), simple: simpleLeaves ? 1 : 0)
             let ce = cb.makeComputeCommandEncoder()!
             ce.setComputePipelineState(pipes.cullPipeline)
             ce.setBuffer(sprays, offset: 0, index: 0)
@@ -1710,6 +1797,7 @@ public final class ForestRenderer {
             ce.setBuffer(twigArgs[s], offset: 0, index: 6)
             ce.setBuffer(twigVisible[s], offset: 0, index: 7)
             ce.setBuffer(twigBase, offset: 0, index: 8)
+            ce.setBytes(shapeReach, length: shapeReach.count * 8, index: 9)
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
                                threadsPerThreadgroup: MTLSize(width: pipes.cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
@@ -1890,13 +1978,19 @@ public final class ForestRenderer {
         enc.setVertexBuffer(sprayWind, offset: 0, index: 6)
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
         for (si, name) in export.species.enumerated() {
-            guard let shape = shapes[name] else { continue }
-            enc.setVertexBuffer(shape.vb, offset: 0, index: 0)
-            for t in firstTier..<tiers {
-                let b = si * tiers + t
+            guard shapes[name] != nil, !skipLeafDraw else { continue }
+            for bucket in firstTier..<buckets {
+                guard let shape = shape(si, bucket) else { continue }
+                enc.setVertexBuffer(shape.vb, offset: 0, index: 0)
+                let b = si * buckets + bucket, t = bucket < tiers ? bucket : firstTier
                 let kt = leavesAt(si, t)
                 var d = SprayDraw(listBase: listBases[b], k: UInt32(kt), protoN: UInt32(export.perLeaf),
                                   leafGrow: keepCover ? sqrtf(Float(export.drawn[si]) / Float(kt)) : 1)
+                if fadeLeaves, lodDistance > 0, t + 1 < tiers {
+                    d.nextK = UInt32(leavesAt(si, t + 1))
+                    d.tierStart = lodDistance * powf(2, Float(t - firstTier) / 2)
+                    d.keepCover = keepCover ? 1 : 0
+                }
                 enc.setVertexBytes(&d, length: MemoryLayout<SprayDraw>.stride, index: 4)
                 enc.drawIndexedPrimitives(type: .triangle, indexType: .uint32, indexBuffer: shape.ib,
                                           indexBufferOffset: 0, indirectBuffer: args[s], indirectBufferOffset: b * 20)
@@ -2014,7 +2108,7 @@ public final class ForestRenderer {
             let pl = pass.strip
             var c = CullParams(planes: (pl[0], pl[1], pl[2], pl[3], pl[4]), camPos: .zero, sprayCount: UInt32(export.sprays.count),
                                tiers: UInt32(tiers), firstTier: UInt32(tier), protoN: UInt32(export.perLeaf),
-                               lodDistance: 0, wind: 0, twigDistance: 0, density: look.density)
+                               lodDistance: 0, wind: 0, twigDistance: 0, density: look.density, complexity: leafComplexity, buckets: UInt32(buckets))
             let ce = cb.makeComputeCommandEncoder()!
             ce.setComputePipelineState(pipes.cullPipeline)
             ce.setBuffer(sprays, offset: 0, index: 0)
@@ -2027,6 +2121,7 @@ public final class ForestRenderer {
             ce.setBuffer(twigArgs[slot], offset: 0, index: 6)
             ce.setBuffer(twigVisible[slot], offset: 0, index: 7)
             ce.setBuffer(twigBase, offset: 0, index: 8)
+            ce.setBytes(shapeReach, length: shapeReach.count * 8, index: 9)
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
                                threadsPerThreadgroup: MTLSize(width: pipes.cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
@@ -2082,7 +2177,7 @@ public final class ForestRenderer {
         enc.setVertexBuffer(shadowVisible, offset: 0, index: 5)
         for (si, name) in export.species.enumerated() {
             guard let shape = shapes[name] else { continue }
-            let b = si * tiers + tier, kt = leavesAt(si, tier)
+            let b = si * buckets + tier, kt = leavesAt(si, tier)
             var d = SprayDraw(listBase: listBases[b], k: UInt32(kt), protoN: UInt32(export.perLeaf),
                               leafGrow: sqrtf(Float(export.drawn[si]) / Float(kt)) * pass.leafSize)
             enc.setVertexBuffer(shape.vb, offset: 0, index: 0)
@@ -2110,9 +2205,10 @@ public final class ForestRenderer {
         let a = args[s].contents().bindMemory(to: UInt32.self, capacity: listBases.count * 5)
         var st = FrameStats()
         for (si, name) in export.species.enumerated() {
-            let tris = (shapes[name]?.count ?? 0) / 3
-            for t in 0..<tiers {
-                let leaves = Int(a[(si * tiers + t) * 5 + 1])
+            guard shapes[name] != nil else { continue }
+            for b in 0..<buckets {
+                let tris = Int(a[(si * buckets + b) * 5]) / 3, t = b < tiers ? b : firstTier
+                let leaves = Int(a[(si * buckets + b) * 5 + 1])
                 st.leaves += leaves
                 st.sprays += leaves / leavesAt(si, t)
                 st.triangles += leaves * tris

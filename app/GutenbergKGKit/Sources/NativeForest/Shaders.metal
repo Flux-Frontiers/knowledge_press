@@ -106,6 +106,10 @@ struct SprayDraw {
     uint k;             // leaves drawn per spray: the first k in rank order
     uint protoN;        // leaves per prototype in the buffer
     float leafGrow;     // leaf size factor that keeps coverage when k < protoN
+    uint nextK;         // the next tier's k; k itself for no fade toward it
+    float tierStart;    // meters at which this tier starts; it ends sqrt 2 farther out
+    uint keepCover;     // whether the leaves that stay grow
+    uint pad;
 };
 
 struct MeshDraw {
@@ -510,7 +514,16 @@ vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
     Spray s = sprays[si];
     uint r = iid % d.k;
     ProtoLeaf p = protos[s.proto * d.protoN + r];
-    float3 local = float3(shape[vid] * p.scale.xy * d.leafGrow, 0.0);
+    // Across a tier the leaves the next one drops shrink away and the rest grow to keep the
+    // cover, so a spray reaches the next tier looking as that one draws it: nothing pops.
+    float grow = d.leafGrow;
+    if (d.nextK > 0 && d.nextK < d.k) {
+        float away = max(distance(s.posScale.xyz, f.camPos.xyz) - s.radius, 0.0);
+        float stay = 1.0 - clamp(2.0 * log2(max(away, 1e-3) / d.tierStart), 0.0, 1.0);
+        if (r >= d.nextK) grow *= stay;
+        else if (d.keepCover) grow *= sqrt((float(d.k) - float(d.k - d.nextK) * stay * stay) / float(d.nextK));
+    }
+    float3 local = float3(shape[vid] * p.scale.xy * grow, 0.0);
     float3 inSpray = p.posShade.xyz + qrot(p.quat, local);
     float3 rest = s.posScale.xyz + s.posScale.w * qrot(s.quat, inSpray);
     float3 n = qrot(s.quat, qrot(p.quat, float3(0, 0, 1)));
@@ -524,7 +537,7 @@ vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
         // about its stalk (the shape's y = -1), phased by its own place in the spray.
         SprayWind w = wind[si];
         float3 center = s.posScale.xyz + s.posScale.w * qrot(s.quat, p.posShade.xyz);
-        float reach = (shape[vid].y + 1.0) * 0.5 * s.posScale.w * p.scale.y * d.leafGrow;
+        float reach = (shape[vid].y + 1.0) * 0.5 * s.posScale.w * p.scale.y * grow;
         o.flap = flapAt(center, f.wind.x, w.gust.x) * reach;
         o.world = rest + float3(w.sway.x, 0.0, w.sway.y) + n * o.flap;
         o.prev = rest + float3(w.sway.z, 0.0, w.sway.w) + n * flapAt(center, f.wind.y, w.gust.y) * reach;
@@ -576,6 +589,9 @@ struct CullParams {
     float wind;         // the wind's strength, this frame or last, whichever is more
     float twigDistance; // meters within which a spray draws its twigs
     float density;      // the season's: a spray shows when its keep value (color.w) is under it
+    float complexity;   // the share of the sprays drawn, spread evenly over every tree
+    uint buckets;       // a species' buckets: its tiers, then the first tier's near and middle leaves
+    uint simple;        // whether the first tier is split so
 };
 
 kernel void cullSprays(uint i [[thread_position_in_grid]],
@@ -587,10 +603,13 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
                        const device uint *drawn [[buffer(5)]],
                        device atomic_uint *twigArgs [[buffer(6)]],
                        device uint *twigVisible [[buffer(7)]],
-                       const device uint *twigBase [[buffer(8)]]) {
+                       const device uint *twigBase [[buffer(8)]],
+                       constant float2 *shapeReach [[buffer(9)]]) {
     if (i >= c.sprayCount) return;
     Spray s = sprays[i];
     if (s.color.w >= c.density) return;   // a leaf the season has dropped
+    // Golden-ratio steps: any share is spread evenly, and a smaller one is part of a larger.
+    if (c.complexity < 1.0 && float(i * 2654435769u) * 0x1p-32 >= c.complexity) return;
     float3 p = s.posScale.xyz;
     // The wind moves a spray up to 0.0126 m per meter of height, and flaps its leaves a little.
     float r = s.radius + c.wind * (0.0126 * max(p.y, 0.0) + 0.1);
@@ -610,7 +629,13 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
     }
     t = min(t, c.tiers - 1);
     uint k = max(1u, drawn[s.species] >> t);
-    uint bucket = s.species * c.tiers + t;
+    uint bucket = s.species * c.buckets + t;
+    if (c.simple && t == c.firstTier) {
+        // In meters: within x a leaf shows its whole outline, within y the middle one.
+        float2 reach = shapeReach[s.species];
+        if (d < reach.x) bucket = s.species * c.buckets + c.tiers;
+        else if (d < reach.y) bucket = s.species * c.buckets + c.tiers + 1;
+    }
     // MTLDrawIndexedPrimitivesIndirectArguments: instanceCount is the second of five words.
     uint slot = atomic_fetch_add_explicit(&args[bucket * 5 + 1], k, memory_order_relaxed) / k;
     visible[listBase[bucket] + slot] = i;

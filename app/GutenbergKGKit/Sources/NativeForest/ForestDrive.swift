@@ -1,3 +1,4 @@
+#if os(macOS)
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 //
@@ -867,3 +868,4 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         (gpuMs, frames, reportAt) = (0, 0, now)
     }
 }
+#endif
