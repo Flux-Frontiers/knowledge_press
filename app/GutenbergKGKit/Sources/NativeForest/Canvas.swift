@@ -6,7 +6,11 @@
 // gradients by index. Painted with CoreGraphics into premultiplied sRGB RGBA, top row first, for
 // Faces.texture.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import CoreText
 
 struct CanvasDrawing {
@@ -47,9 +51,13 @@ struct CanvasDrawing {
         let families = css.split(separator: " ").drop { !$0.hasSuffix("px") }.dropFirst().joined(separator: " ")
             .split(separator: ",").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \"'")) }
         for family in families {
+            #if os(iOS)
+            if let f = UIFont(name: bold ? family + "-Bold" : family, size: size) { return f }
+            #else
             if let f = NSFontManager.shared.font(withFamily: family, traits: bold ? .boldFontMask : [], weight: bold ? 9 : 5, size: size) {
                 return f
             }
+            #endif
         }
         return bold ? .boldSystemFont(ofSize: size) : .systemFont(ofSize: size)
     }

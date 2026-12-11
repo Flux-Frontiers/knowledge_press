@@ -6,7 +6,11 @@
 // export gives places and finished strings; this file builds the geometry and paints the
 // faces the game paints on canvases. They cast no shadows, as in the game.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import Metal
 import simd
 
@@ -233,15 +237,21 @@ enum Faces {
             // Flip to the canvas's y-down coordinates; AppKit then draws text upright.
             ctx.translateBy(x: 0, y: CGFloat(h))
             ctx.scaleBy(x: 1, y: -1)
+            #if os(macOS)
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
             draw()
             NSGraphicsContext.restoreGraphicsState()
+            #else
+            UIGraphicsPushContext(ctx)
+            draw()
+            UIGraphicsPopContext()
+            #endif
         }
         return px
     }
 
-    private static func fill(_ hex: String, _ r: NSRect) { color(hex).setFill(); r.fill() }
+    private static func fill(_ hex: String, _ r: NSRect) { color(hex).setFill(); fillRect(r) }
     private static func text(_ s: String, _ font: NSFont, _ hex: String, at p: NSPoint) {
         NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color(hex)]).draw(at: p)
     }
@@ -335,11 +345,15 @@ enum Faces {
 
     /// A genre mark's SVG, rasterized at `size` pixels with a clear background.
     static func mark(_ m: GenreMark, size: Int = 512) -> [UInt8] {
+        #if os(macOS)
         guard let image = NSImage(data: Data(m.svg.utf8)) else { return [UInt8](repeating: 0, count: size * size * 4) }
         return paint(size, size) {
             image.draw(in: NSRect(x: 0, y: 0, width: size, height: size), from: .zero, operation: .sourceOver, fraction: 1,
                        respectFlipped: true, hints: nil)
         }
+        #else
+        return [UInt8](repeating: 0, count: size * size * 4)   // UIKit reads no SVG: the mark is blank
+        #endif
     }
 
     /// Signposts.tsx lampWash: the face as its lamps light it, a pool of light under each lamp

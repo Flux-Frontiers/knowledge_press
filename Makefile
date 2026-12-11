@@ -91,6 +91,19 @@ define stage_forest
 	@echo "Staged forest $$(node -p 'require("./web/package.json").version') into $(1) ($$(du -sh $(1) | cut -f1))."
 endef
 
+# The native forest's export, with its exhibits, into $(1).
+define stage_native
+	@test -d web/node_modules \
+	  || { echo "web/node_modules is missing -- run 'make web-install' (Node 22) first."; exit 1; }
+	@cd web && node scripts/forest3d/export.mjs ../$(1) --sprays 1024 --spray-reach 1.5 \
+	  --leaf-area --time sunset --date 2026-06-29
+	@cd web && node scripts/forest3d/export_exhibits.mjs ../$(1)
+	@for f in forrest_ground_01 leaves_forest_ground; do for m in diff nor_gl; do \
+	  test -f $(1)/textures/ground/$$f/$${m}_2k.jpg \
+	  || { echo "No $$f photo -- run 'python3 web/scripts/forest3d/fetch_polyhaven.py' first."; exit 1; }; done; done
+	@du -sh $(1)
+endef
+
 define unstage_forest
 	@rm -rf $(1) && mkdir -p $(1)
 	@git checkout -- $(1)/.gitkeep 2>/dev/null || true
@@ -480,6 +493,16 @@ ios-stage-forest:
 ios-unstage-forest:
 	$(call unstage_forest,app/ios/Forest)
 
+# Export the native forest into app/ios/NativeForest, as mac-stage-native does
+# for the Mac. An iPad with the memory for it shows it; every other device
+# keeps the web forest. No archive target runs this yet.
+ios-stage-native: ios-unstage-native
+	$(call stage_native,app/ios/NativeForest)
+
+# Remove the staged native forest from app/ios/NativeForest.
+ios-unstage-native:
+	$(call unstage_forest,app/ios/NativeForest)
+
 # Release archive for App Store Connect. Requires the corpus to be staged --
 # checked rather than assumed, because an archive that builds, uploads and
 # passes review with an empty Corpus folder is an app that does nothing, and
@@ -632,15 +655,7 @@ mac-unstage-forest:
 # checkout into app/macos/NativeForest. The photo floor comes from a cache, so
 # it is checked: without it the forest would ship with a plainer one.
 mac-stage-native: mac-unstage-native
-	@test -d web/node_modules \
-	  || { echo "web/node_modules is missing -- run 'make web-install' (Node 22) first."; exit 1; }
-	@cd web && node scripts/forest3d/export.mjs ../app/macos/NativeForest --sprays 1024 --spray-reach 1.5 \
-	  --leaf-area --time sunset --date 2026-06-29
-	@cd web && node scripts/forest3d/export_exhibits.mjs ../app/macos/NativeForest
-	@for f in forrest_ground_01 leaves_forest_ground; do for m in diff nor_gl; do \
-	  test -f app/macos/NativeForest/textures/ground/$$f/$${m}_2k.jpg \
-	  || { echo "No $$f photo -- run 'python3 web/scripts/forest3d/fetch_polyhaven.py' first."; exit 1; }; done; done
-	@du -sh app/macos/NativeForest
+	$(call stage_native,app/macos/NativeForest)
 
 # Remove the staged native forest from app/macos/NativeForest.
 mac-unstage-native:

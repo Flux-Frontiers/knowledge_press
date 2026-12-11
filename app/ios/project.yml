@@ -42,6 +42,10 @@ targets:
       # empty, the Forest tab says how to.
       - path: Forest
         type: folder
+      # The native forest's data, which an iPad with the memory for it shows.
+      # `make ios-stage-native` fills it; empty, the tab shows the web forest.
+      - path: NativeForest
+        type: folder
     dependencies:
       - package: GutenbergKGKit
         product: KnowledgePressUI

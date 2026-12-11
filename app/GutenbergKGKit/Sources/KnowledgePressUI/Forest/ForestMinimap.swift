@@ -1,7 +1,7 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import NativeForest
     import SwiftUI
@@ -30,7 +30,7 @@
                                 .frame(width: across, height: across)
                         }
                     }
-                    spot("Home to the redwood · H", 0, 0) { host.goHome() } mark: {
+                    spot(keyHint("Home to the redwood · H"), 0, 0) { host.goHome() } mark: {
                         Circle().fill(.white.opacity(0.7)).frame(width: 8, height: 8)
                     }
                     ForEach(map.exhibits, id: \.id) { e in

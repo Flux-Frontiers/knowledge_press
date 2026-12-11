@@ -4,7 +4,7 @@
 // Plays a moot (web/src/game/MootOverlay.tsx): each turn is spoken in its tree's voice, or stays up
 // for its reading time, and then the next appears.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import Foundation
     import GutenbergKGKit
 

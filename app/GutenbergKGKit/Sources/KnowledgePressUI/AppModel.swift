@@ -637,7 +637,7 @@ public final class AppModel {
         return host
     }()
 
-    #if os(macOS)
+    #if canImport(NativeForest)
         /// The forest drawn with Metal, when this build carries its data. It
         /// takes the web forest's place unless it fails to build.
         @ObservationIgnored private(set) lazy var nativeForest: NativeForestHost? = {
@@ -661,7 +661,7 @@ public final class AppModel {
 
     /// The trees of the forest the tab shows.
     private var forestCatalog: ForestCatalog? {
-        #if os(macOS)
+        #if canImport(NativeForest)
             if let nativeForest, !nativeForest.failed { return nativeForest.catalog }
         #endif
         return forest.server?.catalog
@@ -678,7 +678,7 @@ public final class AppModel {
 
     /// Stop the forest's own voice.
     private func quietForest() {
-        #if os(macOS)
+        #if canImport(NativeForest)
             if let nativeForest, !nativeForest.failed { return nativeForest.quiet() }
         #endif
         forest.quiet()
@@ -710,7 +710,7 @@ public final class AppModel {
     /// :param slug: The tree's catalog slug, from `treeSlug(genre:book:)`.
     func showForest(tree slug: String) {
         sectionRequest = SectionRequest(section: .forest)
-        #if os(macOS)
+        #if canImport(NativeForest)
             if let nativeForest, !nativeForest.failed { return nativeForest.show(tree: slug) }
         #endif
         forest.show(tree: slug)

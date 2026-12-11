@@ -1,13 +1,54 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import SwiftUI
 
     /// The native forest's keys, which ? opens and closes. The keys themselves are read in
-    /// `ForestDrive` and `NativeForestHost`.
+    /// `ForestDrive` and `NativeForestHost`. An iPad shows its touches instead, read in
+    /// `ForestTouchView`.
     struct ForestKeys: View {
         let close: () -> Void
+
+        #if os(macOS)
+            static let name = "Keys", row = "Keys · ?", icon = "keyboard"
+            static let browse = "Groves · G, books · B, your press · L"
+            static let pressing = "Drive to a tree and press E."
+            private static var shown: [(title: String, keys: [(key: String, does: String)])] { groups }
+        #else
+            static let name = "Controls", row = "Controls", icon = "hand.tap"
+            static let browse = "Groves, books, your press"
+            static let pressing = "Drive to a tree and press its book."
+            /// By touch. Nothing here goes faster or brakes: those are a keyboard's and a controller's.
+            private static let shown: [(title: String, keys: [(key: String, does: String)])] = [
+                (
+                    "Drive",
+                    [
+                        ("Left thumb", "Drag on the left half: forward, back, steer"), ("Right thumb", "Drag to look around"),
+                        ("Camera button", "Next view: behind, seat, high, god's eye, the Wheel"), ("House button", "Home to the redwood"),
+                    ]
+                ),
+                ("God's eye", [("Drag", "Move over the forest"), ("Pinch", "Zoom"), ("Camera button", "On to the Wheel, then down to the cart")]),
+                ("Timeline", [("Menu", "Grow the forest by date, or stop"), ("Camera button", "Round the redwood, or god's eye")]),
+                ("Moots", [("Menu", "Two books talking"), ("Its buttons", "Pause or play, next, close")]),
+                ("Browse", [("Browse button", "Groves and exhibits, every book, your press")]),
+                ("Guided tour", [("Tour button", "Start or end it"), ("Settings", "Read it aloud, or not")]),
+                (
+                    "Books and plaques",
+                    [
+                        ("Tap", "A tree for its card, a plaque, or the redwood for every book"), ("The card", "Press the book, open it, or read the plaque"),
+                        ("X", "Close or dismiss"),
+                    ]
+                ),
+                ("An open book", [("Play button", "Read aloud, or pause"), ("Chapter menu", "Another chapter"), ("Drag", "Scroll")]),
+                (
+                    "Game controller",
+                    [("Sticks", "Left drives, right looks around"), ("A", "Press the book, or read the plaque"), ("Triggers", "Left brakes, right goes faster")]
+                ),
+                ("Picture", [("Menu", "Level, or automatic")]),
+                ("Keyboard", [("Attached", "The same keys as on a Mac")]),
+            ]
+        #endif
 
         private static let groups: [(title: String, keys: [(key: String, does: String)])] = [
             (
@@ -42,14 +83,14 @@
                     .onTapGesture(perform: close)
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("Keys").font(.title2).fontDesign(.serif)
+                        Text(Self.name).font(.title2).fontDesign(.serif)
                         Spacer()
                         Button("Close", systemImage: "xmark", action: close)
                             .labelStyle(.iconOnly).buttonStyle(.plain).focusable(false)
                     }
                     HStack(alignment: .top, spacing: 24) {
-                        column(Self.groups.prefix(5))
-                        column(Self.groups.dropFirst(5))
+                        column(Self.shown.prefix(5))
+                        column(Self.shown.dropFirst(5))
                     }
                 }
                 .forestPanel(width: 680)

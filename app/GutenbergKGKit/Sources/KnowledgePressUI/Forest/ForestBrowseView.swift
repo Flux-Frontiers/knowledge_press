@@ -1,7 +1,7 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import NativeForest
     import SwiftUI
@@ -43,7 +43,7 @@
             }
             .buttonStyle(.plain)
             .focusable(false)
-            .help("\(name) · \(key)")
+            .help(keyHint("\(name) · \(key)"))
             .accessibilityAddTraits(tab == to ? .isSelected : [])
         }
     }
@@ -108,7 +108,7 @@
                     .textFieldStyle(.plain)
                     .focused($typing)
                     .onSubmit { if let first = sections.first?.trees.first { host.jump(to: first) } }
-                    .onExitCommand { host.closeBrowse() }
+                    .onEscape { host.closeBrowse() }
             }
             .padding(8)
             .background(.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 6))
@@ -153,7 +153,7 @@
             let pressed = host.pressed
             Text("\(pressed.count) collected of \(host.books)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
             if pressed.isEmpty {
-                Text("Drive to a tree and press E.").foregroundStyle(.secondary)
+                Text(ForestKeys.pressing).foregroundStyle(.secondary)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {

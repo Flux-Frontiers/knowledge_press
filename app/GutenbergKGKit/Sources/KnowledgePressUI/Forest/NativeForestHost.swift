@@ -2,12 +2,13 @@
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 //
 // The Forest tab drawn with Metal (NativeForest), when the build carries its data: `make
-// mac-stage-native` fills the bundle's `NativeForest` folder. Mac only.
+// mac-stage-native` or `make ios-stage-native` fills the bundle's `NativeForest` folder. On a Mac
+// and on an iPad with the memory for it.
 //
 // Like `ForestHost`, the host outlives the view that shows it and `AppModel` owns it, so leaving
 // the tab pauses the drive rather than ending it. It speaks to the app in the same `ForestEvent`s.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import NativeForest
     import SwiftUI
@@ -168,6 +169,18 @@
         /// The tree to open beside once the forest is built.
         @ObservationIgnored private var requestedTree: String?
 
+        /// Whether this device can draw it: any Mac, where an Intel one fails later and shows the web
+        /// forest, and an iPad with 8 GB, since the forest holds about 2. The Simulator has no MetalFX.
+        static var fits: Bool {
+            #if os(macOS)
+                true
+            #elseif targetEnvironment(simulator)
+                false
+            #else
+                UIDevice.current.userInterfaceIdiom == .pad && ProcessInfo.processInfo.physicalMemory >= 7 << 30
+            #endif
+        }
+
         /// :param root: A forest3d export; nil, or a folder without trees, gives no host.
         /// :param file: Where the reader's progress is kept.
         /// :param readWeb: Reads the web forest's saved entries.
@@ -176,6 +189,7 @@
             file: ForestProgressFile? = .standard(),
             readWeb: @escaping () async -> [String: String] = { await WebForestSave.read() }
         ) {
+            guard Self.fits else { return nil }
             guard let manifest = root?.appendingPathComponent("manifest.json"), let root,
                 let trees = try? ForestTree.read(manifest: manifest), !trees.isEmpty,
                 let groves = try? ForestGroves(manifest: manifest),
@@ -563,17 +577,31 @@
         /// Takes a picture of the forest and asks where to save it.
         func screenshot() {
             drive?.screenshot { [weak self] image in
-                guard let window = self?.drive?.view.window else { return }
-                let panel = NSSavePanel()
-                panel.allowedContentTypes = [.png]
-                panel.nameFieldStringValue = "knowledge-press-\(Date().formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)", timeZone: .current, calendar: .current))).png"
-                panel.beginSheetModal(for: window) { answer in
-                    self?.drive?.takeKeys()
-                    guard answer == .OK, let url = panel.url else { return }
-                    do { try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url) } catch {
-                        NSAlert(error: error).beginSheetModal(for: window)
+                let name = "knowledge-press-\(Date().formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)", timeZone: .current, calendar: .current))).png"
+                #if os(macOS)
+                    guard let window = self?.drive?.view.window else { return }
+                    let panel = NSSavePanel()
+                    panel.allowedContentTypes = [.png]
+                    panel.nameFieldStringValue = name
+                    panel.beginSheetModal(for: window) { answer in
+                        self?.drive?.takeKeys()
+                        guard answer == .OK, let url = panel.url else { return }
+                        do { try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url) } catch {
+                            NSAlert(error: error).beginSheetModal(for: window)
+                        }
                     }
-                }
+                #else
+                    // The share sheet saves it to Photos or Files, or sends it on.
+                    let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+                    guard let view = self?.drive?.view, var top = view.window?.rootViewController,
+                        let data = UIImage(cgImage: image).pngData(), (try? data.write(to: url)) != nil
+                    else { return }
+                    while let over = top.presentedViewController { top = over }
+                    let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+                    sheet.popoverPresentationController?.sourceView = view
+                    sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+                    top.present(sheet, animated: true)
+                #endif
             }
         }
 
@@ -904,12 +932,21 @@
     }
 
     /// Places the host's long-lived Metal view; never creates or tears one down.
-    private struct MetalForest: NSViewRepresentable {
-        let view: ForestMetalView
+    #if os(macOS)
+        private struct MetalForest: NSViewRepresentable {
+            let view: ForestMetalView
 
-        func makeNSView(context: Context) -> ForestMetalView { view }
-        func updateNSView(_ nsView: ForestMetalView, context: Context) {}
-    }
+            func makeNSView(context: Context) -> ForestMetalView { view }
+            func updateNSView(_ nsView: ForestMetalView, context: Context) {}
+        }
+    #else
+        private struct MetalForest: UIViewRepresentable {
+            let view: ForestMetalView
+
+            func makeUIView(context: Context) -> ForestMetalView { view }
+            func updateUIView(_ uiView: ForestMetalView, context: Context) {}
+        }
+    #endif
 
     private struct ForestCards: View {
         let host: NativeForestHost
@@ -959,11 +996,11 @@
                     } else if host.progress.library.contains(card.book.slug) {
                         Label("In your press", systemImage: "checkmark")
                     } else {
-                        Button(card.away.map { "Move closer · \($0) m" } ?? "Press the book · E") { host.press(card.book.slug) }
+                        Button(card.away.map { "Move closer · \($0) m" } ?? keyHint("Press the book · E")) { host.press(card.book.slug) }
                             .buttonStyle(.borderedProminent)
                             .disabled(card.away != nil)
                     }
-                    Button("Open the book · R", systemImage: "book") { host.read(card.book) }
+                    Button(keyHint("Open the book · R"), systemImage: "book") { host.read(card.book) }
                     Button("Ask about this book", systemImage: "text.bubble") { host.ask() }
                 }
                 .padding(.top, 6)

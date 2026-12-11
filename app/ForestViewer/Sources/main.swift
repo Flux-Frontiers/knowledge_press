@@ -38,6 +38,14 @@ struct Options {
     /// Shadows by ray tracing or shadow maps; the GPU's best by default.
     var lighting: ForestLighting?
     var lod: Float = 30
+    /// The share of the sprays drawn.
+    var leaves: Float = 1
+    var fadeLeaves = false
+    var simpleLeaves = false
+    /// The simpler outlines' buckets, whether or not they are drawn (a test).
+    var leafBuckets = false
+    /// A test: sort the sprays, draw none, print each bucket's counts.
+    var noLeafDraw = false
     var shadows = true
     var aoRays = 1
     var skyGrid = false
@@ -106,6 +114,11 @@ struct Options {
                 guard let l = ForestLighting(rawValue: name) else { fail("--lighting \(name): rays or maps") }
                 lighting = l
             case "--lod": lod = f()
+            case "--leaves": leaves = f()
+            case "--fade-leaves": fadeLeaves = true
+            case "--simple-leaves": simpleLeaves = true; leafBuckets = true
+            case "--leaf-buckets": leafBuckets = true
+            case "--no-leaf-draw": noLeafDraw = true
             case "--no-shadows": shadows = false
             case "--ao": aoRays = Int(next()) ?? aoRays
             case "--quality":
@@ -148,6 +161,10 @@ struct Options {
 
     func apply(_ r: ForestRenderer) {
         r.fogDensity = fog
+        r.leafComplexity = leaves
+        r.fadeLeaves = fadeLeaves
+        r.simpleLeaves = simpleLeaves
+        r.skipLeafDraw = noLeafDraw
         r.weather = weather
         let genres = r.export.trails.map(\.genre)
         if !genres.isEmpty { r.show(load: (0..<books).map { (slug: "book-\($0)", genre: genres[$0 / 4 % genres.count]) }) }

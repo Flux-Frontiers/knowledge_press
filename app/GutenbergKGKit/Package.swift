@@ -27,11 +27,11 @@ let package = Package(
             name: "KnowledgePressUI",
             dependencies: [
                 "GutenbergKGKit",
-                .target(name: "NativeForest", condition: .when(platforms: [.macOS])),
+                "NativeForest",
             ],
             resources: [.copy("Resources")]),
-        // The forest drawn with Metal, for the Mac app's Forest tab; the iOS
-        // app does not link it. app/ForestViewer is its developer shell.
+        // The forest drawn with Metal, for the Forest tab on a Mac and an
+        // iPad. app/ForestViewer and app/ForestPad are its developer shells.
         .target(
             name: "NativeForest", resources: [.process("Shaders.metal"), .copy("Fonts")],
             swiftSettings: [.swiftLanguageMode(.v5)]),
@@ -44,7 +44,7 @@ let package = Package(
             // that persists until you relaunch.
             dependencies: [
                 "GutenbergKGKit", "KnowledgePressUI",
-                .target(name: "NativeForest", condition: .when(platforms: [.macOS])),
+                "NativeForest",
             ],
             // The real bge-small vocabulary and the tokens Python's
             // BertTokenizer produces from it — see TokenizerParityTests.
