@@ -44,7 +44,7 @@
                 .frame(maxHeight: height)
             }
             .confirmationDialog(
-                "Delete this moot from this Mac?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                "Delete this moot from \(thisDevice)?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                 presenting: deleting
             ) { moot in
                 Button("Delete", role: .destructive) { host.delete(moot: moot.id) }

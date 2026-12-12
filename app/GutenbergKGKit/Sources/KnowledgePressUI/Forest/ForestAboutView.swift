@@ -152,9 +152,9 @@
         /// :param latitude: Nil when the time zone stands in for the place.
         static func place(latitude: Double?) -> String {
             guard let latitude else {
-                return "For your time zone, at latitude 40° N. For your own, allow Knowledge Press in System Settings, under Privacy & Security, Location Services."
+                return "For your time zone, at latitude 40° N. For your own, allow Knowledge Press in \(settingsApp), under Privacy & Security, Location Services."
             }
-            return "For your location, \(String(format: "%.1f", abs(latitude)))° \(latitude >= 0 ? "N" : "S"). Kept only on this Mac, rounded to a tenth of a degree."
+            return "For your location, \(String(format: "%.1f", abs(latitude)))° \(latitude >= 0 ? "N" : "S"). Kept only on \(thisDevice), rounded to a tenth of a degree."
         }
     }
 #endif
