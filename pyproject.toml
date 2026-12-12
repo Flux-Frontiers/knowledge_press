@@ -6,5 +6,6 @@ include = ["web"]
 exclude = ["tests", "scripts", "public"]
 
 [tool.swiftkg]
-# renders/ is gitignored scratch output; swiftkg does not read .gitignore.
-exclude = ["renders"]
+# renders/ is gitignored scratch output and build/ is Xcode output (generated
+# Swift); swiftkg does not read .gitignore.
+exclude = ["renders", "build"]
