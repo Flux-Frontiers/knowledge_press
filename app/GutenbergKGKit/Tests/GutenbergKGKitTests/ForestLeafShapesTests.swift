@@ -26,7 +26,7 @@
 
         @Test func everySpeciesIsThere() throws {
             let names = try Self.shapes().map(\.name)
-            #expect(names == ["birch", "blackthorn", "chestnut", "douglas", "fir", "maple", "oak", "pine", "plane", "poplar", "willow"])
+            #expect(names == ["beech", "birch", "chestnut", "copperbeech", "fig", "ginkgo", "larch", "maple", "oak", "plane", "poplar", "willow"])
         }
 
         @Test func simplerOutlinesAreWholeTriangleLists() throws {
@@ -53,8 +53,7 @@
             for (name, shape) in try Self.shapes() {
                 let simple = LeafShapes.simpler(shape), full = LeafShapes.area(shape)
                 let broadleaf = shape.index.count / 3 == shape.xy.count / 2 - 2
-                // A shoot's needles are dropped whole, so its area comes out near, not equal: pine's far
-                // one is 17% larger.
+                // A shoot's needles are dropped whole, so its area comes out near, not equal.
                 let slack: Float = broadleaf ? 1e-3 : 0.2
                 for s in [simple.mid, simple.far] {
                     #expect(abs(LeafShapes.area(s) / full - 1) <= slack, "\(name): \(LeafShapes.area(s)) against \(full)")
