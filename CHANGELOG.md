@@ -22,6 +22,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The New Year's link plays its show in the iPad's new forest** too:
   `knowledgepress://newyears` opens it at the landing field, with the sky turned
   to night.
+- **The web forest's minimap can be turned off,** on iPhone and in a browser:
+  **Minimap** in the three-dot menu, as on the iPad and Mac. The choice is kept
+  between visits.
 
 ### Changed
 
