@@ -484,6 +484,7 @@ ios-stage-corpus:
 	@echo "Staging corpus into app/ios/Corpus ..."
 	@rm -rf app/ios/Corpus && mkdir -p app/ios/Corpus
 	@cp -R "$(IOS_CORPUS_DIR)/." app/ios/Corpus/
+	@git checkout -- app/ios/Corpus/.gitkeep 2>/dev/null || true
 	@du -sh app/ios/Corpus
 
 # Remove the staged corpus, so an ordinary device build stops carrying it.
