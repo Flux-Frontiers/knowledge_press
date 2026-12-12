@@ -39,6 +39,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   German literature shared the blackthorn and now grow a tree each, so gold
   needs a pressed book from both. Books already pressed count for their
   grove's new tree.
+- **Bark is easier to see in the Metal forest** on the Mac and iPad. By day,
+  the shaded side of a book tree's trunk, limbs and twigs gets more light, in
+  every season and under cloud; before, it was close to black. Leaves, the
+  ground, its shadows and the night are unchanged.
 - **The iPad app opens at full width,** with the sidebar hidden until you tap
   its button. Chat, Browse and Forest are in the bar at the bottom and New chat
   is in the toolbar, so the sidebar no longer repeats them. The forest always

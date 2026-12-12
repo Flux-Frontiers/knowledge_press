@@ -228,6 +228,8 @@ public final class ForestRenderer {
     private var skyGrid: SkyGrid?
     public var aoRange: Float = 100
     var aoStrength: Float = 1
+    /// Light added by day to the book trees' bark out of the sun, 0 for none.
+    public var barkLift: Float = 0.15
     /// The Forest's leaf wind: crowns sway, leaves flap, and the shadows follow the sway.
     public var wind = true
     /// The leaf wind's strength against the game's: its sway, flap and grass. The game's full
@@ -826,7 +828,7 @@ public final class ForestRenderer {
             sunColor: SIMD4(sky.lightColor * sky.lightIntensity * powf(clearAir, 1.5), 0),
             skyColor: SIMD4(skyLight, 1),
             groundColor: SIMD4(look.ground, 1),
-            params: SIMD4(air, exposure ?? (lifted ? 1.25 + 1 - sky.daylight : 1 + 0.5 * (1 - sky.daylight)), shadows && sky.lightCasts ? 1 : 0, 0),
+            params: SIMD4(air, exposure ?? (lifted ? 1.25 + 1 - sky.daylight : 1 + 0.5 * (1 - sky.daylight)), shadows && sky.lightCasts ? 1 : 0, barkLift),
             ao: SIMD4(!usesSkyGrid ? Float(aoRays) : skyGrid?.volume != nil ? -1 : 0, aoRange, aoStrength, frameNumber),
             camRight: SIMD4(right, tanY * aspect), camUp: SIMD4(up, tanY), camFwd: SIMD4(fwd, 0),
             fog: SIMD4(air, fogFalloff, fogAnisotropy, fogFar),
