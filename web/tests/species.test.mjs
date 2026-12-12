@@ -54,8 +54,8 @@ test("leaf outlines are closed, mirror-symmetric and have real area", () => {
     assert.ok(Math.abs(maxX + minX) < 1e-6, `${s.name}: not symmetric`);
     areas[s.name] = area(pts);
   }
-  // The single-needle fir leaf was ~0.2 of a chestnut leaf; a spray should hold its own.
-  assert.ok(areas.fir > 0.5 * areas.chestnut, `fir ${areas.fir} vs chestnut ${areas.chestnut}`);
+  // A lone needle is ~0.2 of a chestnut leaf; the larch's rosette should hold its own.
+  assert.ok(areas.larch > 0.5 * areas.chestnut, `larch ${areas.larch} vs chestnut ${areas.chestnut}`);
 });
 
 test("species habits mirror kg_utils.viz3d.SPECIES (tests/fixtures/species_table.json)", () => {
@@ -63,7 +63,8 @@ test("species habits mirror kg_utils.viz3d.SPECIES (tests/fixtures/species_table
   const { SPECIES } = require(`${process.env.FOREST_TEST_BUILD}/species.js`);
   const py = JSON.parse(require("node:fs").readFileSync("tests/fixtures/species_table.json", "utf8"));
   const pyName = { clearBole: "clear_bole", pipeExp: "pipe_exponent" };
-  assert.deepEqual(SPECIES.map((s) => s.name).sort(), Object.keys(py).sort(), "species differ from kg_utils");
+  // kg_utils keeps species this forest no longer grows; every species here must be there.
+  for (const s of SPECIES) assert.ok(py[s.name], `${s.name} is not in kg_utils`);
   for (const s of SPECIES) {
     const p = py[s.name];
     // The web trunk always rises plumb; a Python species without it would grow differently here.
@@ -80,7 +81,8 @@ test("genre map and leaf outlines mirror gutenberg_kg (tests/fixtures/forest_tab
   const py = JSON.parse(require("node:fs").readFileSync("tests/fixtures/forest_table.json", "utf8"));
   assert.deepEqual(GENRE_SPECIES, py.genre_species, "genre map differs from gutenberg_kg");
   assert.equal(SPECIES[speciesFor("no-such-genre")].name, py.default_species, "default species");
-  assert.deepEqual(SPECIES.map((s) => s.name).sort(), Object.keys(py.leaves).sort(), "leaf species differ");
+  // gutenberg_kg keeps the leaves of species this forest no longer grows.
+  for (const s of SPECIES) assert.ok(py.leaves[s.name], `${s.name} has no leaf in gutenberg_kg`);
   for (const s of SPECIES) {
     const p = py.leaves[s.name];
     assert.equal(s.leaf.shape, p.shape, `${s.name}: leaf shape`);

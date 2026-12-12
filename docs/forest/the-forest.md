@@ -29,17 +29,21 @@ central leader or forks low.
 | --- | --- |
 | English oak, *Quercus robur* | Philosophy |
 | Horse chestnut, *Aesculus hippocastanum* | English literature, Biography |
-| Silver fir, *Abies alba* | Science fiction |
-| London plane, *Platanus × acerifolia* | French literature, World literature, Spanish literature |
-| Blackthorn, *Prunus spinosa* | Horror, German literature |
-| Stone pine, *Pinus pinea* | Ancient and classical, Sacred texts |
+| Ginkgo, *Ginkgo biloba* | Science fiction |
+| London plane, *Platanus × acerifolia* | French literature, World literature, Sacred texts |
+| Copper beech, *Fagus sylvatica* f. *purpurea* | Horror |
+| Common fig, *Ficus carica* | Ancient and classical, Spanish literature |
 | Silver birch, *Betula pendula* | Russian literature, Letters, Diaries |
 | Weeping willow, *Salix babylonica* | Shakespeare, Drama |
 | Lombardy poplar, *Populus nigra* 'Italica' | Travel, Technical reference |
 | Sugar maple, *Acer saccharum* | American literature |
-| Douglas fir, *Pseudotsuga menziesii* | Natural history |
+| European larch, *Larix decidua* | Natural history |
+| European beech, *Fagus sylvatica* | German literature |
 
-The sugar maple keeps its own autumn colours: scarlet, orange and gold.
+The sugar maple keeps its own autumn colours: scarlet, orange and gold. The
+ginkgo turns one clear yellow, the larch amber and the beech copper. The
+copper beech is red in spring and wine purple all summer. Every grove sheds
+for winter, the larch too; only the redwood stays green.
 
 The species is named on each grove's signpost and under each genre in the
 book list.

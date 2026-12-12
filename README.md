@@ -124,7 +124,7 @@ the details.
 
 [Knowledge Press Forest](https://flux-frontiers.github.io/knowledge_press/)
 is the same forest in a browser: Vite, React and Three. Each genre grows as a
-real tree species, from English oak for philosophy to Douglas fir for natural
+real tree species, from English oak for philosophy to European larch for natural
 history, in groves on two ring roads around a redwood that stands for the
 whole corpus. A tree's size follows its book, one leaf for each passage, and
 its shape follows the species.

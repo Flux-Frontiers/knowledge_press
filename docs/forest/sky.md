@@ -147,8 +147,9 @@ equator. Pick another under **Environment** in settings.
 | Autumn | Turned leaves, the canopy thinning |
 | Winter | No leaves. The wood is the point: every limb and its thickness |
 
-Firs and pines are evergreen: they keep every needle all year, in a dark
-green that is fresher in spring and frosted in winter, as the redwood does.
+The redwood is evergreen: it keeps every needle all year, in a dark green
+that is fresher in spring and frosted in winter. The larch is a conifer that
+sheds: emerald in spring, amber in autumn and bare in winter.
 
 A season you pick lasts until you reload.
 
