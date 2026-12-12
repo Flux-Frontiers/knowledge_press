@@ -1,9 +1,9 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 //
-// The sidebar column on iPad and Mac: start a chat, browse the corpus, set
-// the two controls that change what a question means, and reach every chat
-// you have had.
+// The sidebar column on iPad and Mac: set the two controls that change what a
+// question means, and reach every chat you have had. On the Mac it also starts
+// a chat and opens Browse and the Forest, which the iPad's bars do.
 //
 // Settings does not live here. A full settings form pinned open beside what
 // you are reading is what the iPad shell deliberately moved away from; the
@@ -44,25 +44,28 @@ struct ConversationSidebar: View {
 
     var body: some View {
         List(selection: $selection) {
-            Section {
-                Button("New chat", systemImage: "square.and.pencil") {
-                    model.newConversation()
-                    selection = .chat
-                }
-                // A new chat over an empty one would do nothing; saying so
-                // is better than a button that silently ignores a tap. From
-                // Browse it still has a job: before the first chat there is
-                // no conversation row, so this is the only way back.
-                .disabled(model.turns.isEmpty && selection != .browse && selection != .forest)
+            // The iPad has these in its toolbar and its bottom bar.
+            #if os(macOS)
+                Section {
+                    Button("New chat", systemImage: "square.and.pencil") {
+                        model.newConversation()
+                        selection = .chat
+                    }
+                    // A new chat over an empty one would do nothing; saying so
+                    // is better than a button that silently ignores a tap. From
+                    // Browse it still has a job: before the first chat there is
+                    // no conversation row, so this is the only way back.
+                    .disabled(model.turns.isEmpty && selection != .browse && selection != .forest)
 
-                NavigationLink(value: SidebarItem.browse) {
-                    Label("Browse the corpus", systemImage: "books.vertical")
-                }
+                    NavigationLink(value: SidebarItem.browse) {
+                        Label("Browse the corpus", systemImage: "books.vertical")
+                    }
 
-                NavigationLink(value: SidebarItem.forest) {
-                    Label("The forest", systemImage: "tree")
+                    NavigationLink(value: SidebarItem.forest) {
+                        Label("The forest", systemImage: "tree")
+                    }
                 }
-            }
+            #endif
 
             Section("🤖 Answers") {
                 AnswerEnginePicker()

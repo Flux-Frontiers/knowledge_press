@@ -25,6 +25,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **The iPad app opens at full width,** with the sidebar hidden until you tap
+  its button. Chat, Browse and Forest are in the bar at the bottom and New chat
+  is in the toolbar, so the sidebar no longer repeats them. The forest always
+  opens at full width.
+- **The About screens show the build number** after the version. The native
+  forest's own About page now shows both, at the top.
 - **The forest's start screen on the Mac** shades only the text, not its two
   buttons.
 

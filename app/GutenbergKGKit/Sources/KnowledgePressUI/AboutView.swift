@@ -32,7 +32,7 @@ public struct AboutView: View {
                 Text("The Forest")
                     .kpFont(.title3, italic: true)
                     .foregroundStyle(.tint)
-                Text(AppVersion.display)
+                Text(AppVersion.displayWithBuild)
                     .kpFont(.subheadline)
                     .foregroundStyle(.secondary)
             }
