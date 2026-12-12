@@ -80,6 +80,13 @@ test("pickTree returns the first tree along the ray", () => {
   assert.equal(pickTree(forest, under, { x: -1.5, y: 0, z: -15 }, 200).book.slug, "far");
 });
 
+test("the minimap is on until turned off, and stays off in the save", () => {
+  const { readPreferences } = require(`${process.env.FOREST_TEST_BUILD}/preferences.js`);
+  assert.equal(readPreferences().minimap, true);
+  assert.equal(readPreferences({ silent: true }).minimap, true, "a save from before the setting");
+  assert.equal(readPreferences({ minimap: false }).minimap, false);
+});
+
 test("fog level reads back from saved preferences", () => {
   const { readPreferences, FOG_SCALE } = require(`${process.env.FOREST_TEST_BUILD}/preferences.js`);
   assert.equal(readPreferences({}).fog, "normal");

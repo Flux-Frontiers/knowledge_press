@@ -1,4 +1,4 @@
-import { Bell, BellOff, BookOpen, Leaf, Camera, Check, ChevronLeft, ChevronRight, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, SunMedium, Sunrise, Sunset, Square, X, Video } from "lucide-react";
+import { Bell, BellOff, BookOpen, Leaf, Camera, Check, ChevronLeft, ChevronRight, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, Map as MapIcon, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, SunMedium, Sunrise, Sunset, Square, X, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { goToShot, OWNED_SHOT } from "./cinema";
 import { COARSE_POINTER } from "./Environment";
@@ -79,6 +79,7 @@ export function HUD({ forest }: { forest: Forest }) {
   const clean = useGame((s) => s.cleanView);
   const toggleCleanView = useGame((s) => s.toggleCleanView);
   const silent = useGame((s) => s.preferences.silent);
+  const minimap = useGame((s) => s.preferences.minimap);
   const camera = useGame((s) => s.preferences.camera);
   const stepCamera = () => setPreferences({ camera: nextCamera(camera) });
   const godEye = useGame((s) => s.preferences.camera === "god" && !s.flight);
@@ -239,7 +240,7 @@ export function HUD({ forest }: { forest: Forest }) {
                   "grid size-11 place-items-center rounded-md border " +
                   (menuOpen ? "border-primary bg-primary text-primary-fg" : "border-border bg-surface")
                 }
-                aria-label="More: time of day, silent mode, moots, settings, shots, about, exit, and on a phone the other buttons too"
+                aria-label="More: time of day, minimap, silent mode, moots, settings, shots, about, exit, and on a phone the other buttons too"
                 aria-expanded={menuOpen}
               >
                 <Ellipsis className="size-4" strokeWidth={1.75} />
@@ -255,6 +256,8 @@ export function HUD({ forest }: { forest: Forest }) {
                   <MenuItem icon={<TimeIcon mode={timeMode} />} label={`Time of day · ${timeMode === "live" ? "live" : `from ${TIME_NAME[timeMode].toLowerCase()}`}`} onClick={toggleTimeOfDay} />
                   <MenuItem icon={<Leaf className="size-4" strokeWidth={1.75} />} label={`Season · ${SEASONS[season].label.toLowerCase()}`}
                     onClick={() => setSeason(SEASON_ORDER[(SEASON_ORDER.indexOf(season) + 1) % SEASON_ORDER.length]!)} />
+                  <MenuItem icon={<MapIcon className="size-4" strokeWidth={1.75} />} label={`Minimap · ${minimap ? "on" : "off"}`}
+                    onClick={() => setPreferences({ minimap: !minimap })} />
                   <MenuItem phoneOnly icon={<Video className="size-4" strokeWidth={1.75} />} label={`Camera · ${CAMERA_NAME[camera]}`} onClick={stepCamera} />
                   <MenuItem icon={silent ? <BellOff className="size-4" strokeWidth={1.75} /> : <Bell className="size-4" strokeWidth={1.75} />}
                     label={silent ? "Silent · no pop-up cards" : "Pop-up cards on"} onClick={() => setPreferences({ silent: !silent })} />
@@ -289,7 +292,7 @@ export function HUD({ forest }: { forest: Forest }) {
 
           {/* Under the buttons, not at a fixed offset, so a wrapped button row can never cover it.
               Not in god's eye, which is already the map, nor during the dive out of it. */}
-          {clean || overhead ? null : <div className="pointer-events-auto w-28 sm:w-40">
+          {clean || overhead || !minimap ? null : <div className="pointer-events-auto w-28 sm:w-40">
             <Minimap forest={forest} x={x} z={z} yaw={yaw} pins={query.trim() ? results : []} picked={searchPick} />
             {selected ? (
               // On the minimap's own dark plate: bare, the blue-grey text vanished against the day sky.

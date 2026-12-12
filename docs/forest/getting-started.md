@@ -99,7 +99,8 @@ silent mode, Moots, settings, About and Exit.
   autumn and winter. Each visit starts in the season of the date.
 - **The minimap:** under the buttons, the roads, the groves as colored dots,
   the exhibits as gold diamonds, and you. Tap a grove to list its books. It
-  is hidden in god's eye, which is already the map.
+  is hidden in god's eye, which is already the map. **Minimap** in the
+  three-dot menu turns it off and on.
 - **The lantern query:** at the bottom. Type a word to light the groves that
   match it. On an upright phone it sits right of the stick, above the
   **Guided tour** button. See
