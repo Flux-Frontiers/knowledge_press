@@ -25,15 +25,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- **Six groves grow new trees, and every grove now changes with the
+- **Seven groves grow new trees, and every grove now changes with the
   seasons.** Science fiction is a ginkgo (was silver fir), natural history a
-  European larch (was Douglas fir), ancient-classical and sacred texts a
-  common fig (was stone pine), horror a copper beech and German literature a
-  European beech (both were blackthorn). The ginkgo turns clear yellow, the
-  larch amber and the beech copper in autumn; the copper beech is red in
-  spring and wine purple in summer. All five shed for winter, in the web
-  forest and the Metal one. Groves stand where they stood, within 0.4 m, and
-  exhibits within 4 cm.
+  European larch (was Douglas fir), ancient-classical a common fig and sacred
+  texts a London plane (both were stone pine), horror a copper beech and
+  German literature a European beech (both were blackthorn). Spanish
+  literature, one tree, is a fig too (was London plane). The ginkgo turns
+  clear yellow, the larch amber and the beech copper in autumn; the copper
+  beech is red in spring and wine purple in summer. All five shed for winter,
+  in the web forest and the Metal one. Groves stand where they stood, within
+  0.4 m, and exhibits have not moved.
 - **Botanist gold needs twelve kinds of tree, up from eleven.** Horror and
   German literature shared the blackthorn and now grow a tree each, so gold
   needs a pressed book from both. Books already pressed count for their

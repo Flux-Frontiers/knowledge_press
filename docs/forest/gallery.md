@@ -119,9 +119,9 @@ translators' wording only moves it by a few dozen leaves.
 
 ## Don Quixote
 
-![Don Quixote as a tree: a London plane with a broad round crown](../assets/trees/don_quixote.jpg)
+![Don Quixote as a tree: a common fig with a wide crown on a short trunk](../assets/trees/don_quixote.jpg)
 
-Miguel de Cervantes Saavedra · Spanish literature · London plane · 4,032 chunks
+Miguel de Cervantes Saavedra · Spanish literature · common fig · 4,032 chunks
 
 The only book in the Spanish literature grove, so a whole grove, signpost and
 mark belong to one tree. The mark on its plaza is a windmill.
@@ -153,14 +153,14 @@ wide and low. Philosophy is the forest's largest grove, with 39 books.
 
 ## The Bible
 
-![The Bible as a tree: a common fig with a wide crown on a short trunk](../assets/trees/the_bible.jpg)
+![The Bible as a tree: a London plane, a long clean trunk under a tall crown](../assets/trees/the_bible.jpg)
 
-Various · Sacred texts · common fig · 6,696 chunks
+Various · Sacred texts · London plane · 6,696 chunks
 
-The common fig spreads a wide crown on a short trunk that forks low, and
-*The Bible* is among the widest trees on this page. The sacred texts grove also holds
-*The Quran* (2,649 chunks) and the *Tao Te Ching* (142), one of the smallest
-trees in the forest.
+The London plane lifts a tall, egg-shaped crown of rising limbs on a long
+clean trunk, and *The Bible* is among the largest trees on this page. The
+sacred texts grove also holds *The Quran* (2,649 chunks) and the *Tao Te
+Ching* (142), one of the smallest trees in the forest.
 
 [Open in the forest](https://flux-frontiers.github.io/knowledge_press/?tree=the_bible)
 

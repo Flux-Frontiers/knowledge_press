@@ -16,7 +16,9 @@ normal maps from each 1K JPG set, recompressed; no other changes.
 | `beech_*`, `copperbeech_*` | Bark 005 (https://ambientcg.com/view?id=Bark005) |
 
 The ginkgo, birch, willow, poplar and maple sets are also downscaled to 384 x 384,
-and the beech set to 512 x 256. The copper beech's files are copies of the beech's.
+and the beech set to 512 x 256. The beech color image is also lightened to the
+pale gray of beech bark (most of its green cast removed). The copper beech's
+files are copies of the beech's.
 
 `redwood_*` (the corpus redwood) is Poly Haven's **metasequoia_bark**
 (https://polyhaven.com/a/metasequoia_bark), CC0 1.0: dawn-redwood bark, a

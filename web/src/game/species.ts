@@ -186,9 +186,10 @@ export const SPECIES: Species[] = [
   },
   {
     // London plane: a long clean bole under a tall egg-shaped crown of long, rising limbs.
+    // width keeps the sacred-texts grove the size the stone pine's was (GROVE SIZES below).
     name: "plane", common: "London plane", latin: "Platanus × acerifolia",
     barkAspect: 1, leaf: { shape: "outline", half: PLANE_HALF, smooth: false }, foliageShift: [-0.01, 0.02, 0.05],
-    habit: { envelope: "ovoid", whorl: 1, droop: 0, leader: 0.3, width: 1.05, clearBole: 0.38, spread: 1, lift: 1.2, tropism: 0.24, influence: 18, step: 1.15, jitter: 0.1, pipeExp: 2.1 },
+    habit: { envelope: "ovoid", whorl: 1, droop: 0, leader: 0.3, width: 1.038, clearBole: 0.38, spread: 1, lift: 1.2, tropism: 0.24, influence: 18, step: 1.15, jitter: 0.1, pipeExp: 2.1 },
   },
   {
     // Copper beech: the beech's dark-leaved form. Same wood, leaf and bark as the
@@ -205,7 +206,7 @@ export const SPECIES: Species[] = [
   },
   {
     // Common fig: a wide crown on a short trunk that forks low. width and spread
-    // keep its two groves within 0.2 m of the stone pine's (GROVE SIZES below).
+    // keep the ancient-classical grove the size the stone pine's was (GROVE SIZES below).
     // leader stays above 0: near 0 a low trunk leans before its first fork.
     name: "fig", common: "Common fig", latin: "Ficus carica",
     barkAspect: 1, leaf: { shape: "outline", half: FIG_HALF, smooth: false }, foliageShift: [0, 0.04, -0.05],
@@ -336,12 +337,12 @@ export const GENRE_SPECIES: Record<string, SpeciesName> = {
   "natural-history": "larch",
   "french-literature": "plane",
   "world-literature": "plane",
-  spanish: "plane",
+  spanish: "fig",
   curiosities: "plane",
   horror: "copperbeech",
   "german-literature": "beech",
   "ancient-classical": "fig",
-  "sacred-texts": "fig",
+  "sacred-texts": "plane",
   "russian-literature": "birch",
   letters: "birch",
   diaries: "birch",

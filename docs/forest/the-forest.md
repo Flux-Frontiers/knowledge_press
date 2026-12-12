@@ -30,9 +30,9 @@ central leader or forks low.
 | English oak, *Quercus robur* | Philosophy |
 | Horse chestnut, *Aesculus hippocastanum* | English literature, Biography |
 | Ginkgo, *Ginkgo biloba* | Science fiction |
-| London plane, *Platanus × acerifolia* | French literature, World literature, Spanish literature |
+| London plane, *Platanus × acerifolia* | French literature, World literature, Sacred texts |
 | Copper beech, *Fagus sylvatica* f. *purpurea* | Horror |
-| Common fig, *Ficus carica* | Ancient and classical, Sacred texts |
+| Common fig, *Ficus carica* | Ancient and classical, Spanish literature |
 | Silver birch, *Betula pendula* | Russian literature, Letters, Diaries |
 | Weeping willow, *Salix babylonica* | Shakespeare, Drama |
 | Lombardy poplar, *Populus nigra* 'Italica' | Travel, Technical reference |
