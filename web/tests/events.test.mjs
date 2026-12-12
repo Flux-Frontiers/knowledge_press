@@ -30,15 +30,17 @@ test("the landing field keeps its own glade and leaves the other exhibits where 
   assert.equal(e.obstacle, PAD_R, "the pad drawn is the pad the cart stops at");
   // Positions with the field left out (develop at #140); placement is greedy, and the field comes
   // after these. The Spirit of Gutenberg, added after the field, leaves the field where it was.
+  // Each is 4 cm from where it stood at #140: five species changed, and their groves' sizes with
+  // them, by up to 0.3 m.
   const before = {
-    mysterium: [24.889, 36.257], flame: [-73.581, -107.828], helix: [-77.038, 64.138], darrieus: [74.616, -66.639],
-    savonius: [98.42, 19.023], dna: [-16.842, 128.644], mast: [-96.292, -29.267], sundial: [23.135, -96.919],
+    mysterium: [24.911, 36.289], flame: [-73.603, -107.86], helix: [-77.068, 64.162], darrieus: [74.645, -66.665],
+    savonius: [98.458, 19.03], dna: [-16.847, 128.683], mast: [-96.33, -29.278], sundial: [23.144, -96.957],
   };
   for (const [id, [x, z]] of Object.entries(before)) {
     const x2 = f.exhibits.find((v) => v.id === id);
     assert.ok(Math.abs(x2.x - x) < 1e-3 && Math.abs(x2.z - z) < 1e-3, `${id} moved`);
   }
-  assert.ok(Math.abs(e.x - -38.294) < 1e-3 && Math.abs(e.z - 7.784) < 1e-3, "landing moved");
+  assert.ok(Math.abs(e.x - -38.332) < 1e-3 && Math.abs(e.z - 7.791) < 1e-3, "landing moved");
   assert.ok(f.exhibits.some((v) => v.id === "gutenberg"), "gutenberg placed");
 });
 

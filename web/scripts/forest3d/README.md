@@ -87,7 +87,7 @@ plus its lift in y, its quaternion, and one uniform scale, the leaf's
 an even, thinner spray, so density is the number of instances drawn.
 
 The whole forest is 408,343 passage leaves. At N = 128 that is 52 million
-leaves about 10 cm long, from 11 species x 8 prototypes of 128 leaves.
+leaves about 10 cm long, from 12 species x 8 prototypes of 128 leaves.
 `build_blend.py` does not read the sprays yet.
 
 ## Seasons

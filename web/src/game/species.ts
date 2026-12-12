@@ -5,7 +5,7 @@ import type { SeasonName } from "./seasons";
  * a small shift of the season's foliage colour, and its habit: the envelope
  * the book's chunks are laid out in and how the wood grows toward them.
  */
-export type SpeciesName = "oak" | "chestnut" | "fir" | "plane" | "blackthorn" | "pine" | "birch" | "willow" | "poplar" | "maple" | "douglas";
+export type SpeciesName = "oak" | "chestnut" | "ginkgo" | "plane" | "copperbeech" | "fig" | "birch" | "willow" | "poplar" | "maple" | "larch" | "beech";
 
 /**
  * A leaf outline. `ovate` is the original chestnut-style leaf at a half-width.
@@ -37,7 +37,7 @@ export type Habit = {
   /**
    * How far into the crown the trunk rises plumb before growth takes over, as
    * a fraction of the crown's height: 0 forks at the crown base (oak), near 1
-   * keeps one central leader (fir).
+   * keeps one central leader (larch).
    */
   leader: number;
   /** Sections per whorl: >1 sets sections in level tiers around the stem (conifers), 1 spirals them. */
@@ -92,7 +92,8 @@ export type Species = {
   evergreen?: boolean;
   /**
    * The species' own foliage colours for a season, used instead of the
-   * season's (and without foliageShift): the maple's red autumn.
+   * season's (and without foliageShift): the maple's red autumn, the copper
+   * beech's purple summer.
    */
   seasonFoliage?: Partial<Record<SeasonName, string[]>>;
   habit: Habit;
@@ -112,34 +113,35 @@ const PLANE_HALF: [number, number][] = [
   [0.36, -0.26], [0.2, -0.3], [0.07, -0.26], [0.04, -0.32], [0.03, -0.75],
 ];
 
-// A fir spray rather than a lone needle: slender needles either side of a stem,
-// angled toward the tip, longest mid-spray. Six pointed needles a side, three
-// points each: about 40 triangles a leaf, where twelve blunt ones were 101.
-const FIR_HALF: [number, number][] = (() => {
+// Ginkgo: a fan, scalloped along its top edge. No center notch: every outline starts at the tip.
+const GINKGO_HALF: [number, number][] = [
+  [0.14, 0.93], [0.2, 0.99], [0.36, 0.9], [0.44, 0.94], [0.6, 0.8], [0.7, 0.8],
+  [0.8, 0.6], [0.84, 0.5], [0.5, -0.02], [0.22, -0.48], [0.05, -0.8],
+];
+
+// A larch spur rosette: nine needles from one point, the middle one the tip.
+const LARCH_HALF: [number, number][] = (() => {
   const out: [number, number][] = [];
-  const n = 6;
-  for (let k = 0; k < n; k++) {
-    const y = 0.8 - (1.5 * k) / (n - 1);
-    const reach = 0.14 + 0.2 * Math.sin((Math.PI * (k + 1)) / (n + 1));
-    out.push([0.05, y + 0.06], [reach, y + 0.2], [0.05, y - 0.06]);
-  }
-  out.push([0.04, -1]);
+  const base = -0.5, len = [1.15, 1.05, 0.95, 0.85];
+  const pt = (deg: number, r: number): [number, number] => [r * Math.sin((deg * Math.PI) / 180), base + r * Math.cos((deg * Math.PI) / 180)];
+  for (let k = 0; k < 4; k++) out.push(pt(10 + 20 * k, 0.22), pt(20 + 20 * k, len[k]!));
+  out.push([0.06, -0.52], [0.04, -1]);
   return out;
 })();
 
-// A pine tuft: fewer, longer needles than the fir spray, fanning toward the tip.
-const PINE_HALF: [number, number][] = (() => {
-  const out: [number, number][] = [];
-  const n = 7;
-  for (let k = 0; k < n; k++) {
-    const y = 0.68 - (1.2 * k) / (n - 1);
-    const reach = 0.3 + 0.28 * Math.sin((Math.PI * (k + 1)) / (n + 1));
-    // Pointed, three points a needle (a blunt fourth cost 14 triangles a leaf).
-    out.push([0.04, y + 0.03], [reach, y + 0.3], [0.04, y - 0.05]);
-  }
-  out.push([0.035, -1]);
-  return out;
-})();
+// Common fig: five lobes with deep, round sinuses.
+const FIG_HALF: [number, number][] = [
+  [0.11, 0.9], [0.17, 0.7], [0.14, 0.46], [0.08, 0.26], [0.3, 0.42], [0.5, 0.62],
+  [0.62, 0.58], [0.6, 0.38], [0.44, 0.14], [0.22, 0.02], [0.46, 0], [0.7, -0.02],
+  [0.74, -0.16], [0.52, -0.3], [0.26, -0.34], [0.1, -0.3], [0.04, -0.36], [0.03, -0.75],
+];
+
+// European beech, and its copper form: ovate with a wavy edge.
+const BEECH_HALF: [number, number][] = [
+  [0.1, 0.86], [0.2, 0.7], [0.25, 0.7], [0.31, 0.5], [0.36, 0.48], [0.4, 0.26],
+  [0.44, 0.22], [0.44, 0], [0.46, -0.06], [0.4, -0.26], [0.4, -0.33], [0.28, -0.52],
+  [0.14, -0.68], [0.03, -0.78],
+];
 
 // Sugar maple: five lobes, the classic maple leaf. A squarish central lobe and
 // two broad side lobes reaching out and up, each with a few large pointed
@@ -151,25 +153,14 @@ const MAPLE_HALF: [number, number][] = [
   [0.05, -0.2], [0.03, -0.5],
 ];
 
-// A Douglas fir spray: soft, blunt needles set all round the twig, so in
-// outline they stand out nearly square to it and stay short and even, unlike
-// the silver fir's longer, forward-swept, flat-ranked ones.
-const DOUGLAS_HALF: [number, number][] = (() => {
-  const out: [number, number][] = [];
-  const n = 7;
-  for (let k = 0; k < n; k++) {
-    const y = 0.82 - (1.6 * k) / (n - 1);
-    const reach = 0.17 + 0.07 * Math.sin((Math.PI * (k + 1)) / (n + 1));
-    out.push([0.05, y + 0.05], [reach, y + 0.1], [0.05, y - 0.05]);
-  }
-  out.push([0.04, -1]);
-  return out;
-})();
-
-// Habits mirror kg_utils.viz3d.SPECIES (kgmodule-utils). 0.25.1 lengthened the
-// blackthorn's reach (influence 6 -> 10, jitter 0.3 -> 0.18) and the fir's
-// (7 -> 12): too short a reach let limbs random-walk -- the blackthorn's into
-// helices, the fir's back down to its lowest whorl.
+// Habits mirror kg_utils.viz3d.SPECIES (kgmodule-utils), which also keeps the
+// four species this forest no longer grows.
+//
+// GROVE SIZES. A grove's radius is its farthest trunk (forest.ts shyLayout), so
+// it follows the grown crowns, and the wheel sorts groves by radius: a habit
+// change that carries one grove past a neighbor's size moves every grove and
+// exhibit. After changing a habit, compare grove radii and exhibit positions
+// with the forest before the change, and adjust width until they hold.
 export const SPECIES: Species[] = [
   {
     // English oak: short bole, broad low dome, long gnarled horizontal limbs.
@@ -185,13 +176,13 @@ export const SPECIES: Species[] = [
     habit: { envelope: "ellipsoid", whorl: 1, droop: 0.08, leader: 0.15, width: 1.15, clearBole: 0.28, spread: 1, lift: 1, tropism: 0.14, influence: 12, step: 1, jitter: 0.14, pipeExp: 2.2 },
   },
   {
-    // Fir: a narrow cone above a short clear bole, flat sprays, a fast-tapering stem.
-    // clearBole 0.16 and a small positive lift keep the lowest, widest tier off the
-    // ground: at 0.1 and -0.3 its long limbs sagged onto the grass and, carrying the
-    // tips around them, grew nearly as thick as the trunk.
-    name: "fir", common: "Silver fir", latin: "Abies alba",
-    barkAspect: 1, leaf: { shape: "outline", half: FIR_HALF, smooth: false }, foliageShift: [0.05, -0.12, -0.12], evergreen: true,
-    habit: { envelope: "cone", whorl: 1, droop: 0.05, leader: 0.92, width: 0.95, clearBole: 0.16, spread: 0.7, lift: 0.2, tropism: 0.3, influence: 12, step: 0.8, jitter: 0.08, pipeExp: 2.6 },
+    // Ginkgo: an open cone on one leader, sparse limbs that angle up; one clear
+    // yellow in autumn. width and spread are set so its grove is the size the
+    // silver fir's was (see GROVE SIZES below).
+    name: "ginkgo", common: "Ginkgo", latin: "Ginkgo biloba",
+    barkAspect: 1, leaf: { shape: "outline", half: GINKGO_HALF, smooth: false }, foliageShift: [0, 0.02, 0],
+    seasonFoliage: { spring: ["#B9E36A", "#A2D955", "#D2EE94"], autumn: ["#F4D03F", "#F7DC6F", "#EBC12B", "#FBE58A"] },
+    habit: { envelope: "cone", whorl: 1, droop: 0, leader: 0.8, width: 0.926, clearBole: 0.2, spread: 0.84, lift: 0.6, tropism: 0.22, influence: 12, step: 0.95, jitter: 0.16, pipeExp: 2.4 },
   },
   {
     // London plane: a long clean bole under a tall egg-shaped crown of long, rising limbs.
@@ -200,16 +191,26 @@ export const SPECIES: Species[] = [
     habit: { envelope: "ovoid", whorl: 1, droop: 0, leader: 0.3, width: 1.05, clearBole: 0.38, spread: 1, lift: 1.2, tropism: 0.24, influence: 18, step: 1.15, jitter: 0.1, pipeExp: 2.1 },
   },
   {
-    // Blackthorn: a low, dense, twiggy thicket-tree that spreads upward from low down.
-    name: "blackthorn", common: "Blackthorn", latin: "Prunus spinosa",
-    barkAspect: 1, leaf: { shape: "ovate", width: 0.7 }, foliageShift: [0.02, -0.1, -0.1],
-    habit: { envelope: "vase", whorl: 1, droop: 0, leader: 0, width: 1.3, clearBole: 0.12, spread: 1.25, lift: 0.8, tropism: 0.1, influence: 10, step: 0.7, jitter: 0.18, pipeExp: 2.5 },
+    // Copper beech: the beech's dark-leaved form. Same wood, leaf and bark as the
+    // beech; coppery red in spring, wine purple in summer (lighter than the real
+    // tree, to show against the night sky), bronze in autumn.
+    name: "copperbeech", common: "Copper beech", latin: "Fagus sylvatica f. purpurea",
+    barkAspect: 0.5, leaf: { shape: "outline", half: BEECH_HALF, smooth: false }, foliageShift: [0, 0, 0],
+    seasonFoliage: {
+      spring: ["#B5533F", "#C96A4E", "#9A4038"],
+      summer: ["#7A2E45", "#8C3850", "#662640", "#9A4A58"],
+      autumn: ["#B85A28", "#CF7A33", "#8E3F1E", "#D9953F"],
+    },
+    habit: { envelope: "vase", whorl: 1, droop: 0.04, leader: 0.25, width: 1.38, clearBole: 0.3, spread: 1.1, lift: 0.9, tropism: 0.16, influence: 14, step: 1.05, jitter: 0.12, pipeExp: 2.1 },
   },
   {
-    // Stone pine: a tall bare stem under a flat-topped parasol of tufts.
-    name: "pine", common: "Stone pine", latin: "Pinus pinea",
-    barkAspect: 1, leaf: { shape: "outline", half: PINE_HALF, smooth: false }, foliageShift: [0.04, -0.08, -0.08], evergreen: true,
-    habit: { envelope: "umbrella", whorl: 1, droop: 0, leader: 0.45, width: 1.45, clearBole: 0.5, spread: 1.1, lift: 0.4, tropism: 0.12, influence: 14, step: 1.1, jitter: 0.12, pipeExp: 2.2 },
+    // Common fig: a wide crown on a short trunk that forks low. width and spread
+    // keep its two groves within 0.2 m of the stone pine's (GROVE SIZES below).
+    // leader stays above 0: near 0 a low trunk leans before its first fork.
+    name: "fig", common: "Common fig", latin: "Ficus carica",
+    barkAspect: 1, leaf: { shape: "outline", half: FIG_HALF, smooth: false }, foliageShift: [0, 0.04, -0.05],
+    seasonFoliage: { autumn: ["#E3C84B", "#CDB23A", "#B9C257", "#A88A3A"] },
+    habit: { envelope: "umbrella", whorl: 1, droop: 0.05, leader: 0.15, width: 1.356, clearBole: 0.22, spread: 1.03, lift: 0.7, tropism: 0.08, influence: 14, step: 1.05, jitter: 0.2, pipeExp: 2.1 },
   },
   {
     // Silver birch: a slender stem, a narrow open crown, fine twigs that hang at the ends.
@@ -243,14 +244,23 @@ export const SPECIES: Species[] = [
     habit: { envelope: "ovoid", whorl: 1, droop: 0.03, leader: 0.35, width: 1.25, clearBole: 0.25, spread: 1, lift: 1.2, tropism: 0.14, influence: 12, step: 1, jitter: 0.12, pipeExp: 2.2 },
   },
   {
-    // Douglas fir: a tall clean trunk (old trees shed their lower limbs) under a
-    // narrow, open cone on one leader; side branches dip and turn up at the tips.
-    // Named for David Douglas, the Scottish naturalist who sent it to Europe.
-    // width keeps the natural-history grove at its silver-fir size (22.61 m), so no
-    // exhibit moves: 0.85 shrank it to 20.7 m and moved eight exhibits.
-    name: "douglas", common: "Douglas fir", latin: "Pseudotsuga menziesii",
-    barkAspect: 1, leaf: { shape: "outline", half: DOUGLAS_HALF, smooth: false }, foliageShift: [0.03, -0.06, -0.08], evergreen: true,
-    habit: { envelope: "cone", whorl: 1, droop: 0.15, leader: 0.95, width: 1, clearBole: 0.3, spread: 0.7, lift: 0.1, tropism: 0.2, influence: 12, step: 0.85, jitter: 0.09, pipeExp: 2.5 },
+    // European larch: the conifer that sheds. The Douglas fir's cone and clear
+    // bole with side shoots that hang; emerald in spring, amber in autumn, bare
+    // in winter. width keeps the natural-history grove its size (GROVE SIZES).
+    name: "larch", common: "European larch", latin: "Larix decidua",
+    barkAspect: 1, leaf: { shape: "outline", half: LARCH_HALF, smooth: false }, foliageShift: [0.01, -0.04, 0.02],
+    seasonFoliage: { spring: ["#A5E05A", "#8FD64A", "#C2EC80"], autumn: ["#E0A030", "#C98524", "#EDB84A", "#B5701F"] },
+    habit: { envelope: "cone", whorl: 1, droop: 0.3, leader: 0.95, width: 1.056, clearBole: 0.3, spread: 0.75, lift: 0.1, tropism: 0.18, influence: 12, step: 0.85, jitter: 0.1, pipeExp: 2.5 },
+  },
+  {
+    // European beech: a smooth trunk that forks into rising limbs; May green,
+    // then copper in autumn. width keeps the German-literature grove the size
+    // the blackthorn's was (GROVE SIZES). German Buch and Buche are thought to
+    // share a root.
+    name: "beech", common: "European beech", latin: "Fagus sylvatica",
+    barkAspect: 0.5, leaf: { shape: "outline", half: BEECH_HALF, smooth: false }, foliageShift: [0, 0.02, -0.03],
+    seasonFoliage: { spring: ["#B8E986", "#A4DE6C", "#CFF0A0"], autumn: ["#C8692B", "#DB8A35", "#A8521F", "#E6A848"] },
+    habit: { envelope: "vase", whorl: 1, droop: 0.04, leader: 0.25, width: 1.38, clearBole: 0.3, spread: 1.1, lift: 0.9, tropism: 0.16, influence: 14, step: 1.05, jitter: 0.12, pipeExp: 2.1 },
   },
 ];
 
@@ -322,16 +332,16 @@ export const GENRE_SPECIES: Record<string, SpeciesName> = {
   "english-literature": "chestnut",
   "american-literature": "maple",
   biography: "chestnut",
-  "science-fiction": "fir",
-  "natural-history": "douglas",
+  "science-fiction": "ginkgo",
+  "natural-history": "larch",
   "french-literature": "plane",
   "world-literature": "plane",
   spanish: "plane",
   curiosities: "plane",
-  horror: "blackthorn",
-  "german-literature": "blackthorn",
-  "ancient-classical": "pine",
-  "sacred-texts": "pine",
+  horror: "copperbeech",
+  "german-literature": "beech",
+  "ancient-classical": "fig",
+  "sacred-texts": "fig",
   "russian-literature": "birch",
   letters: "birch",
   diaries: "birch",

@@ -1,4 +1,20 @@
 {
+  "beech": {
+    "clear_bole": 0.3,
+    "droop": 0.04,
+    "envelope": "vase",
+    "influence": 14,
+    "jitter": 0.12,
+    "leader": 0.25,
+    "lift": 0.9,
+    "pipe_exponent": 2.1,
+    "plumb_trunk": true,
+    "spread": 1.1,
+    "step": 1.05,
+    "tropism": 0.16,
+    "whorl": 1,
+    "width": 1.38
+  },
   "birch": {
     "clear_bole": 0.25,
     "droop": 0.45,
@@ -47,6 +63,22 @@
     "whorl": 1,
     "width": 1.15
   },
+  "copperbeech": {
+    "clear_bole": 0.3,
+    "droop": 0.04,
+    "envelope": "vase",
+    "influence": 14,
+    "jitter": 0.12,
+    "leader": 0.25,
+    "lift": 0.9,
+    "pipe_exponent": 2.1,
+    "plumb_trunk": true,
+    "spread": 1.1,
+    "step": 1.05,
+    "tropism": 0.16,
+    "whorl": 1,
+    "width": 1.38
+  },
   "douglas": {
     "clear_bole": 0.3,
     "droop": 0.15,
@@ -63,6 +95,22 @@
     "whorl": 1,
     "width": 1.0
   },
+  "fig": {
+    "clear_bole": 0.22,
+    "droop": 0.05,
+    "envelope": "umbrella",
+    "influence": 14,
+    "jitter": 0.2,
+    "leader": 0.15,
+    "lift": 0.7,
+    "pipe_exponent": 2.1,
+    "plumb_trunk": true,
+    "spread": 1.03,
+    "step": 1.05,
+    "tropism": 0.08,
+    "whorl": 1,
+    "width": 1.356
+  },
   "fir": {
     "clear_bole": 0.16,
     "droop": 0.05,
@@ -78,6 +126,38 @@
     "tropism": 0.3,
     "whorl": 1,
     "width": 0.95
+  },
+  "ginkgo": {
+    "clear_bole": 0.2,
+    "droop": 0.0,
+    "envelope": "cone",
+    "influence": 12,
+    "jitter": 0.16,
+    "leader": 0.8,
+    "lift": 0.6,
+    "pipe_exponent": 2.4,
+    "plumb_trunk": true,
+    "spread": 0.84,
+    "step": 0.95,
+    "tropism": 0.22,
+    "whorl": 1,
+    "width": 0.926
+  },
+  "larch": {
+    "clear_bole": 0.3,
+    "droop": 0.3,
+    "envelope": "cone",
+    "influence": 12,
+    "jitter": 0.1,
+    "leader": 0.95,
+    "lift": 0.1,
+    "pipe_exponent": 2.5,
+    "plumb_trunk": true,
+    "spread": 0.75,
+    "step": 0.85,
+    "tropism": 0.18,
+    "whorl": 1,
+    "width": 1.056
   },
   "maple": {
     "clear_bole": 0.25,
