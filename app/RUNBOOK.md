@@ -205,8 +205,8 @@ download, no image generation, no chat persistence.
 | A built bundle | steps 1–2 | `bundles/gutenberg-all/` in a `gutenberg_kg` checkout -- the output of its `make build-corpus`. |
 | ~5 GB free | steps 1–2 | The export reads 5.7 GB and writes under 1 GB. |
 | iPhone 15 Pro or newer, iOS 26 | step 6 | The Simulator cannot run Foundation Models. |
-| Node 22 and `make web-install` | steps 7–8 | The Forest tab bundles the forest, built from this checkout by `make ios-stage-forest` / `mac-stage-forest` and, for the Mac's native forest, `mac-stage-native`. `mac-dev` and the archives run them themselves. |
-| The floor photos | steps 7–8, Mac only | `python3 web/scripts/forest3d/fetch_polyhaven.py`, once per Mac. `mac-stage-native` stops and says so without them. |
+| Node 22 and `make web-install` | steps 7–8 | The Forest tab bundles the forest, built from this checkout by `make ios-stage-forest` / `mac-stage-forest` and, for the native forest on iPad and Mac, `ios-stage-native` / `mac-stage-native`. `mac-dev` and the archives run them themselves. |
+| The floor photos | steps 7–8 | `python3 web/scripts/forest3d/fetch_polyhaven.py`, once per Mac. `ios-stage-native` and `mac-stage-native` stop and say so without them. |
 
 Check the toolchain before you start:
 
@@ -924,10 +924,11 @@ and, under "The Mac app on the Mac App Store", for the Mac.
 ```sh
 make export-swift        # the corpus, if it is not already built
 make ios-stage-corpus    # copy it into app/ios/Corpus
-make ios-archive         # Release .xcarchive (stages the corpus and the forest itself)
+make ios-archive         # Release .xcarchive (stages the corpus and both forests itself)
 make ios-upload          # export the .ipa and send it to App Store Connect
 make ios-unstage-corpus  # empty the folder again when you are done
 make ios-unstage-forest  # and app/ios/Forest
+make ios-unstage-native  # and app/ios/NativeForest
 ```
 
 ### The corpus ships inside the app
@@ -954,6 +955,11 @@ Application Support first, then the bundle. That keeps `make
 ios-install-corpus` working as the development loop, and means a downloaded
 corpus would win over the frozen one if the corpus ever moves to Background
 Assets.
+
+`make ios-archive` also runs `make ios-stage-native`, which exports the native
+forest (about 130 MB) into `app/ios/NativeForest`. An iPad with 8 GB of memory
+or more shows it; every other device shows the web forest. `make ios-build`
+does not run it, so run it first to see the native forest in a device build.
 
 The check worth keeping: `ios-archive` refuses to run without a staged corpus.
 An archive that builds, uploads and passes review with an empty `Corpus`

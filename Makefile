@@ -24,7 +24,7 @@
 #   make ios-unstage-corpus -- empty app/ios/Corpus again
 #   make ios-stage-forest   -- build the web forest and copy it into app/ios/Forest
 #   make ios-unstage-forest -- empty app/ios/Forest again
-#   make ios-archive        -- Release .xcarchive, corpus and forest staged and bundled
+#   make ios-archive        -- Release .xcarchive, corpus and both forests staged and bundled
 #   make ios-upload         -- export the archive as an .ipa and send it to App Store Connect
 #   make ios-sim            -- Simulator build with the corpus, for screenshots (SIM=<name>)
 #                              (runs ios-sim-build, ios-sim-boot, ios-sim-install-corpus, ios-sim-launch)
@@ -506,7 +506,7 @@ ios-unstage-forest:
 
 # Export the native forest into app/ios/NativeForest, as mac-stage-native does
 # for the Mac. An iPad with the memory for it shows it; every other device
-# keeps the web forest. No archive target runs this yet.
+# keeps the web forest. ios-archive runs it.
 ios-stage-native: ios-unstage-native
 	$(call stage_native,app/ios/NativeForest)
 
@@ -517,15 +517,16 @@ ios-unstage-native:
 # Release archive for App Store Connect. Requires the corpus to be staged --
 # checked rather than assumed, because an archive that builds, uploads and
 # passes review with an empty Corpus folder is an app that does nothing, and
-# the only symptom is a reviewer's rejection a week later. Stages the forest
-# too, built from this checkout, so the Forest tab never ships its
-# placeholder. Needs Node 22 and web/node_modules (make web-install).
+# the only symptom is a reviewer's rejection a week later. Stages both forests
+# too, built from this checkout: the web one, so the Forest tab never ships its
+# placeholder, and the native one for an iPad with the memory for it. Needs
+# Node 22, web/node_modules (make web-install) and the floor photos.
 #
 # Ends by checking the archive holds none of the debug-only private WebKit
 # calls (scripts/check_private_api.py); the upload targets check again, since
 # `make -o ios-archive ios-upload` sends an archive made earlier. mac-archive
 # and mac-upload do the same.
-ios-archive: ios-stage-corpus ios-stage-forest ios-generate
+ios-archive: ios-stage-corpus ios-stage-forest ios-stage-native ios-generate
 	@$(ios_resolve_team); \
 	cd app/ios && xcodebuild CURRENT_PROJECT_VERSION=$(APP_BUILD) -project KnowledgePress.xcodeproj -scheme KnowledgePress \
 	  -destination 'generic/platform=iOS' -archivePath build/KnowledgePress.xcarchive \
