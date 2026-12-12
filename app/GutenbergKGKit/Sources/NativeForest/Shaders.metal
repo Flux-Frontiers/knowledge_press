@@ -24,7 +24,7 @@ struct Frame {
     float4 sunColor;    // linear rgb times intensity
     float4 skyColor;
     float4 groundColor;
-    float4 params;      // x fog density per meter, y exposure, z sun shadows on
+    float4 params;      // x fog density per meter, y exposure, z sun shadows on, w the bark's light in shade
     float4 ao;          // x rays per pixel (0 off), y range in meters, z strength, w frame number
     float4 camRight;    // xyz camera right, w tan of half the horizontal field of view
     float4 camUp;       // xyz camera up, w tan of half the vertical field of view
@@ -463,6 +463,14 @@ static float3 skyAmbient(float3 n, constant Frame &f) {
     return (mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, up) + night) * 0.35;
 }
 
+/// More light for a book tree's bark out of the sun, or it reads as black. By daylight alone, so a
+/// low winter sun or cloud takes none of it and the night has none. The sun takes back less than
+/// it gives, so bark full in it changes little and a shadow is never the brighter.
+static float3 barkLight(float3 albedo, float3 n, float sun, constant Frame &f) {
+    float3 lit = saturate(f.sunColor.rgb * 0.5) * (sun * max(dot(n, f.sunDir.xyz), 0.0));
+    return albedo * (f.params.w * f.skySun.w) * (1.0 - lit);
+}
+
 /// Lambert sun plus hemisphere ambient scaled by how open the sky is; `translucent` lets
 /// back-lit leaves glow.
 static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, float translucent, float sun, float sky) {
@@ -697,9 +705,9 @@ fragment FragOut twigFragment(TwigOut in [[stage_in]],
                              sampler smp [[sampler(0)]]) {
     float3 albedo = d.color.rgb * tex.sample(smp, in.uv).rgb;
     float3 n = normalize(in.normal);
-    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, false, in.position.xy, f, TRACE),
-                       skyOpen(in.world, n, in.position.xy, f, TRACE));
-    lit += treeLight(albedo, in.world, f);
+    float sun = sunVisible(in.world, n, false, in.position.xy, f, TRACE);
+    float3 lit = light(albedo, n, in.world, f, 0.0, sun, skyOpen(in.world, n, in.position.xy, f, TRACE));
+    lit += treeLight(albedo, in.world, f) + barkLight(albedo, n, sun, f);
     return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
 }
 
@@ -997,9 +1005,10 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
     float open = skyOpen(in.world, n, in.position.xy, f, TRACE);
     // Nothing stands near them to throw light back, and their dark paint would read as black.
     if (d.mode == 0 && d.pad0 == 3) open *= 2.5;
-    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, false, in.position.xy, f, TRACE), open);
+    float sun = sunVisible(in.world, n, false, in.position.xy, f, TRACE);
+    float3 lit = light(albedo, n, in.world, f, 0.0, sun, open);
     if (d.mode == 0 && d.pad0 == 2) return out(finishRedwood(lit, albedo, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
-    if (d.mode == 0 && d.pad0 == 1) lit += treeLight(albedo, in.world, f);
+    if (d.mode == 0 && d.pad0 == 1) lit += treeLight(albedo, in.world, f) + barkLight(albedo, n, sun, f);
     lit += d.emissive.rgb * (d.emissive.w > 0.5 ? glow.sample(smp, in.uv).rgb : float3(1.0));
     float3 shown = finish(lit, in.world, in.position.xy, f, fogVol);
     if (d.mode == 3) {
