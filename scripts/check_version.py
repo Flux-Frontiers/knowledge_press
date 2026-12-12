@@ -9,6 +9,11 @@ release cannot ship with one of them stale; run it locally before tagging:
 
 With no argument it checks the other sites against web/package.json, which is
 how pre-commit and ci.yml keep them in step between releases.
+
+Between releases develop carries the next version with a -dev suffix, such as
+2.1.0-dev, in the files the apps and the forest are built from (BUILD_SITES).
+The files that name the published release (RELEASE_SITES) stay at that release
+and must agree with each other. A tag never matches a -dev version.
 """
 
 import json
@@ -19,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # (file, regex whose first group is the declared version)
-SITES = [
+BUILD_SITES = [
     ("web/package.json", r'^  "version": "([^"]+)"'),
     ("web/package-lock.json", r'^  "version": "([^"]+)"'),
     ("web/package-lock.json", r'^      "version": "([^"]+)"'),
@@ -29,6 +34,8 @@ SITES = [
         "app/GutenbergKGKit/Sources/KnowledgePressUI/AppVersion.swift",
         r'static let fallback = "([^"]+)"',
     ),
+]
+RELEASE_SITES = [
     ("CITATION.cff", r'^version: "([^"]+)"'),
     ("README.md", r"badge/version-([0-9][^-]*)-"),
     ("README.md", r"\(Version ([^)]+)\) \[Software\]"),
@@ -41,16 +48,18 @@ SITES = [
         r"^# Release Notes -- v(\S+)",
     ),
 ]
+SITES = BUILD_SITES + RELEASE_SITES
 
 
-def check(version: str) -> list[str]:
+def check(version: str, sites: list[tuple[str, str]] = SITES) -> list[str]:
     """Return one message per site that does not declare ``version``.
 
     :param version: The expected version, without a leading ``v``.
+    :param sites: The sites to check.
     :return: Mismatch messages; empty when every site agrees.
     """
     problems = []
-    for rel, pattern in SITES:
+    for rel, pattern in sites:
         path = ROOT / rel
         if not path.exists():
             problems.append(f"{rel}: missing")
@@ -71,11 +80,21 @@ def main() -> int:
         version = sys.argv[1].removeprefix("v")
     else:
         version = json.loads((ROOT / "web/package.json").read_text())["version"]
-    problems = check(version)
+    if len(sys.argv) == 1 and version.endswith("-dev"):
+        changelog = (ROOT / "CHANGELOG.md").read_text()
+        released = re.search(r"^## \[([0-9][^\]]*)\] - ", changelog, re.M).group(1)
+        problems = check(version, BUILD_SITES) + check(released, RELEASE_SITES)
+        summary = (
+            f"{len(BUILD_SITES)} build sites declare {version}, "
+            f"{len(RELEASE_SITES)} release sites declare {released}"
+        )
+    else:
+        problems = check(version)
+        summary = f"all {len(SITES)} version sites declare {version}"
     for p in problems:
         print(f"version mismatch: {p}", file=sys.stderr)
     if not problems:
-        print(f"all {len(SITES)} version sites declare {version}")
+        print(summary)
     return 1 if problems else 0
 
 
