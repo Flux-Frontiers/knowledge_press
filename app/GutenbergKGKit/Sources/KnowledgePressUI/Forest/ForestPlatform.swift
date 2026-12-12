@@ -6,6 +6,15 @@
 #if canImport(NativeForest)
     import SwiftUI
 
+    /// What the reader is holding, and what its settings app is called.
+    #if os(macOS)
+        let thisDevice = "this Mac"
+        let settingsApp = "System Settings"
+    #else
+        let thisDevice = "this iPad"
+        let settingsApp = "Settings"
+    #endif
+
     /// A label that ends in its key, "Next view · C": a Mac's as written, an iPad's without the key.
     func keyHint(_ label: String) -> String {
         #if os(macOS)

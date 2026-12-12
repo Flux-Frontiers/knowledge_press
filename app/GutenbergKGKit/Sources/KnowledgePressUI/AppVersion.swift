@@ -27,4 +27,11 @@ enum AppVersion {
         }
         return "v\(short)"
     }
+
+    /// "v1.0, build 900" for the About screens, where a tester reads which
+    /// build this is. `display` alone from `swift run`, which has no build.
+    static var displayWithBuild: String {
+        guard let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String, !build.isEmpty else { return display }
+        return "\(display), build \(build)"
+    }
 }

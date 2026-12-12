@@ -25,7 +25,10 @@
                     .onTapGesture(perform: close)
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("About the forest").font(.title2).fontDesign(.serif)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("About The Forest").font(.title2).fontDesign(.serif)
+                            Text(AppVersion.displayWithBuild).font(.subheadline).foregroundStyle(.secondary)
+                        }
                         Spacer()
                         Button("Close", systemImage: "xmark", action: close)
                             .labelStyle(.iconOnly).buttonStyle(.plain).focusable(false)
@@ -44,7 +47,7 @@
         var text: some View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(
-                    "The forest is a picture of a library. Each of its \(host.books) public-domain books is one tree, and the shape of the tree is the shape of the book: the trunk is the work, the limbs are its sections, the leaves are its passages. A long book stands taller, and a book with more chapters carries more limbs."
+                    "The Forest is a picture of a library. Each of its \(host.books) public-domain books is one tree, and the shape of the tree is the shape of the book: the trunk is the work, the limbs are its sections, the leaves are its passages. A long book stands taller, and a book with more chapters carries more limbs."
                 )
                 title("Tonight's sky")
                 Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 8) {
@@ -69,7 +72,7 @@
                 }
                 title("How it was made")
                 Text(
-                    "The books come from Project Gutenberg, indexed by GutenbergKG. Each tree is grown in code, not drawn: its wood grows toward the passages it has to reach, and every limb is as thick as the wood it carries. The forest is drawn with Metal. The astronomy is SunCalc's; the stars are the Yale Bright Star Catalogue (Hoffleit & Warren, 1991); the planets follow JPL's approximate Keplerian elements (Standish) with magnitudes from Mallama & Hilton (2018); the moon is NASA's Lunar Reconnaissance Orbiter color mosaic."
+                    "The books come from Project Gutenberg, indexed by GutenbergKG. Each tree is grown in code, not drawn: its wood grows toward the passages it has to reach, and every limb is as thick as the wood it carries. The Forest is drawn with Metal. The astronomy is SunCalc's; the stars are the Yale Bright Star Catalogue (Hoffleit & Warren, 1991); the planets follow JPL's approximate Keplerian elements (Standish) with magnitudes from Mallama & Hilton (2018); the moon is NASA's Lunar Reconnaissance Orbiter color mosaic."
                 )
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -149,9 +152,9 @@
         /// :param latitude: Nil when the time zone stands in for the place.
         static func place(latitude: Double?) -> String {
             guard let latitude else {
-                return "For your time zone, at latitude 40° N. For your own, allow Knowledge Press in System Settings, under Privacy & Security, Location Services."
+                return "For your time zone, at latitude 40° N. For your own, allow Knowledge Press in \(settingsApp), under Privacy & Security, Location Services."
             }
-            return "For your location, \(String(format: "%.1f", abs(latitude)))° \(latitude >= 0 ? "N" : "S"). Kept only on this Mac, rounded to a tenth of a degree."
+            return "For your location, \(String(format: "%.1f", abs(latitude)))° \(latitude >= 0 ? "N" : "S"). Kept only on \(thisDevice), rounded to a tenth of a degree."
         }
     }
 #endif

@@ -5,8 +5,8 @@ The app carries the same 3-D forest as the
 each book. In the app it works without a network connection, and every
 book's text is read from the corpus already on your device.
 
-Open it from the **Forest** tab on iPhone, or **The forest** in the
-sidebar on iPad and Mac.
+Open it from **Forest** at the bottom of the screen on iPhone and iPad, or
+**The forest** in the sidebar on a Mac.
 
 - **On iPhone and iPad** it is the web forest, carried inside the app. It
   works as the [forest guide](../forest/getting-started.md) describes.

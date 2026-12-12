@@ -12,8 +12,9 @@ it. Nothing is sent to us.
 
 === "iPad and Mac"
 
-    Past chats are in the sidebar, under the engine and scope controls. Use
-    **New chat** at the top of the sidebar to start another.
+    Past chats are in the sidebar, under the engine and scope controls. On
+    iPad, tap the sidebar button at the top left to show it. **New chat** is in
+    the toolbar on iPad, and at the top of the sidebar on a Mac.
 
 Chats are grouped by when you last used them: Today, Yesterday, Previous 7
 days, and Older. Type in **Search conversations** to filter by title.
