@@ -11,6 +11,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **The Mac's forest on iPad.** An iPad with 8 GB of memory or more now draws
+  the forest with Metal, as the Mac does, in place of the web one. Your left
+  thumb drives and another finger looks around. Tap to pick a book tree, and
+  pinch to zoom the view from above. An attached keyboard works as on the Mac,
+  and the Controls panel lists the touches. iPhones and other iPads keep the web
+  forest.
+- **The New Year's link plays its show in the iPad's new forest** too:
+  `knowledgepress://newyears` opens it at the landing field, with the sky turned
+  to night.
+
+### Changed
+
+- **The forest's start screen on the Mac** shades only the text, not its two
+  buttons.
+
 ## [2.0.2] - 2026-12-08
 
 ### Added
