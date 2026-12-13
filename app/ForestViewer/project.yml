@@ -22,6 +22,8 @@ targets:
     platform: macOS
     sources:
       - Sources
+      # The app icon, an Icon Composer document that Xcode compiles.
+      - ../icon/ForestViewer.icon
     dependencies:
       - package: GutenbergKGKit
         product: NativeForest
@@ -42,6 +44,7 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_HARDENED_RUNTIME: NO
         MTL_FAST_MATH: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: ForestViewer
 
   # The path math alone, with no window and no GPU: make viewer-test.
   ForestViewerTests:
