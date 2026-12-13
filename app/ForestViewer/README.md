@@ -81,6 +81,7 @@ $V /tmp/forest-sprays --k 128
 | `--sky-grid` | Ambient occlusion from the sky grid instead of rays; with shadow maps it always is |
 | `--scale S` | Render at S times the output resolution and upscale with MetalFX. The window defaults to the display's point resolution (0.5 on Retina); snapshots default to 1 |
 | `--exposure E` | Exposure (default 1 by day, rising to 1.5 at night) |
+| `--flyover T` | Start the Cyberwing's clock at T seconds. A snapshot shows it as it is at T; without the option, no craft flies in a snapshot |
 | `--fog D` | Fog density per meter at the ground (default 0.01; 0 is off). It thins with height |
 | `--weather NAME` | The game's `?weather=`: clear, clouds, mist, fog or soup (default clear) |
 | `--fog-ambient A --fog-g G --fog-falloff F` | Fog tuning: sky light it scatters (0.2), forward scatter of sunlight (0.75), thinning per meter of height (0.08) |
@@ -158,7 +159,9 @@ forest and filming it. `SHOT=path.json` opens a saved shot.
    season, sky, haze, wind, brightness, meteors and holiday lights.
    **Time-lapse** runs the sky evenly from one moment to another over the movie's
    length, with the clouds racing. **Film It from Where the View Is** makes the
-   path one point, so the camera stands still.
+   path one point, so the camera stands still. In **The Cyberwing**, **Flies
+   over** puts the clipper into the movie. **Next Flight** and **Next Landing**
+   move to a later flight, or to the next one that lands on the Landing Field.
 4. **Preview.** Play or P flies the path at the window's speed. Drag on the
    timeline to move through it.
 5. **Film.** The Movie tab sets the size, frames a second, finish, motion blur,

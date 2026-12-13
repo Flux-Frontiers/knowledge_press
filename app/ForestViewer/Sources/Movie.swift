@@ -83,7 +83,7 @@ final class Movie {
         let o = shot.output, part = out.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).mp4")
         try shot.apply(renderer)
         srand48(1)
-        let before = (renderer.windTime, renderer.cloudTime, renderer.rider)
+        let before = (renderer.windTime, renderer.cloudTime, renderer.rider, renderer.flyoverClock)
         let detail = (renderer.lodDistance, renderer.twigDistance, renderer.fadeLeaves), outlines = (renderer.simpleLeaves, renderer.outlineReach)
         renderer.simpleLeaves = !o.wholeLeaves
         // No cart draws the shadow maps to it.
@@ -91,7 +91,7 @@ final class Movie {
         // A movie can be slow: nothing in the picture is thinned. A draft's leaves thin smoothly, so none pop as the camera nears.
         if o.everyLeaf { (renderer.lodDistance, renderer.twigDistance) = (0, .greatestFiniteMagnitude) } else { renderer.fadeLeaves = true }
         defer {
-            (renderer.windTime, renderer.cloudTime, renderer.rider) = before
+            (renderer.windTime, renderer.cloudTime, renderer.rider, renderer.flyoverClock) = before
             (renderer.lodDistance, renderer.twigDistance, renderer.fadeLeaves) = detail
             (renderer.simpleLeaves, renderer.outlineReach) = outlines
             renderer.beaconTime = nil
@@ -180,6 +180,7 @@ final class Movie {
         renderer.windTime = 100 + t
         renderer.cloudTime = 100 + t * shot.drift
         renderer.beaconTime = Double(100 + t)
+        renderer.flyoverClock = shot.flyover.map { $0 + t }
         renderer.stepMeteors(dt)
         let camera = flight.pose(t)
         // The outlines' distances are for a picture 834 pixels high at 55 degrees.

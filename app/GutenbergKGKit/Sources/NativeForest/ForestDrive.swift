@@ -468,6 +468,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// :param seen: The landing was watched before, so the craft is already down.
     public func stageVisitor(seen: Bool) {
         staged = renderer.visitorRig != nil
+        // The Cyberwing passes over while the field is kept for the visitor; it lands again after.
+        renderer.landingFieldTaken = staged
         if staged, seen { renderer.visitorTime = VisitorScript.end + 60 }
         wake()
     }
@@ -805,7 +807,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func slowDown(_ now: Double) {
         let quiet = now - lastInput
         guard !circling, view.keys.isEmpty, quiet > 0.5 else { return }
-        if !renderer.wind && renderer.weather == .clear && !settings.now.weather && !renderer.blinking && !renderer.meteorsFall && renderer.visitor == nil && quiet > 1.5 {
+        if !renderer.wind && renderer.weather == .clear && !settings.now.weather && !renderer.blinking && !renderer.meteorsFall && renderer.visitor == nil && !renderer.flyoverAirborne && quiet > 1.5 {
             view.isPaused = true
         } else if view.preferredFramesPerSecond != ForestMetalView.idleRate {
             view.preferredFramesPerSecond = ForestMetalView.idleRate
@@ -875,6 +877,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
         if renderer.celebrating { lastInput = now }
         if renderer.wind { renderer.windTime += dt }
+        renderer.flyoverClock = (renderer.flyoverClock ?? 0) + dt
         slowDown(now)
 
         let size = view.drawableSize

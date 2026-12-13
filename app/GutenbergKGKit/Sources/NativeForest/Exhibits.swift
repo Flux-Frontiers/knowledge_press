@@ -42,8 +42,9 @@ struct ExhibitMaterial {
 }
 
 struct ExhibitNode {
-    /// `cart` is the cart's body, which Cart.swift places; `visitor` is Visitor.swift's.
-    enum Kind { case spin, vane, swivel, hinge, cart, visitor }
+    /// `cart` is the cart's body, which Cart.swift places; `visitor` is Visitor.swift's; `flyover`
+    /// is the Cyberwing, which Flyover.swift flies.
+    enum Kind { case spin, vane, swivel, hinge, cart, visitor, flyover }
     let parent: Int
     /// The parent's frame: the world's, or the moving parent's.
     let frame: simd_float4x4
@@ -104,6 +105,9 @@ struct Exhibit {
     var isCart: Bool { id == "cart" }
     /// The visitor event's craft and what it brings, there only while the event is on.
     var visitor: VisitorRig?
+    /// The Cyberwing: what its flights clear and where it lands. Its nodes, the craft and the crate it
+    /// leaves, are in their own frames, which Flyover.swift places.
+    var flyover: FlyoverWorld?
 
     /// The bounding sphere of every part at rest, for the frustum test.
     let center: SIMD3<Float>
@@ -137,7 +141,7 @@ struct Exhibit {
             return SIMD3(0, yaw + 0.04 * sinf(t * 1.7), 0)
         case .swivel:
             return SIMD3(0, yaw + 0.05 * Self.sockFill(g) * sinf(t * 5.3), 0)
-        case .cart, .visitor:
+        case .cart, .visitor, .flyover:
             return .zero
         case .hinge:
             let fill = Self.sockFill(g)
@@ -185,6 +189,7 @@ extension ForestExport {
                 case "hinge": .hinge
                 case "cart": .cart
                 case "visitor": .visitor
+                case "flyover": .flyover
                 default: .spin
                 }
                 let sock = (n["sock"] as? [Double]) ?? [0, 0]
@@ -242,8 +247,15 @@ extension ForestExport {
                     lo = simd_min(lo, SIMD3(w.x, w.y, w.z)); hi = simd_max(hi, SIMD3(w.x, w.y, w.z))
                 }
             }
-            out.append(Exhibit(id: id, year: ex0.year, x: ex0.x, z: ex0.z, nodes: nodes, materials: materials, parts: parts, lights: lights(e),
-                               center: (lo + hi) / 2, radius: simd_length(hi - lo) / 2))
+            var ex = Exhibit(id: id, year: ex0.year, x: ex0.x, z: ex0.z, nodes: nodes, materials: materials, parts: parts, lights: lights(e),
+                             center: (lo + hi) / 2, radius: simd_length(hi - lo) / 2)
+            if let w = e["flyover"] as? [String: Any] {
+                ex.flyover = FlyoverWorld(radius: f(w["radius"]), redwoodTop: f(w["redwoodTop"]), treeTop: f(w["treeTop"]))
+                if let p = w["pad"] as? [String: Any], let c = p["crate"] as? [Any], c.count == 3 {
+                    ex.flyover?.pad = FlyoverPad(x: f(p["x"]), z: f(p["z"]), top: f(p["top"]), crate: SIMD3(f(c[0]), f(c[1]), f(c[2])), crateYaw: f(p["crateYaw"]))
+                }
+            }
+            out.append(ex)
         }
         return out
     }

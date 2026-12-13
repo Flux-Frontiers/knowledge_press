@@ -210,7 +210,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
     private func pace(_ view: MTKView, _ now: Double) {
         let quiet = now - lastInput
         guard self.view?.keys.isEmpty ?? true, quiet > 0.5 else { return }
-        if !renderer.wind && !renderer.blinking && !renderer.meteorsFall && quiet > 1.5 {
+        if !renderer.wind && !renderer.blinking && !renderer.meteorsFall && !renderer.flyoverAirborne && quiet > 1.5 {
             view.isPaused = true
             window?.title += "  (paused until input)"
         } else if view.preferredFramesPerSecond != Self.idleRate {
@@ -235,6 +235,7 @@ final class ViewerController: NSObject, MTKViewDelegate {
         renderer.lightTree(near: renderer.rider ?? SIMD2(camera.position.x, camera.position.z), dt: dt)
         renderer.stepMeteors(dt)
         if renderer.wind { renderer.windTime += dt }
+        renderer.flyoverClock = (renderer.flyoverClock ?? 0) + dt
         pace(view, now)
 
         guard let drawable = view.currentDrawable, let cb = queue.makeCommandBuffer() else { return }

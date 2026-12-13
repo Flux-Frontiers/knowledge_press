@@ -17,6 +17,7 @@ import { CorpusRedwood } from "./CorpusRedwood";
 import { Cart } from "./Cart";
 import { Fence } from "./Fence";
 import { FlameOfKnowledge } from "./FlameOfKnowledge";
+import { Flyover } from "./Flyover";
 import { GroveMarks } from "./GroveMarks";
 import { Mysterium } from "./Mysterium";
 import { Mortars } from "./Mortars";
@@ -147,6 +148,7 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
       <Sunlight light={sky.light} shadows={shadows} />
       <Sky sky={sky} season={season} />
       <MeteorSky sky={sky} />
+      {portrait ? null : <Flyover forest={forest} />}
       <directionalLight position={[-30, 20, -40]} intensity={0.2} color="#8aa0b8" />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>

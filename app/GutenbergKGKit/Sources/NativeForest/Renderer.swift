@@ -458,6 +458,39 @@ public final class ForestRenderer {
     private var visitorSettled = false
     private var visitorHidden = false
     private var visitorBooks = 0
+
+    /// Seconds on the Cyberwing's clock (Flyover.swift); nil flies none, as a still wants.
+    public var flyoverClock: Float?
+    /// True while the Cyberwing is in the sky: the view keeps drawing for it.
+    public var flyoverAirborne: Bool {
+        guard let t = flyoverClock, let w = flyoverWorld else { return false }
+        return Flyover.pose(t, w) != nil || Flyover.crate(t, w).map { $0.grow < 1 } == true
+    }
+    /// The visitor event is on, so the landing field is kept for it (ForestDrive.stageVisitor).
+    public var landingFieldTaken = false
+    /// What the Cyberwing's flights clear; with no pad while the visitor has the landing field.
+    var flyoverWorld: FlyoverWorld? {
+        guard var w = exhibits.lazy.compactMap(\.flyover).first else { return nil }
+        if landingFieldTaken || visitor != nil { w.pad = nil }
+        return w
+    }
+    /// Whether this export has the Cyberwing (exports from before it do not).
+    public var hasFlyover: Bool { exhibits.contains { $0.flyover != nil } }
+    /// When the first flight after t starts on the Cyberwing's clock, or nil without it.
+    public func flyoverStart(after t: Float, landing: Bool = false) -> Float? {
+        guard let w = flyoverWorld else { return nil }
+        var slot = max(0, Int((t / Flyover.slot).rounded(.down)))
+        while slot < Int(t / Flyover.slot) + 100 {
+            if let f = Flyover.flight(in: slot, w), f.start > t, !landing || f.landing != nil { return f.start }
+            slot += 1
+        }
+        return nil
+    }
+    /// Its node last frame, for motion vectors; nil while it is out of the sky.
+    private var prevFlyover: [simd_float4x4]?
+    private var flyoverHidden = false
+    /// Which of its nodes are out: the craft, the crate.
+    private var flyoverShown = [false, false]
     /// Lights the tree's dies for the books pressed.
     private func light(_ books: Int) {
         visitorBooks = books
@@ -1346,6 +1379,28 @@ public final class ForestRenderer {
                 }
                 return (now, prev)
             }
+            if e.flyover != nil, let w = flyoverWorld {
+                let craft = flyoverClock.flatMap { Flyover.matrix($0, w) }
+                let box = flyoverClock.flatMap { Flyover.crate($0, w) }.map { Flyover.frame($0.pos, $0.yaw, max($0.grow, 1e-3)) }
+                guard craft != nil || box != nil else {
+                    if !flyoverHidden {
+                        // Out of the sky, its ray instances wait under the ground with the cart's.
+                        for index in rayScene?.exhibitInstances[i] ?? [] where index >= 0 { moves.append((index, Self.cartAway)) }
+                        (flyoverHidden, prevFlyover, cartMoved) = (true, nil, true)
+                    }
+                    return ([], [])
+                }
+                // Node 0 is the craft, node 1 the crate a landing leaves (export_exhibits.mjs FlyoverView).
+                let was = flyoverShown
+                flyoverShown = [craft != nil, box != nil]
+                let now = e.poses(0).enumerated().map { n, rest in ((n == 0 ? craft : box) ?? Self.cartAway) * rest }
+                // A node just out has no last frame to blur from.
+                let prev = prevFlyover.map { p in now.indices.map { was.indices.contains($0) && was[$0] ? p[$0] : now[$0] } } ?? now
+                if prevFlyover != now || flyoverHidden { cartMoved = true }
+                (prevFlyover, flyoverHidden) = (now, false)
+                for (n, index) in (rayScene?.exhibitInstances[i] ?? []).enumerated() where index >= 0 { moves.append((index, now[n])) }
+                return (now, prev)
+            }
             if e.visitor != nil {
                 guard let visitor else {
                     if !visitorHidden {
@@ -1395,10 +1450,17 @@ public final class ForestRenderer {
             if e.visitor != nil ? visitorPoses == nil || additive != visitorOnly : visitorOnly { continue }
             // The cart's sphere goes where it does.
             if e.isCart && cart == nil || !stands(e.year) { continue }
+            // The Cyberwing, when it is in the sky.
+            if e.flyover != nil && poses[i].now.isEmpty { continue }
             let at = e.isCart ? cart!.matrix * SIMD4(e.center, 1) : SIMD4(e.center, 1)
-            // It comes in from far off.
-            guard visitor?.over == false && e.visitor != nil || FlyCamera.sphereVisible(planes, SIMD3(at.x, at.y, at.z), e.radius) else { continue }
+            // The visitor comes in from far off; the Cyberwing's two nodes are tested one by one below.
+            guard visitor?.over == false && e.visitor != nil || e.flyover != nil || FlyCamera.sphereVisible(planes, SIMD3(at.x, at.y, at.z), e.radius) else { continue }
             for p in exhibitParts[i] where p.additive == additive && p.indexCount > 0 {
+                if e.flyover != nil {
+                    guard flyoverShown.indices.contains(p.node), flyoverShown[p.node] else { continue }
+                    let c = poses[i].now[p.node] * SIMD4(0, 0, 0, 1)
+                    guard FlyCamera.sphereVisible(planes, SIMD3(c.x, c.y, c.z), p.node == 0 ? Flyover.length / 2 + 1 : 1.5) else { continue }
+                }
                 var d = p.draw
                 if e.visitor != nil, let visitor {
                     guard visitorPoses!.shown[p.node] else { continue }
@@ -2146,7 +2208,7 @@ public final class ForestRenderer {
                 enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32, indexBuffer: m.index, indexBufferOffset: 0, instanceCount: m.copies)
             }
             if pass.map == ShadowMaps.count - 1 {
-                drawExhibitShadows(enc, vp, moving: true) { i, n in self.exhibits[i].isCart || self.exhibits[i].visitor != nil ? nil : self.exhibits[i].poses(0)[n] }
+                drawExhibitShadows(enc, vp, moving: true) { i, n in self.exhibits[i].isCart || self.exhibits[i].visitor != nil || self.exhibits[i].flyover != nil ? nil : self.exhibits[i].poses(0)[n] }
             }
         }
         enc.setRenderPipelineState(pipes.shadowMesh)

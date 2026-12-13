@@ -1,0 +1,163 @@
+// © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
+// The Knowledge Press. Not redistributable; see app/LICENSE.
+//
+// The Cyberwing's flights over the forest, ported from web/src/game/flyoverScript.ts: at most one
+// in each SLOT seconds, a straight crossing high enough to clear what it passes over, or one in four
+// a landing on the landing field that leaves a crate of books, all a function of time alone, so the
+// web forest, this one and a filmed shot fly the same ones.
+
+import simd
+
+/// The landing field's pad and where the crate goes (flyoverScript.ts FlyoverPad).
+struct FlyoverPad {
+    let x: Float, z: Float
+    /// The pad's top.
+    let top: Float
+    /// The crate's center, at the foot of the pad's ramp, and its turn about y.
+    let crate: SIMD3<Float>
+    let crateYaw: Float
+}
+
+/// What the flights must clear, as the export measured the forest (export_exhibits.mjs).
+struct FlyoverWorld {
+    /// Meters from the hub to the farthest tree.
+    let radius: Float
+    /// The corpus redwood's top, at the hub.
+    let redwoodTop: Float
+    /// The tallest book tree's top.
+    let treeTop: Float
+    /// Where it may land; nil while an event has the landing field.
+    var pad: FlyoverPad?
+}
+
+enum Flyover {
+    static let slot: Float = 180
+    static let duration: Float = 26
+    static let length: Float = 14
+    static let halfSpan: Float = 5.6
+    static let halfHeight: Float = 0.123 * length
+    static let odds = 0.6
+    static let landingOdds = 0.25
+    /// A landing's legs, seconds: in, down, on the pad, up and turn, out.
+    static let approach: Float = 18, descend: Float = 7, dwell: Float = 10, lift: Float = 6, depart: Float = 16
+    static let landing = approach + descend + dwell + lift + depart
+    /// The crate shows from 2 s after the touchdown to this long after it, growing and shrinking in 2 s.
+    static let crateStays = dwell + lift + depart + 20
+
+    struct Flight {
+        let start: Float
+        let duration: Float
+        /// A pass's ends; a landing's far points in and out, at cruise height.
+        let from: SIMD3<Float>
+        let to: SIMD3<Float>
+        /// Radians about y that turn the nose, modeled along +x, onto the way in.
+        let yaw: Float
+        /// A landing's: its center at rest on the pad, its hover height, its turn for the way out.
+        var landing: (at: SIMD3<Float>, hover: Float, outYaw: Float)?
+    }
+
+    /// A number in [0, 1) from a slot and a salt: flyoverScript.ts unit, bit for bit.
+    static func unit(_ slot: Int, _ salt: Int) -> Double {
+        var h = (UInt32(truncatingIfNeeded: slot) &* 0x27d4eb2d) ^ (UInt32(truncatingIfNeeded: salt + 1) &* 0x9e3779b1)
+        h = (h ^ (h >> 16)) &* 0x85ebca6b
+        h = (h ^ (h >> 13)) &* 0xc2b2ae35
+        h ^= h >> 16
+        return Double(h) / 4294967296
+    }
+
+    private static func lands(in slot: Int, _ w: FlyoverWorld) -> Bool {
+        w.pad != nil && slot >= 1 && unit(slot, 0) < odds && unit(slot, 5) < landingOdds
+    }
+
+    /// The flight in a slot, or nil when it is empty. The first slot always is, and so is one after a landing.
+    static func flight(in slot: Int, _ w: FlyoverWorld) -> Flight? {
+        guard slot >= 1, unit(slot, 0) < odds, !lands(in: slot - 1, w) else { return nil }
+        let half = w.radius + 300
+        if lands(in: slot, w), let pad = w.pad {
+            // In and out within 57 degrees of straight out from the hub, clear of the redwood.
+            let out = atan2(Double(pad.z), Double(pad.x))
+            let bIn = out + unit(slot, 6) * 2 - 1, bOut = out + unit(slot, 7) * 2 - 1
+            let y = max(w.treeTop + 20, 50 + Float(unit(slot, 3)) * 30)
+            let p = SIMD3(pad.x, y, pad.z)
+            return Flight(start: Float(slot) * Self.slot + Float(unit(slot, 4)) * (2 * Self.slot - landing), duration: landing,
+                          from: p + SIMD3(Float(cos(bIn)), 0, Float(sin(bIn))) * half,
+                          to: p + SIMD3(Float(cos(bOut)), 0, Float(sin(bOut))) * half,
+                          yaw: Float(-(bIn + .pi)),
+                          landing: (SIMD3(pad.x, pad.top + halfHeight, pad.z), w.treeTop + 8, Float(-bOut)))
+        }
+        let heading = unit(slot, 1) * .pi * 2
+        let dx = Float(cos(heading)), dz = Float(sin(heading))
+        let offset = Float(unit(slot, 2) * 2 - 1) * w.radius * 0.7
+        let need = (abs(offset) < halfSpan + 40 ? w.redwoodTop : w.treeTop) + 20
+        let y = max(need, 50 + Float(unit(slot, 3)) * 30)
+        let mx = -dz * offset, mz = dx * offset
+        return Flight(start: Float(slot) * Self.slot + Float(unit(slot, 4)) * (Self.slot - duration), duration: duration,
+                      from: SIMD3(mx - dx * half, y, mz - dz * half), to: SIMD3(mx + dx * half, y, mz + dz * half),
+                      yaw: Float(-heading))
+    }
+
+    /// The flight under way at t: one that started in its slot or, a landing, the slot before.
+    static func flight(at t: Float, _ w: FlyoverWorld) -> Flight? {
+        guard t >= 0 else { return nil }
+        let k = Int((t / slot).rounded(.down))
+        for s in [k, k - 1] {
+            if let f = flight(in: s, w), t >= f.start, t <= f.start + f.duration { return f }
+        }
+        return nil
+    }
+
+    private static func smooth(_ s: Float) -> Float { s * s * (3 - 2 * s) }
+
+    /// The craft's place and turn at time t, or nil when none is in the sky.
+    static func pose(_ t: Float, _ w: FlyoverWorld) -> (pos: SIMD3<Float>, yaw: Float)? {
+        guard let f = flight(at: t, w) else { return nil }
+        let u = t - f.start
+        guard let l = f.landing else { return (f.from + (f.to - f.from) * (u / f.duration), f.yaw) }
+        let cruise = f.from.y
+        func at(_ y: Float) -> SIMD3<Float> { SIMD3(l.at.x, y, l.at.z) }
+        if u < approach {
+            let s = u / approach, k = (1 - s) * (1 - s)
+            var p = l.at + (f.from - l.at) * k
+            p.y = cruise + (l.hover - cruise) * smooth(s)
+            return (p, f.yaw)
+        }
+        var v = u - approach
+        if v < descend { return (at(l.hover + (l.at.y - l.hover) * smooth(v / descend)), f.yaw) }
+        v -= descend
+        if v < dwell { return (l.at, f.yaw) }
+        v -= dwell
+        if v < lift {
+            let s = smooth(v / lift), turn = atan2(sin(l.outYaw - f.yaw), cos(l.outYaw - f.yaw))
+            return (at(l.at.y + (l.hover - l.at.y) * s), f.yaw + turn * s)
+        }
+        let s = min(1, (v - lift) / depart)
+        var p = l.at + (f.to - l.at) * (s * s)
+        p.y = l.hover + (cruise - l.hover) * smooth(s)
+        return (p, l.outYaw)
+    }
+
+    /// The crate a landing leaves at the ramp's foot at time t, its size from 0 to 1; nil when there is none.
+    static func crate(_ t: Float, _ w: FlyoverWorld) -> (pos: SIMD3<Float>, yaw: Float, grow: Float)? {
+        guard let pad = w.pad, t >= 0 else { return nil }
+        let k = Int((t / slot).rounded(.down))
+        for s in [k, k - 1, k - 2] {
+            guard let f = flight(in: s, w), f.landing != nil else { continue }
+            let u = t - f.start - approach - descend - 2, left = crateStays - 2 - u
+            if u >= 0, left >= 0 { return (pad.crate, pad.crateYaw, min(1, u / 2, left / 2)) }
+        }
+        return nil
+    }
+
+    /// A frame placed at pos, turned about y (three.js rotation.y), and scaled.
+    static func frame(_ pos: SIMD3<Float>, _ yaw: Float, _ scale: Float = 1) -> simd_float4x4 {
+        var m = simd_float4x4(simd_quatf(angle: yaw, axis: SIMD3(0, 1, 0)))
+        m.columns.0 *= scale; m.columns.1 *= scale; m.columns.2 *= scale
+        m.columns.3 = SIMD4(pos, 1)
+        return m
+    }
+
+    /// The craft's frame at time t, or nil when none is in the sky.
+    static func matrix(_ t: Float, _ w: FlyoverWorld) -> simd_float4x4? {
+        pose(t, w).map { frame($0.pos, $0.yaw) }
+    }
+}
