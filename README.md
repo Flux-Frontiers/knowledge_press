@@ -229,9 +229,9 @@ make mac-dev-run
 make web-install
 make web-dev
 
-# The native forest in its developer window
-make forest-export
+# The native forest in its developer window, and its movie maker
 make viewer-run
+make cinema
 ```
 
 `make mac-stage-native` exports the forest into the Mac app, and says what to

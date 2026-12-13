@@ -58,11 +58,11 @@
 #   make web-books-publish -- upload that text for the Pages build, then redeploy
 #
 # The Metal Forest Viewer (app/ForestViewer) -- see its README:
-#   make forest-export -- export the forest with sprays and exhibits into FOREST_EXPORT
-#                         (default /tmp/forest-sprays; EXPORT_ARGS adds options, e.g. --date 2026-06-29)
+#   make cinema        -- build, then open the movie maker (SHOT=path.json opens a shot)
+#   make viewer-run    -- build, then open the viewer (VIEWER_ARGS adds options)
+#                         Both export the forest first if it is missing or older than its sources.
+#   make forest-export -- export the forest again (EXPORT_ARGS adds options, e.g. --season winter)
 #   make viewer-build  -- regenerate the project and build the Release viewer, unsigned
-#   make viewer-run    -- build, then open the viewer on FOREST_EXPORT (VIEWER_ARGS adds options)
-#   make cinema        -- build, then open its movie maker on FOREST_EXPORT (SHOT=path.json opens a shot)
 #   make viewer-test   -- test the movie maker's path math
 #
 # The user guide (docs/):
@@ -194,15 +194,31 @@ web-books-publish:
 # The Metal Forest Viewer (app/ForestViewer): a developer tool, not shipped.
 # ---------------------------------------------------------------------------
 
-FOREST_EXPORT ?= /tmp/forest-sprays
+# The viewer's own export of the forest, at the Mac app's quality. cinema and viewer-run make it when it
+# is missing or a source is newer. FOREST_EXPORT=DIR opens another export, which they never write to.
+FOREST_DATA := $(CURDIR)/app/ForestViewer/build/forest
+FOREST_EXPORT ?= $(FOREST_DATA)
+FOREST_SOURCES := $(wildcard web/src/game/*.ts web/src/game/*.tsx web/src/game/*.json web/scripts/forest3d/*.mjs)
 EXPORT_ARGS ?=
 VIEWER_ARGS ?=
 VIEWER_DIR := app/ForestViewer
 VIEWER := $(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app/Contents/MacOS/ForestViewer
 
+# The first of a repeated option counts, so EXPORT_ARGS comes first. .exported marks a finished export.
+define export_forest
+	@test -d web/node_modules \
+	  || { echo "web/node_modules is missing -- run 'make web-install' (Node 22) first."; exit 1; }
+	cd web && node scripts/forest3d/export.mjs "$(1)" $(EXPORT_ARGS) --sprays 1024 --spray-reach 1.5 \
+	  --leaf-area --time sunset --date 2026-06-29
+	cd web && node scripts/forest3d/export_exhibits.mjs "$(1)"
+	@touch "$(1)/.exported"
+endef
+
 forest-export:
-	cd web && node scripts/forest3d/export.mjs "$(FOREST_EXPORT)" --sprays 128 --spray-reach 1.5 $(EXPORT_ARGS)
-	cd web && node scripts/forest3d/export_exhibits.mjs "$(FOREST_EXPORT)"
+	$(call export_forest,$(abspath $(FOREST_EXPORT)))
+
+$(FOREST_DATA)/.exported: $(FOREST_SOURCES)
+	$(call export_forest,$(FOREST_DATA))
 
 viewer-build:
 	cd $(VIEWER_DIR) && xcodegen generate
@@ -215,9 +231,9 @@ viewer-test:
 	cd $(VIEWER_DIR) && xcodebuild -project ForestViewer.xcodeproj -scheme ForestViewer \
 	  -derivedDataPath build CODE_SIGNING_ALLOWED=NO test -quiet
 
-viewer-run: viewer-build
+viewer-run: viewer-build $(if $(filter $(FOREST_DATA),$(FOREST_EXPORT)),$(FOREST_DATA)/.exported)
 	@test -f "$(FOREST_EXPORT)/manifest.json" \
-	  || { echo "No export in $(FOREST_EXPORT) -- run 'make forest-export' first."; exit 1; }
+	  || { echo "No export in $(FOREST_EXPORT)."; exit 1; }
 	"$(VIEWER)" "$(FOREST_EXPORT)" $(VIEWER_ARGS)
 
 cinema: VIEWER_ARGS += --cinema $(if $(SHOT),--path "$(SHOT)")
