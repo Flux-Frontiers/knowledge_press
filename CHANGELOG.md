@@ -25,7 +25,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   on past the outermost ring: the Gilded Spire, about 21 m tall, with its
   own plaque.
   An Art Techno airship, the Book Courier, crosses the forest high over the
-  redwood in about seven slots of ten (one every 10 to 15 minutes). In the
+  redwood in about seven slots of ten (one every 10 to 15 minutes), with
+  white lamps on its nose and stern and red and green lights on its tail fins. In the
   new airship event it instead comes in from outside the forest, moors
   nose first at the mast, rides there two minutes while a crate of books
   comes down beside it, backs off, climbs over the mast and crosses the

@@ -116,9 +116,36 @@ export function FlyoverCraft({ url = MODEL_URL, length = LENGTH }: { url?: strin
   );
 }
 
-/** The airship at rest, as FlyoverCraft. */
+/**
+ * Its running lights, in FlyoverCraft's frame (nose along +x, starboard +z), meters: measured off
+ * the model. Red on the port tail fin's tip and green on the starboard one, white at the stern,
+ * and two white lamps on the nose cone.
+ */
+const NAV_LIGHTS: { at: [number, number, number]; color: string; r: number }[] = [
+  { at: [-14.9, 0.4, -4.1], color: "#ff2a1a", r: 0.4 },
+  { at: [-14.9, 0.4, 4.1], color: "#1aff5a", r: 0.4 },
+  { at: [-18.1, 0.3, 0], color: "#fff6e0", r: 0.35 },
+  { at: [15.1, 0.5, -2.05], color: "#fff6e0", r: 0.45 },
+  { at: [15.1, 0.5, 2.05], color: "#fff6e0", r: 0.45 },
+];
+
+/** The airship at rest, as FlyoverCraft, with its running lights. */
 export function AirshipCraft() {
-  return <FlyoverCraft url={AIRSHIP_URL} length={AIRSHIP_LENGTH} />;
+  const mats = useMemo(
+    () => new Map(NAV_LIGHTS.map((l) => [l.color, new MeshStandardMaterial({ color: l.color, emissive: l.color, emissiveIntensity: 3, roughness: 0.4 })])),
+    [],
+  );
+  useEffect(() => () => mats.forEach((m) => m.dispose()), [mats]);
+  return (
+    <group>
+      <FlyoverCraft url={AIRSHIP_URL} length={AIRSHIP_LENGTH} />
+      {NAV_LIGHTS.map((l, i) => (
+        <mesh key={i} position={l.at} material={mats.get(l.color)}>
+          <sphereGeometry args={[l.r, 12, 8]} />
+        </mesh>
+      ))}
+    </group>
+  );
 }
 
 /** The crate of books, centered on the origin, long along x: obsidian ruled in copper, gold at the corners, a green die on top. */
