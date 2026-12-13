@@ -66,6 +66,8 @@
 #                         Desktop; a double-click opens the movie maker. Run it again to update
 #   make viewer-dmg    -- the same app in a disk image, app/ForestViewer/build/ForestViewer.dmg,
 #                         for another Mac
+#   make viewer-sign   -- that disk image signed with your Developer ID, uploading nothing
+#                         (build/signed/ForestViewer.dmg)
 #   make viewer-build  -- regenerate the project and build the Release viewer, unsigned
 #   make viewer-test   -- test the movie maker's path math
 #
@@ -118,7 +120,7 @@ define unstage_forest
 	@echo "$(1) emptied."
 endef
 
-.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-test viewer-run viewer-install viewer-install-check viewer-dmg cinema forest-picture-check
+.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-test viewer-run viewer-install viewer-install-check viewer-dmg viewer-sign viewer-sign-check cinema forest-picture-check
 
 # ---------------------------------------------------------------------------
 # The web forest (web/)
@@ -286,6 +288,36 @@ viewer-dmg: viewer-build $(FOREST_DATA)/.exported
 	ln -s /Applications "$(VIEWER_DMG_ROOT)/Applications"
 	hdiutil create -quiet -volname "Forest Viewer" -srcfolder "$(VIEWER_DMG_ROOT)" -format UDZO "$(VIEWER_DMG)"
 	rm -rf "$(VIEWER_DMG_ROOT)"
+
+# The same disk image, with the app and the image signed with the Developer ID Application
+# certificate in your login keychain: they carry your name, and macOS can tell if anything in
+# them changed. Nothing is uploaded and no Apple login is needed; --timestamp sends only a hash of
+# each signature to Apple's time server, so the signature stays valid after the certificate expires.
+# It is not notarized, so a Mac that downloads it still asks once (Open Anyway) before it opens.
+VIEWER_SIGNED := $(VIEWER_DIR)/build/signed
+VIEWER_SIGNED_APP := $(VIEWER_SIGNED)/dmg/Forest Viewer.app
+VIEWER_IDENTITY = $$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
+
+# First, so it stops before the build and not after.
+viewer-sign-check:
+	@security find-identity -v -p codesigning | grep -q '"Developer ID Application: ' \
+	  || { echo "No Developer ID Application certificate in the login keychain."; \
+	       echo "Xcode > Settings > Accounts > Manage Certificates > + > Developer ID Application."; exit 1; }
+
+viewer-sign: viewer-sign-check viewer-build $(FOREST_DATA)/.exported
+	rm -rf "$(VIEWER_SIGNED)"
+	mkdir -p "$(VIEWER_SIGNED)/dmg"
+	ditto "$(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app" "$(VIEWER_SIGNED_APP)"
+	ditto "$(FOREST_DATA)" "$(VIEWER_SIGNED_APP)/Contents/Resources/Forest"
+	codesign --force --options runtime --timestamp --sign "$(VIEWER_IDENTITY)" "$(VIEWER_SIGNED_APP)"
+	codesign --verify --strict --deep "$(VIEWER_SIGNED_APP)"
+	ln -s /Applications "$(VIEWER_SIGNED)/dmg/Applications"
+	hdiutil create -quiet -volname "Forest Viewer" -srcfolder "$(VIEWER_SIGNED)/dmg" -format UDZO \
+	  "$(VIEWER_SIGNED)/ForestViewer.dmg"
+	codesign --force --timestamp --sign "$(VIEWER_IDENTITY)" "$(VIEWER_SIGNED)/ForestViewer.dmg"
+	codesign --verify --strict "$(VIEWER_SIGNED)/ForestViewer.dmg"
+	rm -rf "$(VIEWER_SIGNED)/dmg"
+	@echo "Signed: $(VIEWER_SIGNED)/ForestViewer.dmg"
 
 # Checks that this checkout draws the Metal forest as BASE does, at Best, Balanced and Fast,
 # on this Mac's GPU (about a minute). Run it before a release or a merge that touches

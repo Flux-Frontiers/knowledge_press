@@ -18,6 +18,7 @@ make viewer-run      # build, then fly; VIEWER_ARGS="--k 128" passes options
 make cinema          # build, then open the movie maker
 make viewer-install  # the movie maker as an app, with a shortcut on the Desktop
 make viewer-dmg      # the same app in a disk image, for another Mac
+make viewer-sign     # that image signed with your Developer ID
 make viewer-build    # xcodegen, then an unsigned Release build
 make forest-export   # export the forest again
 ```
@@ -38,6 +39,13 @@ browser: the artifact is the image itself, not a zip, and `gh run download`
 notarized. A Mac that downloads it with a browser refuses to open the app until
 you choose Open Anyway in System Settings > Privacy & Security, or run
 `xattr -dr com.apple.quarantine "/Applications/Forest Viewer.app"`.
+
+`viewer-sign` writes `build/signed/ForestViewer.dmg`: the app, with the hardened
+runtime, and the image, both signed with the Developer ID Application
+certificate in your login keychain. They carry your name, and macOS can tell if
+anything in them changed. Nothing is uploaded and no Apple login is needed; the
+timestamp sends only a hash of each signature to Apple's time server. The image
+is not notarized, so a Mac that downloads it still asks once (Open Anyway).
 
 `viewer-run`, `cinema` and `viewer-install` export the forest into `build/forest`
 here when it is missing or older than its sources in `web/`, with the Mac app's
