@@ -26,9 +26,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   light at its top that blinks at night, and its
   own plaque.
   An Art Techno airship, the Book Courier, crosses the forest high over the
-  redwood in about seven slots of ten (one every 10 to 15 minutes), with
-  a white lamp on its nose at night, red and green lights on its tail fins and a red
-  tail light that blinks day and night. In the
+  redwood in about seven slots of ten (one every 10 to 15 minutes). Its
+  lights follow an airship's in the UK Rules of the Air: at night a steady
+  white nose light, red to port, green to starboard and white at the stern,
+  and day and night a flashing red anti-collision light on its upper tail
+  fin. In the
   new airship event it instead comes in from outside the forest, moors
   nose first at the mast, rides there two minutes while a crate of books
   comes down beside it, backs off, climbs over the mast and crosses the

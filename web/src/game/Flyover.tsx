@@ -118,63 +118,62 @@ export function FlyoverCraft({ url = MODEL_URL, length = LENGTH }: { url?: strin
 }
 
 /**
- * Its running lights, in FlyoverCraft's frame (nose along +x, starboard +z), meters: measured off
- * the model. Red on the port tail fin's tip and green on the starboard one. (Not the beacon's
- * #ff0606: the export makes that red blink only at night.)
+ * Its lights, as an airship's under the UK Rules of the Air (2007, rule 54), in FlyoverCraft's
+ * frame (nose along +x, starboard +z), meters, measured off the model. At dusk and night, steady:
+ * white on the nose, red to port and green to starboard (on the tail fins' tips), white on the
+ * stern. Day and night, its anti-collision light: red, flashing, on top of the upper tail fin.
+ * By day the steady ones are unlit lenses. (The colors are not the beacon's #ff0606, which the
+ * export makes blink only at night; the flasher is STROBE, which blinks by day too.)
  */
-const NAV_LIGHTS: { at: [number, number, number]; color: string; r: number }[] = [
-  { at: [-14.9, 0.4, -4.1], color: "#ff3322", r: 0.2 },
-  { at: [-14.9, 0.4, 4.1], color: "#1aff5a", r: 0.2 },
+const NAV_LIGHTS: { at: [number, number, number]; color: string; lens: string }[] = [
+  { at: [18.05, 0.36, 0], color: "#fff6e0", lens: "#8a877c" },
+  { at: [-14.9, 0.4, -4.1], color: "#ff3322", lens: "#5c1a14" },
+  { at: [-14.9, 0.4, 4.1], color: "#1aff5a", lens: "#145c26" },
+  { at: [-18.15, 0.33, 0], color: "#fffaf0", lens: "#8a877c" },
 ];
-/** The white lamp on the very tip of the nose, just above where it moors: lit only with the lamps, at dusk and night. */
-const NOSE_LAMP: [number, number, number] = [18.05, 0.36, 0];
-/** The red tail light, set on the tip of the stern, blinking day and night (export_exhibits.mjs STROBE). */
-const TAIL_LIGHT: [number, number, number] = [-18.15, 0.33, 0];
+const ANTI_COLLISION: [number, number, number] = [-13.06, 5.65, 0];
 export const STROBE = "#ff0a0a";
+const LIGHT_R = 0.225;
 
 const SEEN = new Vector3();
 
-/** The airship at rest, as FlyoverCraft, with its running lights. */
+/** The airship at rest, as FlyoverCraft, with its lights. */
 export function AirshipCraft() {
+  const lit = useGame((s) => lamps(s.sky).lit);
   const mats = useMemo(
-    () => new Map(NAV_LIGHTS.map((l) => [l.color, new MeshStandardMaterial({ color: l.color, emissive: l.color, emissiveIntensity: 3, roughness: 0.4 })])),
+    () => NAV_LIGHTS.map((l) => new MeshStandardMaterial({ color: l.lens, emissive: l.color, emissiveIntensity: 0, roughness: 0.3 })),
     [],
   );
-  const lit = useGame((s) => lamps(s.sky).lit);
-  const nose = useMemo(() => new MeshStandardMaterial({ color: "#8a877c", emissive: "#fff6e0", emissiveIntensity: 0, roughness: 0.3 }), []);
-  nose.emissiveIntensity = lit ? 3 : 0;
-  nose.color.set(lit ? "#fff6e0" : "#8a877c");
-  const here = useRef<Group>(null);
+  NAV_LIGHTS.forEach((l, i) => {
+    mats[i].color.set(lit ? l.color : l.lens);
+    mats[i].emissiveIntensity = lit ? 3 : 0;
+  });
   const strobe = useMemo(() => new MeshStandardMaterial({ color: "#5c0808", emissive: STROBE, emissiveIntensity: 0, roughness: 0.4 }), []);
   useEffect(() => () => {
     mats.forEach((m) => m.dispose());
     strobe.dispose();
-    nose.dispose();
-  }, [mats, strobe, nose]);
-  // The tail light blinks a quarter second in every second and a half, as the beacons
-  // (WindSculptures.tsx Beacon). All the lights fade with the fog, as the hull does: bright
-  // as they are, they would otherwise hang in the sky after it has gone.
+  }, [mats, strobe]);
+  const here = useRef<Group>(null);
+  // The flasher: a quarter second in every second and a half, as the beacons (WindSculptures.tsx
+  // Beacon). Far off, the lights come down toward plain white as the fog thins the hull, so they
+  // go into the fog with it rather than hang in the sky after it has gone; the fog dims them too.
   useFrame(({ clock, camera, scene }) => {
     const density = scene.fog && "density" in scene.fog ? (scene.fog.density as number) : 0;
     const d = here.current ? camera.position.distanceTo(here.current.getWorldPosition(SEEN)) : 0;
-    const k = 3 * Math.exp(-((density * d) ** 2));
-    mats.forEach((m) => (m.emissiveIntensity = k));
-    nose.emissiveIntensity = lit ? k : 0;
+    const k = 1 + 2 * Math.exp(-((density * d) ** 2));
+    mats.forEach((m) => (m.emissiveIntensity = lit ? k : 0));
     strobe.emissiveIntensity = clock.elapsedTime % 1.5 < 0.25 ? k : 0;
   });
   return (
     <group ref={here}>
       <FlyoverCraft url={AIRSHIP_URL} length={AIRSHIP_LENGTH} />
       {NAV_LIGHTS.map((l, i) => (
-        <mesh key={i} position={l.at} material={mats.get(l.color)}>
-          <sphereGeometry args={[l.r, 12, 8]} />
+        <mesh key={i} position={l.at} material={mats[i]}>
+          <sphereGeometry args={[LIGHT_R, 12, 8]} />
         </mesh>
       ))}
-      <mesh position={NOSE_LAMP} material={nose}>
-        <sphereGeometry args={[0.225, 12, 8]} />
-      </mesh>
-      <mesh position={TAIL_LIGHT} material={strobe}>
-        <sphereGeometry args={[0.225, 12, 8]} />
+      <mesh position={ANTI_COLLISION} material={strobe}>
+        <sphereGeometry args={[LIGHT_R, 12, 8]} />
       </mesh>
     </group>
   );
