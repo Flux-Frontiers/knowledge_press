@@ -99,12 +99,14 @@ test("exhibits stand at the end of side spokes off the rings, spread round the f
     const a = exhibitApproach(e);
     assert.ok(segDist(a.x, a.z, px, pz, ex, ez) < 0.01, `${e.id} approach is off its spur`);
   }
-  // Spread round the rings: no two exhibits closer than half an even share of the compass.
-  const bearings = f.exhibits.map((e) => Math.atan2(e.z, e.x));
+  // Spread round the rings: no two exhibits closer than half an even share of the compass. An
+  // outer piece stands at the forest's edge, far beyond the rings, on a spoke EGS picked: it is left out.
+  const ringed = f.exhibits.filter((e) => !e.outer);
+  const bearings = ringed.map((e) => Math.atan2(e.z, e.x));
   const share = (2 * Math.PI) / bearings.length;
   for (let i = 0; i < bearings.length; i++) for (let j = i + 1; j < bearings.length; j++) {
     const d = Math.abs(bearings[i] - bearings[j]) % (2 * Math.PI);
-    assert.ok(Math.min(d, 2 * Math.PI - d) > share / 2, `${f.exhibits[i].id} and ${f.exhibits[j].id} crowd one side`);
+    assert.ok(Math.min(d, 2 * Math.PI - d) > share / 2, `${ringed[i].id} and ${ringed[j].id} crowd one side`);
   }
 });
 

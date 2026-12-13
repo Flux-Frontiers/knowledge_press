@@ -122,3 +122,97 @@ test("the crate shows after the touchdown and goes a while after the craft does"
     if (b) assert.ok(b.grow >= 0 && b.grow <= 1);
   }
 });
+
+const { airshipAt, airshipCrateAt, AIRSHIP_LENGTH, CYCLE } = require(`${process.env.FOREST_TEST_BUILD}/flyoverScript.js`);
+const MAST = { x: 120, z: 40, base: 0.35, top: 40, crate: [128, 0.555, 46], crateYaw: 0.7 };
+const MASTED = { ...WORLD, mast: MAST };
+// The nose's tip, from the hull's center: the model's nose, turned by yaw (three.js rotation.y).
+const nose = (p) => [p.pos[0] + Math.cos(p.yaw) * AIRSHIP_LENGTH / 2, p.pos[1] + 0.0100 * AIRSHIP_LENGTH, p.pos[2] - Math.sin(p.yaw) * AIRSHIP_LENGTH / 2];
+
+test("the airship comes only with a mast, and not before its first arrival", () => {
+  assert.equal(airshipAt(500, WORLD), null);
+  assert.equal(airshipAt(5, MASTED), null);
+  assert.equal(airshipCrateAt(500, WORLD), null);
+});
+
+test("moored, the airship's nose is on the mast's tip and its hull over the trees, out from the hub", () => {
+  const out = Math.atan2(MAST.z, MAST.x);
+  for (let k = 0; k < 40; k++) {
+    for (const u of [70, 100, 130, 179]) {
+      const p = airshipAt(10 + k * CYCLE + u, MASTED);
+      const n = nose(p);
+      assert.ok(Math.hypot(n[0] - MAST.x, n[1] - MAST.top, n[2] - MAST.z) < 1e-6, `cycle ${k} at ${u}`);
+      assert.ok(p.pos[1] - 0.29 * AIRSHIP_LENGTH / 2 > WORLD.treeTop);
+      // The hull lies out along a bearing within a radian of straight out from the hub.
+      const b = Math.atan2(p.pos[2] - MAST.z, p.pos[0] - MAST.x);
+      assert.ok(Math.abs(Math.atan2(Math.sin(b - out), Math.cos(b - out))) < 1.06);
+    }
+  }
+});
+
+test("the airship comes and goes on a cycle, and its crate shows only while it is moored and a while after", () => {
+  for (let k = 0; k < 10; k++) {
+    const t0 = 10 + k * CYCLE;
+    assert.ok(airshipAt(t0 + 1, MASTED) && airshipAt(t0 + 349, MASTED));
+    assert.equal(airshipAt(t0 + 351, MASTED), null);
+    assert.equal(airshipCrateAt(t0 + 63, MASTED), null);
+    assert.equal(airshipCrateAt(t0 + 100, MASTED).grow, 1);
+    assert.deepEqual(airshipCrateAt(t0 + 100, MASTED).pos, MAST.crate);
+    assert.equal(airshipCrateAt(t0 + 231, MASTED), null);
+  }
+});
+
+test("leaving, the airship climbs clear of the mast and crosses the forest over the hub, above the redwood", () => {
+  for (let k = 0; k < 20; k++) {
+    const t0 = 10 + k * CYCLE + 60 + 120 + 15;
+    let nearest = Infinity;
+    for (let u = 25; u < 155; u += 1) {
+      const p = airshipAt(t0 + u, MASTED);
+      assert.ok(p.pos[1] - 0.29 * AIRSHIP_LENGTH / 2 > WORLD.redwoodTop, `cycle ${k} at ${u}`);
+      nearest = Math.min(nearest, Math.hypot(p.pos[0], p.pos[2]));
+      // its nose leads: it points the way it goes
+      const q = airshipAt(t0 + u + 0.5, MASTED);
+      if (q) {
+        const h = Math.atan2(q.pos[2] - p.pos[2], q.pos[0] - p.pos[0]);
+        assert.ok(Math.abs(Math.atan2(Math.sin(h + p.yaw), Math.cos(h + p.yaw))) < 1e-6);
+      }
+    }
+    assert.ok(nearest < 10, `cycle ${k} passes ${nearest} m from the hub`);
+    // out of sight past the forest's edge when it goes
+    const last = airshipAt(t0 + 154.9, MASTED);
+    assert.ok(Math.hypot(last.pos[0], last.pos[2]) > WORLD.radius + 290);
+  }
+});
+
+test("the airship's numbers ForestFlyoverTests.swift checks", () => {
+  const p = airshipAt(100, MASTED), q = airshipAt(260, MASTED);
+  [134.0709263237637, 39.64, 51.22537448779388].forEach((v, i) => assert.ok(Math.abs(p.pos[i] - v) < 1e-9));
+  assert.ok(Math.abs(p.yaw - -3.814972863331059) < 1e-9);
+  [85.79291804693777, 98.4, 37.252436165929524].forEach((v, i) => assert.ok(Math.abs(q.pos[i] - v) < 1e-9));
+  assert.ok(Math.abs(q.yaw - 2.731944112183811) < 1e-9);
+});
+
+const { airshipPassIn, airshipPassAt, AIRSHIP_SLOT, AIRSHIP_PASS } = require(`${process.env.FOREST_TEST_BUILD}/flyoverScript.js`);
+
+test("outside its event the airship crosses high over everything, in most slots, one at a time", () => {
+  const passes = Array.from({ length: 300 }, (_, k) => airshipPassIn(k, WORLD));
+  const n = passes.filter(Boolean).length;
+  assert.ok(n > 180 && n < 240, `${n} crossings in 300 slots`);
+  passes.forEach((f, k) => {
+    if (!f) return;
+    assert.ok(f.start >= k * AIRSHIP_SLOT + 30 && f.start + AIRSHIP_PASS <= (k + 1) * AIRSHIP_SLOT);
+    assert.ok(f.from[1] - 0.29 * AIRSHIP_LENGTH / 2 > WORLD.redwoodTop + 20 + HALF_SPAN);
+  });
+  const f = passes.find(Boolean);
+  assert.equal(airshipPassAt(f.start - 0.01, WORLD), null);
+  airshipPassAt(f.start + AIRSHIP_PASS / 2, WORLD).pos.forEach((v, i) => assert.ok(Math.abs(v - (f.from[i] + f.to[i]) / 2) < 1e-6));
+});
+
+test("the airship's first crossing is the one ForestFlyoverTests.swift checks", () => {
+  const k = Array.from({ length: 10 }, (_, i) => airshipPassIn(i, WORLD)).findIndex(Boolean);
+  const f = airshipPassIn(k, WORLD);
+  assert.equal(k, 1);
+  assert.ok(Math.abs(f.start - 718.6111603304744) < 1e-9 && Math.abs(f.yaw - -2.8504362123381974) < 1e-9);
+  [542.1477943654841, 98.4, -169.5457164673143].forEach((v, i) => assert.ok(Math.abs(f.from[i] - v) < 1e-6));
+  [-546.0408600268829, 98.4, 156.55465527692283].forEach((v, i) => assert.ok(Math.abs(f.to[i] - v) < 1e-6));
+});

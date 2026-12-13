@@ -33,6 +33,8 @@ struct Options {
     var fireworks: Float?
     /// Seconds on the Cyberwing's clock (Flyover.swift): a snapshot holds it there; the window starts it there.
     var flyover: Float?
+    /// The airship event is on: the airship moors at the mooring mast, on the Cyberwing's clock.
+    var airship = false
     /// Snapshot: seconds into the New Year's drop, with next year's sign on the redwood.
     var newYear: Float?
     var christmas = false
@@ -118,6 +120,7 @@ struct Options {
             case "--books": books = Int(next()) ?? 0
             case "--fireworks": fireworks = f()
             case "--flyover": flyover = f()
+            case "--airship": airship = true
             case "--newyear": newYear = f()
             case "--christmas": christmas = true
             case "--snapshot": snapshot = URL(fileURLWithPath: next())
@@ -182,6 +185,7 @@ struct Options {
 
     func apply(_ r: ForestRenderer) {
         r.flyoverClock = flyover
+        r.airshipEvent = airship && r.hasAirship
         r.fogDensity = fog
         r.leafComplexity = leaves
         r.fadeLeaves = fadeLeaves
@@ -243,7 +247,7 @@ if CommandLine.arguments.count == 1, let forest = Bundle.main.url(forResource: "
     options.cinema = true
 }
 guard let dir = options.dir else {
-    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--tour] [--exposure E] [--flyover T] [--snapshot OUT.png] [--check REF.json] [--cinema] [--path SHOT.json [--movie OUT.mp4]]")
+    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--tour] [--exposure E] [--flyover T] [--airship] [--snapshot OUT.png] [--check REF.json] [--cinema] [--path SHOT.json [--movie OUT.mp4]]")
 }
 guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
 

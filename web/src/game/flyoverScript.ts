@@ -52,6 +52,20 @@ export type FlyoverWorld = {
   /** The tallest book tree's top. */
   treeTop: number;
   pad?: FlyoverPad | null;
+  /** Where the mooring mast stands (MooringField.tsx), at the forest's edge. */
+  mast?: FlyoverMast | null;
+};
+
+/** The mooring mast at the forest's edge, and where the airship's crate goes. */
+export type FlyoverMast = {
+  x: number;
+  z: number;
+  /** Its step's top, where the mast stands. */
+  base: number;
+  /** The mast's tip, where the airship's nose moors. */
+  top: number;
+  crate: [number, number, number];
+  crateYaw: number;
 };
 
 export type Flight = {
@@ -203,4 +217,141 @@ export function crateAt(t: number, world: FlyoverWorld): { pos: [number, number,
     return { pos: pad.crate, yaw: pad.crateYaw, grow: Math.min(1, u / GROW, left / GROW) };
   }
   return null;
+}
+
+/**
+ * The Book Courier, an Art Techno airship, on the same clock. Most days it now
+ * and then crosses the forest slowly, high above everything (airshipPassAt).
+ * During the airship event (events.ts) it comes in from outside the forest,
+ * nose first, to the mooring mast at the forest's edge, rides there while a
+ * crate of books comes down beside the mast, backs off, climbs over the mast
+ * and crosses the forest, over the hub and out the far side, and comes again
+ * every CYCLE seconds, each time from a new bearing within 57 degrees of
+ * straight out from the hub, so it comes in over open ground.
+ */
+
+/** Nose to tail, meters. */
+export const AIRSHIP_LENGTH = 36;
+/** The nose's tip above the hull's center: the model's 0.019 in 1.90. */
+const NOSE_LIFT = 0.0100 * AIRSHIP_LENGTH;
+/** Seconds from one arrival to the next, and when the first one starts. */
+export const CYCLE = 360;
+const FIRST = 10;
+/**
+ * Its legs, seconds: in, moored, backing off, climbing and turning toward the hub, across the
+ * forest and away. Then the sky is clear till the next.
+ */
+const A = { approach: 60, moored: 120, back: 15, climb: 25, across: 130 } as const;
+/** Meters it backs off the mast before it turns. */
+const BACK = 20;
+/** The crate shows from these seconds into the mooring to these after it ends. */
+const A_CRATE_FROM = 4, A_CRATE_AFTER = 50;
+
+/** The arrival under way at t, its seconds since it began, and its bearing out from the mast. */
+function arrival(t: number, mast: FlyoverMast): { k: number; u: number; b: number } | null {
+  if (!(t >= FIRST)) return null;
+  const k = Math.floor((t - FIRST) / CYCLE), u = t - FIRST - k * CYCLE;
+  return { k, u, b: Math.atan2(mast.z, mast.x) + (unit(k, 8) * 2 - 1) };
+}
+
+/**
+ * Where the airship is at time t during its event, or null when it is away.
+ *
+ * :param t: Seconds on the flights' clock.
+ * :param world: The forest, with the mast.
+ */
+export function airshipAt(t: number, world: FlyoverWorld): { pos: [number, number, number]; yaw: number } | null {
+  const mast = world.mast;
+  if (!mast) return null;
+  const a = arrival(t, mast);
+  if (!a) return null;
+  const far = world.radius + 300, cruise = mast.top + 20;
+  let { u } = a;
+  // Moored, nose on the mast's tip, the hull out along bearing b, swinging a little about the mast.
+  const moored = (b: number, out: number, y: number) => {
+    const dx = Math.cos(b), dz = Math.sin(b), r = AIRSHIP_LENGTH / 2 + out;
+    return { pos: [mast.x + dx * r, y, mast.z + dz * r] as [number, number, number], yaw: -(b + Math.PI) };
+  };
+  const rest = mast.top - NOSE_LIFT;
+  if (u < A.approach) {
+    const s = u / A.approach, k = (1 - s) * (1 - s);
+    return moored(a.b, far * k, cruise + (rest - cruise) * smooth(s));
+  }
+  u -= A.approach;
+  if (u < A.moored) {
+    const sway = 0.05 * Math.sin((2 * Math.PI * u) / 37) * Math.sin((Math.PI * u) / A.moored);
+    return moored(a.b + sway, 0, rest);
+  }
+  u -= A.moored;
+  if (u < A.back) return moored(a.b, BACK * smooth(u / A.back), rest);
+  u -= A.back;
+  // Backed off, its nose is toward the forest: it climbs to its crossing height, turns its nose
+  // to the hub, and crosses over it and out the far side, gathering speed as it goes.
+  const p = moored(a.b, BACK, rest), high = world.redwoodTop + AIRSHIP_ABOVE;
+  const h = Math.atan2(-p.pos[2], -p.pos[0]), turn = Math.atan2(Math.sin(-h - p.yaw), Math.cos(-h - p.yaw));
+  if (u < A.climb) {
+    const s = smooth(u / A.climb);
+    return { pos: [p.pos[0], rest + (high - rest) * s, p.pos[2]], yaw: p.yaw + turn * s };
+  }
+  u -= A.climb;
+  if (u >= A.across) return null;
+  const s = u / A.across, f = s * s * (2 - s), r = Math.hypot(p.pos[0], p.pos[2]), go = (r + far) * f;
+  return { pos: [p.pos[0] + Math.cos(h) * go, high, p.pos[2] + Math.sin(h) * go], yaw: -h };
+}
+
+/**
+ * The crate the airship brings, at the foot of the pad's ramp, during its event; null when there is none.
+ *
+ * :param t: Seconds on the flights' clock.
+ * :param world: The forest, with the mast.
+ */
+export function airshipCrateAt(t: number, world: FlyoverWorld): { pos: [number, number, number]; yaw: number; grow: number } | null {
+  const mast = world.mast;
+  const a = mast && arrival(t, mast);
+  if (!mast || !a) return null;
+  const u = a.u - A.approach - A_CRATE_FROM, left = A.moored - A_CRATE_FROM + A_CRATE_AFTER - u;
+  if (u < 0 || left < 0) return null;
+  return { pos: mast.crate, yaw: mast.crateYaw, grow: Math.min(1, u / GROW, left / GROW) };
+}
+
+/** Seconds per airship slot outside its event, the share of slots it crosses in, and a crossing's length. */
+export const AIRSHIP_SLOT = 600;
+const AIRSHIP_ODDS = 0.7;
+export const AIRSHIP_PASS = 150;
+/** Its height over the redwood's top: above the Cyberwing's highest crossing, hull and all. */
+const AIRSHIP_ABOVE = 35;
+
+/**
+ * The airship's crossing in a slot, outside its event, or null when the slot is empty: a slow
+ * straight line over the forest, starting at least 30 s into the slot.
+ *
+ * :param slot: Which slot.
+ * :param world: What it must clear.
+ */
+export function airshipPassIn(slot: number, world: FlyoverWorld): Flight | null {
+  if (slot < 0 || unit(slot, 20) >= AIRSHIP_ODDS) return null;
+  const heading = unit(slot, 22) * Math.PI * 2, dx = Math.cos(heading), dz = Math.sin(heading);
+  const offset = (unit(slot, 23) * 2 - 1) * world.radius * 0.6, half = world.radius + 300;
+  const y = world.redwoodTop + AIRSHIP_ABOVE, mx = -dz * offset, mz = dx * offset;
+  return {
+    start: slot * AIRSHIP_SLOT + 30 + unit(slot, 21) * (AIRSHIP_SLOT - AIRSHIP_PASS - 30),
+    duration: AIRSHIP_PASS,
+    from: [mx - dx * half, y, mz - dz * half],
+    to: [mx + dx * half, y, mz + dz * half],
+    yaw: -heading,
+  };
+}
+
+/**
+ * Where the airship is on a crossing at time t, outside its event, or null when it is not in the sky.
+ *
+ * :param t: Seconds on the flights' clock.
+ * :param world: What it must clear.
+ */
+export function airshipPassAt(t: number, world: FlyoverWorld): { pos: [number, number, number]; yaw: number } | null {
+  if (!(t >= 0)) return null;
+  const f = airshipPassIn(Math.floor(t / AIRSHIP_SLOT), world);
+  if (!f || t < f.start || t > f.start + f.duration) return null;
+  const s = (t - f.start) / f.duration, at = (k: number) => f.from[k]! + (f.to[k]! - f.from[k]!) * s;
+  return { pos: [at(0), at(1), at(2)], yaw: f.yaw };
 }

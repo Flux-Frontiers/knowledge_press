@@ -5,7 +5,7 @@
  * recording the App Store event media.
  */
 
-export type EventId = "visitor";
+export type EventId = "visitor" | "airship";
 
 export type ForestEvent = {
   id: EventId;
@@ -20,7 +20,7 @@ export const stage = { swarm: 0 };
 /** Booked windows. Add one when its App Store event is scheduled (at most 31 days). */
 export const EVENTS: ForestEvent[] = [];
 
-const IDS: EventId[] = ["visitor"];
+const IDS: EventId[] = ["visitor", "airship"];
 
 function localDay(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");

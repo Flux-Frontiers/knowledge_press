@@ -59,5 +59,34 @@
             #expect(Flyover.pose(f.start - 0.01, world) == nil)
             #expect(Flyover.pose(10, world) == nil)
         }
+
+        @Test func theAirshipIsTheGames() throws {
+            var w = world
+            #expect(Airship.pose(100, w) == nil)
+            w.mast = FlyoverMast(x: 120, z: 40, base: 0.35, top: 40, crate: SIMD3(128, 0.555, 46), crateYaw: 0.7)
+            #expect(Airship.pose(5, w) == nil)
+            let p = try #require(Airship.pose(100, w)), q = try #require(Airship.pose(260, w))
+            #expect(simd_distance(p.pos, SIMD3(134.0709263237637, 39.64, 51.22537448779388)) < 1e-3)
+            #expect(abs(p.yaw - -3.814972863331059) < 1e-5)
+            #expect(simd_distance(q.pos, SIMD3(85.79291804693777, 98.4, 37.252436165929524)) < 1e-2)
+            #expect(abs(q.yaw - 2.731944112183811) < 1e-4)
+            // Moored, the nose (model +x, turned by yaw) is on the mast's tip.
+            let nose = p.pos + SIMD3(cos(p.yaw), 0, -sin(p.yaw)) * Airship.length / 2 + SIMD3(0, Airship.noseLift, 0)
+            #expect(simd_distance(nose, SIMD3(120, 40, 40)) < 1e-3)
+            #expect(Airship.crate(100, w)?.grow == 1)
+            #expect(Airship.crate(10 + 231, w) == nil)
+            #expect(Airship.pose(10 + 349, w) != nil && Airship.pose(10 + 351, w) == nil)
+        }
+
+        @Test func theAirshipsFirstCrossingIsTheGames() throws {
+            #expect(Airship.pass(in: 0, world) == nil)
+            let f = try #require(Airship.pass(in: 1, world))
+            #expect(abs(f.start - 718.6111603304744) < 1e-2)
+            #expect(abs(f.yaw - -2.8504362123381974) < 1e-5)
+            #expect(simd_distance(f.from, SIMD3(542.1477943654841, 98.4, -169.5457164673143)) < 1e-2)
+            #expect(simd_distance(f.to, SIMD3(-546.0408600268829, 98.4, 156.55465527692283)) < 1e-2)
+            #expect(Airship.passPose(f.start - 0.01, world) == nil)
+            #expect(simd_distance(try #require(Airship.passPose(f.start + 75, world)).pos, (f.from + f.to) / 2) < 1e-2)
+        }
     }
 #endif

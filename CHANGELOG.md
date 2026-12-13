@@ -20,6 +20,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   visitor event has the Landing Field, it only passes over. The flights follow
   the clock, so the web forest, the Mac and a filmed shot show the same ones.
   `?flyover=T` starts the web forest's flights at T seconds; the first flight is at 512 s and the first landing at 1010 s.
+- **The Book Courier and the Mooring Mast.** A new exhibit, the Mooring
+  Mast, stands all year at the forest's edge, where a spoke road is carried
+  on past the outermost ring: the Gilded Spire, about 21 m tall, with its
+  own plaque.
+  An Art Techno airship, the Book Courier, crosses the forest high over the
+  redwood in about seven slots of ten (one every 10 to 15 minutes). In the
+  new airship event it instead comes in from outside the forest, moors
+  nose first at the mast, rides there two minutes while a crate of books
+  comes down beside it, backs off, climbs over the mast and crosses the
+  forest over the redwood, every six minutes. No
+  dates are booked: `?event=airship` stages it on the web,
+  `-ForestAirship YES` in a debug app, and `--airship` in the Forest
+  Viewer. The Curator quest now counts 11 plaques. It adds 1.3 MB of
+  models.
 - **Forest Viewer: a movie maker.** `make cinema` opens a map to draw a camera
   path on, a timeline to shape and preview it, and settings for the light,
   season, weather and movie. It films the path to an MP4 with every leaf drawn

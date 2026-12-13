@@ -254,6 +254,10 @@ extension ForestExport {
                 if let p = w["pad"] as? [String: Any], let c = p["crate"] as? [Any], c.count == 3 {
                     ex.flyover?.pad = FlyoverPad(x: f(p["x"]), z: f(p["z"]), top: f(p["top"]), crate: SIMD3(f(c[0]), f(c[1]), f(c[2])), crateYaw: f(p["crateYaw"]))
                 }
+                if let m = w["mast"] as? [String: Any], let c = m["crate"] as? [Any], c.count == 3 {
+                    ex.flyover?.mast = FlyoverMast(x: f(m["x"]), z: f(m["z"]), base: f(m["base"]), top: f(m["top"]),
+                                                   crate: SIMD3(f(c[0]), f(c[1]), f(c[2])), crateYaw: f(m["crateYaw"]))
+                }
             }
             out.append(ex)
         }

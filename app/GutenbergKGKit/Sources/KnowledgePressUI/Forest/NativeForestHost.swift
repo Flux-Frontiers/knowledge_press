@@ -264,8 +264,11 @@
                         event = "visitor"
                         UserDefaults.standard.removeObject(forKey: Self.visitorSeen)
                     }
+                    // And the airship's with `-ForestAirship YES`.
+                    if UserDefaults.standard.bool(forKey: "ForestAirship") { event = "airship" }
                 #endif
                 if event == "visitor" { drive.stageVisitor(seen: UserDefaults.standard.bool(forKey: Self.visitorSeen)) }
+                if event == "airship" { drive.stageAirship() }
                 drive.onFireworks = { [weak self] full in self?.showFireworks(full: full) }
                 drive.signYaw = map?.fireworksView?.yaw ?? 0
                 self.drive = drive

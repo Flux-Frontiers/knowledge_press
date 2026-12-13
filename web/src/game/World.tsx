@@ -24,6 +24,7 @@ import { Mortars } from "./Mortars";
 import { Signposts } from "./Signposts";
 import { SpiritOfGutenberg } from "./SpiritOfGutenberg";
 import { LandingField } from "./LandingField";
+import { MooringField } from "./MooringField";
 import { Sundial } from "./Sundial";
 import { SEASONS, type SeasonName } from "./seasons";
 import { sim } from "./sim";
@@ -50,6 +51,7 @@ const EXHIBIT_VIEWS: Record<string, ComponentType<{ exhibit: Exhibit; forest: Fo
   sundial: Sundial,
   gutenberg: SpiritOfGutenberg,
   landing: LandingField,
+  mooring: MooringField,
 };
 const TRAIL_N = 20;
 

@@ -465,10 +465,13 @@ public final class ForestRenderer {
     public var flyoverAirborne: Bool {
         guard let t = flyoverClock, let w = flyoverWorld else { return false }
         return Flyover.pose(t, w) != nil || Flyover.crate(t, w).map { $0.grow < 1 } == true
+            || (airshipEvent ? Airship.pose(t, w) != nil || Airship.crate(t, w).map { $0.grow < 1 } == true : Airship.passPose(t, w) != nil)
     }
     /// The visitor event is on, so the landing field is kept for it (ForestDrive.stageVisitor).
     public var landingFieldTaken = false
-    /// What the Cyberwing's flights clear; with no pad while the visitor has the landing field.
+    /// The airship event is on: the airship moors at the mooring mast instead of crossing (Flyover.swift Airship).
+    public var airshipEvent = false
+    /// What the Cyberwing's flights clear; with no pad while an event has the landing field.
     var flyoverWorld: FlyoverWorld? {
         guard var w = exhibits.lazy.compactMap(\.flyover).first else { return nil }
         if landingFieldTaken || visitor != nil { w.pad = nil }
@@ -476,6 +479,8 @@ public final class ForestRenderer {
     }
     /// Whether this export has the Cyberwing (exports from before it do not).
     public var hasFlyover: Bool { exhibits.contains { $0.flyover != nil } }
+    /// Whether this export has the mooring mast the airship moors at (exports from before it do not).
+    public var hasAirship: Bool { flyoverWorld?.mast != nil }
     /// When the first flight after t starts on the Cyberwing's clock, or nil without it.
     public func flyoverStart(after t: Float, landing: Bool = false) -> Float? {
         guard let w = flyoverWorld else { return nil }
@@ -489,8 +494,8 @@ public final class ForestRenderer {
     /// Its node last frame, for motion vectors; nil while it is out of the sky.
     private var prevFlyover: [simd_float4x4]?
     private var flyoverHidden = false
-    /// Which of its nodes are out: the craft, the crate.
-    private var flyoverShown = [false, false]
+    /// Which of its nodes are out: the craft, its crate, the airship, the airship's crate.
+    private var flyoverShown = [false, false, false, false]
     /// Lights the tree's dies for the books pressed.
     private func light(_ books: Int) {
         visitorBooks = books
@@ -1381,8 +1386,11 @@ public final class ForestRenderer {
             }
             if e.flyover != nil, let w = flyoverWorld {
                 let craft = flyoverClock.flatMap { Flyover.matrix($0, w) }
-                let box = flyoverClock.flatMap { Flyover.crate($0, w) }.map { Flyover.frame($0.pos, $0.yaw, max($0.grow, 1e-3)) }
-                guard craft != nil || box != nil else {
+                let ship = flyoverClock.flatMap { t in (airshipEvent ? Airship.pose(t, w) : Airship.passPose(t, w)).map { Flyover.frame($0.pos, $0.yaw) } }
+                func frame(_ c: (pos: SIMD3<Float>, yaw: Float, grow: Float)?) -> simd_float4x4? { c.map { Flyover.frame($0.pos, $0.yaw, max($0.grow, 1e-3)) } }
+                let box = frame(flyoverClock.flatMap { Flyover.crate($0, w) })
+                let shipBox = airshipEvent ? frame(flyoverClock.flatMap { Airship.crate($0, w) }) : nil
+                guard craft != nil || box != nil || ship != nil || shipBox != nil else {
                     if !flyoverHidden {
                         // Out of the sky, its ray instances wait under the ground with the cart's.
                         for index in rayScene?.exhibitInstances[i] ?? [] where index >= 0 { moves.append((index, Self.cartAway)) }
@@ -1390,10 +1398,11 @@ public final class ForestRenderer {
                     }
                     return ([], [])
                 }
-                // Node 0 is the craft, node 1 the crate a landing leaves (export_exhibits.mjs FlyoverView).
-                let was = flyoverShown
-                flyoverShown = [craft != nil, box != nil]
-                let now = e.poses(0).enumerated().map { n, rest in ((n == 0 ? craft : box) ?? Self.cartAway) * rest }
+                // Node 0 is the craft, node 1 its crate, 2 the airship and 3 the airship's crate
+                // (export_exhibits.mjs FlyoverView); an export from before the airship has the first two only.
+                let was = flyoverShown, frames = [craft, box, ship, shipBox]
+                flyoverShown = frames.map { $0 != nil }
+                let now = e.poses(0).enumerated().map { n, rest in ((n < frames.count ? frames[n] : nil) ?? Self.cartAway) * rest }
                 // A node just out has no last frame to blur from.
                 let prev = prevFlyover.map { p in now.indices.map { was.indices.contains($0) && was[$0] ? p[$0] : now[$0] } } ?? now
                 if prevFlyover != now || flyoverHidden { cartMoved = true }
@@ -1459,7 +1468,12 @@ public final class ForestRenderer {
                 if e.flyover != nil {
                     guard flyoverShown.indices.contains(p.node), flyoverShown[p.node] else { continue }
                     let c = poses[i].now[p.node] * SIMD4(0, 0, 0, 1)
-                    guard FlyCamera.sphereVisible(planes, SIMD3(c.x, c.y, c.z), p.node == 0 ? Flyover.length / 2 + 1 : 1.5) else { continue }
+                    let reach: Float = switch p.node {
+                    case 0: Flyover.length / 2 + 1
+                    case 2: Airship.length / 2 + 2
+                    default: 1.5
+                    }
+                    guard FlyCamera.sphereVisible(planes, SIMD3(c.x, c.y, c.z), reach) else { continue }
                 }
                 var d = p.draw
                 if e.visitor != nil, let visitor {

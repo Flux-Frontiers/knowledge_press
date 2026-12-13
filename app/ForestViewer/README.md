@@ -82,6 +82,7 @@ $V /tmp/forest-sprays --k 128
 | `--scale S` | Render at S times the output resolution and upscale with MetalFX. The window defaults to the display's point resolution (0.5 on Retina); snapshots default to 1 |
 | `--exposure E` | Exposure (default 1 by day, rising to 1.5 at night) |
 | `--flyover T` | Start the Cyberwing's clock at T seconds. A snapshot shows it as it is at T; without the option, no craft flies in a snapshot |
+| `--airship` | Stage the airship event: the Book Courier moors at the Mooring Mast at the forest's edge, every 300 s from 10 s on the Cyberwing's clock, instead of crossing the forest now and then. With `--flyover 100` a snapshot shows it moored |
 | `--fog D` | Fog density per meter at the ground (default 0.01; 0 is off). It thins with height |
 | `--weather NAME` | The game's `?weather=`: clear, clouds, mist, fog or soup (default clear) |
 | `--fog-ambient A --fog-g G --fog-falloff F` | Fog tuning: sky light it scatters (0.2), forward scatter of sunlight (0.75), thinning per meter of height (0.08) |
