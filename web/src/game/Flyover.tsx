@@ -8,6 +8,7 @@ import { activeEvent } from "./events";
 import type { Forest } from "./forest";
 import { AIRSHIP_LENGTH, airshipAt, airshipCrateAt, airshipPassAt, crateAt, flyoverAt, type FlyoverWorld, LENGTH } from "./flyoverScript";
 import { mooringMast } from "./MooringField";
+import { lamps } from "./sky";
 import { useGame } from "./store";
 import { PAD_TOP, PAVE_Y, WEDGE } from "./visitorScript";
 
@@ -118,14 +119,15 @@ export function FlyoverCraft({ url = MODEL_URL, length = LENGTH }: { url?: strin
 
 /**
  * Its running lights, in FlyoverCraft's frame (nose along +x, starboard +z), meters: measured off
- * the model. Red on the port tail fin's tip and green on the starboard one, and one white lamp on
- * the very tip of the nose, just above where it moors. (Not the beacon's #ff2a1a: the export makes that red blink only at night.)
+ * the model. Red on the port tail fin's tip and green on the starboard one. (Not the beacon's
+ * #ff2a1a: the export makes that red blink only at night.)
  */
 const NAV_LIGHTS: { at: [number, number, number]; color: string; r: number }[] = [
   { at: [-14.9, 0.4, -4.1], color: "#ff3322", r: 0.4 },
   { at: [-14.9, 0.4, 4.1], color: "#1aff5a", r: 0.4 },
-  { at: [18.05, 0.36, 0], color: "#fff6e0", r: 0.45 },
 ];
+/** The white lamp on the very tip of the nose, just above where it moors: lit only with the lamps, at dusk and night. */
+const NOSE_LAMP: [number, number, number] = [18.05, 0.36, 0];
 /** The red tail light, set on the tip of the stern, blinking day and night (export_exhibits.mjs STROBE). */
 const TAIL_LIGHT: [number, number, number] = [-17.8, 0.33, 0];
 export const STROBE = "#ff1e14";
@@ -136,11 +138,16 @@ export function AirshipCraft() {
     () => new Map(NAV_LIGHTS.map((l) => [l.color, new MeshStandardMaterial({ color: l.color, emissive: l.color, emissiveIntensity: 3, roughness: 0.4 })])),
     [],
   );
+  const lit = useGame((s) => lamps(s.sky).lit);
+  const nose = useMemo(() => new MeshStandardMaterial({ color: "#8a877c", emissive: "#fff6e0", emissiveIntensity: 0, roughness: 0.3 }), []);
+  nose.emissiveIntensity = lit ? 3 : 0;
+  nose.color.set(lit ? "#fff6e0" : "#8a877c");
   const strobe = useMemo(() => new MeshStandardMaterial({ color: "#5a1410", emissive: STROBE, emissiveIntensity: 0, roughness: 0.4 }), []);
   useEffect(() => () => {
     mats.forEach((m) => m.dispose());
     strobe.dispose();
-  }, [mats, strobe]);
+    nose.dispose();
+  }, [mats, strobe, nose]);
   // A quarter second in every second and a half, as the beacons (WindSculptures.tsx Beacon).
   useFrame(({ clock }) => {
     strobe.emissiveIntensity = clock.elapsedTime % 1.5 < 0.25 ? 3 : 0;
@@ -153,6 +160,9 @@ export function AirshipCraft() {
           <sphereGeometry args={[l.r, 12, 8]} />
         </mesh>
       ))}
+      <mesh position={NOSE_LAMP} material={nose}>
+        <sphereGeometry args={[0.45, 12, 8]} />
+      </mesh>
       <mesh position={TAIL_LIGHT} material={strobe}>
         <sphereGeometry args={[0.45, 12, 8]} />
       </mesh>
