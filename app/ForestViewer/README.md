@@ -134,9 +134,13 @@ forest and filming it. `SHOT=path.json` opens a saved shot.
 1. **Draw a path on the map.** Click to add a point, or drag to draw freehand.
    Drag a point to move it, click on the line to put a point into it, and press
    Delete to remove one. **Ready-made Path** has five to start from. You can also
-   fly the view by hand (W A S D, E and Q, drag to look) and press Return to add
-   the view as a point.
-2. **Shape it.** Drag the points on the timeline to set their heights. Each point
+   fly the view by hand (W A S D, E and Q, drag to look) and press Return to put
+   it into the path at the playhead, with its height, direction and field of view.
+   Move the playhead first to put it in the middle: the camera passes it at that
+   moment and the points around it keep their times. On a point, it resets that
+   point; at the end, it makes the path longer.
+2. **Shape it.** Drag the points on the timeline up or down for their heights,
+   or sideways for their times. Each point
    looks along the path, at a target or one way, and has its own field of view
    and speed. The path has a length, an ease at each end, and can loop.
 3. **Set the light and the weather** in the Forest tab: date and time of day,

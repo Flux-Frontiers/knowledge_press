@@ -235,10 +235,13 @@ final class CinemaMap: NSView {
 private extension Shot.Point { var ground: SIMD2<Float> { at.ground } }
 private extension SIMD3<Float> { var ground: SIMD2<Float> { SIMD2(x, z) } }
 
-/// The path's height over its time. Drag a point up or down; click or drag anywhere else to move the playhead.
+/// The path's height over its time. Drag a point up or down for its height, or sideways for its time; click
+/// one to go to it, and click or drag anywhere else to move the playhead.
 final class CinemaTimeline: NSView {
     private let cinema: Cinema
     private var held: Int?
+    /// Where the drag began, and whether it has gone sideways far enough to mean the time.
+    private var from = CGPoint.zero, sideways = false
     /// The height at the top, held still during a drag.
     private var top: CGFloat = 30
 
@@ -291,7 +294,8 @@ final class CinemaTimeline: NSView {
         guard cinema.filming == nil, let flight = cinema.flight else { return }
         let p = convert(e.locationInWindow, from: nil)
         held = flight.passes.indices.first { let q = spot(flight.passes[$0], cinema.shot.points[$0].at.y); return hypot(q.x - p.x, q.y - p.y) < 11 }
-        if let held { cinema.picked = held } else { scrub(p) }
+        (from, sideways) = (p, false)
+        if let held { cinema.picked = held; cinema.seek(flight.passes[held]) } else { scrub(p) }
         needsDisplay = true
     }
 
@@ -299,7 +303,20 @@ final class CinemaTimeline: NSView {
         guard cinema.filming == nil, cinema.flight != nil else { return }
         let p = convert(e.locationInWindow, from: nil)
         guard let held, cinema.shot.points.indices.contains(held) else { return scrub(p) }
-        cinema.shot.points[held].at.y = min(Float(top), max(FlyCamera.minHeight, Float((p.y - box.minY) / box.height * top)))
+        var shot = cinema.shot
+        if shot.hasTime(held), let passes = cinema.flight?.passes {
+            sideways = sideways || abs(p.x - from.x) > 8
+            if sideways {
+                let gap = min(0.1, shot.duration / 100), next = held + 1 < passes.count ? passes[held + 1] : shot.duration
+                let t = Float((p.x - box.minX) / box.width) * shot.duration
+                shot.points[held].when = max(passes[held - 1] + gap, min(next - gap, t)) / shot.duration
+                // Its neighbors stay where they are.
+                for j in [held - 1, held + 1] where shot.hasTime(j) && shot.points[j].when == nil { shot.points[j].when = passes[j] / shot.duration }
+            }
+        }
+        shot.points[held].at.y = min(Float(top), max(FlyCamera.minHeight, Float((p.y - box.minY) / box.height * top)))
+        cinema.shot = shot
+        if let t = cinema.flight?.passes[held] { cinema.seek(t) }
     }
 
     override func mouseUp(with e: NSEvent) { held = nil; needsDisplay = true }

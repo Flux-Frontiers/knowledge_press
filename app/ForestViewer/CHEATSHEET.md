@@ -92,7 +92,7 @@ one thing at a time, and the panel then says "your own settings":
 | Key | Action |
 |---|---|
 | P, or Space on the map or timeline | Play or pause the path |
-| Return | Add the view as a point |
+| Return | Put the view into the path at the playhead |
 | Delete on the map or timeline | Remove the point picked |
 | Left / Right on the timeline | Back or on one frame |
 | W A S D, E / Q, arrows or drag | Fly the view by hand |

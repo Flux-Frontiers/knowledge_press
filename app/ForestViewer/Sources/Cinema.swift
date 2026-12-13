@@ -145,8 +145,23 @@ final class Cinema: NSObject, ObservableObject, MTKViewDelegate {
         return new
     }
 
-    /// Adds where the view is now, looking the way it looks.
-    func addView() { add(viewPoint()) }
+    /// Puts where the view is now, and all of the way it looks, into the path at the playhead.
+    func addView() {
+        guard filming == nil else { return }
+        let i = shot.put(viewPoint(), at: playhead.time)
+        picked = i
+        // The playhead stays on the new point: at the end the next one goes on from there.
+        if let flight { seek(flight.passes[i]) }
+    }
+
+    /// What adding the view would do, for its button.
+    func addTitle(at t: Float) -> String {
+        switch flight?.spot(at: t) {
+        case .on(let i): "Set Point \(i + 1) to View"
+        case .after: String(format: "Add View at %.1f s", t)
+        case .end, nil: "Add View at the End"
+        }
+    }
 
     func viewPoint() -> Shot.Point {
         Shot.Point(at: camera.position, look: .free, target: camera.position + camera.forward * 20, yaw: camera.yaw, pitch: camera.pitch, fov: camera.fov)
@@ -449,7 +464,7 @@ final class CinemaDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, N
         add("Edit", [("Undo", #selector(undoShot), "z", .command), ("Redo", #selector(redoShot), "z", [.command, .shift]), ("-", nil, "", []),
                      ("Cut", #selector(NSText.cut(_:)), "x", .command), ("Copy", #selector(NSText.copy(_:)), "c", .command),
                      ("Paste", #selector(NSText.paste(_:)), "v", .command), ("Select All", #selector(NSText.selectAll(_:)), "a", .command)])
-        add("Path", [("Play or Stop", #selector(play), "p", .command), ("Add the View as a Point", #selector(addView), "k", .command),
+        add("Path", [("Play or Stop", #selector(play), "p", .command), ("Put the View in at the Playhead", #selector(addView), "k", .command),
                      ("Remove the Point", #selector(removePoint), "\u{8}", .command)])
         return bar
     }

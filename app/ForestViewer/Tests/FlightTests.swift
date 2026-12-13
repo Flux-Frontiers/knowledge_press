@@ -82,6 +82,45 @@ final class FlightTests: XCTestCase {
         for i in 0...600 { XCTAssertGreaterThanOrEqual(f.pose(Float(i) / 50).position.y, FlyCamera.minHeight) }
     }
 
+    func testAViewGoesInAtThePlayheadAndMovesNothingElse() throws {
+        for loop in [false, true] {
+            var s = shot(bend) { $0.loop = loop }
+            let before = try XCTUnwrap(Flight(s)), was = before.passes, t = (was[1] + was[2]) / 2 + 0.3
+            let view = Shot.Point(at: [70, 17, 25], look: .free, yaw: 2.5, pitch: -0.4, fov: 38)
+            XCTAssertEqual(before.spot(at: t), .after(1))
+            XCTAssertEqual(s.put(view, at: t), 2)
+            let f = try XCTUnwrap(Flight(s)), c = f.pose(t)
+            XCTAssertLessThan(simd_distance(c.position, view.at), 0.05)
+            XCTAssertEqual(remainderf(c.yaw - 2.5, 2 * .pi), 0, accuracy: 0.01)
+            XCTAssertEqual(c.pitch, -0.4, accuracy: 0.01)
+            XCTAssertEqual(c.fov, 38, accuracy: 0.1)
+            for (a, b) in zip([0, 1, 3, 4], was) { XCTAssertEqual(f.passes[a], b, accuracy: 0.02) }
+            // The times go with the movie's length, and stay in the file.
+            s.duration *= 2
+            XCTAssertEqual(try XCTUnwrap(Flight(Shot(json: s.json()))).passes[2], 2 * t, accuracy: 0.02)
+        }
+    }
+
+    func testAViewReplacesThePointItIsOnAndGrowsThePathAtItsEnd() throws {
+        var s = shot(bend)
+        let view = Shot.Point(at: [1, 5, 1], look: .free, yaw: 1), id = s.points[1].id
+        XCTAssertEqual(s.put(view, at: try XCTUnwrap(Flight(s)).passes[1]), 1)
+        XCTAssertEqual(s.points.count, 4)
+        XCTAssertEqual(s.points[1].at, view.at)
+        XCTAssertEqual(s.points[1].id, id)
+        XCTAssertEqual(s.put(view, at: 12), 4)
+        var new = Shot()
+        for i in 0..<3 { XCTAssertEqual(new.put(view, at: i == 0 ? 0 : 12), i) }
+    }
+
+    func testAPathTurnedAroundKeepsItsTimes() throws {
+        var s = shot(bend)
+        _ = s.put(Shot.Point(at: [70, 17, 25]), at: 5)
+        let was = try XCTUnwrap(Flight(s)).passes
+        s.reverse()
+        for (a, b) in zip(try XCTUnwrap(Flight(s)).passes, was.reversed()) { XCTAssertEqual(a, 12 - b, accuracy: 0.05) }
+    }
+
     func testATimeLapseRunsFromOneMomentToTheOther() {
         var s = shot([[5, 2, 5]]) { $0.duration = 10 }
         XCTAssertEqual(s.moment(at: 7), s.sky.moment)

@@ -52,7 +52,8 @@ private struct Transport: View {
                 Text(String(format: "%.2f of %.1f s", playhead.time, cinema.shot.duration)).monospacedDigit()
                 Text(cinema.onPath ? "On the path" : "Flying free: W A S D, E and Q, drag to look").foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
-                Button("Add View as Point") { cinema.addView() }.help("Puts a point where the view is, looking the way it looks (Return)")
+                Button(cinema.addTitle(at: playhead.time)) { cinema.addView() }
+                    .help("Puts the view's place, height, direction and field of view into the path at the playhead (Return)")
                 if let last = cinema.lastFilm {
                     Button("Open Movie") { NSWorkspace.shared.open(last) }.help(last.path)
                     Button { NSWorkspace.shared.activateFileViewerSelecting([last]) } label: { Image(systemName: "folder") }.help("Show the movie in the Finder")
@@ -136,7 +137,7 @@ private struct PathTab: View {
             if !cinema.shot.loop { Dial("Ease in and out", $cinema.shot.ease, 0...10, .root) { String(format: "%.1f s", $0) } }
             Dial("Looks ahead", $cinema.shot.lead, 1...60, .log) { String(format: "%.0f m", $0) }
             LabeledContent("All \(cinema.shot.points.count) points") {
-                Button("Turn Around") { cinema.shot.points.reverse(); cinema.picked = nil }
+                Button("Turn Around") { cinema.shot.reverse(); cinema.picked = nil }
                 Button("Remove All") { cinema.shot.points = [] }
             }
             .disabled(cinema.shot.points.isEmpty)
@@ -178,6 +179,13 @@ private struct PointSection: View {
                 Dial("Tilt", Binding(get: { point.pitch * 180 / .pi }, set: { point.pitch = $0 * .pi / 180 }), -85...85) { String(format: "%.0f°", $0) }
             }
             Dial("Field of view", $point.fov, 15...100) { String(format: "%.0f°", $0) }
+            if cinema.shot.hasTime(index), let f = cinema.flight, index < f.passes.count {
+                let pass = f.passes[index]
+                LabeledContent("Passed at") {
+                    Text(String(format: "%.2f s", pass)).monospacedDigit()
+                    Toggle("Hold this time", isOn: Binding(get: { point.when != nil }, set: { point.when = $0 ? pass / cinema.shot.duration : nil })).toggleStyle(.checkbox)
+                }
+            }
             Dial("Speed here", $point.speed, 0.2...5, .log) { String(format: "%.2f x", $0) }
             HStack {
                 Button("Go There") { if let f = cinema.flight, index < f.passes.count { cinema.seek(f.passes[index]) } }

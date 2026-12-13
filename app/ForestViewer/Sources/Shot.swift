@@ -22,6 +22,9 @@ struct Shot: Codable, Equatable {
         var fov: Float = 55
         /// The camera's speed here against the rest of the path's.
         var speed: Float = 1
+        /// The share of the movie gone by as the camera passes; nil lets the distance and the speed say. The
+        /// first point is always passed at the start, and the last at the end unless the path loops.
+        var when: Float?
     }
 
     /// The sky's clock: the moment it starts from, where it is seen from, and the moment it ends at.
@@ -86,6 +89,39 @@ struct Shot: Codable, Equatable {
 }
 
 extension Shot {
+    /// Puts a view into the path at a moment, and returns its place in it. The camera passes it just then,
+    /// and the points either side keep the times they had, so the rest of the movie does not shift.
+    mutating func put(_ view: Point, at t: Float) -> Int {
+        guard let flight = Flight(self) else { points = [view]; return 0 }
+        switch flight.spot(at: t) {
+        case .end:
+            points.append(view)
+            return points.count - 1
+        case .on(let i):
+            var p = view
+            (p.id, p.speed, p.when) = (points[i].id, points[i].speed, points[i].when)
+            points[i] = p
+            return i
+        case .after(let i):
+            let passes = flight.passes
+            for j in [i, i + 1] where hasTime(j) { points[j].when = passes[j] / duration }
+            var p = view
+            p.when = t / duration
+            points.insert(p, at: i + 1)
+            return i + 1
+        }
+    }
+
+    /// Whether a point can be passed at a time of its own: not the first, nor the last of a path that ends there.
+    func hasTime(_ i: Int) -> Bool { i > 0 && (i < points.count - 1 || loop && i == points.count - 1 && i > 1) }
+
+    /// The same path flown the other way.
+    mutating func reverse() {
+        guard let passes = Flight(self)?.passes, let last = passes.last else { return }
+        for i in points.indices where points[i].when != nil { points[i].when = (last - passes[i]) / duration }
+        points.reverse()
+    }
+
     private static func coder() -> (JSONEncoder, JSONDecoder) {
         let (e, d) = (JSONEncoder(), JSONDecoder())
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -166,7 +202,19 @@ struct Flight {
             let turn = abs(yaws[i + 1] - yaws[i]) + abs(aims[i + 1].pitch - aims[i].pitch)
             t.append(t.last! + max((at[i + 1] - at[i]) * 2 / (points[i].speed + points[i + 1].speed), turn * 6, 0.01))
         }
-        times = t.map { $0 / max(t.last!, 0.01) }
+        // Points with a time of their own divide the flight; between them the legs share the time out.
+        var held: [(i: Int, at: Float)] = [(0, 0)]
+        for i in 1..<max(1, legs) {
+            if let w = points[i].when, w > held.last!.at + 1e-3, w < 1 - 1e-3 { held.append((i, w)) }
+        }
+        times = Array(repeating: 0, count: legs + 1)
+        if legs > 0 {
+            held.append((legs, 1))
+            for (a, b) in zip(held, held.dropFirst()) {
+                let from = loops ? a.at : eased(a.at), to = loops ? b.at : eased(b.at)
+                for i in a.i...b.i { times[i] = from + (to - from) * (t[i] - t[a.i]) / (t[b.i] - t[a.i]) }
+            }
+        }
         dist = Track(at, times, loops)
         yaw = Track(yaws, times, loops)
         pitch = Track(aims.map(\.pitch), times, loops)
@@ -201,6 +249,19 @@ struct Flight {
             for _ in 0..<24 { let m = (lo + hi) / 2; if (looping ? m : eased(m)) < times[i] { lo = m } else { hi = m } }
             return hi * shot.duration
         }
+    }
+
+    /// What a point added at a moment does to the path.
+    enum Spot: Equatable { case on(Int), after(Int), end }
+
+    /// At a point already there, between two, or past the last.
+    func spot(at t: Float) -> Spot {
+        let p = passes, near = max(1 / Float(shot.output.fps), shot.duration * 0.004)
+        guard p.count > 1 else { return .end }
+        // At the end a path grows; a loop's last leg runs back to the first point.
+        if !looping, t >= shot.duration - near { return .end }
+        if let i = p.indices.first(where: { abs(p[$0] - t) < near }) { return .on(i) }
+        return .after(p.lastIndex { $0 <= t } ?? 0)
     }
 
     /// The curve as places to draw, and the point each comes after.
