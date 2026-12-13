@@ -193,9 +193,9 @@ const GUSTED = new Set(["helix", "darrieus", "savonius", "dna", "mast"]);
 /** The weather mast's moving groups in scene order (WindSculptures.tsx WeatherMast): the viewer ports their rules. */
 const MAST_PARTS = ["spin", "vane", "swivel", "hinge"];
 /** The Beacon's red light (WindSculptures.tsx): it blinks at night, from the frame clock. */
-const BEACON = "ff2a1a";
+const BEACON = "ff0606";
 /** The airship's tail light (Flyover.tsx STROBE): it blinks as a beacon does, by day too. */
-const STROBE = "ff1e14";
+const STROBE = "ff0a0a";
 const DT = 0.05;
 
 const files = { ...manifest.files };

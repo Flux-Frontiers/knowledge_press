@@ -120,7 +120,7 @@ export function FlyoverCraft({ url = MODEL_URL, length = LENGTH }: { url?: strin
 /**
  * Its running lights, in FlyoverCraft's frame (nose along +x, starboard +z), meters: measured off
  * the model. Red on the port tail fin's tip and green on the starboard one. (Not the beacon's
- * #ff2a1a: the export makes that red blink only at night.)
+ * #ff0606: the export makes that red blink only at night.)
  */
 const NAV_LIGHTS: { at: [number, number, number]; color: string; r: number }[] = [
   { at: [-14.9, 0.4, -4.1], color: "#ff3322", r: 0.2 },
@@ -130,7 +130,7 @@ const NAV_LIGHTS: { at: [number, number, number]; color: string; r: number }[] =
 const NOSE_LAMP: [number, number, number] = [18.05, 0.36, 0];
 /** The red tail light, set on the tip of the stern, blinking day and night (export_exhibits.mjs STROBE). */
 const TAIL_LIGHT: [number, number, number] = [-18.15, 0.33, 0];
-export const STROBE = "#ff1e14";
+export const STROBE = "#ff0a0a";
 
 const SEEN = new Vector3();
 
@@ -145,7 +145,7 @@ export function AirshipCraft() {
   nose.emissiveIntensity = lit ? 3 : 0;
   nose.color.set(lit ? "#fff6e0" : "#8a877c");
   const here = useRef<Group>(null);
-  const strobe = useMemo(() => new MeshStandardMaterial({ color: "#5a1410", emissive: STROBE, emissiveIntensity: 0, roughness: 0.4 }), []);
+  const strobe = useMemo(() => new MeshStandardMaterial({ color: "#5c0808", emissive: STROBE, emissiveIntensity: 0, roughness: 0.4 }), []);
   useEffect(() => () => {
     mats.forEach((m) => m.dispose());
     strobe.dispose();
