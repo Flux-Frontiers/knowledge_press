@@ -123,13 +123,13 @@ export function FlyoverCraft({ url = MODEL_URL, length = LENGTH }: { url?: strin
  * #ff2a1a: the export makes that red blink only at night.)
  */
 const NAV_LIGHTS: { at: [number, number, number]; color: string; r: number }[] = [
-  { at: [-14.9, 0.4, -4.1], color: "#ff3322", r: 0.4 },
-  { at: [-14.9, 0.4, 4.1], color: "#1aff5a", r: 0.4 },
+  { at: [-14.9, 0.4, -4.1], color: "#ff3322", r: 0.2 },
+  { at: [-14.9, 0.4, 4.1], color: "#1aff5a", r: 0.2 },
 ];
 /** The white lamp on the very tip of the nose, just above where it moors: lit only with the lamps, at dusk and night. */
 const NOSE_LAMP: [number, number, number] = [18.05, 0.36, 0];
 /** The red tail light, set on the tip of the stern, blinking day and night (export_exhibits.mjs STROBE). */
-const TAIL_LIGHT: [number, number, number] = [-17.8, 0.33, 0];
+const TAIL_LIGHT: [number, number, number] = [-17.95, 0.33, 0];
 export const STROBE = "#ff1e14";
 
 /** The airship at rest, as FlyoverCraft, with its running lights. */
@@ -161,10 +161,10 @@ export function AirshipCraft() {
         </mesh>
       ))}
       <mesh position={NOSE_LAMP} material={nose}>
-        <sphereGeometry args={[0.45, 12, 8]} />
+        <sphereGeometry args={[0.225, 12, 8]} />
       </mesh>
       <mesh position={TAIL_LIGHT} material={strobe}>
-        <sphereGeometry args={[0.45, 12, 8]} />
+        <sphereGeometry args={[0.225, 12, 8]} />
       </mesh>
     </group>
   );
