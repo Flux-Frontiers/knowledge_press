@@ -86,3 +86,15 @@ one thing at a time, and the panel then says "your own settings":
 | H | Back to the start |
 | P | Print the camera position to the terminal |
 | Cmd-Q | Quit |
+
+## Movie maker (`make cinema`)
+
+| Key | Action |
+|---|---|
+| P, or Space on the map or timeline | Play or pause the path |
+| Return | Put the view into the path at the playhead |
+| Delete on the map or timeline | Remove the point picked |
+| Left / Right on the timeline | Back or on one frame |
+| W A S D, E / Q, arrows or drag | Fly the view by hand |
+| Cmd-Z / Shift-Cmd-Z | Undo / redo |
+| Cmd-S / Cmd-R | Save the shot / film it |

@@ -126,6 +126,59 @@ it stops drawing a second later and the title says so. A minimized or
 covered window draws nothing. Any input brings back the full rate. Time
 frames with `--snapshot`, which does not idle, and close the window first.
 
+## The movie maker
+
+`make cinema` (or `--cinema`) opens a window for flying a camera through the
+forest and filming it. `SHOT=path.json` opens a saved shot.
+
+1. **Draw a path on the map.** Click to add a point, or drag to draw freehand.
+   Drag a point to move it, click on the line to put a point into it, and press
+   Delete to remove one. **Ready-made Path** has five to start from. You can also
+   fly the view by hand (W A S D, E and Q, drag to look) and press Return to put
+   it into the path at the playhead, with its height, direction and field of view.
+   Move the playhead first to put it in the middle: the camera passes it at that
+   moment and the points around it keep their times. On a point, it resets that
+   point; at the end, it makes the path longer.
+2. **Shape it.** Drag the points on the timeline up or down for their heights,
+   or sideways for their times. Each point
+   looks along the path, at a target or one way, and has its own field of view
+   and speed. The path has a length, an ease at each end, and can loop.
+3. **Set the light and the weather** in the Forest tab: date and time of day,
+   season, sky, haze, wind, brightness, meteors and holiday lights.
+   **Time-lapse** runs the sky evenly from one moment to another over the movie's
+   length, with the clouds racing. **Film It from Where the View Is** makes the
+   path one point, so the camera stands still.
+4. **Preview.** Play or P flies the path at the window's speed. Drag on the
+   timeline to move through it.
+5. **Film.** The Movie tab sets the size, frames a second, finish, motion blur,
+   format and data rate. **Film...** writes an MP4.
+
+The view thins distant leaves to keep up; a movie does not have to, and draws
+every leaf and twig. Leaves a few pixels long show a simpler outline of the same
+area, which films about 2.7 times faster and looks the same; **Finest** keeps
+every outline whole. What is out of frame is still skipped, which changes nothing
+in the picture: its shadows are traced all the same. Each frame averages 16 full
+pictures (Good), each with the camera nudged by part of a pixel and a little later
+while the shutter is open. That smooths edges and gives real motion blur, with
+none of the temporal upscaler's smearing. On an M5 Max, one second
+of a flight over the groves at 1920 x 1080 (Best, Good, haze 0.01, 30 frames)
+took 0.5 s a frame. Motion blur can be turned off. The GPU is the limit and is
+already full: two films at once take as long as one after the other.
+**Draft** thins leaves as the view does and averages 4.
+
+The movie runs on its own clock and the same random meteors each time, so a shot
+films the same way however long it takes.
+
+To film a saved shot with no window:
+
+```bash
+ForestViewer EXPORT_DIR --path shot.json --movie out.mp4 [--size W H] [--samples N] [--draft]
+```
+
+`Shot.swift` has the file format and the path math, tested by `make viewer-test`;
+`Movie.swift` films; `Cinema.swift`, `CinemaMap.swift`, `CinemaPanel.swift` and
+`Places.swift` are the window. A file may leave out anything that has a default.
+
 ## How it draws
 
 The input contract is the "Twig sprays" section of

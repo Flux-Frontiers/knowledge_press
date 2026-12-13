@@ -285,6 +285,8 @@ public final class ForestRenderer {
     /// Leaves too small on screen to show their outlines are drawn with simpler ones. Only with
     /// `leafShapes`; off on the Mac.
     public var simpleLeaves = false
+    /// How much farther off than in the window leaves keep their own outlines: a movie's picture is larger.
+    public var outlineReach: Float = 1
     /// Built with the simpler outlines.
     private let leafShapes: Bool
     /// Each species' simpler outlines.
@@ -335,7 +337,7 @@ public final class ForestRenderer {
     /// 0.25 Medium, 0.1 Low. With ray tracing, the shadows still fall from them all.
     public var leafComplexity: Float = 1 { didSet { if leafComplexity != oldValue { shadowMaps?.stale = true } } }
     /// Meters within which sprays draw their twigs; 0 draws none.
-    var twigDistance: Float = 20
+    public var twigDistance: Float = 20
     /// The fewest leaves a far spray keeps.
     let minK = 4
     /// Frames in flight, each with its own indirect arguments and visible list.
@@ -429,6 +431,8 @@ public final class ForestRenderer {
     let exhibits: [Exhibit]
     private var exhibitParts: [[ExhibitGPU]] = []
     private let started = Date()
+    /// Seconds on the beacons' clock, for a movie; nil runs it by the wall clock.
+    public var beaconTime: Double?
     public var isNight: Bool { sky.isNight }
     /// True when a beacon blinks: with the lights on and a mast in the export. The window keeps drawing for it.
     public var blinking: Bool { sky.isLit && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
@@ -1380,7 +1384,7 @@ public final class ForestRenderer {
                               _ planes: [SIMD4<Float>], additive: Bool, visitorOnly: Bool = false, _ f: inout FrameUniforms) {
         // The beacons blink at night, a quarter second in every second and a half, by the clock
         // rather than the wind's (WindSculptures.tsx Beacon).
-        let beaconOn = sky.isLit && fmod(Date().timeIntervalSince(started), 1.5) < 0.25
+        let beaconOn = sky.isLit && fmod(beaconTime ?? Date().timeIntervalSince(started), 1.5) < 0.25
         enc.setFragmentTexture(moonMap, index: 3)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
@@ -1799,7 +1803,7 @@ public final class ForestRenderer {
             ce.setBuffer(twigArgs[s], offset: 0, index: 6)
             ce.setBuffer(twigVisible[s], offset: 0, index: 7)
             ce.setBuffer(twigBase, offset: 0, index: 8)
-            ce.setBytes(shapeReach, length: shapeReach.count * 8, index: 9)
+            ce.setBytes(shapeReach.map { $0 * outlineReach }, length: shapeReach.count * 8, index: 9)
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
                                threadsPerThreadgroup: MTLSize(width: pipes.cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()

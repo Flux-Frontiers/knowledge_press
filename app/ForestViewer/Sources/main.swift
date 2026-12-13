@@ -3,8 +3,11 @@
 //   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--exposure E]
 //   ForestViewer EXPORT_DIR --snapshot OUT.png [--size W H] [--frames N] ...
 //   ForestViewer EXPORT_DIR --check REF.json
+//   ForestViewer EXPORT_DIR --cinema [--path SHOT.json]
+//   ForestViewer EXPORT_DIR --path SHOT.json --movie OUT.mp4 [--size W H] [--samples N] [--draft]
 //
 // --snapshot renders offscreen, with no window, and reports GPU time per frame.
+// --cinema opens the movie maker (Cinema.swift), and --movie films a shot it saved, with no window.
 // --check compares the spray composition with twigSpray.ts flattenSprays (a JSON dump).
 
 import AppKit
@@ -84,6 +87,15 @@ struct Options {
     var after: Float = 0
     /// Overrides the renderer's exposure (1 by day, up to 1.5 at night).
     var exposure: Float?
+    /// Opens the movie maker, on this shot or a new one.
+    var cinema = false
+    var path: URL?
+    /// Films the shot here, with no window.
+    var movie: URL?
+    var sizeSet = false
+    var samples: Int?
+    /// Thins leaves with distance, for speed.
+    var draft = false
 
     init(_ args: [String]) {
         var i = 0
@@ -105,7 +117,12 @@ struct Options {
             case "--newyear": newYear = f()
             case "--christmas": christmas = true
             case "--snapshot": snapshot = URL(fileURLWithPath: next())
-            case "--size": size = (Int(next()) ?? 1920, Int(next()) ?? 1080)
+            case "--size": size = (Int(next()) ?? 1920, Int(next()) ?? 1080); sizeSet = true
+            case "--cinema": cinema = true
+            case "--path": path = URL(fileURLWithPath: next())
+            case "--movie": movie = URL(fileURLWithPath: next())
+            case "--samples": samples = Int(next())
+            case "--draft": draft = true
             case "--frames": frames = Int(next()) ?? frames
             case "--check": check = URL(fileURLWithPath: next())
             case "--thin": keepCover = false
@@ -216,7 +233,7 @@ func fail(_ message: String) -> Never {
 
 let options = Options(Array(CommandLine.arguments.dropFirst()))
 guard let dir = options.dir else {
-    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--tour] [--exposure E] [--snapshot OUT.png] [--check REF.json]")
+    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--tour] [--exposure E] [--snapshot OUT.png] [--check REF.json] [--cinema] [--path SHOT.json [--movie OUT.mp4]]")
 }
 guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
 
@@ -234,4 +251,16 @@ if let out = options.snapshot {
     do { try runSnapshot(device, export, options, out) } catch { fail("snapshot failed: \(error)") }
     exit(0)
 }
-runWindow(device, export, options)
+var shot: Shot?
+if let path = options.path {
+    do { shot = try Shot(json: Data(contentsOf: path)) } catch { fail("cannot read \(path.path): \(error)") }
+}
+if let out = options.movie {
+    guard var shot else { fail("--movie needs --path SHOT.json, which --cinema saves") }
+    if options.sizeSet { (shot.output.width, shot.output.height) = (options.size.0 / 2 * 2, options.size.1 / 2 * 2) }
+    if let n = options.samples { shot.output.samples = max(1, n) }
+    if options.draft { shot.output.everyLeaf = false }
+    do { try runMovie(device, ForestRenderer(device: device, export: export, k: options.k, lighting: options.lighting, leafShapes: true), shot, out) } catch { fail("the movie failed: \(error)") }
+    exit(0)
+}
+if options.cinema { MainActor.assumeIsolated { runCinema(device, export, shot, options.path) } } else { runWindow(device, export, options) }
