@@ -779,6 +779,11 @@ public final class ForestRenderer {
             flats.append(mesh(r, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 4, uvScale: 1),
                               texture: texture("road/brick_color.jpg"), normalMap: normals("road/brick_normal.jpg")))
         }
+        if let c = export.curbs {
+            // Plain stone in its color, lit by its own normals: the tops face up, the sides out and in.
+            let white = Faces.texture(device, device.makeCommandQueue()!, [255, 255, 255, 255], 1, 1)
+            flats.append(mesh(c.mesh, MeshDraw(color: SIMD4(c.color, 1), mode: 0, uvScale: 1), texture: white))
+        }
         func items(_ l: [ForestExport.Litter]) -> MTLBuffer {
             buffer(l.map { GPUCard(pos: SIMD4($0.pos, 1), quat: $0.quat.vector, scale: SIMD4($0.scale, 0), color: SIMD4($0.color, 1)) })
         }

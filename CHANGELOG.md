@@ -39,6 +39,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `-ForestAirship YES` in a debug app, and `--airship` in the Forest
   Viewer. The Curator quest now counts 11 plaques. It adds 1.3 MB of
   models.
+- **Curbs on every road.** Pale stone curbs, 22 cm wide with sloped sides,
+  line both edges of every road, round each junction's corners and ring
+  each plaza, and open where roads join, so the paving reads at dusk and
+  under cloud as well as at noon. They are scenery: the cart drives over
+  them. On the web and in the native forest.
 - **Forest Viewer: a movie maker.** `make cinema` opens a map to draw a camera
   path on, a timeline to shape and preview it, and settings for the light,
   season, weather and movie. It films the path to an MP4 with every leaf drawn

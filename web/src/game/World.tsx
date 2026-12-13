@@ -11,7 +11,7 @@ import { FOG_SCALE } from "./preferences";
 const GOD_EYE_FOG = 0.1;
 import type { Exhibit } from "./exhibits";
 import { bookMatchesQuery, groveApproach, groveByGenre, type Forest } from "./forest";
-import { disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, SPUR_W, type FlatMesh } from "./roads";
+import { CURB_COLOR, curbs, disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, SPUR_W, type FlatMesh, type SolidMesh } from "./roads";
 import { CompassRose } from "./CompassRose";
 import { CorpusRedwood } from "./CorpusRedwood";
 import { Cart } from "./Cart";
@@ -180,6 +180,16 @@ function flatGeometry(m: FlatMesh) {
   return g;
 }
 
+function solidGeometry(m: SolidMesh) {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
+  g.setAttribute("normal", new BufferAttribute(new Float32Array(m.normal), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array(m.uv), 2));
+  g.setIndex(m.index);
+  g.computeBoundingSphere();
+  return g;
+}
+
 // CC0 herringbone brick from ambientCG; see public/textures/road/CREDITS.md.
 function brickMaterial() {
   const loader = new TextureLoader();
@@ -209,19 +219,21 @@ function Roads({ forest, circuit }: { forest: Forest; circuit: boolean }) {
     // Curbs rounded where a spoke meets a ring, at the ring's level: they touch neither road's strip.
     for (const j of forest.junctions) fillets(j, RING_Y, ring);
     for (const p of forest.plazas) disc(p.x, p.z, p.r, PLAZA_Y, ring);
-    return { spokes: flatGeometry(spokes), ring: flatGeometry(ring) };
+    return { spokes: flatGeometry(spokes), ring: flatGeometry(ring), curbs: solidGeometry(curbs(forest)) };
   }, [forest]);
   const materials = useMemo(() => {
     const spoke = brickMaterial();
     const ring = spoke.clone();
-    return { spoke, ring };
+    const curb = new MeshStandardMaterial({ color: CURB_COLOR, roughness: 0.85, metalness: 0 });
+    return { spoke, ring, curb };
   }, []);
-  useEffect(() => () => { geoms.spokes.dispose(); geoms.ring.dispose(); }, [geoms]);
+  useEffect(() => () => { geoms.spokes.dispose(); geoms.ring.dispose(); geoms.curbs.dispose(); }, [geoms]);
   useEffect(() => () => {
     materials.spoke.map?.dispose();
     materials.spoke.normalMap?.dispose();
     materials.spoke.dispose();
     materials.ring.dispose();
+    materials.curb.dispose();
   }, [materials]);
   // Riding the ring warms it slightly so the tour's road reads as the lit path.
   materials.ring.emissive.set(circuit ? "#8fad86" : "#000000");
@@ -230,6 +242,7 @@ function Roads({ forest, circuit }: { forest: Forest; circuit: boolean }) {
     <group>
       <mesh geometry={geoms.spokes} material={materials.spoke} receiveShadow />
       <mesh geometry={geoms.ring} material={materials.ring} receiveShadow />
+      <mesh geometry={geoms.curbs} material={materials.curb} receiveShadow />
     </group>
   );
 }

@@ -154,6 +154,8 @@ public final class ForestExport {
     /// The rock: unindexed faceted triangles with uvs and flat normals.
     var rockMesh: MeshArrays?
     var roads: [MeshArrays] = []
+    /// Pale stone curbs along the paving's edges (roads.ts curbs), with their color; none in an older export.
+    var curbs: (mesh: MeshArrays, color: SIMD3<Float>)?
     var groveGrounds: [(mesh: MeshArrays, color: SIMD3<Float>)] = []
     let groundColor: SIMD3<Float>
     let barkTint: SIMD3<Float>
@@ -378,6 +380,10 @@ public final class ForestExport {
         }
         for name in m["roads"] as? [String] ?? [] {
             roads.append(MeshArrays(pos: try array("\(name)_pos"), uv: try array("\(name)_uv"), index: try array("\(name)_index")))
+        }
+        if let c = m["curbs"] as? [String: Any], let name = c["name"] as? String {
+            curbs = (MeshArrays(pos: try array("\(name)_pos"), normal: try array("\(name)_normal"), uv: try array("\(name)_uv"),
+                                index: try array("\(name)_index")), Self.vec3(c["color"]))
         }
         for g in m["groves"] as? [[String: Any]] ?? [] {
             let name = g["name"] as! String
