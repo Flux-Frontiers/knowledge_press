@@ -199,12 +199,13 @@ export function flyoverAt(t: number, world: FlyoverWorld): { pos: [number, numbe
 
 /**
  * The crate a landing leaves at the foot of the pad's ramp, at time t: where, its
- * turn, and its size from 0 to 1 as it appears and goes; null when there is none.
+ * turn, its size from 0 to 1 as it appears and goes, and the flight (slot) that left it;
+ * null when there is none.
  *
  * :param t: Seconds on the flights' clock.
  * :param world: What the flights must clear.
  */
-export function crateAt(t: number, world: FlyoverWorld): { pos: [number, number, number]; yaw: number; grow: number } | null {
+export function crateAt(t: number, world: FlyoverWorld): { pos: [number, number, number]; yaw: number; grow: number; flight: number } | null {
   const pad = world.pad;
   if (!pad || !(t >= 0)) return null;
   const k = Math.floor(t / SLOT);
@@ -214,7 +215,7 @@ export function crateAt(t: number, world: FlyoverWorld): { pos: [number, number,
     const u = t - f.start - LEG.approach - LEG.descend - CRATE_AFTER;
     const left = CRATE_STAYS - CRATE_AFTER - u;
     if (u < 0 || left < 0) continue;
-    return { pos: pad.crate, yaw: pad.crateYaw, grow: Math.min(1, u / GROW, left / GROW) };
+    return { pos: pad.crate, yaw: pad.crateYaw, grow: Math.min(1, u / GROW, left / GROW), flight: slot };
   }
   return null;
 }
@@ -302,18 +303,19 @@ export function airshipAt(t: number, world: FlyoverWorld): { pos: [number, numbe
 }
 
 /**
- * The crate the airship brings, at the foot of the pad's ramp, during its event; null when there is none.
+ * The crate the airship brings, beside the mast, during its event, with the visit it came on;
+ * null when there is none.
  *
  * :param t: Seconds on the flights' clock.
  * :param world: The forest, with the mast.
  */
-export function airshipCrateAt(t: number, world: FlyoverWorld): { pos: [number, number, number]; yaw: number; grow: number } | null {
+export function airshipCrateAt(t: number, world: FlyoverWorld): { pos: [number, number, number]; yaw: number; grow: number; flight: number } | null {
   const mast = world.mast;
   const a = mast && arrival(t, mast);
   if (!mast || !a) return null;
   const u = a.u - A.approach - A_CRATE_FROM, left = A.moored - A_CRATE_FROM + A_CRATE_AFTER - u;
   if (u < 0 || left < 0) return null;
-  return { pos: mast.crate, yaw: mast.crateYaw, grow: Math.min(1, u / GROW, left / GROW) };
+  return { pos: mast.crate, yaw: mast.crateYaw, grow: Math.min(1, u / GROW, left / GROW), flight: a.k };
 }
 
 /** Seconds per airship slot outside its event, the share of slots it crosses in, and a crossing's length. */

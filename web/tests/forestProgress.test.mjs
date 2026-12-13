@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 
 const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_progress.json", import.meta.url);
-const KEPT = ["version", "library", "grovesVisited", "plaques", "quests", "moots", "ring", "nightBooks", "groveVisits", "reads"];
+const KEPT = ["version", "library", "grovesVisited", "plaques", "quests", "moots", "ring", "nightBooks", "deliveries", "groveVisits", "reads"];
 
 /** A fresh store over a save, and the progress in what it last wrote. */
 function open(text) {
@@ -24,6 +24,7 @@ const steps = {
   empty: (st) => st().emptyPress(),
   press: (st, s, set) => { set({ timeOfDay: s.night ? "night" : "day" }); st().collect(s.slug, s.slug); },
   read: (st, s, set) => { set({ timeOfDay: s.night ? "night" : "day" }); st().openReader(s.slug); st().openReader(null); },
+  deliver: (st, s) => st().catchDelivery(s.slug),
   plaque: (st, s) => st().markPlaque(s.exhibit),
   moot: (st, s) => st().playMoot(s.id),
   enter: (st, s) => st().markGrove(s.grove),

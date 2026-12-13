@@ -110,7 +110,7 @@ On the Mac, the app draws its forest with Metal. The renderer is the
 - Play a moot: two books talk about a topic, each from its own text, read
   aloud in voices that fit the two authors. With a worker set in the app's
   Settings, hold a new one on a topic you choose.
-- Earn the 13 quests and seven achievements, with fireworks over the trees.
+- Earn the 13 quests and eight achievements, with fireworks over the trees.
   The Wayfarer's Wheel beside the redwood lights a stud for each grove the
   tour has stopped at.
 - Keep your progress. The app saves it, and takes over what you had in the

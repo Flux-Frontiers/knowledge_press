@@ -40,6 +40,8 @@ type SaveBlob = {
   nightBooks: string[];
   /** Moots watched, by id (a live one gets a fresh id): Moot-goer progress. */
   moots: string[];
+  /** Books a caught delivery crate brought, by slug: Courier progress. */
+  deliveries: string[];
   /** Times each grove has been arrived at (driven into, or stopped at on the ring), by genre. */
   groveVisits: Record<string, number>;
   /** Times each book has been opened in the reader, by slug. */
@@ -61,6 +63,7 @@ function loadSave(): SaveBlob {
     ring: readRing(null),
     nightBooks: [],
     moots: [],
+    deliveries: [],
     groveVisits: {},
     reads: {},
     place: null,
@@ -82,6 +85,7 @@ function loadSave(): SaveBlob {
       ring: readRing(parsed.ring),
       nightBooks: strings(parsed.nightBooks),
       moots: strings(parsed.moots),
+      deliveries: strings(parsed.deliveries),
       groveVisits: readTally(parsed.groveVisits),
       reads: readTally(parsed.reads),
       place: parsed.place && Number.isFinite(parsed.place.lat) && Number.isFinite(parsed.place.lon) ? parsed.place : null,
@@ -127,6 +131,7 @@ function persist(s: {
   ring: RingProgress;
   nightBooks: string[];
   moots: string[];
+  deliveries: string[];
   groveVisits: Record<string, number>;
   reads: Record<string, number>;
   place: Place | null;
@@ -142,6 +147,7 @@ function persist(s: {
       ring: s.ring,
       nightBooks: s.nightBooks,
       moots: s.moots,
+      deliveries: s.deliveries,
       groveVisits: s.groveVisits,
       reads: s.reads,
       place: s.place,
@@ -220,6 +226,10 @@ export type GameStore = {
   nightBooks: string[];
   /** Moots watched, by id (a live one gets a fresh id): Moot-goer progress. */
   moots: string[];
+  /** Books a caught delivery crate brought, by slug: Courier progress. */
+  deliveries: string[];
+  /** A delivery crate caught: record its book and pin its tree; Flyover.tsx opens it a moment later. */
+  catchDelivery: (slug: string) => void;
   /** Times each grove has been arrived at, by genre; grows its stud on the Wayfarer's Wheel. */
   groveVisits: Record<string, number>;
   /** Times each book has been opened in the reader, by slug; grows its grove's stud. */
@@ -440,6 +450,15 @@ export const useGame = create<GameStore>((set, get) => ({
   ring: initial.ring,
   nightBooks: initial.nightBooks,
   moots: initial.moots,
+  deliveries: initial.deliveries,
+  catchDelivery: (slug) => {
+    const book = bookBySlug(slug);
+    if (!book) return;
+    const deliveries = get().deliveries.includes(slug) ? get().deliveries : [...get().deliveries, slug];
+    set({ deliveries, toast: `Delivered · ${book.title}. Press it at its tree.` });
+    get().pinTree(slug);
+    persist(get());
+  },
   groveVisits: initial.groveVisits,
   reads: initial.reads,
   nearbySlug: null,
@@ -543,7 +562,7 @@ export const useGame = create<GameStore>((set, get) => ({
     // Everything earned on this device; the settings are Reset settings' and stay as they are.
     set({
       library: [], lastReadSlug: null, grovesVisited: [], plaques: [], quests: [], ring: readRing(null),
-      nightBooks: [], moots: [], groveVisits: {}, reads: {}, preferences: { ...get().preferences, readingAt: {}, bookmarks: {} },
+      nightBooks: [], moots: [], deliveries: [], groveVisits: {}, reads: {}, preferences: { ...get().preferences, readingAt: {}, bookmarks: {} },
       questHintHidden: null, award: null, travelMode: "free", selectedGrove: null,
     });
     persist(get());

@@ -467,6 +467,14 @@ public final class ForestRenderer {
         return Flyover.pose(t, w) != nil || Flyover.crate(t, w).map { $0.grow < 1 } == true
             || (airshipEvent ? Airship.pose(t, w) != nil || Airship.crate(t, w).map { $0.grow < 1 } == true : Airship.passPose(t, w) != nil)
     }
+    /// Delivery crates caught, by flight ("wing:3", "ship:0"): a caught one is gone.
+    public var caughtCrates = Set<String>()
+    /// The delivery crates on the ground now and not caught, by flight, with their centers.
+    public var cratesNow: [(key: String, pos: SIMD3<Float>)] {
+        guard let t = flyoverClock, let w = flyoverWorld else { return [] }
+        let all = [Flyover.crate(t, w).map { ("wing:\($0.flight)", $0.pos) }, airshipEvent ? Airship.crate(t, w).map { ("ship:\($0.flight)", $0.pos) } : nil]
+        return all.compactMap { $0 }.filter { !caughtCrates.contains($0.0) }.map { (key: $0.0, pos: $0.1) }
+    }
     /// The visitor event is on, so the landing field is kept for it (ForestDrive.stageVisitor).
     public var landingFieldTaken = false
     /// The airship event is on: the airship moors at the mooring mast instead of crossing (Flyover.swift Airship).
@@ -1387,9 +1395,11 @@ public final class ForestRenderer {
             if e.flyover != nil, let w = flyoverWorld {
                 let craft = flyoverClock.flatMap { Flyover.matrix($0, w) }
                 let ship = flyoverClock.flatMap { t in (airshipEvent ? Airship.pose(t, w) : Airship.passPose(t, w)).map { Flyover.frame($0.pos, $0.yaw) } }
-                func frame(_ c: (pos: SIMD3<Float>, yaw: Float, grow: Float)?) -> simd_float4x4? { c.map { Flyover.frame($0.pos, $0.yaw, max($0.grow, 1e-3)) } }
-                let box = frame(flyoverClock.flatMap { Flyover.crate($0, w) })
-                let shipBox = airshipEvent ? frame(flyoverClock.flatMap { Airship.crate($0, w) }) : nil
+                func frame(_ c: (pos: SIMD3<Float>, yaw: Float, grow: Float, flight: Int)?, _ kind: String) -> simd_float4x4? {
+                    c.flatMap { caughtCrates.contains("\(kind):\($0.flight)") ? nil : Flyover.frame($0.pos, $0.yaw, max($0.grow, 1e-3)) }
+                }
+                let box = frame(flyoverClock.flatMap { Flyover.crate($0, w) }, "wing")
+                let shipBox = airshipEvent ? frame(flyoverClock.flatMap { Airship.crate($0, w) }, "ship") : nil
                 guard craft != nil || box != nil || ship != nil || shipBox != nil else {
                     if !flyoverHidden {
                         // Out of the sky, its ray instances wait under the ground with the cart's.

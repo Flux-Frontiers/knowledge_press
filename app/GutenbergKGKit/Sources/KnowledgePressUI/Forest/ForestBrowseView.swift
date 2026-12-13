@@ -144,22 +144,27 @@
         }
     }
 
-    /// The books pressed: open one, or go to its tree.
+    /// The books pressed, after the ones a caught crate brought that wait to be pressed: open one,
+    /// or go to its tree.
     private struct PressTab: View {
         let host: NativeForestHost
         @State private var emptying = false
 
         var body: some View {
-            let pressed = host.pressed
+            let pressed = host.pressed, delivered = host.progress.deliveries
+            let rows = host.waiting + pressed
             Text("\(pressed.count) collected of \(host.books)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
-            if pressed.isEmpty {
+            if rows.isEmpty {
                 Text(ForestKeys.pressing).foregroundStyle(.secondary)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(pressed, id: \.book.slug) { tree in
+                        ForEach(rows, id: \.book.slug) { tree in
+                            let mark =
+                                !delivered.contains(tree.book.slug) ? ""
+                                : host.progress.library.contains(tree.book.slug) ? " · Delivered" : " · Delivered, press it at its tree"
                             HStack {
-                                TreeRow(host: host, tree: tree, under: "\(tree.book.author) · \(tree.book.genreLabel)")
+                                TreeRow(host: host, tree: tree, under: "\(tree.book.author) · \(tree.book.genreLabel)\(mark)")
                                 Button("Open \(tree.book.title)", systemImage: "book") {
                                     host.closeBrowse()
                                     host.read(tree.book)
@@ -170,7 +175,7 @@
                     }
                 }
                 Button("Empty the press") { emptying = true }
-                    .focusable(false)
+                    .focusable(false).disabled(pressed.isEmpty)
                     .confirmationDialog("Empty the press?", isPresented: $emptying) {
                         Button("Empty the press", role: .destructive) { host.emptyPress() }
                     } message: {

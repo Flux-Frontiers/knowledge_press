@@ -486,6 +486,23 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.visitor?.grown == true ? renderer.visitorRig?.treeHit(from: eye, along: way) : nil
     }
 
+    /// The delivery crate a ray passes within a meter of the center of, by flight, with its center and
+    /// how far along the ray it is; nil when it misses them all.
+    public func crateHit(from eye: SIMD3<Float>, along way: SIMD3<Float>) -> (key: String, pos: SIMD3<Float>, away: Float)? {
+        let d2 = simd_length_squared(way)
+        guard d2 > 0 else { return nil }
+        return renderer.cratesNow.compactMap { c -> (key: String, pos: SIMD3<Float>, away: Float)? in
+            let t = simd_dot(c.pos - eye, way) / d2
+            return t > 0 && simd_distance(eye + way * t, c.pos) < 1 ? (c.key, c.pos, t) : nil
+        }.min { $0.away < $1.away }
+    }
+
+    /// Takes a caught crate off the ground.
+    public func catchCrate(_ key: String) {
+        renderer.caughtCrates.insert(key)
+        wake()
+    }
+
     /// Moves the landing on, as LandingField.tsx does. It waits while the reader is elsewhere.
     private func stepVisitor(_ input: CartInput, _ now: Double, dt: Float) {
         guard staged, let rig = renderer.visitorRig, let cart = renderer.cart else { return }

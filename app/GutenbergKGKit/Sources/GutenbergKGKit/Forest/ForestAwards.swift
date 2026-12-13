@@ -122,6 +122,12 @@ public struct ForestTrack: Codable, Sendable, Identifiable, Equatable {
         let books = [min(3, t.books), min(25, t.books), t.books]
         let plaques = [min(3, t.exhibits), min(6, t.exhibits), t.exhibits]
         let kinds = [min(3, t.species), min(6, t.species), t.species]
+        // Courier: catch a crate, then press the book it brought, then five of them.
+        let delivered = p.deliveries.count { p.library.contains($0) }
+        let (courierTier, courierNext): (Tier, String) =
+            p.deliveries.isEmpty ? (.none, "No crate caught yet")
+            : delivered < 1 ? (.bronze, "0 of 1 delivered books pressed")
+            : delivered < 5 ? (.silver, "\(delivered) of 5 delivered books pressed") : (.gold, "")
         return [
             ForestTrack(
                 id: "ring", title: "Wayfarer",
@@ -146,6 +152,13 @@ public struct ForestTrack: Codable, Sendable, Identifiable, Equatable {
                     "Press books from all \(kinds[2]) kinds of tree",
                 ]),
             track("moots", "Moot-goer", p.moots.count, [1, 2, 5], "moots", ["Watch a moot", "Watch 2 moots", "Watch 5 moots"]),
+            ForestTrack(
+                id: "courier", title: "Courier",
+                steps: [
+                    "Catch a delivery crate when it lands", "Press a book a crate brought you",
+                    "Press 5 books crates brought you",
+                ],
+                tier: courierTier, next: courierNext),
         ]
     }
 }
