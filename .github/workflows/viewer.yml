@@ -1,0 +1,68 @@
+name: Forest Viewer
+
+# Builds Forest Viewer (app/ForestViewer), the Metal forest viewer and movie
+# maker, into a disk image and keeps it as the run's artifact. `make viewer-dmg`
+# does all of it: it exports the forest, builds the app, puts the forest inside
+# it and writes the image. app.yml never compiles app/ForestViewer, so a run
+# here also shows that the viewer builds on a clean Mac.
+#
+# The image is signed ad hoc and is not notarized: signing for other Macs needs
+# a Developer ID certificate, which does not live in CI. A Mac that downloads
+# it must be told to open it (System Settings > Privacy & Security > Open
+# Anyway), or have the quarantine mark removed:
+#   xattr -dr com.apple.quarantine "/Applications/Forest Viewer.app"
+#
+# It runs on a pull request that changes the viewer or this file and, once this
+# file is on main, by hand: the Actions tab, or `gh workflow run viewer.yml`.
+# macOS runners bill at 10x Linux minutes, so it does not run on every push, nor
+# for a change to the Makefile, NativeForest or the export, which it also builds.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'app/ForestViewer/**'
+      - '!app/ForestViewer/**.md'
+      - '.github/workflows/viewer.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: viewer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dmg:
+    name: Forest Viewer disk image
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # Installs web's packages, fetches the floor photos, exports the forest,
+      # builds the app unsigned and writes the image.
+      - name: Build the disk image
+        run: make viewer-dmg
+
+      # archive: false uploads the image itself, not a zip of it; the artifact
+      # takes the file's name.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: app/ForestViewer/build/ForestViewer.dmg
+          archive: false
+          if-no-files-found: error

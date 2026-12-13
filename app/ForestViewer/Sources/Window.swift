@@ -395,6 +395,7 @@ func runWindow(_ device: MTLDevice, _ export: ForestExport, _ options: Options) 
     let appMenu = NSMenu()
     appMenu.addItem(withTitle: "Quit Forest Viewer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     appItem.submenu = appMenu
+    AppInfo.shared.add(to: menu)
     app.mainMenu = menu
     let delegate = AppDelegate(device: device, export: export, options: options)
     app.delegate = delegate
