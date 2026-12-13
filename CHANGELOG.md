@@ -19,6 +19,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   and real motion blur, or a time-lapse from one spot. It is a developer tool and does not ship in the app.
 - **`make cinema` and `make viewer-run` export the forest themselves** when the
   export is missing or older than its sources, into `app/ForestViewer/build/forest`.
+- **`make viewer-install`** puts Forest Viewer in `~/Applications`, with the forest
+  inside it, and a shortcut on the Desktop. A double-click opens the movie maker.
 - **The Mac's forest on iPad.** An iPad with 8 GB of memory or more now draws
   the forest with Metal, as the Mac does, in place of the web one. Your left
   thumb drives and another finger looks around. Tap to pick a book tree, and

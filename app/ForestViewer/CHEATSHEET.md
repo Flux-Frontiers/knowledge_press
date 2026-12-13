@@ -87,7 +87,7 @@ one thing at a time, and the panel then says "your own settings":
 | P | Print the camera position to the terminal |
 | Cmd-Q | Quit |
 
-## Movie maker (`make cinema`)
+## Movie maker (`make cinema`, or Forest Viewer on the Desktop)
 
 | Key | Action |
 |---|---|
