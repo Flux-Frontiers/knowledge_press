@@ -129,8 +129,10 @@ const NAV_LIGHTS: { at: [number, number, number]; color: string; r: number }[] =
 /** The white lamp on the very tip of the nose, just above where it moors: lit only with the lamps, at dusk and night. */
 const NOSE_LAMP: [number, number, number] = [18.05, 0.36, 0];
 /** The red tail light, set on the tip of the stern, blinking day and night (export_exhibits.mjs STROBE). */
-const TAIL_LIGHT: [number, number, number] = [-17.95, 0.33, 0];
+const TAIL_LIGHT: [number, number, number] = [-18.15, 0.33, 0];
 export const STROBE = "#ff1e14";
+
+const SEEN = new Vector3();
 
 /** The airship at rest, as FlyoverCraft, with its running lights. */
 export function AirshipCraft() {
@@ -142,18 +144,26 @@ export function AirshipCraft() {
   const nose = useMemo(() => new MeshStandardMaterial({ color: "#8a877c", emissive: "#fff6e0", emissiveIntensity: 0, roughness: 0.3 }), []);
   nose.emissiveIntensity = lit ? 3 : 0;
   nose.color.set(lit ? "#fff6e0" : "#8a877c");
+  const here = useRef<Group>(null);
   const strobe = useMemo(() => new MeshStandardMaterial({ color: "#5a1410", emissive: STROBE, emissiveIntensity: 0, roughness: 0.4 }), []);
   useEffect(() => () => {
     mats.forEach((m) => m.dispose());
     strobe.dispose();
     nose.dispose();
   }, [mats, strobe, nose]);
-  // A quarter second in every second and a half, as the beacons (WindSculptures.tsx Beacon).
-  useFrame(({ clock }) => {
-    strobe.emissiveIntensity = clock.elapsedTime % 1.5 < 0.25 ? 3 : 0;
+  // The tail light blinks a quarter second in every second and a half, as the beacons
+  // (WindSculptures.tsx Beacon). All the lights fade with the fog, as the hull does: bright
+  // as they are, they would otherwise hang in the sky after it has gone.
+  useFrame(({ clock, camera, scene }) => {
+    const density = scene.fog && "density" in scene.fog ? (scene.fog.density as number) : 0;
+    const d = here.current ? camera.position.distanceTo(here.current.getWorldPosition(SEEN)) : 0;
+    const k = 3 * Math.exp(-((density * d) ** 2));
+    mats.forEach((m) => (m.emissiveIntensity = k));
+    nose.emissiveIntensity = lit ? k : 0;
+    strobe.emissiveIntensity = clock.elapsedTime % 1.5 < 0.25 ? k : 0;
   });
   return (
-    <group>
+    <group ref={here}>
       <FlyoverCraft url={AIRSHIP_URL} length={AIRSHIP_LENGTH} />
       {NAV_LIGHTS.map((l, i) => (
         <mesh key={i} position={l.at} material={mats.get(l.color)}>
