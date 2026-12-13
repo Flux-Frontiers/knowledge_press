@@ -54,8 +54,8 @@ export function flyoverWorld(forest: Forest, padFree = true): FlyoverWorld {
   return { radius, redwoodTop: forest.corpusTree.height, treeTop, pad };
 }
 
-/** `?flyover=T` holds the flights' clock at T seconds, for stills (Flyover.swift's --flyover too). */
-const PINNED = (() => {
+/** `?flyover=T` starts the flights' clock at T seconds and lets it run, like Flyover.swift's --flyover. */
+const START = (() => {
   if (typeof window === "undefined") return null;
   const v = new URLSearchParams(window.location.search).get("flyover");
   return v === null ? null : Number(v);
@@ -139,12 +139,12 @@ export function Flyover({ forest }: { forest: Forest }) {
   const world = useMemo(() => flyoverWorld(forest, padFree()), [forest]);
   const group = useRef<Group>(null);
   const crate = useRef<Group>(null);
-  const clock = useRef(PINNED ?? 0);
+  const clock = useRef(START ?? 0);
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
     const s = useGame.getState();
-    if (PINNED === null && !s.paused) clock.current += Math.min(dt, 0.1);
+    if (!s.paused) clock.current += Math.min(dt, 0.1);
     const c = crate.current, box = crateAt(clock.current, world);
     if (c) {
       c.visible = !!box;
