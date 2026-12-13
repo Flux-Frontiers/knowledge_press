@@ -74,6 +74,8 @@ struct Shot: Codable, Equatable {
     var exposure: Float?
     /// As the viewer's --meteors; nil is the real rates.
     var meteors: String?
+    /// The Cyberwing's clock (Flyover.swift) when the movie starts; nil, it does not fly.
+    var flyover: Float?
     /// Every book's tree lit after dark, as at Christmas.
     var lights = false
     var quality = "best"

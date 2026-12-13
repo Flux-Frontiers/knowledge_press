@@ -162,7 +162,8 @@ final class RayScene {
         for e in exhibits {
             // The cart waits under the ground until it is driven.
             // The visitor is built as it ends up, and then hidden until it comes.
-            let rest = e.isCart ? e.poses(0).map { ForestRenderer.cartAway * $0 } : e.visitor.map { e.poses(Visitor($0, time: VisitorScript.end)).world } ?? e.poses(0)
+            // So does the Cyberwing until it flies.
+            let rest = e.isCart || e.flyover != nil ? e.poses(0).map { ForestRenderer.cartAway * $0 } : e.visitor.map { e.poses(Visitor($0, time: VisitorScript.end)).world } ?? e.poses(0)
             var branch: Int?
             var nodeIndex = Array(repeating: -1, count: e.nodes.count)
             exhibitStill.append(-1)

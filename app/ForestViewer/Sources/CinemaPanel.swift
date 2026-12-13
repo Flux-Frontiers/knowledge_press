@@ -258,6 +258,23 @@ private struct ForestTab: View {
             Picker("Sky", selection: $cinema.shot.weather) { ForEach(weathers, id: \.0) { Text($0.1) } }
             Dial("Haze", $cinema.shot.fog, 0...0.08, .root) { $0 < 1e-4 ? "None" : String(format: "%.3f", $0) }
         }
+        if cinema.renderer.hasFlyover {
+            Section("The Cyberwing") {
+                // On, the first flight crosses two seconds in; Next Flight moves on to the one after, Next Landing to the next that lands.
+                Toggle("Flies over", isOn: Binding(get: { cinema.shot.flyover != nil }, set: {
+                    cinema.shot.flyover = $0 ? cinema.renderer.flyoverStart(after: 0).map { $0 - 2 } : nil
+                }))
+                if let at = cinema.shot.flyover {
+                    LabeledContent("Its flight") {
+                        HStack {
+                            Button("Next Flight") { cinema.shot.flyover = cinema.renderer.flyoverStart(after: at + 2).map { $0 - 2 } ?? at }
+                            Button("Next Landing") { cinema.shot.flyover = cinema.renderer.flyoverStart(after: at + 2, landing: true).map { $0 - 2 } ?? at }
+                        }
+                    }
+                    .help("A pass crosses on its own line and height in about 26 seconds; a landing sets down on the landing field and leaves a crate, in 57")
+                }
+            }
+        }
         Section("Picture") {
             Picker("Level", selection: $cinema.shot.quality) { ForEach(cinema.renderer.qualities) { Text("\($0.name): \($0.detail)").tag($0.rawValue) } }
         }

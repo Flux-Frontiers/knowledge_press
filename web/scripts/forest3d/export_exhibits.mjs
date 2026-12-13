@@ -133,8 +133,21 @@ function CartView() {
   });
   return React.createElement("group", { ref: body }, React.createElement(Cart, { light: false, rearAxle: rear, frontAxle: front }));
 }
+const flyover = await load("/src/game/Flyover.tsx");
+/**
+ * The Cyberwing at rest and the crate it leaves on a landing, each turning only so it exports as
+ * a node: node 0 the craft, node 1 the crate, which Flyover.swift places.
+ */
+function FlyoverView() {
+  const body = React.useRef(null), crate = React.useRef(null);
+  useFrame((_, dt) => { body.current.rotation.y += dt; crate.current.rotation.y += dt; });
+  return React.createElement(React.Fragment, null,
+    React.createElement("group", { ref: body }, React.createElement(flyover.FlyoverCraft)),
+    React.createElement("group", { ref: crate }, React.createElement(flyover.FlyoverCrate)));
+}
 const VIEW = {
   cart: CartView,
+  flyover: FlyoverView,
   mysterium: (await load("/src/game/Mysterium.tsx")).Mysterium,
   flame: (await load("/src/game/FlameOfKnowledge.tsx")).FlameOfKnowledge,
   helix: wind.HelixSculpture, darrieus: wind.DarrieusSculpture, savonius: wind.SavoniusSculpture,
@@ -269,9 +282,10 @@ const exhibitPlaques = [];
 // The Wayfarer's Wheel joins the exhibits here. It is drawn as a fresh player sees it: no ride
 // yet, so its studs and pin unlit and its rim plain bronze.
 // The app leaves the ones added here out of its exhibit count, by id (ForestTrees.swift ForestGroves).
-for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: forest.wayfarer.z }, { id: "redwood", x: 0, z: 0 }, { id: "cart", x: 0, z: 0 }]) {
+for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: forest.wayfarer.z }, { id: "redwood", x: 0, z: 0 }, { id: "cart", x: 0, z: 0 },
+  { id: "flyover", x: 0, z: 0 }]) {
   if (only && !only.has(e.id)) continue;
-  if (region && e.id !== "cart" && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;
+  if (region && e.id !== "cart" && e.id !== "flyover" && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;
   const View = VIEW[e.id];
   if (!View) throw new Error(`no view for exhibit ${e.id}`);
   const loadedBefore = loaded;
@@ -345,7 +359,7 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
     if (parent >= 0) pm.premultiply(moving[parent].o.matrixWorld.clone().invert());
     const node = { parent, frame: pm.elements.slice(), position: o.position.toArray(), euler: [o.rotation.x, o.rotation.y, o.rotation.z],
       scale: o.scale.toArray() };
-    node.kind = e.id === "mast" ? MAST_PARTS[i] : e.id === "cart" && i === 0 ? "cart" : "spin";
+    node.kind = e.id === "mast" ? MAST_PARTS[i] : e.id === "cart" && i === 0 ? "cart" : e.id === "flyover" ? "flyover" : "spin";
     if (node.kind === "spin") node.rate = d.map((v) => v / ((GUSTED.has(e.id) ? gust(DT, e.x) : 1) * DT));
     if (GUSTED.has(e.id)) node.gustX = e.x;
     // The sock's droop, radians, from slack to full wind.
@@ -405,6 +419,13 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
   });
 
   const ex = { id: e.id, label: e.label, year: e.year, x: e.x, z: e.z, nodes, materials, lights, parts: [] };
+  // What its flights clear and where it lands (flyoverScript.ts), so the viewer flies the same ones.
+  if (e.id === "flyover") {
+    // A part export that leaves the landing field out leaves the pad out with it.
+    const field = forest.exhibits.find((x) => x.id === "landing");
+    const fieldIn = !!field && (!only || only.has("landing")) && (!region || Math.hypot(field.x - region.x, field.z - region.z) <= region.r + 10);
+    ex.flyover = flyover.flyoverWorld(forest, fieldIn);
+  }
   let k = 0, tris = 0;
   for (const part of parts.values()) {
     const name = `exhibit_${e.id}_${k++}`;

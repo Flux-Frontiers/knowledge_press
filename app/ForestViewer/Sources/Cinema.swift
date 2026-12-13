@@ -254,6 +254,8 @@ final class Cinema: NSObject, ObservableObject, MTKViewDelegate {
         renderer.lightTree(near: SIMD2(camera.position.x, camera.position.z), dt: dt)
         renderer.stepMeteors(dt)
         renderer.windTime += dt
+        // The preview shows the Cyberwing where the film will, at the playhead.
+        renderer.flyoverClock = shot.flyover.map { $0 + playhead.time }
         renderer.cloudTime += dt * (playing ? shot.drift : 1)
         if now - lastInput > 0.5, keys.isEmpty { view.preferredFramesPerSecond = ForestMetalView.idleRate }
 
