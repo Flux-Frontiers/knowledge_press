@@ -1708,8 +1708,8 @@ public final class ForestRenderer {
     }
 
     /// The autumn litter: a cluster of leaves on the ground under a hashed share of the broadleaf
-    /// sprays, at most about 120,000, each lying once its spray has dropped (scale.w its keep) in
-    /// that spray's autumn color, darker and browner, as leaves on the ground are. color.w is its
+    /// sprays, at most about 250,000, each lying once its spray has dropped (scale.w its keep) in
+    /// that spray's autumn color, a little darker and browner, as leaves on the ground are. color.w is its
     /// own share, which winter halves. They lie at 2 cm: over the grove patches, under the roads
     /// and curbs, which hide the ones that land there.
     ///
@@ -1724,12 +1724,12 @@ public final class ForestRenderer {
             h ^= h >> 15
             return Float(h >> 8) / Float(1 << 24)
         }
-        // Five leaves, 15 cm by 7, fanned within 40 cm, each a pointed oval round its midrib.
+        // Eight leaves, 20 cm by 9, fanned within 45 cm, each a pointed oval round its midrib.
         var pos: [Float] = [], normal: [Float] = [], shade: [Float] = [], index: [UInt32] = []
-        let outline: [SIMD2<Float>] = [SIMD2(0, -0.075), SIMD2(-0.035, -0.025), SIMD2(-0.028, 0.03), SIMD2(0, 0.075),
-                                       SIMD2(0.028, 0.03), SIMD2(0.035, -0.025)]
-        for k in 0..<5 {
-            let a = hash(k, 0x51) * 2 * .pi, r = 0.4 * sqrtf(hash(k, 0x52)), yaw = hash(k, 0x53) * 2 * .pi
+        let outline: [SIMD2<Float>] = [SIMD2(0, -0.1), SIMD2(-0.045, -0.033), SIMD2(-0.036, 0.04), SIMD2(0, 0.1),
+                                       SIMD2(0.036, 0.04), SIMD2(0.045, -0.033)]
+        for k in 0..<8 {
+            let a = hash(k, 0x51) * 2 * .pi, r = 0.45 * sqrtf(hash(k, 0x52)), yaw = hash(k, 0x53) * 2 * .pi
             let at = SIMD3<Float>(r * cosf(a), 0.002 * Float(k), r * sinf(a)), tilt = 0.25 * (hash(k, 0x54) - 0.5)
             let base = UInt32(pos.count / 3)
             for (j, v) in ([SIMD2<Float>(0, 0)] + outline).enumerated() {
@@ -1742,7 +1742,7 @@ public final class ForestRenderer {
             for j in 0..<UInt32(outline.count) { index += [base, base + 1 + j, base + 1 + (j + 1) % UInt32(outline.count)] }
         }
         let broad = export.sprays.indices.filter { export.sprays[$0].color.w >= 0 }.count
-        let share = min(1, 120_000 / Float(max(broad, 1)))
+        let share = min(1, 250_000 / Float(max(broad, 1)))
         var laid: [GPUCard] = [], colors: [SIMD3<Float>] = [], runs: [(center: SIMD3<Float>, radius: Float, start: Int, count: Int)] = []
         let brown = ForestExport.hexColor("#5a3d22")
         for g in export.groves {
@@ -1751,7 +1751,7 @@ public final class ForestRenderer {
             let s = export.sprays[i], p = s.posScale
             let a = hash(i, 0xF2) * 2 * .pi, r = 0.6 * hash(i, 0xF3)
             let size = min(max(export.leafSizes[Int(s.species)] / 0.15, 0.7), 2.2)
-            let c = (autumn[i] * 0.45 + (brown - autumn[i] * 0.45) * 0.35) * (0.75 + 0.35 * hash(i, 0xF4))
+            let c = (autumn[i] * 0.8 + (brown - autumn[i] * 0.8) * 0.15) * (0.8 + 0.3 * hash(i, 0xF4))
             laid.append(GPUCard(pos: SIMD4(p.x + r * cosf(a), 0.02 + 0.006 * hash(i, 0xF5), p.z + r * sinf(a), 1),
                                 quat: simd_quatf(angle: hash(i, 0xF6) * 2 * .pi, axis: SIMD3(0, 1, 0)).vector,
                                 scale: SIMD4(size, size, size, s.color.w), color: SIMD4(c, hash(i, 0xF7))))
@@ -2135,9 +2135,9 @@ public final class ForestRenderer {
         if let rocks, undergrowth { drawLitter(enc, rocks, kind: 0, &f) }
         // What the fall has brought down; under the snow in winter, half of it showing.
         if let fallenLeaves, undergrowth, season == "autumn" || season == "winter", leafDensity < 1 {
-            // A 15 cm leaf is under a pixel past 90 m.
+            // A 20 cm leaf is about a pixel at 70 m.
             let eye = camera.position
-            for g in fallenGroves where FlyCamera.sphereVisible(planes, g.center, g.radius) && simd_distance(eye, g.center) < g.radius + 90 {
+            for g in fallenGroves where FlyCamera.sphereVisible(planes, g.center, g.radius) && simd_distance(eye, g.center) < g.radius + 70 {
                 drawLitter(enc, fallenLeaves, kind: 2, fall: SIMD2(leafDensity, season == "winter" ? 0.5 : 1), range: g.start..<(g.start + g.count), &f)
             }
         }
