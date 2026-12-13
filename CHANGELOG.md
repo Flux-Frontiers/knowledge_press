@@ -63,6 +63,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The forest's start screen on the Mac** shades only the text, not its two
   buttons.
 
+### Fixed
+
+- **A key held in the Mac's forest or the Forest Viewer can no longer keep moving
+  the camera after it is let go.** If the key's release never arrives, the forest
+  asks macOS whether the key is still down and lets go of it.
+
 ## [2.0.2] - 2026-12-08
 
 ### Added
