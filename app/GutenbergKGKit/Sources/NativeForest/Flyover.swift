@@ -182,10 +182,10 @@ enum Airship {
     static let noseLift: Float = 0.0100 * length
     /// Where it moors to the mast's tip: under the nose cone, this far back from the tip and below it.
     static let dockBack: Float = 0.8, dockDrop: Float = 0.9
-    static let cycle: Float = 360
+    static let cycle: Float = 300
     static let first: Float = 10
     /// Its legs, seconds: in, moored, backing off, climbing and turning toward the hub, across and away.
-    static let approach: Float = 60, moored: Float = 120, back: Float = 15, climb: Float = 25, across: Float = 130
+    static let approach: Float = 60, moored: Float = 60, back: Float = 15, climb: Float = 25, across: Float = 130
     static let backOff: Float = 20
     static let crateFrom: Float = 4, crateAfter: Float = 50
 

@@ -32,9 +32,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   and day and night a flashing red anti-collision light on its upper tail
   fin. In the
   new airship event it instead comes in from outside the forest, moors
-  nose first at the mast, rides there two minutes while a crate of books
+  nose first at the mast, rides there a minute while a crate of books
   comes down beside it, backs off, climbs over the mast and crosses the
-  forest over the redwood, every six minutes. No
+  forest over the redwood, every five minutes. No
   dates are booked: `?event=airship` stages it on the web,
   `-ForestAirship YES` in a debug app, and `--airship` in the Forest
   Viewer. The Curator quest now counts 11 plaques. It adds 1.3 MB of

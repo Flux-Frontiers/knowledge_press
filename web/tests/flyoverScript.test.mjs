@@ -139,7 +139,7 @@ test("the airship comes only with a mast, and not before its first arrival", () 
 test("moored, the airship's nose is on the mast's tip and its hull over the trees, out from the hub", () => {
   const out = Math.atan2(MAST.z, MAST.x);
   for (let k = 0; k < 40; k++) {
-    for (const u of [70, 100, 130, 179]) {
+    for (const u of [62, 80, 100, 119]) {
       const p = airshipAt(10 + k * CYCLE + u, MASTED);
       const n = nose(p);
       assert.ok(Math.hypot(n[0] - MAST.x, n[1] - MAST.top, n[2] - MAST.z) < 1e-6, `cycle ${k} at ${u}`);
@@ -154,8 +154,8 @@ test("moored, the airship's nose is on the mast's tip and its hull over the tree
 test("the airship comes and goes on a cycle, and its crate shows only while it is moored and a while after", () => {
   for (let k = 0; k < 10; k++) {
     const t0 = 10 + k * CYCLE;
-    assert.ok(airshipAt(t0 + 1, MASTED) && airshipAt(t0 + 349, MASTED));
-    assert.equal(airshipAt(t0 + 351, MASTED), null);
+    assert.ok(airshipAt(t0 + 1, MASTED) && airshipAt(t0 + 289, MASTED));
+    assert.equal(airshipAt(t0 + 291, MASTED), null);
     assert.equal(airshipCrateAt(t0 + 63, MASTED), null);
     assert.equal(airshipCrateAt(t0 + 100, MASTED).grow, 1);
     assert.deepEqual(airshipCrateAt(t0 + 100, MASTED).pos, MAST.crate);
@@ -165,7 +165,7 @@ test("the airship comes and goes on a cycle, and its crate shows only while it i
 
 test("leaving, the airship climbs clear of the mast and crosses the forest over the hub, above the redwood", () => {
   for (let k = 0; k < 20; k++) {
-    const t0 = 10 + k * CYCLE + 60 + 120 + 15;
+    const t0 = 10 + k * CYCLE + 60 + 60 + 15;
     let nearest = Infinity;
     for (let u = 25; u < 155; u += 1) {
       const p = airshipAt(t0 + u, MASTED);
@@ -187,9 +187,9 @@ test("leaving, the airship climbs clear of the mast and crosses the forest over 
 
 test("the airship's numbers ForestFlyoverTests.swift checks", () => {
   const p = airshipAt(100, MASTED), q = airshipAt(260, MASTED);
-  [133.44555182048532, 40.54, 50.72646895500304].forEach((v, i) => assert.ok(Math.abs(p.pos[i] - v) < 1e-9));
-  assert.ok(Math.abs(p.yaw - -3.814972863331059) < 1e-9);
-  [85.2108064653491, 98.4, 36.853243227183484].forEach((v, i) => assert.ok(Math.abs(q.pos[i] - v) < 1e-9));
+  [133.59006390198286, 40.54, 50.54277777153736].forEach((v, i) => assert.ok(Math.abs(p.pos[i] - v) < 1e-9));
+  assert.ok(Math.abs(p.yaw - -3.801384243135731) < 1e-9);
+  [-271.3991548614961, 98.4, -117.37876310125098].forEach((v, i) => assert.ok(Math.abs(q.pos[i] - v) < 1e-9));
   assert.ok(Math.abs(q.yaw - 2.7333908849042796) < 1e-9);
 });
 

@@ -237,13 +237,13 @@ const NOSE_LIFT = 0.0100 * AIRSHIP_LENGTH;
 /** Where it moors to the mast's tip: under the nose cone, this far back from the tip and below it, meters. */
 const DOCK_BACK = 0.8, DOCK_DROP = 0.9;
 /** Seconds from one arrival to the next, and when the first one starts. */
-export const CYCLE = 360;
+export const CYCLE = 300;
 const FIRST = 10;
 /**
  * Its legs, seconds: in, moored, backing off, climbing and turning toward the hub, across the
  * forest and away. Then the sky is clear till the next.
  */
-const A = { approach: 60, moored: 120, back: 15, climb: 25, across: 130 } as const;
+const A = { approach: 60, moored: 60, back: 15, climb: 25, across: 130 } as const;
 /** Meters it backs off the mast before it turns. */
 const BACK = 20;
 /** The crate shows from these seconds into the mooring to these after it ends. */
