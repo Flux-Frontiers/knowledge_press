@@ -1,7 +1,9 @@
 import { BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, Object3D } from "three";
 import type { Forest } from "./forest";
 import { mulberry32 } from "./math";
-import type { SeasonName } from "./seasons";
+import { leafHash } from "./leafLod";
+import { SEASONS, type SeasonName } from "./seasons";
+import { SPECIES } from "./species";
 
 /**
  * The forest floor's litter, as data: where each grass tuft and rock stands, and
@@ -128,4 +130,131 @@ export function floorLitter(forest: Pick<Forest, "trees" | "plazas" | "roads">, 
     }
   }
   return { grass, rocks };
+}
+
+/** The most fallen-leaf clusters on the floor, all groves together. */
+export const FALLEN_MAX = 40000;
+/** Leaves in one fallen cluster. */
+const CLUSTER_LEAVES = 5;
+/** The winter ground's colour (World.tsx) times the floor photo's mean (sRGB 170, linear about 0.4), linear. */
+const SNOW_FLOOR = new Color("#c8d1ce").multiplyScalar(0.4);
+
+/** A hash in [0, 1) independent of leafHash, so which leaves lie on the floor has nothing to do with when they fall. */
+function pickHash(i: number, salt: number): number {
+  let h = Math.imul(i ^ salt, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * A cluster of fallen leaves, flat on the ground: five pointed ovals spread over
+ * about 0.8 m at a leaf half-length of 0.25 m, in units of one half-length. Each
+ * leaf is four triangles, split along its midrib, which is shaded a little darker.
+ */
+export function leafClusterGeometry() {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const index: number[] = [];
+  const rng = mulberry32(613);
+  for (let k = 0; k < CLUSTER_LEAVES; k++) {
+    const a = (k / CLUSTER_LEAVES) * Math.PI * 2 + rng() * 0.8;
+    const r = 0.3 + rng() * 0.9;
+    const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+    const yaw = rng() * Math.PI * 2;
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    const len = 0.5 + rng() * 0.15, w = len * (0.32 + rng() * 0.1);
+    // Tip, base, then the right edge's upper and lower points and the left's: a pointed oval.
+    const outline: [number, number, number][] = [
+      [0, len, 0.72], [0, -len, 0.72],
+      [w, len * 0.3, 1], [w * 0.8, -len * 0.45, 1],
+      [-w, len * 0.3, 1], [-w * 0.8, -len * 0.45, 1],
+    ];
+    const first = pos.length / 3;
+    for (const [x, y, shade] of outline) {
+      pos.push(cx + x * c - y * sn, 0, cz + x * sn + y * c);
+      col.push(shade, shade, shade);
+    }
+    // Tip, base, right upper, right lower, left upper, left lower: wound to face up.
+    index.push(first, first + 2, first + 1, first + 2, first + 3, first + 1);
+    index.push(first, first + 1, first + 4, first + 4, first + 1, first + 5);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  g.setIndex(index);
+  return g;
+}
+
+/**
+ * The broadleaf leaves that fall, as clusters on the floor: a seeded subset of
+ * at most FALLEN_MAX, each flat under its leaf in that leaf's autumn colour.
+ * Instances run in falling order (leafHash, highest first: the trees keep the
+ * leaves under their density), so the fallen ones at a density are a prefix;
+ * fallenCount gives its length. Winter keeps a seeded half, gone most of the
+ * way to the snow's colour; spring and summer have none.
+ *
+ * :param forest: The forest.
+ * :param season: The season shown.
+ * :return: The clusters, and each one's leafHash, falling.
+ */
+export function fallenLeaves(forest: Pick<Forest, "leaves">, season: SeasonName): LitterSet & { hash: Float64Array } {
+  const { count, pos, scale, tint, species } = forest.leaves;
+  const empty = { count: 0, matrix: new Float32Array(0), color: new Float32Array(0), hash: new Float64Array(0) };
+  if (season !== "autumn" && season !== "winter") return empty;
+  let broadleaf = 0;
+  for (let i = 0; i < count; i++) if (!SPECIES[species[i]!]!.evergreen) broadleaf++;
+  // A little under the cap, so the seeded pick stays inside it.
+  const rate = Math.min(1, (FALLEN_MAX * 0.97) / Math.max(1, broadleaf));
+  const picked: number[] = [];
+  for (let i = 0; i < count && picked.length < FALLEN_MAX; i++) {
+    if (SPECIES[species[i]!]!.evergreen || pickHash(i, 0x2f6b) >= rate) continue;
+    if (season === "winter" && pickHash(i, 0x51ed) < 0.5) continue;
+    picked.push(i);
+  }
+  picked.sort((a, b) => leafHash(b) - leafHash(a));
+  const set = { count: picked.length, matrix: new Float32Array(picked.length * 16), color: new Float32Array(picked.length * 3), hash: new Float64Array(picked.length) };
+  // Each species' autumn colours, as the trees draw them (Trees.tsx).
+  const autumn = SPECIES.map((sp) => sp.seasonFoliage?.autumn?.map((hex) => new Color(hex))
+    ?? SEASONS.autumn.foliage.map((hex) => new Color(hex).offsetHSL(...sp.foliageShift)));
+  const dummy = new Object3D();
+  const color = new Color();
+  picked.forEach((i, n) => {
+    // Seeded by the leaf, so a cluster lies the same in autumn and winter.
+    const random = mulberry32(Math.imul(i + 1, 0x9e3779b1) ^ 389);
+    const size = scale[i * 3 + 1]!;
+    // Just above the grove patches (0.015 m), under the roads (from 0.035 m), which hide the leaves on them.
+    dummy.position.set(pos[i * 3]! + (random() - 0.5) * 0.6, 0.025, pos[i * 3 + 2]! + (random() - 0.5) * 0.6);
+    // A slight tilt, its edges (about 1.9 half-lengths out) within 6 mm of level, so none dips
+    // through a grove patch or rises through a road.
+    const tilt = 0.003 / (1.9 * size);
+    dummy.rotation.set((random() - 0.5) * 2 * tilt, random() * Math.PI * 2, (random() - 0.5) * 2 * tilt);
+    dummy.scale.setScalar(size);
+    dummy.updateMatrix();
+    dummy.matrix.toArray(set.matrix, n * 16);
+    const own = autumn[species[i]!]!;
+    color.copy(own[tint[i]! % own.length]!).offsetHSL(0, -0.05, -0.06 + (random() - 0.5) * 0.08);
+    if (season === "winter") color.lerp(SNOW_FLOOR, 0.7);
+    color.toArray(set.color, n * 3);
+    set.hash[n] = leafHash(i);
+  });
+  return set;
+}
+
+/**
+ * How many of fallenLeaves' clusters lie on the floor at a density: those whose
+ * leaf the trees no longer keep (leafHash at or over the density).
+ *
+ * :param hash: fallenLeaves' `hash`, falling.
+ * :param density: The broadleaf density shown (seasons.ts leafDensity).
+ */
+export function fallenCount(hash: Float64Array, density: number): number {
+  if (density >= 0.999) return 0;
+  let lo = 0, hi = hash.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (hash[mid]! >= density) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }

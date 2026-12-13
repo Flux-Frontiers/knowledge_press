@@ -89,3 +89,33 @@ export function seasonFor(date: Date, place: Place): SeasonName {
   const lon = (solarLongitude(date) + (place.lat < 0 ? 180 : 0)) % 360;
   return SEASON_ORDER[Math.floor(lon / 90)]!;
 }
+
+/**
+ * How far autumn has gone for a date and place, from 0 at the September equinox
+ * toward 1 at the December solstice, in whole degrees of the sun's longitude
+ * (about one step a day); null outside autumn. Mirrored by the native forest.
+ */
+export function leafFallProgress(date: Date, place: Place): number | null {
+  const lon = (solarLongitude(date) + (place.lat < 0 ? 180 : 0)) % 360;
+  if (lon < 180 || lon >= 270) return null;
+  return Math.floor(lon - 180) / 90;
+}
+
+/** Broadleaf density as autumn goes: all leaves at the equinox, easing down to winter's at the solstice. */
+export function fallDensity(p: number): number {
+  return 1 - (1 - SEASONS.winter.density) * p * p * (3 - 2 * p);
+}
+
+/**
+ * The share of broadleaf leaves shown: autumn's follows the date (a hand-picked
+ * autumn too), the baked 0.7 for an autumn picked outside autumn; the other
+ * seasons keep their own. Evergreens keep every needle and do not use it.
+ */
+export function leafDensity(season: SeasonName, date: Date, place: Place): number {
+  if (season !== "autumn") return SEASONS[season].density;
+  const p = leafFallProgress(date, place);
+  if (p !== null) return fallDensity(p);
+  // Autumn still showing a day or two past the solstice (a long visit, a pinned time) stays bare.
+  const lon = (solarLongitude(date) + (place.lat < 0 ? 180 : 0)) % 360;
+  return lon >= 270 && lon < 272 ? fallDensity(1) : SEASONS.autumn.density;
+}

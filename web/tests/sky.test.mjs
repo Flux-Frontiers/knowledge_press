@@ -122,6 +122,39 @@ test("the season follows the sun, half a year on south of the equator", () => {
   assert.equal(seasonFor(new Date("2026-06-20T12:00:00Z"), NYC), "spring");
 });
 
+test("leaf fall: autumn thins from every leaf at the equinox to winter's at the solstice", () => {
+  const { leafFallProgress, fallDensity, leafDensity, SEASONS } = require(`${process.env.FOREST_TEST_BUILD}/seasons.js`);
+  const SYDNEY = { lat: -33.9, lon: 151.2 };
+  // solarLongitude crosses 180 late morning UTC on 23 September 2026 and 270 late on 21 December.
+  assert.equal(leafFallProgress(new Date("2026-09-23T18:00:00Z"), NYC), 0);
+  assert.equal(leafDensity("autumn", new Date("2026-09-23T18:00:00Z"), NYC), 1);
+  const last = leafDensity("autumn", new Date("2026-12-21T12:00:00Z"), NYC);
+  assert.ok(Math.abs(last - SEASONS.winter.density) < 0.005, `the day before the solstice: ${last}`);
+  assert.equal(fallDensity(0), 1);
+  assert.ok(Math.abs(fallDensity(1) - SEASONS.winter.density) < 1e-12);
+  // Outside autumn there is no progress, and a hand-picked autumn keeps its baked density.
+  assert.equal(leafFallProgress(new Date("2026-09-22T00:00:00Z"), NYC), null);
+  assert.equal(leafFallProgress(new Date("2026-12-22T12:00:00Z"), NYC), null);
+  assert.equal(leafFallProgress(new Date("2026-07-04T12:00:00Z"), NYC), null);
+  assert.equal(leafDensity("autumn", new Date("2026-07-04T12:00:00Z"), NYC), SEASONS.autumn.density);
+  // Other seasons keep theirs, whatever the date.
+  assert.equal(leafDensity("winter", new Date("2026-11-06T12:00:00Z"), NYC), SEASONS.winter.density);
+  assert.equal(leafDensity("summer", new Date("2026-11-06T12:00:00Z"), NYC), 1);
+  // Day by day the density never rises, in whole-degree steps.
+  let prev = Infinity;
+  for (let t = Date.parse("2026-09-23T18:00:00Z"); t < Date.parse("2026-12-21T18:00:00Z"); t += 6 * 3600000) {
+    const p = leafFallProgress(new Date(t), NYC);
+    assert.ok(p !== null && Math.abs(p * 90 - Math.round(p * 90)) < 1e-9);
+    const d = leafDensity("autumn", new Date(t), NYC);
+    assert.ok(d <= prev, `density rose at ${new Date(t).toISOString()}`);
+    prev = d;
+  }
+  // South of the equator autumn is half a year on: the March equinox to the June solstice.
+  assert.equal(leafFallProgress(new Date("2026-10-14T12:00:00Z"), SYDNEY), null);
+  assert.equal(leafFallProgress(new Date("2026-03-21T12:00:00Z"), SYDNEY), 0);
+  assert.ok(leafFallProgress(new Date("2026-06-20T12:00:00Z"), SYDNEY) > 0.95);
+});
+
 test("twilight: the sun just below the horizon, stars out, the sky still lit", () => {
   const { effectiveTime, skyState, sunPosition, moonPosition } = sky();
   for (const day of ["2026-03-20T12:00:00", "2026-06-21T12:00:00", "2026-11-14T12:00:00", "2026-12-21T12:00:00"]) {

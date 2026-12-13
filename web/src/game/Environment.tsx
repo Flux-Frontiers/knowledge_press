@@ -10,10 +10,10 @@ import { shadowCenter, shadowStale, snapToTexels, type ShadowState } from "./sha
 import { fadeShadowChunk } from "./shadowFade";
 import { host } from "./host";
 import { cinema, OWNED_SHOT } from "./cinema";
-import { floorLitter, rockGeometry, tuftGeometry } from "./forestFloor";
+import { fallenCount, fallenLeaves, floorLitter, leafClusterGeometry, rockGeometry, tuftGeometry } from "./forestFloor";
 import type { SeasonName } from "./seasons";
 import { sim } from "./sim";
-import { useGame } from "./store";
+import { selectLeafDensity, useGame } from "./store";
 
 /**
  * A camera-centred sky: no distant sphere edge when exploring the outer groves.
@@ -402,9 +402,12 @@ const litterColor = new Color();
 export function ForestFloor({ forest, season }: { forest: Forest; season: SeasonName }) {
   const grass = useRef<InstancedMesh>(null);
   const rocks = useRef<InstancedMesh>(null);
+  const leaves = useRef<InstancedMesh>(null);
   const rockGeo = useMemo(() => rockGeometry(3.7), []);
   const tuftGeo = useMemo(() => tuftGeometry(), []);
   const rockMat = useMemo(() => rockMaterial(), []);
+  const leafGeo = useMemo(() => leafClusterGeometry(), []);
+  const leafMat = useMemo(() => new MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), []);
   const sway = useMemo(() => ({ value: 0 }), []);
   const grassMat = useMemo(() => {
     const m = new MeshStandardMaterial({ side: DoubleSide, roughness: 1, vertexColors: true });
@@ -423,7 +426,8 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
   useEffect(() => () => {
     rockGeo.dispose(); tuftGeo.dispose(); grassMat.dispose();
     rockMat.map?.dispose(); rockMat.normalMap?.dispose(); rockMat.dispose();
-  }, [rockGeo, tuftGeo, grassMat, rockMat]);
+    leafGeo.dispose(); leafMat.dispose();
+  }, [rockGeo, tuftGeo, grassMat, rockMat, leafGeo, leafMat]);
   useFrame((_, delta) => {
     const s = useGame.getState();
     if (s.preferences.motion && !s.paused) sway.value += Math.min(delta, 0.1);
@@ -440,9 +444,27 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
       mesh.computeBoundingSphere();
     }
   }, [litter]);
+  // The broadleaf leaves fallen so far (forestFloor.ts fallenLeaves): rebuilt with the season, cut daily by the density.
+  const fallen = useMemo(() => fallenLeaves(forest, season), [forest, season]);
+  const density = useGame(selectLeafDensity);
+  useLayoutEffect(() => {
+    const mesh = leaves.current;
+    if (!mesh || fallen.count === 0) return;
+    mesh.instanceMatrix.array.set(fallen.matrix);
+    for (let i = 0; i < fallen.count; i++) mesh.setColorAt(i, litterColor.fromArray(fallen.color, i * 3));
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.count = fallen.count;
+    mesh.computeBoundingSphere();
+  }, [fallen]);
+  const lying = fallenCount(fallen.hash, density);
+  useLayoutEffect(() => {
+    if (leaves.current) leaves.current.count = lying;
+  }, [fallen, lying]);
   return <>
     {/* No grass stands above the snow. */}
     <instancedMesh ref={grass} visible={season !== "winter"} args={[tuftGeo, grassMat, litter.grass.count]} receiveShadow />
     <instancedMesh ref={rocks} args={[rockGeo, rockMat, litter.rocks.count]} receiveShadow castShadow />
+    {fallen.count > 0 && <instancedMesh ref={leaves} args={[leafGeo, leafMat, fallen.count]} receiveShadow />}
   </>;
 }

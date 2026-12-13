@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, RGBADepthPacking, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector4, type WebGLProgramParametersWithUniforms } from "three";
 import { MAC_APP, textureAnisotropy } from "./Environment";
-import { useGame } from "./store";
+import { selectLeafDensity, useGame } from "./store";
 import type { Forest } from "./forest";
 import { bookMatchesQuery, treesNear } from "./forest";
 import { godLeafBlend, leafFraction, leafHash, leafOrder } from "./leafLod";
@@ -185,6 +185,8 @@ export function Trees({
   // The tree speaking in a moot (MootOverlay.tsx) gets a ring in its moot color.
   const mootSpeaker = useGame((s) => s.mootSpeaker);
   const year = useGame((s) => s.timelineYear);
+  // Broadleaf density: autumn's thins day by day toward winter's (seasons.ts leafDensity).
+  const broadleaf = useGame(selectLeafDensity);
 
   // Each vertex and leaf carries its book's year, for the timeline's shader gate.
   const treeYears = useMemo(() => forest.trees.map((t) => t.book.year ?? UNDATED), [forest]);
@@ -368,7 +370,7 @@ export function Trees({
         : own
           ? own.map((hex) => new Color(hex))
           : palette.foliage.map((hex) => new Color(hex).offsetHSL(dh, ds, dl));
-      const density = species.evergreen ? 1 : palette.density;
+      const density = species.evergreen ? 1 : broadleaf;
       const order = orders[ci]!;
       let last = -1;
       for (let n = 0; n < chunk.leafCount; n++) {
@@ -394,7 +396,7 @@ export function Trees({
       // Bounds from the real instances, so frustum culling can skip this grove.
       mesh.computeBoundingSphere();
     });
-  }, [forest, palette, match, only, orders]);
+  }, [forest, palette, broadleaf, match, only, orders]);
 
   useLayoutEffect(() => {
     const mesh = ringRef.current;

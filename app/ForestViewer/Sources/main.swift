@@ -1,6 +1,6 @@
 // Forest Viewer: a Metal viewer for a forest3d export with twig sprays.
 //
-//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--exposure E]
+//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--leaf-fall P] [--grove GENRE] [--meteors RATE] [--exposure E]
 //   ForestViewer EXPORT_DIR --snapshot OUT.png [--size W H] [--frames N] ...
 //   ForestViewer EXPORT_DIR --check REF.json
 //   ForestViewer EXPORT_DIR --cinema [--path SHOT.json]
@@ -78,6 +78,8 @@ struct Options {
     var season: String?
     /// One of the times of day the export baked; nil shows the export's own.
     var time: String?
+    /// How far through the autumn leaf fall, 0 to 1, whatever the day; nil follows the sky's day.
+    var leafFall: Float?
     /// The grove the lantern trail leads to; nil draws no trail.
     var grove: String?
     /// The game's `?meteors=` knob: `10`, `perseids` or `perseids:20`; nil is the real rates.
@@ -166,6 +168,7 @@ struct Options {
                 if s > 0 { windStrength = s }
             case "--season": season = next()
             case "--time": time = next()
+            case "--leaf-fall": leafFall = min(max(f(), 0), 1)
             case "--grove": grove = next()
             case "--meteors": meteors = next()
             case "--ride":
@@ -199,6 +202,7 @@ struct Options {
             r.show(year: year)
         }
         r.wind = wind
+        r.fallOverride = leafFall
         if let windStrength { r.windStrength = windStrength }
         if let season, !r.applySeason(season) {
             fail("--season \(season): this export has \(r.export.looks.map(\.name).joined(separator: ", "))")
@@ -247,7 +251,7 @@ if CommandLine.arguments.count == 1, let forest = Bundle.main.url(forResource: "
     options.cinema = true
 }
 guard let dir = options.dir else {
-    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--tour] [--exposure E] [--flyover T] [--airship] [--snapshot OUT.png] [--check REF.json] [--cinema] [--path SHOT.json [--movie OUT.mp4]]")
+    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--leaf-fall P] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--tour] [--exposure E] [--flyover T] [--airship] [--snapshot OUT.png] [--check REF.json] [--cinema] [--path SHOT.json [--movie OUT.mp4]]")
 }
 guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
 
