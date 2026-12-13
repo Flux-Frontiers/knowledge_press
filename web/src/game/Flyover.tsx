@@ -119,15 +119,15 @@ export function FlyoverCraft({ url = MODEL_URL, length = LENGTH }: { url?: strin
 /**
  * Its running lights, in FlyoverCraft's frame (nose along +x, starboard +z), meters: measured off
  * the model. Red on the port tail fin's tip and green on the starboard one, and one white lamp on
- * top of the nose cone. (Not the beacon's #ff2a1a: the export makes that red blink only at night.)
+ * the very tip of the nose, just above where it moors. (Not the beacon's #ff2a1a: the export makes that red blink only at night.)
  */
 const NAV_LIGHTS: { at: [number, number, number]; color: string; r: number }[] = [
   { at: [-14.9, 0.4, -4.1], color: "#ff3322", r: 0.4 },
   { at: [-14.9, 0.4, 4.1], color: "#1aff5a", r: 0.4 },
-  { at: [15.1, 2.6, 0], color: "#fff6e0", r: 0.5 },
+  { at: [18.05, 0.36, 0], color: "#fff6e0", r: 0.45 },
 ];
-/** The red tail light at the stern, blinking day and night (export_exhibits.mjs STROBE). */
-const TAIL_LIGHT: [number, number, number] = [-18.1, 0.3, 0];
+/** The red tail light, set on the tip of the stern, blinking day and night (export_exhibits.mjs STROBE). */
+const TAIL_LIGHT: [number, number, number] = [-17.8, 0.33, 0];
 export const STROBE = "#ff1e14";
 
 /** The airship at rest, as FlyoverCraft, with its running lights. */

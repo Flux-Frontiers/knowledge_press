@@ -127,7 +127,8 @@ const { airshipAt, airshipCrateAt, AIRSHIP_LENGTH, CYCLE } = require(`${process.
 const MAST = { x: 120, z: 40, base: 0.35, top: 40, crate: [128, 0.555, 46], crateYaw: 0.7 };
 const MASTED = { ...WORLD, mast: MAST };
 // The nose's tip, from the hull's center: the model's nose, turned by yaw (three.js rotation.y).
-const nose = (p) => [p.pos[0] + Math.cos(p.yaw) * AIRSHIP_LENGTH / 2, p.pos[1] + 0.0100 * AIRSHIP_LENGTH, p.pos[2] - Math.sin(p.yaw) * AIRSHIP_LENGTH / 2];
+// Where it moors: under the nose, 0.8 m back from the tip and 0.9 m below it.
+const nose = (p) => [p.pos[0] + Math.cos(p.yaw) * (AIRSHIP_LENGTH / 2 - 0.8), p.pos[1] + 0.0100 * AIRSHIP_LENGTH - 0.9, p.pos[2] - Math.sin(p.yaw) * (AIRSHIP_LENGTH / 2 - 0.8)];
 
 test("the airship comes only with a mast, and not before its first arrival", () => {
   assert.equal(airshipAt(500, WORLD), null);
@@ -186,10 +187,10 @@ test("leaving, the airship climbs clear of the mast and crosses the forest over 
 
 test("the airship's numbers ForestFlyoverTests.swift checks", () => {
   const p = airshipAt(100, MASTED), q = airshipAt(260, MASTED);
-  [134.0709263237637, 39.64, 51.22537448779388].forEach((v, i) => assert.ok(Math.abs(p.pos[i] - v) < 1e-9));
+  [133.44555182048532, 40.54, 50.72646895500304].forEach((v, i) => assert.ok(Math.abs(p.pos[i] - v) < 1e-9));
   assert.ok(Math.abs(p.yaw - -3.814972863331059) < 1e-9);
-  [85.79291804693777, 98.4, 37.252436165929524].forEach((v, i) => assert.ok(Math.abs(q.pos[i] - v) < 1e-9));
-  assert.ok(Math.abs(q.yaw - 2.731944112183811) < 1e-9);
+  [85.2108064653491, 98.4, 36.853243227183484].forEach((v, i) => assert.ok(Math.abs(q.pos[i] - v) < 1e-9));
+  assert.ok(Math.abs(q.yaw - 2.7333908849042796) < 1e-9);
 });
 
 const { airshipPassIn, airshipPassAt, AIRSHIP_SLOT, AIRSHIP_PASS } = require(`${process.env.FOREST_TEST_BUILD}/flyoverScript.js`);

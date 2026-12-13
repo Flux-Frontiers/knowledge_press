@@ -180,6 +180,8 @@ enum Flyover {
 enum Airship {
     static let length: Float = 36
     static let noseLift: Float = 0.0100 * length
+    /// Where it moors to the mast's tip: under the nose cone, this far back from the tip and below it.
+    static let dockBack: Float = 0.8, dockDrop: Float = 0.9
     static let cycle: Float = 360
     static let first: Float = 10
     /// Its legs, seconds: in, moored, backing off, climbing and turning toward the hub, across and away.
@@ -198,9 +200,9 @@ enum Airship {
     /// The airship's center and turn at time t, or nil when it is away.
     static func pose(_ t: Float, _ w: FlyoverWorld) -> (pos: SIMD3<Float>, yaw: Float)? {
         guard let mast = w.mast, let a = arrival(t, mast) else { return nil }
-        let far = w.radius + 300, cruise = mast.top + 20, rest = mast.top - noseLift
+        let far = w.radius + 300, cruise = mast.top + 20, rest = mast.top - noseLift + dockDrop
         func at(_ b: Double, _ out: Float, _ y: Float) -> (pos: SIMD3<Float>, yaw: Float) {
-            let r = length / 2 + out
+            let r = length / 2 - dockBack + out
             return (SIMD3(mast.x + Float(cos(b)) * r, y, mast.z + Float(sin(b)) * r), Float(-(b + .pi)))
         }
         var u = a.u

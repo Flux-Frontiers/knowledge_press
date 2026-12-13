@@ -234,6 +234,8 @@ export function crateAt(t: number, world: FlyoverWorld): { pos: [number, number,
 export const AIRSHIP_LENGTH = 36;
 /** The nose's tip above the hull's center: the model's 0.019 in 1.90. */
 const NOSE_LIFT = 0.0100 * AIRSHIP_LENGTH;
+/** Where it moors to the mast's tip: under the nose cone, this far back from the tip and below it, meters. */
+const DOCK_BACK = 0.8, DOCK_DROP = 0.9;
 /** Seconds from one arrival to the next, and when the first one starts. */
 export const CYCLE = 360;
 const FIRST = 10;
@@ -267,12 +269,12 @@ export function airshipAt(t: number, world: FlyoverWorld): { pos: [number, numbe
   if (!a) return null;
   const far = world.radius + 300, cruise = mast.top + 20;
   let { u } = a;
-  // Moored, nose on the mast's tip, the hull out along bearing b, swinging a little about the mast.
+  // Moored, the underside of its nose on the mast's tip, the hull out along bearing b, swinging a little about the mast.
   const moored = (b: number, out: number, y: number) => {
-    const dx = Math.cos(b), dz = Math.sin(b), r = AIRSHIP_LENGTH / 2 + out;
+    const dx = Math.cos(b), dz = Math.sin(b), r = AIRSHIP_LENGTH / 2 - DOCK_BACK + out;
     return { pos: [mast.x + dx * r, y, mast.z + dz * r] as [number, number, number], yaw: -(b + Math.PI) };
   };
-  const rest = mast.top - NOSE_LIFT;
+  const rest = mast.top - NOSE_LIFT + DOCK_DROP;
   if (u < A.approach) {
     const s = u / A.approach, k = (1 - s) * (1 - s);
     return moored(a.b, far * k, cruise + (rest - cruise) * smooth(s));

@@ -66,12 +66,12 @@
             w.mast = FlyoverMast(x: 120, z: 40, base: 0.35, top: 40, crate: SIMD3(128, 0.555, 46), crateYaw: 0.7)
             #expect(Airship.pose(5, w) == nil)
             let p = try #require(Airship.pose(100, w)), q = try #require(Airship.pose(260, w))
-            #expect(simd_distance(p.pos, SIMD3(134.0709263237637, 39.64, 51.22537448779388)) < 1e-3)
+            #expect(simd_distance(p.pos, SIMD3(133.44555182048532, 40.54, 50.72646895500304)) < 1e-3)
             #expect(abs(p.yaw - -3.814972863331059) < 1e-5)
-            #expect(simd_distance(q.pos, SIMD3(85.79291804693777, 98.4, 37.252436165929524)) < 1e-2)
-            #expect(abs(q.yaw - 2.731944112183811) < 1e-4)
-            // Moored, the nose (model +x, turned by yaw) is on the mast's tip.
-            let nose = p.pos + SIMD3(cos(p.yaw), 0, -sin(p.yaw)) * Airship.length / 2 + SIMD3(0, Airship.noseLift, 0)
+            #expect(simd_distance(q.pos, SIMD3(85.2108064653491, 98.4, 36.853243227183484)) < 1e-2)
+            #expect(abs(q.yaw - 2.7333908849042796) < 1e-4)
+            // Moored, the underside of the nose (model +x, turned by yaw) is on the mast's tip.
+            let nose = p.pos + SIMD3(cos(p.yaw), 0, -sin(p.yaw)) * (Airship.length / 2 - Airship.dockBack) + SIMD3(0, Airship.noseLift - Airship.dockDrop, 0)
             #expect(simd_distance(nose, SIMD3(120, 40, 40)) < 1e-3)
             #expect(Airship.crate(100, w)?.grow == 1)
             #expect(Airship.crate(10 + 231, w) == nil)
