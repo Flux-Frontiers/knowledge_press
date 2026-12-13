@@ -136,14 +136,15 @@ function CartView() {
 const flyover = await load("/src/game/Flyover.tsx");
 /**
  * The Cyberwing at rest and the crate it leaves on a landing, each turning only so it exports as
- * a node: node 0 the craft, node 1 the crate, which Flyover.swift places.
+ * a node: node 0 the craft, node 1 the crate, which Flyover.swift places. Then the airship's:
+ * node 2 the airship, node 3 the crate it brings to the mooring mast in its event.
  */
 function FlyoverView() {
-  const body = React.useRef(null), crate = React.useRef(null);
-  useFrame((_, dt) => { body.current.rotation.y += dt; crate.current.rotation.y += dt; });
+  const refs = [React.useRef(null), React.useRef(null), React.useRef(null), React.useRef(null)];
+  useFrame((_, dt) => { for (const r of refs) r.current.rotation.y += dt; });
   return React.createElement(React.Fragment, null,
-    React.createElement("group", { ref: body }, React.createElement(flyover.FlyoverCraft)),
-    React.createElement("group", { ref: crate }, React.createElement(flyover.FlyoverCrate)));
+    ...[flyover.FlyoverCraft, flyover.FlyoverCrate, flyover.AirshipCraft, flyover.FlyoverCrate].map((Part, i) =>
+      React.createElement("group", { key: i, ref: refs[i] }, React.createElement(Part))));
 }
 const VIEW = {
   cart: CartView,
@@ -155,6 +156,7 @@ const VIEW = {
   sundial: (await load("/src/game/Sundial.tsx")).Sundial,
   gutenberg: (await load("/src/game/SpiritOfGutenberg.tsx")).SpiritOfGutenberg,
   landing: (await load("/src/game/LandingField.tsx")).LandingField,
+  mooring: (await load("/src/game/MooringField.tsx")).MooringField,
   // Not in forest.exhibits: World.tsx mounts the Wheel on its own, beside the redwood.
   wayfarer: (await load("/src/game/WayfarersWheel.tsx")).WayfarersWheel,
   // The redwood's ring of floodlights, as CorpusRedwood.tsx mounts it; the tree itself is export.mjs's.
@@ -191,7 +193,9 @@ const GUSTED = new Set(["helix", "darrieus", "savonius", "dna", "mast"]);
 /** The weather mast's moving groups in scene order (WindSculptures.tsx WeatherMast): the viewer ports their rules. */
 const MAST_PARTS = ["spin", "vane", "swivel", "hinge"];
 /** The Beacon's red light (WindSculptures.tsx): it blinks at night, from the frame clock. */
-const BEACON = "ff2a1a";
+const BEACON = "ff0606";
+/** The airship's tail light (Flyover.tsx STROBE): it blinks as a beacon does, by day too. */
+const STROBE = "ff0a0a";
 const DT = 0.05;
 
 const files = { ...manifest.files };
@@ -399,7 +403,8 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
         metalness: mat.metalness ?? 0, roughness: mat.roughness ?? 1, side: mat.side,
         transparent: mat.transparent, additive, vertexColors: mat.vertexColors,
         envMap: !!mat.envMap, uplight: uplightOf(mat), normalScale: mat.normalMap ? mat.normalScale.toArray() : null,
-        beacon: mat.emissive?.getHexString() === BEACON,
+        beacon: [BEACON, STROBE].includes(mat.emissive?.getHexString()),
+        strobe: mat.emissive?.getHexString() === STROBE,
       };
       for (const k of MAPS) rec[k] = textureOut(mat[k]);
       const key = JSON.stringify(rec);
@@ -425,6 +430,9 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
     const field = forest.exhibits.find((x) => x.id === "landing");
     const fieldIn = !!field && (!only || only.has("landing")) && (!region || Math.hypot(field.x - region.x, field.z - region.z) <= region.r + 10);
     ex.flyover = flyover.flyoverWorld(forest, fieldIn);
+    // And one that leaves the mooring mast out, the airship's mooring.
+    const mooring = forest.exhibits.find((x) => x.id === "mooring");
+    if (!mooring || (only && !only.has("mooring")) || (region && Math.hypot(mooring.x - region.x, mooring.z - region.z) > region.r + 10)) ex.flyover.mast = null;
   }
   let k = 0, tris = 0;
   for (const part of parts.values()) {

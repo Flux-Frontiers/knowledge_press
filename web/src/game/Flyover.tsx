@@ -6,7 +6,9 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { UFO_CAM } from "./cinema";
 import { activeEvent } from "./events";
 import type { Forest } from "./forest";
-import { crateAt, flyoverAt, type FlyoverWorld, LENGTH } from "./flyoverScript";
+import { AIRSHIP_LENGTH, airshipAt, airshipCrateAt, airshipPassAt, crateAt, flyoverAt, type FlyoverWorld, LENGTH } from "./flyoverScript";
+import { mooringMast } from "./MooringField";
+import { lamps } from "./sky";
 import { useGame } from "./store";
 import { PAD_TOP, PAVE_Y, WEDGE } from "./visitorScript";
 
@@ -23,6 +25,13 @@ import { PAD_TOP, PAVE_Y, WEDGE } from "./visitorScript";
  */
 
 const MODEL_URL = "models/cyberwing.glb";
+/**
+ * The Book Courier, the airship: drawn from art_techno prompts airship-v3.txt and modeled in Meshy
+ * (meshy-raw/airship-v3_...), remeshed there to 37k triangles. The mesh is kept as it is; only its
+ * maps are cut to 1024 px WebP and its geometry meshopt-compressed (680 KB).
+ * Its nose is modeled along -x. Its mast is MooringField.tsx.
+ */
+const AIRSHIP_URL = "models/airship.glb";
 
 /** The crate: 1.4 m long, 1 m wide and high. */
 const CRATE = [1.4, 1.0, 1.0] as const;
@@ -44,14 +53,14 @@ export function flyoverWorld(forest: Forest, padFree = true): FlyoverWorld {
   }
   const field = forest.exhibits.find((e) => e.id === "landing");
   let pad: FlyoverWorld["pad"] = null;
-  if (field && padFree) {
+  if (field) {
     // The plaza's frame, as LandingField.tsx turns it: +x toward the road, the ramp at WEDGE.bearing.
     const face = Math.atan2(-(field.roadZ - field.z), field.roadX - field.x);
     const lx = Math.cos(WEDGE.bearing) * CRATE_DIST, lz = Math.sin(WEDGE.bearing) * CRATE_DIST;
     const x = field.x + lx * Math.cos(face) + lz * Math.sin(face), z = field.z - lx * Math.sin(face) + lz * Math.cos(face);
     pad = { x: field.x, z: field.z, top: PAD_TOP, crate: [x, PAVE_Y + CRATE[1] / 2, z], crateYaw: face - WEDGE.bearing };
   }
-  return { radius, redwoodTop: forest.corpusTree.height, treeTop, pad };
+  return { radius, redwoodTop: forest.corpusTree.height, treeTop, pad: padFree ? pad : null, mast: mooringMast(forest) };
 }
 
 /** `?flyover=T` starts the flights' clock at T seconds and lets it run, like Flyover.swift's --flyover. */
@@ -61,18 +70,18 @@ const START = (() => {
   return v === null ? null : Number(v);
 })();
 
-/** Loads the craft once; null until it arrives. */
-function useCraft(): Object3D | null {
+/** Loads a model once; null until it arrives. */
+function useModel(url = MODEL_URL): Object3D | null {
   const [model, setModel] = useState<Object3D | null>(null);
   useEffect(() => {
     let live = true;
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL_URL, (gltf) => {
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(url, (gltf) => {
       if (live) setModel(gltf.scene);
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [url]);
   useEffect(() => () => {
     model?.traverse((o) => {
       if (!(o instanceof Mesh)) return;
@@ -85,20 +94,87 @@ function useCraft(): Object3D | null {
   return model;
 }
 
-/** The craft at rest: centered on the origin, nose along +x, LENGTH meters long. */
-export function FlyoverCraft() {
-  const model = useCraft();
+/**
+ * The craft at rest: centered on the origin, nose along +x, `length` meters long.
+ *
+ * :param url: Which model: the Cyberwing, or the airship.
+ * :param length: Its length, nose to tail.
+ */
+export function FlyoverCraft({ url = MODEL_URL, length = LENGTH }: { url?: string; length?: number }) {
+  const model = useModel(url);
   const fit = useMemo(() => {
     if (!model) return null;
     const box = new Box3().setFromObject(model);
     const size = box.getSize(new Vector3()), mid = box.getCenter(new Vector3());
-    return { scale: LENGTH / size.x, mid };
-  }, [model]);
+    return { scale: length / size.x, mid };
+  }, [model, length]);
   if (!model || !fit) return null;
   return (
     // Turned half round about y, the -x nose points along +x.
     <group rotation={[0, Math.PI, 0]} scale={fit.scale}>
       <primitive object={model} position={[-fit.mid.x, -fit.mid.y, -fit.mid.z]} />
+    </group>
+  );
+}
+
+/**
+ * Its lights, as an airship's under the UK Rules of the Air (2007, rule 54), in FlyoverCraft's
+ * frame (nose along +x, starboard +z), meters, measured off the model. At dusk and night, steady:
+ * white on the nose, red to port and green to starboard (on the tail fins' tips), white on the
+ * stern. Day and night, its anti-collision light: red, flashing, on top of the upper tail fin.
+ * By day the steady ones are unlit lenses. (The colors are not the beacon's #ff0606, which the
+ * export makes blink only at night; the flasher is STROBE, which blinks by day too.)
+ */
+const NAV_LIGHTS: { at: [number, number, number]; color: string; lens: string }[] = [
+  { at: [18.05, 0.36, 0], color: "#fff6e0", lens: "#8a877c" },
+  { at: [-14.9, 0.4, -4.1], color: "#ff3322", lens: "#5c1a14" },
+  { at: [-14.9, 0.4, 4.1], color: "#1aff5a", lens: "#145c26" },
+  { at: [-18.15, 0.33, 0], color: "#fffaf0", lens: "#8a877c" },
+];
+const ANTI_COLLISION: [number, number, number] = [-13.06, 5.65, 0];
+export const STROBE = "#ff0a0a";
+const LIGHT_R = 0.225;
+
+const SEEN = new Vector3();
+
+/** The airship at rest, as FlyoverCraft, with its lights. */
+export function AirshipCraft() {
+  const lit = useGame((s) => lamps(s.sky).lit);
+  const mats = useMemo(
+    () => NAV_LIGHTS.map((l) => new MeshStandardMaterial({ color: l.lens, emissive: l.color, emissiveIntensity: 0, roughness: 0.3 })),
+    [],
+  );
+  NAV_LIGHTS.forEach((l, i) => {
+    mats[i].color.set(lit ? l.color : l.lens);
+    mats[i].emissiveIntensity = lit ? 3 : 0;
+  });
+  const strobe = useMemo(() => new MeshStandardMaterial({ color: "#5c0808", emissive: STROBE, emissiveIntensity: 0, roughness: 0.4 }), []);
+  useEffect(() => () => {
+    mats.forEach((m) => m.dispose());
+    strobe.dispose();
+  }, [mats, strobe]);
+  const here = useRef<Group>(null);
+  // The flasher: a quarter second in every second and a half, as the beacons (WindSculptures.tsx
+  // Beacon). Far off, the lights come down toward plain white as the fog thins the hull, so they
+  // go into the fog with it rather than hang in the sky after it has gone; the fog dims them too.
+  useFrame(({ clock, camera, scene }) => {
+    const density = scene.fog && "density" in scene.fog ? (scene.fog.density as number) : 0;
+    const d = here.current ? camera.position.distanceTo(here.current.getWorldPosition(SEEN)) : 0;
+    const k = 1 + 2 * Math.exp(-((density * d) ** 2));
+    mats.forEach((m) => (m.emissiveIntensity = lit ? k : 0));
+    strobe.emissiveIntensity = clock.elapsedTime % 1.5 < 0.25 ? k : 0;
+  });
+  return (
+    <group ref={here}>
+      <FlyoverCraft url={AIRSHIP_URL} length={AIRSHIP_LENGTH} />
+      {NAV_LIGHTS.map((l, i) => (
+        <mesh key={i} position={l.at} material={mats[i]}>
+          <sphereGeometry args={[LIGHT_R, 12, 8]} />
+        </mesh>
+      ))}
+      <mesh position={ANTI_COLLISION} material={strobe}>
+        <sphereGeometry args={[LIGHT_R, 12, 8]} />
+      </mesh>
     </group>
   );
 }
@@ -128,30 +204,47 @@ export function FlyoverCrate() {
   );
 }
 
-/** The landing field is free unless an event has it: then the craft only passes over. */
-function padFree(): boolean {
-  if (typeof window === "undefined") return true;
-  return !UFO_CAM && activeEvent(new Date(), window.location.search) !== "visitor";
+/** The event on now, if any; the visitor's ride counts as its event. */
+function eventNow() {
+  if (typeof window === "undefined") return null;
+  return UFO_CAM ? "visitor" : activeEvent(new Date(), window.location.search);
 }
 
-/** The craft on its flights, there only while one is in the sky, and the crate a landing leaves. */
+/**
+ * The Cyberwing on its flights, there only while one is in the sky, and the crate a landing leaves;
+ * while the visitor has the landing field it only passes over. And the airship: now and then it
+ * crosses the forest high up, and in its event it moors at the mooring mast instead and brings a
+ * crate of its own.
+ */
 export function Flyover({ forest }: { forest: Forest }) {
-  const world = useMemo(() => flyoverWorld(forest, padFree()), [forest]);
+  const event = useMemo(eventNow, []);
+  const world = useMemo(() => flyoverWorld(forest, event !== "visitor"), [forest, event]);
+  const moors = event === "airship" && !!world.mast;
   const group = useRef<Group>(null);
   const crate = useRef<Group>(null);
+  const ship = useRef<Group>(null);
+  const shipCrate = useRef<Group>(null);
   const clock = useRef(START ?? 0);
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
     const s = useGame.getState();
     if (!s.paused) clock.current += Math.min(dt, 0.1);
-    const c = crate.current, box = crateAt(clock.current, world);
-    if (c) {
+    for (const [c, box] of [[crate.current, crateAt(clock.current, world)], [shipCrate.current, moors ? airshipCrateAt(clock.current, world) : null]] as const) {
+      if (!c) continue;
       c.visible = !!box;
       if (box) {
         c.position.set(...box.pos);
         c.rotation.set(0, box.yaw, 0);
         c.scale.setScalar(Math.max(box.grow, 1e-3));
+      }
+    }
+    const sh = ship.current, moor = moors ? airshipAt(clock.current, world) : airshipPassAt(clock.current, world);
+    if (sh) {
+      sh.visible = !!moor;
+      if (moor) {
+        sh.position.set(...moor.pos);
+        sh.rotation.set(0, moor.yaw, 0);
       }
     }
     const at = flyoverAt(clock.current, world);
@@ -166,6 +259,12 @@ export function Flyover({ forest }: { forest: Forest }) {
         <FlyoverCraft />
       </group>
       <group ref={crate} visible={false}>
+        <FlyoverCrate />
+      </group>
+      <group ref={ship} visible={false}>
+        <AirshipCraft />
+      </group>
+      <group ref={shipCrate} visible={false}>
         <FlyoverCrate />
       </group>
     </>

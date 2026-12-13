@@ -28,6 +28,17 @@ struct FlyoverWorld {
     let treeTop: Float
     /// Where it may land; nil while an event has the landing field.
     var pad: FlyoverPad?
+    /// Where the mooring mast stands, at the forest's edge (MooringField.tsx).
+    var mast: FlyoverMast?
+}
+
+/// The mooring mast and where the airship's crate goes (flyoverScript.ts FlyoverMast).
+struct FlyoverMast {
+    let x: Float, z: Float
+    /// Its step's top, where it stands, and its tip, where the airship's nose moors.
+    let base: Float, top: Float
+    let crate: SIMD3<Float>
+    let crateYaw: Float
 }
 
 enum Flyover {
@@ -159,5 +170,95 @@ enum Flyover {
     /// The craft's frame at time t, or nil when none is in the sky.
     static func matrix(_ t: Float, _ w: FlyoverWorld) -> simd_float4x4? {
         pose(t, w).map { frame($0.pos, $0.yaw) }
+    }
+}
+
+/// The Book Courier, ported from flyoverScript.ts: on the Cyberwing's clock it now and then crosses
+/// the forest high up (`passPose`); in its event it comes in nose first to the mooring mast at the
+/// forest's edge, rides there while a crate comes down, backs off, climbs and crosses the forest
+/// over the hub, and comes again every `cycle` seconds from a new bearing (`pose`).
+enum Airship {
+    static let length: Float = 36
+    static let noseLift: Float = 0.0100 * length
+    /// Where it moors to the mast's tip: under the nose cone, this far back from the tip and below it.
+    static let dockBack: Float = 0.8, dockDrop: Float = 0.9
+    static let cycle: Float = 300
+    static let first: Float = 10
+    /// Its legs, seconds: in, moored, backing off, climbing and turning toward the hub, across and away.
+    static let approach: Float = 60, moored: Float = 60, back: Float = 15, climb: Float = 25, across: Float = 130
+    static let backOff: Float = 20
+    static let crateFrom: Float = 4, crateAfter: Float = 50
+
+    private static func smooth(_ s: Float) -> Float { s * s * (3 - 2 * s) }
+
+    private static func arrival(_ t: Float, _ mast: FlyoverMast) -> (k: Int, u: Float, b: Double)? {
+        guard t >= first else { return nil }
+        let k = Int(((t - first) / cycle).rounded(.down)), u = t - first - Float(k) * cycle
+        return (k, u, atan2(Double(mast.z), Double(mast.x)) + (Flyover.unit(k, 8) * 2 - 1))
+    }
+
+    /// The airship's center and turn at time t, or nil when it is away.
+    static func pose(_ t: Float, _ w: FlyoverWorld) -> (pos: SIMD3<Float>, yaw: Float)? {
+        guard let mast = w.mast, let a = arrival(t, mast) else { return nil }
+        let far = w.radius + 300, cruise = mast.top + 20, rest = mast.top - noseLift + dockDrop
+        func at(_ b: Double, _ out: Float, _ y: Float) -> (pos: SIMD3<Float>, yaw: Float) {
+            let r = length / 2 - dockBack + out
+            return (SIMD3(mast.x + Float(cos(b)) * r, y, mast.z + Float(sin(b)) * r), Float(-(b + .pi)))
+        }
+        var u = a.u
+        if u < approach {
+            let s = u / approach, k = (1 - s) * (1 - s)
+            return at(a.b, far * k, cruise + (rest - cruise) * smooth(s))
+        }
+        u -= approach
+        if u < Self.moored {
+            let sway = 0.05 * sin(2 * Double.pi * Double(u) / 37) * sin(Double.pi * Double(u) / Double(Self.moored))
+            return at(a.b + sway, 0, rest)
+        }
+        u -= Self.moored
+        if u < back { return at(a.b, backOff * smooth(u / back), rest) }
+        u -= back
+        // Backed off, nose toward the forest: it climbs, turns its nose to the hub, and crosses.
+        let p = at(a.b, backOff, rest), high = w.redwoodTop + passAbove
+        let h = atan2(-p.pos.z, -p.pos.x), turn = atan2(sin(-h - p.yaw), cos(-h - p.yaw))
+        if u < climb {
+            let s = smooth(u / climb)
+            return (SIMD3(p.pos.x, rest + (high - rest) * s, p.pos.z), p.yaw + turn * s)
+        }
+        u -= climb
+        guard u < across else { return nil }
+        let s = u / across, f = s * s * (2 - s), go = (simd_length(SIMD2(p.pos.x, p.pos.z)) + far) * f
+        return (SIMD3(p.pos.x + cos(h) * go, high, p.pos.z + sin(h) * go), -h)
+    }
+
+    /// The crate it brings, at the foot of the pad's ramp, its size from 0 to 1; nil when there is none.
+    static func crate(_ t: Float, _ w: FlyoverWorld) -> (pos: SIMD3<Float>, yaw: Float, grow: Float)? {
+        guard let mast = w.mast, let a = arrival(t, mast) else { return nil }
+        let u = a.u - approach - crateFrom, left = moored - crateFrom + crateAfter - u
+        guard u >= 0, left >= 0 else { return nil }
+        return (mast.crate, mast.crateYaw, min(1, u / 2, left / 2))
+    }
+
+    /// The airship's frame at time t, or nil when it is away.
+    static func matrix(_ t: Float, _ w: FlyoverWorld) -> simd_float4x4? {
+        pose(t, w).map { Flyover.frame($0.pos, $0.yaw) }
+    }
+
+    static let passSlot: Float = 600, passOdds = 0.7, passTime: Float = 150, passAbove: Float = 35
+
+    /// Its crossing in a slot outside its event, or nil when the slot is empty (flyoverScript.ts airshipPassIn).
+    static func pass(in slot: Int, _ w: FlyoverWorld) -> Flyover.Flight? {
+        guard slot >= 0, Flyover.unit(slot, 20) < passOdds else { return nil }
+        let heading = Flyover.unit(slot, 22) * .pi * 2, dx = Float(cos(heading)), dz = Float(sin(heading))
+        let offset = Float(Flyover.unit(slot, 23) * 2 - 1) * w.radius * 0.6, half = w.radius + 300
+        let y = w.redwoodTop + passAbove, mx = -dz * offset, mz = dx * offset
+        return Flyover.Flight(start: Float(slot) * passSlot + 30 + Float(Flyover.unit(slot, 21)) * (passSlot - passTime - 30), duration: passTime,
+                              from: SIMD3(mx - dx * half, y, mz - dz * half), to: SIMD3(mx + dx * half, y, mz + dz * half), yaw: Float(-heading))
+    }
+
+    /// Where it is on a crossing at time t, outside its event, or nil when it is not in the sky.
+    static func passPose(_ t: Float, _ w: FlyoverWorld) -> (pos: SIMD3<Float>, yaw: Float)? {
+        guard t >= 0, let f = pass(in: Int((t / passSlot).rounded(.down)), w), t >= f.start, t <= f.start + f.duration else { return nil }
+        return (f.from + (f.to - f.from) * ((t - f.start) / f.duration), f.yaw)
     }
 }

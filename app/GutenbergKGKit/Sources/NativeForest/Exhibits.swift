@@ -39,6 +39,8 @@ struct ExhibitMaterial {
     var canvas: Bool
     /// What the game draws on that canvas, recorded by the export, for Canvas.swift to replay.
     var drawing: CanvasDrawing?
+    /// It blinks by day too: the airship's tail light (Flyover.tsx STROBE).
+    var strobe = false
 }
 
 struct ExhibitNode {
@@ -223,7 +225,8 @@ extension ForestExport {
                     map: tex("map")?["image"] as? String, normalMap: tex("normalMap")?["image"] as? String,
                     metalRoughMap: (tex("metalnessMap") ?? tex("roughnessMap"))?["image"] as? String,
                     normalScale: ns.map { SIMD2(Float($0[0]), Float($0[1])) } ?? SIMD2(1, 1),
-                    canvas: ["map", "normalMap"].contains { tex($0)?["canvas"] as? Bool ?? false }, drawing: drawing)
+                    canvas: ["map", "normalMap"].contains { tex($0)?["canvas"] as? Bool ?? false }, drawing: drawing,
+                    strobe: m["strobe"] as? Bool ?? false)
             }
             var lo = SIMD3<Float>(repeating: .infinity), hi = -lo
             let parts = try (e["parts"] as! [[String: Any]]).map { p -> ExhibitPart in
@@ -253,6 +256,10 @@ extension ForestExport {
                 ex.flyover = FlyoverWorld(radius: f(w["radius"]), redwoodTop: f(w["redwoodTop"]), treeTop: f(w["treeTop"]))
                 if let p = w["pad"] as? [String: Any], let c = p["crate"] as? [Any], c.count == 3 {
                     ex.flyover?.pad = FlyoverPad(x: f(p["x"]), z: f(p["z"]), top: f(p["top"]), crate: SIMD3(f(c[0]), f(c[1]), f(c[2])), crateYaw: f(p["crateYaw"]))
+                }
+                if let m = w["mast"] as? [String: Any], let c = m["crate"] as? [Any], c.count == 3 {
+                    ex.flyover?.mast = FlyoverMast(x: f(m["x"]), z: f(m["z"]), base: f(m["base"]), top: f(m["top"]),
+                                                   crate: SIMD3(f(c[0]), f(c[1]), f(c[2])), crateYaw: f(m["crateYaw"]))
                 }
             }
             out.append(ex)

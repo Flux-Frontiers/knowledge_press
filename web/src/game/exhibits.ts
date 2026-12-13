@@ -17,6 +17,10 @@ export type ExhibitSpec = {
   treeClearance: number;
   /** The year the piece comes into the timeline (timeline.ts); undated stands throughout. */
   year?: number;
+  /** At the forest's edge, past the farthest trunk, at the end of a spoke carried on out past the outermost ring road. */
+  outer?: boolean;
+  /** For an outer piece, the bearing (radians, atan2(z, x)) whose spoke it prefers, when that spoke is clear. */
+  near?: number;
 };
 
 export type Exhibit = ExhibitSpec & {
@@ -52,6 +56,11 @@ export const EXHIBITS: ExhibitSpec[] = [
   // The Spirit of Gutenberg (SpiritOfGutenberg.tsx): an Art Techno statue as tall as the flame,
   // dated to his Bible. Added after the field, so it takes a glade the others left and none of them moves.
   { id: "gutenberg", label: "Spirit of Gutenberg", obstacle: 3.0, treeClearance: 10, year: 1455 },
+  // The mooring mast (MooringField.tsx): the Gilded Spire, where the airship moors in its event
+  // (flyoverScript.ts airshipAt). At the forest's edge, so it does not tower over the groves and the
+  // moored airship lies out over open ground. Placed last, so none of the others moves.
+  // Off the spoke nearest 132 degrees, which EGS picked, so the road out is a spoke carried on.
+  { id: "mooring", label: "The Mooring Mast", obstacle: 2.4, treeClearance: 14, outer: true, near: (132 * Math.PI) / 180 },
 ];
 
 /** Keep exhibits out from under the redwood's crown and apart from one another. */
@@ -109,37 +118,51 @@ export function placeExhibits(opts: {
     const standOff = spec.obstacle + ROAD_CLEARANCE + 1.5;
     let best: Exhibit | null = null;
     let bestScore = -Infinity;
+    const outermost = Math.max(...rings.map((r) => r.R));
+    // An outer piece stands past the farthest trunk, at most a little past the world's edge.
+    const edge = Math.max(...trees.map((t) => Math.hypot(t.x, t.z)));
+    // The spokes' bearings, and which road line each is.
+    const spokes = roadLines.flatMap((l, li) => {
+      if (l.kind !== "spoke") return [];
+      const [x, z] = l.pts[l.pts.length - 1]!;
+      return [{ li, a: Math.atan2(z, x) }];
+    });
     for (const { li, R } of rings) {
-      const steps = Math.ceil((2 * Math.PI * R) / 2);
+      if (spec.outer && R < outermost) continue;
+      const steps = spec.outer ? spokes.length : Math.ceil((2 * Math.PI * R) / 2);
       for (let k = 0; k < steps; k++) {
-        const a = (2 * Math.PI * k) / steps;
+        // An outer piece carries a spoke on, so the spoke is the one road its spur may touch.
+        const a = spec.outer ? spokes[k]!.a : (2 * Math.PI * k) / steps;
+        const own = spec.outer ? spokes[k]!.li : -1;
         const ux = Math.cos(a), uz = Math.sin(a);
         const px = R * ux, pz = R * uz;
-        if (avoid.some((c) => Math.hypot(c.x - px, c.z - pz) < c.r)) continue;
-        for (const dir of [-1, 1]) {
+        if (!spec.outer && avoid.some((c) => Math.hypot(c.x - px, c.z - pz) < c.r)) continue;
+        for (const dir of spec.outer ? [1] : [-1, 1]) {
           // The shortest spur that reaches a clear glade on this side.
-          for (let len = RING_HALF + SPUR_MIN; len <= RING_HALF + SPUR_MAX; len += 1) {
+          const longest = spec.outer ? worldRadius + 6 - standOff - R : RING_HALF + SPUR_MAX;
+          for (let len = RING_HALF + SPUR_MIN; len <= longest; len += 1) {
             const hub = R + dir * (len + standOff);
-            if (hub < MIN_HUB_DIST || hub > worldRadius - 12) break;
+            if (spec.outer && hub < edge + 4) continue;
+            if (hub < MIN_HUB_DIST || hub > (spec.outer ? worldRadius + 6 : worldRadius - 12)) break;
             const x = hub * ux, z = hub * uz;
             if (placed.some((e) => Math.hypot(e.x - x, e.z - z) < MIN_SPACING)) continue;
             let clear = Infinity;
             for (const t of trees) clear = Math.min(clear, Math.hypot(t.x - x, t.z - z) - t.trunkRadius);
             if (clear < spec.treeClearance) continue;
             // The plaza stays off every road but its own spur.
-            if (segs.some(({ s }) => segDist(x, z, ...s) < standOff + 3)) continue;
+            if (segs.some(({ line, s }) => line !== own && segDist(x, z, ...s) < standOff + 3)) continue;
             const rx = (R + dir * len) * ux, rz = (R + dir * len) * uz;
             if (trees.some((t) => segDist(t.x, t.z, px, pz, rx, rz) - t.trunkRadius < ROAD_CLEARANCE)) continue;
             // The spur leaves its ring square, so only the other roads can come near it.
             let hit = false;
             for (let s = RING_HALF + 2; s <= len && !hit; s += 1) {
               const qx = (R + dir * s) * ux, qz = (R + dir * s) * uz;
-              hit = segs.some(({ line, s: g }) => line !== li && segDist(qx, qz, ...g) < SPUR_ROAD_CLEAR);
+              hit = segs.some(({ line, s: g }) => line !== li && line !== own && segDist(qx, qz, ...g) < SPUR_ROAD_CLEAR);
             }
             if (hit) continue;
             // Spread round the rings first; a more open glade, then a shorter spur, break ties.
             const spread = placed.length ? Math.min(...placed.map((e) => bearingGap(Math.atan2(e.z, e.x), a))) : Math.PI;
-            const score = spread + 0.005 * Math.min(clear, spec.treeClearance + 8) - 0.001 * len;
+            const score = spec.near !== undefined ? -bearingGap(a, spec.near) : spread + 0.005 * Math.min(clear, spec.treeClearance + 8) - 0.001 * len;
             if (score > bestScore) {
               bestScore = score;
               // Into the plaza a little, so the paving closes over the spur's end.

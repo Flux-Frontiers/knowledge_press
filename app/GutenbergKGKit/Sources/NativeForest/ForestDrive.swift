@@ -474,6 +474,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         wake()
     }
 
+    /// Puts the airship event on: the Book Courier moors at the mooring mast at the forest's edge,
+    /// again and again, instead of crossing the forest now and then (Flyover.swift Airship).
+    public func stageAirship() {
+        renderer.airshipEvent = renderer.hasAirship
+        wake()
+    }
+
     /// How far along a ray the visitor's grown tree is, or nil.
     public func visitorTreeHit(from eye: SIMD3<Float>, along way: SIMD3<Float>) -> Float? {
         renderer.visitor?.grown == true ? renderer.visitorRig?.treeHit(from: eye, along: way) : nil
