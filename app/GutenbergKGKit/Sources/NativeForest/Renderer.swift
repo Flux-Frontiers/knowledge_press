@@ -1447,8 +1447,8 @@ public final class ForestRenderer {
     private func drawExhibits(_ enc: MTLRenderCommandEncoder, _ poses: [(now: [simd_float4x4], prev: [simd_float4x4])],
                               _ planes: [SIMD4<Float>], additive: Bool, visitorOnly: Bool = false, _ f: inout FrameUniforms) {
         // The beacons blink at night, a quarter second in every second and a half, by the clock
-        // rather than the wind's (WindSculptures.tsx Beacon).
-        let beaconOn = sky.isLit && fmod(beaconTime ?? Date().timeIntervalSince(started), 1.5) < 0.25
+        // rather than the wind's (WindSculptures.tsx Beacon); a strobe blinks by day too.
+        let blink = fmod(beaconTime ?? Date().timeIntervalSince(started), 1.5) < 0.25
         enc.setFragmentTexture(moonMap, index: 3)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
@@ -1482,7 +1482,7 @@ public final class ForestRenderer {
                 }
                 guard d.color.w > 0 else { continue }
                 if p.node >= 0 { d.model = poses[i].now[p.node]; d.prevModel = poses[i].prev[p.node] }
-                if let b = p.material.beacon, beaconOn { d.emissive = SIMD4(b * 3, 0) }
+                if let b = p.material.beacon, blink, sky.isLit || p.material.strobe { d.emissive = SIMD4(b * 3, 0) }
                 enc.setCullMode(p.cull)
                 enc.setVertexBuffer(p.pos, offset: 0, index: 0)
                 enc.setVertexBuffer(p.normal, offset: 0, index: 1)

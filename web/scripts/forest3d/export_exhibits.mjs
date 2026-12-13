@@ -194,6 +194,8 @@ const GUSTED = new Set(["helix", "darrieus", "savonius", "dna", "mast"]);
 const MAST_PARTS = ["spin", "vane", "swivel", "hinge"];
 /** The Beacon's red light (WindSculptures.tsx): it blinks at night, from the frame clock. */
 const BEACON = "ff2a1a";
+/** The airship's tail light (Flyover.tsx STROBE): it blinks as a beacon does, by day too. */
+const STROBE = "ff1e14";
 const DT = 0.05;
 
 const files = { ...manifest.files };
@@ -401,7 +403,8 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
         metalness: mat.metalness ?? 0, roughness: mat.roughness ?? 1, side: mat.side,
         transparent: mat.transparent, additive, vertexColors: mat.vertexColors,
         envMap: !!mat.envMap, uplight: uplightOf(mat), normalScale: mat.normalMap ? mat.normalScale.toArray() : null,
-        beacon: mat.emissive?.getHexString() === BEACON,
+        beacon: [BEACON, STROBE].includes(mat.emissive?.getHexString()),
+        strobe: mat.emissive?.getHexString() === STROBE,
       };
       for (const k of MAPS) rec[k] = textureOut(mat[k]);
       const key = JSON.stringify(rec);
