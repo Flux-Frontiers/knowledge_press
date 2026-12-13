@@ -26,9 +26,10 @@ inside it, and links it on the Desktop. A double-click opens the movie maker, wi
 no Terminal and no checkout. Run it again to update the app. It is signed for this
 Mac only.
 
-`viewer-run`, `cinema` and `viewer-install` export the forest into `build/forest` here when it is
-missing or older than its sources in `web/`, with the Mac app's settings. That
-needs `make web-install` once. `FOREST_EXPORT=DIR` opens another export instead.
+`viewer-run`, `cinema` and `viewer-install` export the forest into `build/forest`
+here when it is missing or older than its sources in `web/`, with the Mac app's
+settings. They first install web's packages and fetch the floor photos if those
+are missing; you need only Node 22, Python 3, Xcode and XcodeGen. `FOREST_EXPORT=DIR` opens another export instead.
 `EXPORT_ARGS` passes options to `export.mjs`, for example
 `make forest-export EXPORT_ARGS="--season winter"`. By hand, run from `web/`,
 then from `app/ForestViewer`:
