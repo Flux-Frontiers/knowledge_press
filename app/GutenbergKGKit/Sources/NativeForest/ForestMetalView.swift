@@ -7,12 +7,23 @@
 
 import AppKit
 import MetalKit
+import os
 
 public final class ForestMetalView: MTKView {
     public static let fullRate = 120, idleRate = 30
 
-    /// The keys held down, by key code.
-    public private(set) var keys = Set<UInt16>()
+    /// The keys held down, by key code. A key macOS says is up is let go of here, though its
+    /// keyUp never came.
+    public var keys: Set<UInt16> {
+        dropReleased()
+        return held
+    }
+    private var held = Set<UInt16>()
+    /// Whether macOS has told us of a key held down, so that its answer is believed when it says one is up.
+    /// Some Macs may answer "up" for every key; then the keyUp events alone decide.
+    private var keyStateWorks = false
+    private var lastAsked = 0.0
+    private static let log = Logger(subsystem: "com.fluxfrontiers.forest", category: "keys")
     /// A key pressed: its character in lower case, and its key code.
     public var onKey: ((String, UInt16) -> Void)?
     public var onDrag: ((CGFloat, CGFloat) -> Void)?
@@ -54,7 +65,7 @@ public final class ForestMetalView: MTKView {
     /// Lets go of every key and leaves mouse-look, as the game's input.ts does on blur. A key
     /// released while the window is not key, or while Command is down, sends no keyUp here.
     @objc public func releaseAll() {
-        keys.removeAll()
+        held.removeAll()
         mouseLook = false
     }
 
@@ -93,15 +104,30 @@ public final class ForestMetalView: MTKView {
         onInput?()
         // Command shortcuts are the menu's, and their keys' keyUp never comes.
         if e.modifierFlags.contains(.command) { return }
-        if e.keyCode == 53 { releaseAll() } else { keys.insert(e.keyCode) }   // Esc lets go of every key
+        if e.keyCode == 53 { releaseAll() } else { held.insert(e.keyCode) }   // Esc lets go of every key
         if !e.isARepeat, let c = e.charactersIgnoringModifiers?.lowercased() { onKey?(c, e.keyCode) }
     }
-    public override func keyUp(with e: NSEvent) { keys.remove(e.keyCode); onInput?() }
+    public override func keyUp(with e: NSEvent) { held.remove(e.keyCode); onInput?() }
+
+    /// Lets go of a key macOS says is up, at most every 50 ms. Shift is flagsChanged's.
+    private func dropReleased() {
+        let now = CACurrentMediaTime()
+        guard !held.isEmpty, now - lastAsked > 0.05 else { return }
+        lastAsked = now
+        for k in held where k != 56 {
+            if CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(k)) {
+                keyStateWorks = true
+            } else if keyStateWorks {
+                held.remove(k)
+                Self.log.notice("key \(k, privacy: .public) was up, but its keyUp never came: let go of it")
+            }
+        }
+    }
     public override func flagsChanged(with e: NSEvent) {
         onInput?()
         // With Command down, keys let go send no keyUp: stop rather than run on.
-        if e.modifierFlags.contains(.command) { keys.removeAll() }
-        if e.modifierFlags.contains(.shift) { keys.insert(56) } else { keys.remove(56) }
+        if e.modifierFlags.contains(.command) { held.removeAll() }
+        if e.modifierFlags.contains(.shift) { held.insert(56) } else { held.remove(56) }
     }
     public override func mouseDown(with e: NSEvent) { pressedAt = e.locationInWindow }
     public override func mouseUp(with e: NSEvent) {
