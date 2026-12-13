@@ -13,6 +13,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Forest Viewer: a movie maker.** `make cinema` opens a map to draw a camera
+  path on, a timeline to shape and preview it, and settings for the light,
+  season, weather and movie. It films the path to an MP4 with every leaf drawn
+  and real motion blur, or a time-lapse from one spot. It is a developer tool and does not ship in the app.
 - **The Mac's forest on iPad.** An iPad with 8 GB of memory or more now draws
   the forest with Metal, as the Mac does, in place of the web one. Your left
   thumb drives and another finger looks around. Tap to pick a book tree, and

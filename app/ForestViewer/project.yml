@@ -31,7 +31,8 @@ targets:
         CFBundleDisplayName: Forest Viewer
         CFBundleShortVersionString: "0.1"
         NSPrincipalClass: NSApplication
-    scheme: {}
+    scheme:
+      testTargets: [ForestViewerTests]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.fluxfrontiers.forestviewer
@@ -41,3 +42,18 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_HARDENED_RUNTIME: NO
         MTL_FAST_MATH: YES
+
+  # The path math alone, with no window and no GPU: make viewer-test.
+  ForestViewerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - Sources/Shot.swift
+    dependencies:
+      - package: GutenbergKGKit
+        product: NativeForest
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"

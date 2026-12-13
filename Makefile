@@ -62,6 +62,8 @@
 #                         (default /tmp/forest-sprays; EXPORT_ARGS adds options, e.g. --date 2026-06-29)
 #   make viewer-build  -- regenerate the project and build the Release viewer, unsigned
 #   make viewer-run    -- build, then open the viewer on FOREST_EXPORT (VIEWER_ARGS adds options)
+#   make cinema        -- build, then open its movie maker on FOREST_EXPORT (SHOT=path.json opens a shot)
+#   make viewer-test   -- test the movie maker's path math
 #
 # The user guide (docs/):
 #   make docs-install  -- create .venv-docs with mkdocs-material
@@ -110,7 +112,7 @@ define unstage_forest
 	@echo "$(1) emptied."
 endef
 
-.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-run forest-picture-check
+.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-test viewer-run cinema forest-picture-check
 
 # ---------------------------------------------------------------------------
 # The web forest (web/)
@@ -207,10 +209,19 @@ viewer-build:
 	cd $(VIEWER_DIR) && xcodebuild -project ForestViewer.xcodeproj -scheme ForestViewer \
 	  -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
 
+# The path math of the movie maker (app/ForestViewer/Tests).
+viewer-test:
+	cd $(VIEWER_DIR) && xcodegen generate
+	cd $(VIEWER_DIR) && xcodebuild -project ForestViewer.xcodeproj -scheme ForestViewer \
+	  -derivedDataPath build CODE_SIGNING_ALLOWED=NO test -quiet
+
 viewer-run: viewer-build
 	@test -f "$(FOREST_EXPORT)/manifest.json" \
 	  || { echo "No export in $(FOREST_EXPORT) -- run 'make forest-export' first."; exit 1; }
 	"$(VIEWER)" "$(FOREST_EXPORT)" $(VIEWER_ARGS)
+
+cinema: VIEWER_ARGS += --cinema $(if $(SHOT),--path "$(SHOT)")
+cinema: viewer-run
 
 # Checks that this checkout draws the Metal forest as BASE does, at Best, Balanced and Fast,
 # on this Mac's GPU (about a minute). Run it before a release or a merge that touches

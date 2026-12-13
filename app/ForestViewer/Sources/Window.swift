@@ -267,27 +267,8 @@ final class ViewerController: NSObject, MTKViewDelegate {
     }
 
     private func move(_ dt: Float) {
-        guard let keys = view?.keys, !keys.isEmpty else { return }
-        // Arrow keys turn the camera, 1.5 radians a second.
-        let turn: Float = 1.5 * dt
-        if keys.contains(123) { camera.yaw += turn }
-        if keys.contains(124) { camera.yaw -= turn }
-        if keys.contains(126) { camera.pitch = min(1.5, camera.pitch + turn) }
-        if keys.contains(125) { camera.pitch = max(-1.5, camera.pitch - turn) }
-        var d = SIMD3<Float>(0, 0, 0)
-        // Walk level: looking up or down does not slow you across the ground.
-        let f = SIMD3<Float>(-sinf(camera.yaw), 0, -cosf(camera.yaw)), r = camera.right
-        if keys.contains(13) { d += f }          // W
-        if keys.contains(1) { d -= f }           // S
-        if keys.contains(2) { d += r }           // D
-        if keys.contains(0) { d -= r }           // A
-        if keys.contains(14) || keys.contains(49) { d.y += 1 }   // E, Space
-        if keys.contains(12) || keys.contains(8) { d.y -= 1 }    // Q, C
-        guard simd_length(d) > 0 else { return }
-        let boost: Float = keys.contains(56) ? 4 : 1
-        camera.position += simd_normalize(d) * speed * boost * dt
-        // The ground is flat at y = 0: fly anywhere above it, never through it.
-        camera.position.y = max(camera.position.y, FlyCamera.minHeight)
+        guard let keys = view?.keys else { return }
+        camera.fly(keys, speed: speed, dt: dt)
     }
 
     func drag(_ dx: CGFloat, _ dy: CGFloat) {
@@ -301,6 +282,33 @@ final class ViewerController: NSObject, MTKViewDelegate {
 
     func scroll(_ dy: CGFloat) {
         speed = max(0.5, min(400, speed * powf(1.1, Float(dy) / 4)))
+    }
+}
+
+extension FlyCamera {
+    /// Moves by the keys held.
+    mutating func fly(_ keys: Set<UInt16>, speed: Float, dt: Float) {
+        guard !keys.isEmpty else { return }
+        // Arrow keys turn the camera, 1.5 radians a second.
+        let turn: Float = 1.5 * dt
+        if keys.contains(123) { yaw += turn }
+        if keys.contains(124) { yaw -= turn }
+        if keys.contains(126) { pitch = min(1.5, pitch + turn) }
+        if keys.contains(125) { pitch = max(-1.5, pitch - turn) }
+        var d = SIMD3<Float>(0, 0, 0)
+        // Walk level: looking up or down does not slow you across the ground.
+        let f = SIMD3<Float>(-sinf(yaw), 0, -cosf(yaw)), r = right
+        if keys.contains(13) { d += f }          // W
+        if keys.contains(1) { d -= f }           // S
+        if keys.contains(2) { d += r }           // D
+        if keys.contains(0) { d -= r }           // A
+        if keys.contains(14) || keys.contains(49) { d.y += 1 }   // E, Space
+        if keys.contains(12) || keys.contains(8) { d.y -= 1 }    // Q, C
+        guard simd_length(d) > 0 else { return }
+        let boost: Float = keys.contains(56) ? 4 : 1
+        position += simd_normalize(d) * speed * boost * dt
+        // The ground is flat at y = 0: fly anywhere above it, never through it.
+        position.y = max(position.y, FlyCamera.minHeight)
     }
 }
 
