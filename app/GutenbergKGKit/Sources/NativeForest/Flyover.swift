@@ -147,14 +147,15 @@ enum Flyover {
         return (p, l.outYaw)
     }
 
-    /// The crate a landing leaves at the ramp's foot at time t, its size from 0 to 1; nil when there is none.
-    static func crate(_ t: Float, _ w: FlyoverWorld) -> (pos: SIMD3<Float>, yaw: Float, grow: Float)? {
+    /// The crate a landing leaves at the ramp's foot at time t, its size from 0 to 1, and the flight
+    /// (slot) that left it; nil when there is none.
+    static func crate(_ t: Float, _ w: FlyoverWorld) -> (pos: SIMD3<Float>, yaw: Float, grow: Float, flight: Int)? {
         guard let pad = w.pad, t >= 0 else { return nil }
         let k = Int((t / slot).rounded(.down))
         for s in [k, k - 1, k - 2] {
             guard let f = flight(in: s, w), f.landing != nil else { continue }
             let u = t - f.start - approach - descend - 2, left = crateStays - 2 - u
-            if u >= 0, left >= 0 { return (pad.crate, pad.crateYaw, min(1, u / 2, left / 2)) }
+            if u >= 0, left >= 0 { return (pad.crate, pad.crateYaw, min(1, u / 2, left / 2), s) }
         }
         return nil
     }
@@ -231,12 +232,13 @@ enum Airship {
         return (SIMD3(p.pos.x + cos(h) * go, high, p.pos.z + sin(h) * go), -h)
     }
 
-    /// The crate it brings, at the foot of the pad's ramp, its size from 0 to 1; nil when there is none.
-    static func crate(_ t: Float, _ w: FlyoverWorld) -> (pos: SIMD3<Float>, yaw: Float, grow: Float)? {
+    /// The crate it brings, beside the mast, its size from 0 to 1, and the visit it came on; nil when
+    /// there is none.
+    static func crate(_ t: Float, _ w: FlyoverWorld) -> (pos: SIMD3<Float>, yaw: Float, grow: Float, flight: Int)? {
         guard let mast = w.mast, let a = arrival(t, mast) else { return nil }
         let u = a.u - approach - crateFrom, left = moored - crateFrom + crateAfter - u
         guard u >= 0, left >= 0 else { return nil }
-        return (mast.crate, mast.crateYaw, min(1, u / 2, left / 2))
+        return (mast.crate, mast.crateYaw, min(1, u / 2, left / 2), a.k)
     }
 
     /// The airship's frame at time t, or nil when it is away.

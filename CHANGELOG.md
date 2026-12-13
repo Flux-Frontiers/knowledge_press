@@ -39,6 +39,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `-ForestAirship YES` in a debug app, and `--airship` in the Forest
   Viewer. The Curator quest now counts 11 plaques. It adds 1.3 MB of
   models.
+- **Courier, an eighth achievement.** Click or tap a delivery crate, the
+  Cyberwing's at the Landing Field or the airship's at the Mooring Mast,
+  from within 30 m to catch it: the crate goes and a book you have not
+  pressed opens in the reader, with its tree's card up. Catching one is
+  bronze, pressing a book a crate brought is silver, and five such books
+  are gold. The press list marks delivered books and lists the ones not
+  pressed yet first. On the web and in the native forest; saves keep a new
+  `deliveries` list.
 - **Curbs on every road.** Pale stone curbs, 22 cm wide with sloped sides,
   line both edges of every road, round each junction's corners and ring
   each plaza, and open where roads join, so the paving reads at dusk and
@@ -52,6 +60,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   export is missing or older than its sources, into `app/ForestViewer/build/forest`.
 - **`make viewer-install`** puts Forest Viewer in `~/Applications`, with the forest
   inside it, and a shortcut on the Desktop. A double-click opens the movie maker.
+- **Forest Viewer: About and Help.** About Forest Viewer, in the app menu, shows
+  the version, the copyright and the credits for the photos and fonts. Help >
+  Forest Viewer Help (Cmd-?) opens a window with the five steps of making a movie
+  and every key. Both are in the viewer's window and the movie maker's.
+- **`make viewer-dmg`** writes that app into a disk image,
+  `app/ForestViewer/build/ForestViewer.dmg`, for another Mac. A new workflow,
+  Forest Viewer (`viewer.yml`), builds the image on GitHub and keeps it as the
+  run's artifact. It runs on a pull request that changes the viewer and, once
+  it is on `main`, by hand. The image is signed ad hoc and is not notarized.
 - **Make targets that build the forest fetch what they need:** web's packages when
   they are missing or out of date, and the floor photos when they are missing.
 - **The Mac's forest on iPad.** An iPad with 8 GB of memory or more now draws

@@ -135,6 +135,8 @@
         private(set) var award: ForestTrack?
         /// A quest just done, until its line goes.
         private(set) var questDone: String?
+        /// A delivery crate caught, or one clicked from too far away, until its line goes.
+        private(set) var courier: String?
         /// A New Year's show just started, and where to watch it from, until the offer goes.
         private(set) var fireworksView: ForestMap.Stand?
         /// The quest whose hint was put away.
@@ -499,6 +501,8 @@
 
         /// The books pressed, in that order.
         var pressed: [ForestTree] { progress.library.compactMap(tree) }
+        /// Books a caught crate brought that are not pressed yet, in the order they came.
+        var waiting: [ForestTree] { progress.deliveries.filter { !progress.library.contains($0) }.compactMap(tree) }
 
         func emptyPress() { update { $0.emptyPress() } }
 
@@ -513,7 +517,7 @@
         /// Erases all that was earned and the saved moots. Settings stay, and the app's bookmarks.
         func startOver() {
             if drive?.settings.touring == true { drive?.toggleTour() }
-            (hintHidden, award, questDone) = (nil, nil, nil)
+            (hintHidden, award, questDone, courier) = (nil, nil, nil, nil)
             do { try yours.clear() } catch { ForestHost.log("moots not cleared: \(error)") }
             UserDefaults.standard.removeObject(forKey: Self.visitorSeen)
             update(quietly: true) { $0 = ForestProgress() }
@@ -753,6 +757,12 @@
             // The timeline's circle is out of reach of the plaques.
             let hits = stop == nil ? plaques.compactMap { p in p.hit(from: eye, along: way).map { (p, $0) } } : []
             let tree = ForestTree.pick(trees.filter { $0.book.stands(in: year) }, from: eye, along: way)
+            // A crate before the plaque of the exhibit it stands by, when it is the nearer.
+            if stop == nil, let crate = drive?.crateHit(from: eye, along: way),
+                crate.away < min(hits.map(\.1).min() ?? .infinity, tree?.away ?? .infinity)
+            {
+                return catchCrate(crate.key, at: crate.pos)
+            }
             if let hit = hits.min(by: { $0.1 < $1.1 }), hit.1 < min(30, tree?.away ?? .infinity) { return open(hit.0) }
             if stop == nil, let trunk = map?.redwoodHit(from: eye, along: way), trunk < tree?.away ?? .infinity { return open(.books) }
             // The visitor's tree: off to a book not pressed yet.
@@ -762,6 +772,34 @@
             }
             if let tree { nearby.pin(tree.tree.book.slug) } else if card != nil { nearby.dismiss() }
             refresh()
+        }
+
+        /// How near the cart must be to catch a crate, m (Flyover.tsx CATCH_RANGE).
+        private static let catchRange: Float = 30
+
+        /// A delivery crate clicked: from near enough, it is caught and brings a book not pressed or
+        /// delivered yet (Flyover.tsx deliveryPick). Its tree's card comes up, and the book opens a
+        /// moment later, after the award the catch earned has shown.
+        private func catchCrate(_ key: String, at pos: SIMD3<Float>) {
+            let away = hypotf(pos.x - at.x, pos.z - at.y)
+            guard away <= Self.catchRange else {
+                return say("A delivery crate · move closer to catch it · \(Int((away - Self.catchRange).rounded(.up))) m")
+            }
+            let fresh = trees.filter { !progress.library.contains($0.book.slug) && !progress.deliveries.contains($0.book.slug) }
+            guard let tree = fresh.randomElement() ?? trees.filter({ !progress.library.contains($0.book.slug) }).randomElement()
+                ?? trees.randomElement()
+            else { return }
+            drive?.catchCrate(key)
+            nearby.pin(tree.book.slug)
+            refresh()
+            say("Delivered · \(tree.book.title). Press it at its tree.")
+            update { $0.deliver(tree.book.slug) }
+            after(3) { if $0.open == nil { $0.read(tree.book) } }
+        }
+
+        private func say(_ line: String) {
+            courier = line
+            after(5) { if $0.courier == line { $0.courier = nil } }
         }
 
         private func tree(_ slug: String) -> ForestTree? { trees.first { $0.book.slug == slug } }

@@ -85,6 +85,7 @@ one thing at a time, and the panel then says "your own settings":
 | Esc | Let go of every key and leave mouse-look |
 | H | Back to the start |
 | P | Print the camera position to the terminal |
+| Cmd-? | Help: this page |
 | Cmd-Q | Quit |
 
 ## Movie maker (`make cinema`, or Forest Viewer on the Desktop)

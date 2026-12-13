@@ -468,6 +468,7 @@ final class CinemaDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, N
                      ("Paste", #selector(NSText.paste(_:)), "v", .command), ("Select All", #selector(NSText.selectAll(_:)), "a", .command)])
         add("Path", [("Play or Stop", #selector(play), "p", .command), ("Put the View in at the Playhead", #selector(addView), "k", .command),
                      ("Remove the Point", #selector(removePoint), "\u{8}", .command)])
+        AppInfo.shared.add(to: bar)
         return bar
     }
 

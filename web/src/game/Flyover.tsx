@@ -1,13 +1,15 @@
-import { useFrame } from "@react-three/fiber";
+import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { BOOKS } from "./catalog";
 import { UFO_CAM } from "./cinema";
 import { activeEvent } from "./events";
 import type { Forest } from "./forest";
 import { AIRSHIP_LENGTH, airshipAt, airshipCrateAt, airshipPassAt, crateAt, flyoverAt, type FlyoverWorld, LENGTH } from "./flyoverScript";
 import { mooringMast } from "./MooringField";
+import { sim } from "./sim";
 import { lamps } from "./sky";
 import { useGame } from "./store";
 import { PAD_TOP, PAVE_Y, WEDGE } from "./visitorScript";
@@ -204,6 +206,20 @@ export function FlyoverCrate() {
   );
 }
 
+/** How near the cart must be to catch a crate, m. */
+const CATCH_RANGE = 30;
+/** From a catch to its book opening, ms: long enough to see the award it earned. */
+const OPEN_AFTER = 3000;
+
+/** A book for a caught crate: one not pressed or delivered yet if there is one, else one not pressed, else any. */
+export function deliveryPick(library: string[], deliveries: string[], r: number): string {
+  const have = new Set(library), had = new Set(deliveries);
+  const fresh = BOOKS.filter((b) => !have.has(b.slug) && !had.has(b.slug));
+  const pool = fresh.length ? fresh : BOOKS.filter((b) => !have.has(b.slug));
+  const from = pool.length ? pool : BOOKS;
+  return from[Math.min(from.length - 1, Math.floor(r * from.length))]!.slug;
+}
+
 /** The event on now, if any; the visitor's ride counts as its event. */
 function eventNow() {
   if (typeof window === "undefined") return null;
@@ -214,7 +230,8 @@ function eventNow() {
  * The Cyberwing on its flights, there only while one is in the sky, and the crate a landing leaves;
  * while the visitor has the landing field it only passes over. And the airship: now and then it
  * crosses the forest high up, and in its event it moors at the mooring mast instead and brings a
- * crate of its own.
+ * crate of its own. A crate clicked from within CATCH_RANGE is caught: it goes, and opens a book
+ * (Courier, achievements.ts).
  */
 export function Flyover({ forest }: { forest: Forest }) {
   const event = useMemo(eventNow, []);
@@ -225,13 +242,35 @@ export function Flyover({ forest }: { forest: Forest }) {
   const ship = useRef<Group>(null);
   const shipCrate = useRef<Group>(null);
   const clock = useRef(START ?? 0);
+  /** Crates caught this visit, by flight: a caught one is gone. */
+  const caught = useRef(new Set<string>());
+  const boxes = () => [
+    ["wing", crate.current, crateAt(clock.current, world)],
+    ["ship", shipCrate.current, moors ? airshipCrateAt(clock.current, world) : null],
+  ] as const;
+  const catchCrate = (which: "wing" | "ship") => (e: ThreeEvent<MouseEvent>) => {
+    const box = boxes().find(([w]) => w === which)?.[2];
+    if (!box || caught.current.has(`${which}:${box.flight}`)) return;
+    e.stopPropagation();
+    const st = useGame.getState();
+    const d = Math.hypot(box.pos[0] - sim.x, box.pos[2] - sim.z);
+    if (d > CATCH_RANGE) {
+      st.setToast(`A delivery crate · move closer to catch it · ${Math.ceil(d - CATCH_RANGE)} m`);
+      return;
+    }
+    caught.current.add(`${which}:${box.flight}`);
+    const slug = deliveryPick(st.library, st.deliveries, Math.random());
+    st.catchDelivery(slug);
+    window.setTimeout(() => { if (!useGame.getState().readingSlug) useGame.getState().openReader(slug); }, OPEN_AFTER);
+  };
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
     const s = useGame.getState();
     if (!s.paused) clock.current += Math.min(dt, 0.1);
-    for (const [c, box] of [[crate.current, crateAt(clock.current, world)], [shipCrate.current, moors ? airshipCrateAt(clock.current, world) : null]] as const) {
+    for (const [which, c, b] of boxes()) {
       if (!c) continue;
+      const box = b && !caught.current.has(`${which}:${b.flight}`) ? b : null;
       c.visible = !!box;
       if (box) {
         c.position.set(...box.pos);
@@ -258,13 +297,13 @@ export function Flyover({ forest }: { forest: Forest }) {
       <group ref={group} visible={false}>
         <FlyoverCraft />
       </group>
-      <group ref={crate} visible={false}>
+      <group ref={crate} visible={false} onClick={catchCrate("wing")}>
         <FlyoverCrate />
       </group>
       <group ref={ship} visible={false}>
         <AirshipCraft />
       </group>
-      <group ref={shipCrate} visible={false}>
+      <group ref={shipCrate} visible={false} onClick={catchCrate("ship")}>
         <FlyoverCrate />
       </group>
     </>

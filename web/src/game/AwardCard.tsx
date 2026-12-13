@@ -22,14 +22,15 @@ export function useTracks(forest: Forest): Track[] {
   const ring = useGame((s) => s.ring);
   const nightBooks = useGame((s) => s.nightBooks);
   const moots = useGame((s) => s.moots);
+  const deliveries = useGame((s) => s.deliveries);
   const speciesAll = useMemo(() => new Set(forest.trees.map((t) => t.species)).size, [forest]);
   const speciesPressed = useMemo(() => {
     const pressed = new Set(library);
     return new Set(forest.trees.filter((t) => pressed.has(t.book.slug)).map((t) => t.species)).size;
   }, [library, forest]);
-  return useMemo(() => tracks({ library, grovesVisited, plaques, ring, nightBooks, moots, speciesPressed },
+  return useMemo(() => tracks({ library, grovesVisited, plaques, ring, nightBooks, moots, speciesPressed, deliveries },
     { books: forest.trees.length, groves: forest.groves.length, exhibits: forest.exhibits.length, species: speciesAll }),
-  [library, grovesVisited, plaques, ring, nightBooks, moots, speciesPressed, speciesAll, forest]);
+  [library, grovesVisited, plaques, ring, nightBooks, moots, speciesPressed, deliveries, speciesAll, forest]);
 }
 
 /** Watches progress and raises the award card when a level is reached; not for levels already held on arrival. */

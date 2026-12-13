@@ -33,6 +33,8 @@ public struct ForestProgress: Codable, Equatable, Sendable {
     public private(set) var ring = Ring()
     /// Books pressed or opened at night, by slug.
     public private(set) var nightBooks: [String] = []
+    /// Books a caught delivery crate brought, by slug: Courier progress.
+    public private(set) var deliveries: [String] = []
     /// Times each grove has been arrived at, by genre.
     public private(set) var groveVisits: [String: Int] = [:]
     /// Times each book has been opened to read, by slug.
@@ -50,6 +52,7 @@ public struct ForestProgress: Codable, Equatable, Sendable {
         quests = save["quests"].strings
         moots = save["moots"].strings
         nightBooks = save["nightBooks"].strings
+        deliveries = save["deliveries"].strings
         groveVisits = save["groveVisits"].tally
         reads = save["reads"].tally
         if case .table(let r) = save["ring"] {
@@ -78,6 +81,9 @@ public struct ForestProgress: Codable, Equatable, Sendable {
         reads[slug, default: 0] += 1
         if night { nightBooks.add(slug) }
     }
+
+    /// A delivery crate caught: the book it brought is kept, once.
+    public mutating func deliver(_ slug: String) { deliveries.add(slug) }
 
     /// Marks an exhibit's plaque read.
     public mutating func read(plaque exhibit: String) { plaques.add(exhibit) }
@@ -124,6 +130,7 @@ public struct ForestProgress: Codable, Equatable, Sendable {
         quests.add(other.quests)
         moots.add(other.moots)
         nightBooks.add(other.nightBooks)
+        deliveries.add(other.deliveries)
         groveVisits.merge(other.groveVisits, uniquingKeysWith: max)
         reads.merge(other.reads, uniquingKeysWith: max)
         ring.laps = max(ring.laps, other.ring.laps)

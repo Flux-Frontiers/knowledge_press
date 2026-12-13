@@ -17,6 +17,7 @@ From the repository root, the Makefile does all of it:
 make viewer-run      # build, then fly; VIEWER_ARGS="--k 128" passes options
 make cinema          # build, then open the movie maker
 make viewer-install  # the movie maker as an app, with a shortcut on the Desktop
+make viewer-dmg      # the same app in a disk image, for another Mac
 make viewer-build    # xcodegen, then an unsigned Release build
 make forest-export   # export the forest again
 ```
@@ -25,6 +26,18 @@ make forest-export   # export the forest again
 inside it, and links it on the Desktop. A double-click opens the movie maker, with
 no Terminal and no checkout. Run it again to update the app. It is signed for this
 Mac only.
+
+`viewer-dmg` writes `build/ForestViewer.dmg` here: the same app, with the forest
+inside it, beside a link to Applications. The Forest Viewer workflow
+(`.github/workflows/viewer.yml`) runs it and keeps the image as the run's
+artifact. It runs on a pull request that changes the viewer. Once the file is on
+`main` it also runs by hand, from the Actions tab or with
+`gh workflow run viewer.yml`. Download the image from the run's page in a
+browser: the artifact is the image itself, not a zip, and `gh run download`
+(2.105) cannot fetch one. The image is signed ad hoc and is not
+notarized. A Mac that downloads it with a browser refuses to open the app until
+you choose Open Anyway in System Settings > Privacy & Security, or run
+`xattr -dr com.apple.quarantine "/Applications/Forest Viewer.app"`.
 
 `viewer-run`, `cinema` and `viewer-install` export the forest into `build/forest`
 here when it is missing or older than its sources in `web/`, with the Mac app's
@@ -144,29 +157,10 @@ frames with `--snapshot`, which does not idle, and close the window first.
 `make cinema` (or `--cinema`) opens a window for flying a camera through the
 forest and filming it. `SHOT=path.json` opens a saved shot.
 
-1. **Draw a path on the map.** Click to add a point, or drag to draw freehand.
-   Drag a point to move it, click on the line to put a point into it, and press
-   Delete to remove one. **Ready-made Path** has five to start from. You can also
-   fly the view by hand (W A S D, E and Q, drag to look) and press Return to put
-   it into the path at the playhead, with its height, direction and field of view.
-   Move the playhead first to put it in the middle: the camera passes it at that
-   moment and the points around it keep their times. On a point, it resets that
-   point; at the end, it makes the path longer.
-2. **Shape it.** Drag the points on the timeline up or down for their heights,
-   or sideways for their times. Each point
-   looks along the path, at a target or one way, and has its own field of view
-   and speed. The path has a length, an ease at each end, and can loop.
-3. **Set the light and the weather** in the Forest tab: date and time of day,
-   season, sky, haze, wind, brightness, meteors and holiday lights.
-   **Time-lapse** runs the sky evenly from one moment to another over the movie's
-   length, with the clouds racing. **Film It from Where the View Is** makes the
-   path one point, so the camera stands still. In **The Cyberwing**, **Flies
-   over** puts the clipper into the movie. **Next Flight** and **Next Landing**
-   move to a later flight, or to the next one that lands on the Landing Field.
-4. **Preview.** Play or P flies the path at the window's speed. Drag on the
-   timeline to move through it.
-5. **Film.** The Movie tab sets the size, frames a second, finish, motion blur,
-   format and data rate. **Film...** writes an MP4.
+The five steps, from drawing a path to filming it, are in [HELP.md](HELP.md).
+The app shows that page and [CHEATSHEET.md](CHEATSHEET.md) under Help >
+Forest Viewer Help (Cmd-?), in the viewer's window too. About Forest Viewer is
+in the app menu.
 
 The view thins distant leaves to keep up; a movie does not have to, and draws
 every leaf and twig. Leaves a few pixels long show a simpler outline of the same
@@ -192,7 +186,7 @@ ForestViewer EXPORT_DIR --path shot.json --movie out.mp4 [--size W H] [--samples
 
 `Shot.swift` has the file format and the path math, tested by `make viewer-test`;
 `Movie.swift` films; `Cinema.swift`, `CinemaMap.swift`, `CinemaPanel.swift` and
-`Places.swift` are the window. A file may leave out anything that has a default.
+`Places.swift` are the window; `Help.swift` and `HelpText.swift` are About and Help. A file may leave out anything that has a default.
 
 ## How it draws
 
