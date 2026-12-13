@@ -221,12 +221,10 @@ make ios-push-all
 
 # Mac app, signed for development with your own developer team, with the
 # corpus exported in gutenberg_kg and the native forest
-make web-install
 make mac-stage-native
 make mac-dev-run
 
 # Web forest
-make web-install
 make web-dev
 
 # The native forest in its developer window, and its movie maker

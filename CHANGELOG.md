@@ -21,6 +21,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   export is missing or older than its sources, into `app/ForestViewer/build/forest`.
 - **`make viewer-install`** puts Forest Viewer in `~/Applications`, with the forest
   inside it, and a shortcut on the Desktop. A double-click opens the movie maker.
+- **Make targets that build the forest fetch what they need:** web's packages when
+  they are missing or out of date, and the floor photos when they are missing.
 - **The Mac's forest on iPad.** An iPad with 8 GB of memory or more now draws
   the forest with Metal, as the Mac does, in place of the web one. Your left
   thumb drives and another finger looks around. Tap to pick a book tree, and

@@ -129,8 +129,8 @@ forest: the staged forest (about 130 MB) would go into the archive.
    make ios-devices
    ```
 
-2. Stage the native forest into `app/ios/NativeForest`. This needs
-   `make web-install` to have been run first.
+2. Stage the native forest into `app/ios/NativeForest`. This needs Node 22;
+   the first run also installs web's packages.
 
    ```sh
    make ios-stage-native

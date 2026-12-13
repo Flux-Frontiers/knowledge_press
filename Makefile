@@ -48,7 +48,7 @@
 #   make mac-upload    -- export the archive as a .pkg and send it to App Store Connect
 #
 # The web forest (web/):
-#   make web-install   -- npm install
+#   make web-install   -- npm install (targets that need it run it themselves)
 #   make web-dev       -- Vite dev server on port 5173
 #   make web-test      -- the node test suite
 #   make web-build     -- typecheck and production build
@@ -81,11 +81,15 @@
 
 GUTENBERG_KG_DIR ?= ../gutenberg_kg
 
+# What building the forest needs, fetched by whichever target first wants it: web's packages (Node 22),
+# installed when missing or older than the lock file, and the floor photos, kept in one cache for every checkout.
+WEB_DEPS := web/node_modules/.package-lock.json
+FLOOR_PHOTOS := $(foreach f,forrest_ground_01 leaves_forest_ground,$(foreach m,diff nor_gl,\
+  $(HOME)/Library/Caches/knowledge_press/polyhaven/$(f)/$(m)_2k.jpg))
+
 # The web forest staged into an app shell's Forest folder, and taken out again;
 # used by the ios-/mac-stage-forest targets. $(1) is the folder.
 define stage_forest
-	@test -d web/node_modules \
-	  || { echo "web/node_modules is missing -- run 'make web-install' (Node 22) first."; exit 1; }
 	@$(MAKE) web-build
 	@cd web && node scripts/export-catalog.mjs
 	@rm -rf $(1) && cp -R web/dist $(1)
@@ -97,8 +101,6 @@ endef
 
 # The native forest's export, with its exhibits, into $(1).
 define stage_native
-	@test -d web/node_modules \
-	  || { echo "web/node_modules is missing -- run 'make web-install' (Node 22) first."; exit 1; }
 	@cd web && node scripts/forest3d/export.mjs ../$(1) --sprays 1024 --spray-reach 1.5 \
 	  --leaf-area --time sunset --date 2026-06-29
 	@cd web && node scripts/forest3d/export_exhibits.mjs ../$(1)
@@ -114,7 +116,7 @@ define unstage_forest
 	@echo "$(1) emptied."
 endef
 
-.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-test viewer-run viewer-install cinema forest-picture-check
+.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-test viewer-run viewer-install viewer-install-check cinema forest-picture-check
 
 # ---------------------------------------------------------------------------
 # The web forest (web/)
@@ -143,13 +145,20 @@ docs-gallery:
 web-install:
 	cd web && npm install
 
-web-dev:
+$(WEB_DEPS): web/package-lock.json
+	cd web && npm install
+	@touch $@
+
+$(FLOOR_PHOTOS):
+	python3 web/scripts/forest3d/fetch_polyhaven.py
+
+web-dev: $(WEB_DEPS)
 	cd web && npm run dev
 
-web-test:
+web-test: $(WEB_DEPS)
 	cd web && npm test
 
-web-build:
+web-build: $(WEB_DEPS)
 	cd web && npm run build
 
 # The compiled bundle, as the release zip ships it: the fair place to judge the
@@ -208,18 +217,16 @@ VIEWER := $(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app/Contents/M
 
 # The first of a repeated option counts, so EXPORT_ARGS comes first. .exported marks a finished export.
 define export_forest
-	@test -d web/node_modules \
-	  || { echo "web/node_modules is missing -- run 'make web-install' (Node 22) first."; exit 1; }
 	cd web && node scripts/forest3d/export.mjs "$(1)" $(EXPORT_ARGS) --sprays 1024 --spray-reach 1.5 \
 	  --leaf-area --time sunset --date 2026-06-29
 	cd web && node scripts/forest3d/export_exhibits.mjs "$(1)"
 	@touch "$(1)/.exported"
 endef
 
-forest-export:
+forest-export: $(WEB_DEPS) $(FLOOR_PHOTOS)
 	$(call export_forest,$(abspath $(FOREST_EXPORT)))
 
-$(FOREST_DATA)/.exported: $(FOREST_SOURCES)
+$(FOREST_DATA)/.exported: $(FOREST_SOURCES) $(FLOOR_PHOTOS) | $(WEB_DEPS)
 	$(call export_forest,$(FOREST_DATA))
 
 viewer-build:
@@ -246,13 +253,16 @@ cinema: viewer-run
 VIEWER_INSTALL := $(HOME)/Applications/Forest Viewer.app
 VIEWER_LINK := $(HOME)/Desktop/Forest Viewer
 
-viewer-install: viewer-build $(if $(filter $(FOREST_DATA),$(FOREST_EXPORT)),$(FOREST_DATA)/.exported)
-	@test -f "$(FOREST_EXPORT)/manifest.json" \
-	  || { echo "No export in $(FOREST_EXPORT)."; exit 1; }
-	@! pgrep -qf "$(VIEWER_INSTALL)/Contents/MacOS/" \
+# First, so it stops before the build and not after.
+viewer-install-check:
+	@! pgrep -qxf "$(VIEWER_INSTALL)/Contents/MacOS/ForestViewer" \
 	  || { echo "Forest Viewer is open -- quit it first."; exit 1; }
 	@test -L "$(VIEWER_LINK)" || test ! -e "$(VIEWER_LINK)" \
 	  || { echo "$(VIEWER_LINK) is not a link -- move it first."; exit 1; }
+
+viewer-install: viewer-install-check viewer-build $(if $(filter $(FOREST_DATA),$(FOREST_EXPORT)),$(FOREST_DATA)/.exported)
+	@test -f "$(FOREST_EXPORT)/manifest.json" \
+	  || { echo "No export in $(FOREST_EXPORT)."; exit 1; }
 	mkdir -p "$(HOME)/Applications"
 	rm -rf "$(VIEWER_INSTALL)"
 	ditto "$(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app" "$(VIEWER_INSTALL)"
@@ -546,7 +556,7 @@ ios-unstage-corpus:
 # catalog.json, the slug -> (genre, book) table the app uses to answer the
 # reader's books/<slug>.json from its own corpus packs. Built from this
 # checkout, so the forest and the app always carry the same version.
-ios-stage-forest:
+ios-stage-forest: $(WEB_DEPS)
 	$(call stage_forest,app/ios/Forest)
 
 # Remove the staged forest; the Forest tab goes back to its placeholder.
@@ -556,7 +566,7 @@ ios-unstage-forest:
 # Export the native forest into app/ios/NativeForest, as mac-stage-native does
 # for the Mac. An iPad with the memory for it shows it; every other device
 # keeps the web forest. ios-archive runs it.
-ios-stage-native: ios-unstage-native
+ios-stage-native: $(WEB_DEPS) $(FLOOR_PHOTOS) ios-unstage-native
 	$(call stage_native,app/ios/NativeForest)
 
 # Remove the staged native forest from app/ios/NativeForest.
@@ -569,7 +579,7 @@ ios-unstage-native:
 # the only symptom is a reviewer's rejection a week later. Stages both forests
 # too, built from this checkout: the web one, so the Forest tab never ships its
 # placeholder, and the native one for an iPad with the memory for it. Needs
-# Node 22, web/node_modules (make web-install) and the floor photos.
+# Node 22; web's packages and the floor photos are fetched when missing.
 #
 # Ends by checking the archive holds none of the debug-only private WebKit
 # calls (scripts/check_private_api.py); the upload targets check again, since
@@ -705,7 +715,7 @@ mac-unstage-corpus:
 	@echo "app/macos/Corpus emptied."
 
 # The Mac twin of ios-stage-forest.
-mac-stage-forest:
+mac-stage-forest: $(WEB_DEPS)
 	$(call stage_forest,app/macos/Forest)
 
 # Remove the staged forest from app/macos/Forest.
@@ -715,7 +725,7 @@ mac-unstage-forest:
 # Export the native forest (NativeForest, drawn with Metal) afresh from this
 # checkout into app/macos/NativeForest. The photo floor comes from a cache, so
 # it is checked: without it the forest would ship with a plainer one.
-mac-stage-native: mac-unstage-native
+mac-stage-native: $(WEB_DEPS) $(FLOOR_PHOTOS) mac-unstage-native
 	$(call stage_native,app/macos/NativeForest)
 
 # Remove the staged native forest from app/macos/NativeForest.
