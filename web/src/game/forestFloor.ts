@@ -133,11 +133,13 @@ export function floorLitter(forest: Pick<Forest, "trees" | "plazas" | "roads">, 
 }
 
 /** The most fallen-leaf clusters on the floor, all groves together. */
-export const FALLEN_MAX = 40000;
+export const FALLEN_MAX = 80000;
 /** Leaves in one fallen cluster. */
-const CLUSTER_LEAVES = 5;
+const CLUSTER_LEAVES = 8;
 /** The winter ground's colour (World.tsx) times the floor photo's mean (sRGB 170, linear about 0.4), linear. */
 const SNOW_FLOOR = new Color("#c8d1ce").multiplyScalar(0.4);
+/** What fallen leaves brown toward on the ground (Renderer.swift fallenLeaves). */
+const LEAF_BROWN = new Color("#5a3d22");
 
 /** A hash in [0, 1) independent of leafHash, so which leaves lie on the floor has nothing to do with when they fall. */
 function pickHash(i: number, salt: number): number {
@@ -147,7 +149,7 @@ function pickHash(i: number, salt: number): number {
 }
 
 /**
- * A cluster of fallen leaves, flat on the ground: five pointed ovals spread over
+ * A cluster of fallen leaves, flat on the ground: eight pointed ovals spread over
  * about 0.8 m at a leaf half-length of 0.25 m, in units of one half-length. Each
  * leaf is four triangles, split along its midrib, which is shaded a little darker.
  */
@@ -233,7 +235,8 @@ export function fallenLeaves(forest: Pick<Forest, "leaves">, season: SeasonName)
     dummy.updateMatrix();
     dummy.matrix.toArray(set.matrix, n * 16);
     const own = autumn[species[i]!]!;
-    color.copy(own[tint[i]! % own.length]!).offsetHSL(0, -0.05, -0.06 + (random() - 0.5) * 0.08);
+    // A little darker and browner than on the tree, as the native forest lays them.
+    color.copy(own[tint[i]! % own.length]!).multiplyScalar(0.8).lerp(LEAF_BROWN, 0.15).multiplyScalar(0.8 + 0.3 * random());
     if (season === "winter") color.lerp(SNOW_FLOOR, 0.7);
     color.toArray(set.color, n * 3);
     set.hash[n] = leafHash(i);
