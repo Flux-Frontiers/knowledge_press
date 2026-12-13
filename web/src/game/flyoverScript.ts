@@ -10,7 +10,7 @@
  */
 
 /** Seconds per slot; a pass starts somewhere in a slot and is gone before the next. */
-export const SLOT = 45;
+export const SLOT = 180;
 /** Seconds from one horizon to the other. */
 export const DURATION = 26;
 /** Nose to tail, meters: short enough to stand on the 15 m pad. */
@@ -20,7 +20,7 @@ export const HALF_SPAN = 5.6;
 /** Half its height, meters: the model is 0.246 as tall as it is long, and flat underneath. */
 export const HALF_HEIGHT = 0.123 * LENGTH;
 /** The share of slots with a flight in them. */
-const ODDS = 0.8;
+const ODDS = 0.6;
 /** The share of flights that land, when the pad is free. */
 const LANDING_ODDS = 0.25;
 /** A landing's legs, seconds: in, down, on the pad, up and turn, out. */

@@ -31,12 +31,12 @@ struct FlyoverWorld {
 }
 
 enum Flyover {
-    static let slot: Float = 45
+    static let slot: Float = 180
     static let duration: Float = 26
     static let length: Float = 14
     static let halfSpan: Float = 5.6
     static let halfHeight: Float = 0.123 * length
-    static let odds = 0.8
+    static let odds = 0.6
     static let landingOdds = 0.25
     /// A landing's legs, seconds: in, down, on the pad, up and turn, out.
     static let approach: Float = 18, descend: Float = 7, dwell: Float = 10, lift: Float = 6, depart: Float = 16

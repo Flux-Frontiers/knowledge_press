@@ -13,13 +13,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
-- **The Cyberwing.** An Art Techno clipper, about every minute, crosses the sky
+- **The Cyberwing.** An Art Techno clipper, about every five minutes, crosses the sky
   over the forest, high enough to clear the trees and the redwood. One flight in
   four lands on the Landing Field, leaves a crate of books at the foot of the
   ramp, turns and flies off. The crate stays for about a minute. When the
   visitor event has the Landing Field, it only passes over. The flights follow
   the clock, so the web forest, the Mac and a filmed shot show the same ones.
-  `?flyover=T` holds the web forest's flights at T seconds.
+  `?flyover=T` holds the web forest's flights at T seconds; the first flight is at 512 s and the first landing at 1010 s.
 - **Forest Viewer: a movie maker.** `make cinema` opens a map to draw a camera
   path on, a timeline to shape and preview it, and settings for the light,
   season, weather and movie. It films the path to an MP4 with every leaf drawn

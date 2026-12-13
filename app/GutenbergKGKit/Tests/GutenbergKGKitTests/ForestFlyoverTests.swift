@@ -18,12 +18,12 @@
         }
 
         @Test func theFirstFlightIsTheGames() throws {
-            #expect(Flyover.flight(in: 0, world) == nil)
-            let f = try #require(Flyover.flight(in: 1, world))
-            #expect(abs(f.start - 52.719174625584856) < 1e-3)
-            #expect(simd_distance(f.from, SIMD3(402.02665859646163, 77.94762766221538, -409.4234101441066)) < 1e-2)
-            #expect(simd_distance(f.to, SIMD3(-500.8506292044957, 77.94762766221538, 280.00287538117516)) < 1e-2)
-            #expect(abs(f.yaw - -2.489451775567449) < 1e-5)
+            #expect(Flyover.flight(in: 0, world) == nil && Flyover.flight(in: 1, world) == nil)
+            let f = try #require(Flyover.flight(in: 2, world))
+            #expect(abs(f.start - 512.1971094552428) < 1e-3)
+            #expect(simd_distance(f.from, SIMD3(319.4721874570217, 83.4, 471.5955968886208)) < 1e-2)
+            #expect(simd_distance(f.to, SIMD3(-245.0045879764901, 83.4, -514.235002147636)) < 1e-2)
+            #expect(abs(f.yaw - -4.192367740715598) < 1e-5)
         }
 
         private var padded: FlyoverWorld {
@@ -36,7 +36,7 @@
             #expect((1 ..< 4).allSatisfy { Flyover.flight(in: $0, padded)?.landing == nil })
             let f = try #require(Flyover.flight(in: 4, padded))
             let l = try #require(f.landing)
-            #expect(abs(f.start - 211.62720249337144) < 1e-3)
+            #expect(abs(f.start - 1010.3952228936832) < 1e-3)
             #expect(abs(f.yaw - -3.1993550744665473) < 1e-5 && abs(l.outYaw - -0.16667143968014214) < 1e-5)
             #expect(simd_distance(f.from, SIMD3(687.0526982096842, 52.84970982465893, 72.79081354765215)) < 1e-2)
             #expect(simd_distance(f.to, SIMD3(680.1289057650582, 52.84970982465893, 134.2316768737483)) < 1e-2)
@@ -52,7 +52,7 @@
         }
 
         @Test func theNosePointsAlongTheLine() throws {
-            let f = try #require(Flyover.flight(in: 1, world))
+            let f = try #require(Flyover.flight(in: 2, world))
             let m = try #require(Flyover.matrix(f.start + 13, world))
             let nose = simd_normalize(SIMD3(m.columns.0.x, m.columns.0.y, m.columns.0.z))
             #expect(simd_distance(nose, simd_normalize(f.to - f.from)) < 1e-4)

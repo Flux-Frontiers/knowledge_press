@@ -6,14 +6,14 @@ const { flightIn, flyoverAt, crateAt, unit, SLOT, DURATION, HALF_SPAN, LANDING }
 
 const WORLD = { radius: 268, redwoodTop: 63.4, treeTop: 30 };
 // The pinned numbers, which ForestFlyoverTests.swift checks too.
-const Y1 = 77.94762766221538, LANDS_IN = 4, L_START = 211.62720249337144, L_YAW = -3.1993550744665473, L_OUT = -0.16667143968014214;
+const FIRST = 2, Y1 = 83.4, LANDS_IN = 4, L_START = 1010.3952228936832, L_YAW = -3.1993550744665473, L_OUT = -0.16667143968014214;
 const flights = Array.from({ length: 400 }, (_, k) => flightIn(k, WORLD));
 
-test("the first slot is empty, and most others hold a flight", () => {
+test("the first slot is empty, and more than half the others hold a flight", () => {
   assert.equal(flightIn(0, WORLD), null);
   assert.equal(flyoverAt(10, WORLD), null);
   const n = flights.filter(Boolean).length;
-  assert.ok(n > 280 && n < 360, `${n} flights in 400 slots`);
+  assert.ok(n > 200 && n < 260, `${n} flights in 400 slots`);
 });
 
 test("a flight starts and ends inside its own slot", () => {
@@ -59,8 +59,8 @@ test("the hash and the first flight are the numbers ForestFlyoverTests.swift che
   assert.equal(unit(1, 0), 0.6674687939230353);
   assert.equal(unit(7, 3), 0.8313332649413496);
   assert.equal(unit(123456, 4), 0.4406082942150533);
-  const f = flightIn(1, WORLD);
-  assert.ok(Math.abs(f.start - 52.719174625584856) < 1e-9);
+  const f = flightIn(FIRST, WORLD);
+  assert.ok(Math.abs(f.start - 512.1971094552428) < 1e-9);
   assert.ok(Math.abs(f.from[1] - Y1) < 1e-9);
   const l = flightIn(LANDS_IN, PADDED);
   assert.ok(Math.abs(l.start - L_START) < 1e-9);
