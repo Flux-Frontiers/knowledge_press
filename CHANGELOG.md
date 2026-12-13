@@ -69,6 +69,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Forest Viewer (`viewer.yml`), builds the image on GitHub and keeps it as the
   run's artifact. It runs on a pull request that changes the viewer and, once
   it is on `main`, by hand. The image is signed ad hoc and is not notarized.
+- **`make viewer-sign`** writes the same image with the app and the image
+  signed with your Developer ID, on a Mac that has the certificate. Nothing
+  is uploaded to Apple; the image is not notarized.
 - **Make targets that build the forest fetch what they need:** web's packages when
   they are missing or out of date, and the floor photos when they are missing.
 - **The Mac's forest on iPad.** An iPad with 8 GB of memory or more now draws
