@@ -47,6 +47,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   are gold. The press list marks delivered books and lists the ones not
   pressed yet first. On the web and in the native forest; saves keep a new
   `deliveries` list.
+- **Curbs on every road.** Pale stone curbs, 22 cm wide with sloped sides,
+  line both edges of every road, round each junction's corners and ring
+  each plaza, and open where roads join, so the paving reads at dusk and
+  under cloud as well as at noon. They are scenery: the cart drives over
+  them. On the web and in the native forest.
 - **Forest Viewer: a movie maker.** `make cinema` opens a map to draw a camera
   path on, a timeline to shape and preview it, and settings for the light,
   season, weather and movie. It films the path to an MP4 with every leaf drawn
