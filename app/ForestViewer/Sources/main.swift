@@ -7,6 +7,7 @@
 //   ForestViewer EXPORT_DIR --path SHOT.json --movie OUT.mp4 [--size W H] [--samples N] [--draft]
 //
 // --snapshot renders offscreen, with no window, and reports GPU time per frame.
+// With a forest in the app (make viewer-install) and no arguments, it opens the movie maker.
 // --cinema opens the movie maker (Cinema.swift), and --movie films a shot it saved, with no window.
 // --check compares the spray composition with twigSpray.ts flattenSprays (a JSON dump).
 
@@ -231,7 +232,12 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-let options = Options(Array(CommandLine.arguments.dropFirst()))
+var options = Options(Array(CommandLine.arguments.dropFirst()))
+// Opened from the Finder: make viewer-install put a forest in the app. It opens the movie maker.
+if CommandLine.arguments.count == 1, let forest = Bundle.main.url(forResource: "Forest", withExtension: nil) {
+    options.dir = forest
+    options.cinema = true
+}
 guard let dir = options.dir else {
     fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--tour] [--exposure E] [--snapshot OUT.png] [--check REF.json] [--cinema] [--path SHOT.json [--movie OUT.mp4]]")
 }

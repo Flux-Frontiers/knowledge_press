@@ -2,7 +2,7 @@
 
 A Metal viewer for the web forest's geometry with twig sprays: step 3 of
 the native cinematic forest. It reads a forest3d export from a folder named
-on the command line. It is a developer tool and does not ship in the app.
+on the command line, or from inside the app once installed. It is a developer tool and does not ship in the app.
 
 The renderer, the cart and the tour are the `NativeForest` target of the
 app's package (`../GutenbergKGKit/Sources/NativeForest`), which the
@@ -16,11 +16,17 @@ From the repository root, the Makefile does all of it:
 ```bash
 make viewer-run      # build, then fly; VIEWER_ARGS="--k 128" passes options
 make cinema          # build, then open the movie maker
+make viewer-install  # the movie maker as an app, with a shortcut on the Desktop
 make viewer-build    # xcodegen, then an unsigned Release build
 make forest-export   # export the forest again
 ```
 
-`viewer-run` and `cinema` export the forest into `build/forest` here when it is
+`viewer-install` puts `Forest Viewer.app` in `~/Applications`, with the forest
+inside it, and links it on the Desktop. A double-click opens the movie maker, with
+no Terminal and no checkout. Run it again to update the app. It is signed for this
+Mac only.
+
+`viewer-run`, `cinema` and `viewer-install` export the forest into `build/forest` here when it is
 missing or older than its sources in `web/`, with the Mac app's settings. That
 needs `make web-install` once. `FOREST_EXPORT=DIR` opens another export instead.
 `EXPORT_ARGS` passes options to `export.mjs`, for example
