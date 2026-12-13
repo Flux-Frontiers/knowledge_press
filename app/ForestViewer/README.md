@@ -14,13 +14,17 @@ Mac app's Forest tab also runs. The Swift files and shaders named below are ther
 From the repository root, the Makefile does all of it:
 
 ```bash
-make forest-export   # sprays and exhibits into /tmp/forest-sprays (FOREST_EXPORT=DIR to change it)
-make viewer-build    # xcodegen, then an unsigned Release build
 make viewer-run      # build, then fly; VIEWER_ARGS="--k 128" passes options
+make cinema          # build, then open the movie maker
+make viewer-build    # xcodegen, then an unsigned Release build
+make forest-export   # export the forest again
 ```
 
+`viewer-run` and `cinema` export the forest into `build/forest` here when it is
+missing or older than its sources in `web/`, with the Mac app's settings. That
+needs `make web-install` once. `FOREST_EXPORT=DIR` opens another export instead.
 `EXPORT_ARGS` passes options to `export.mjs`, for example
-`make forest-export EXPORT_ARGS="--date 2026-06-29"`. By hand, run from `web/`,
+`make forest-export EXPORT_ARGS="--season winter"`. By hand, run from `web/`,
 then from `app/ForestViewer`:
 
 ```bash
