@@ -4,14 +4,14 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 const totals = { books: 265, groves: 20, exhibits: 9, species: 9 };
-const none = { library: [], grovesVisited: [], plaques: [], nightBooks: [], moots: [], speciesPressed: 0 };
+const none = { library: [], grovesVisited: [], plaques: [], nightBooks: [], moots: [], speciesPressed: 0, deliveries: [] };
 const groves = Array.from({ length: 20 }, (_, i) => `g${i}`);
 
 test("each track climbs bronze, silver, gold at its thresholds", () => {
   const { tracks } = require(`${process.env.FOREST_TEST_BUILD}/achievements.js`);
   const ring = { stops: [], laps: 0, seasons: [] };
   const at = (p) => Object.fromEntries(tracks({ ...none, ring, ...p }, totals).map((t) => [t.id, t.tier]));
-  assert.deepEqual(at({}), { ring: 0, explorer: 0, reader: 0, curator: 0, night: 0, botanist: 0, moots: 0 });
+  assert.deepEqual(at({}), { ring: 0, explorer: 0, reader: 0, curator: 0, night: 0, botanist: 0, moots: 0, courier: 0 });
   assert.equal(at({ grovesVisited: groves.slice(0, 4) }).explorer, 1);
   assert.equal(at({ grovesVisited: groves.slice(0, 10) }).explorer, 2);
   assert.equal(at({ grovesVisited: groves }).explorer, 3);
@@ -24,6 +24,11 @@ test("each track climbs bronze, silver, gold at its thresholds", () => {
   assert.deepEqual([0, 1, 5, 15].map((n) => at({ nightBooks: books(n) }).night), [0, 1, 2, 3]);
   assert.deepEqual([2, 3, 6, 9].map((n) => at({ speciesPressed: n }).botanist), [0, 1, 2, 3]);
   assert.deepEqual([0, 1, 2, 5].map((n) => at({ moots: books(n) }).moots), [0, 1, 2, 3]);
+  // Courier: a crate caught, then its book pressed, then five such books.
+  assert.equal(at({ deliveries: ["b0"] }).courier, 1);
+  assert.equal(at({ deliveries: ["b0", "b1"], library: ["b1"] }).courier, 2);
+  assert.equal(at({ deliveries: books(6), library: books(4) }).courier, 2);
+  assert.equal(at({ deliveries: books(6), library: books(5) }).courier, 3);
 });
 
 test("Botanist's gold is every kind of tree the forest has, not every kind there is", () => {

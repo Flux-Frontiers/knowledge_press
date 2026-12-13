@@ -840,8 +840,11 @@ function GrovesTab({ forest }: { forest: Forest }) {
 /** The achievements, and behind the count, the books collected: on a phone there is no room for both. */
 function PressTab({ forest }: { forest: Forest }) {
   const library = useGame((s) => s.library);
+  const deliveries = useGame((s) => s.deliveries);
   const [books, setBooks] = useState(false);
   const collected = forest.trees.filter((t) => library.includes(t.book.slug));
+  // Books a caught crate brought, not pressed yet, first: their trees are where Courier's silver is.
+  const waiting = forest.trees.filter((t) => deliveries.includes(t.book.slug) && !library.includes(t.book.slug));
   const count = `${collected.length} collected of ${forest.trees.length}`;
 
   if (!books) return (<>
@@ -860,15 +863,18 @@ function PressTab({ forest }: { forest: Forest }) {
       <span className="text-muted tabular-nums">{count}</span>
     </div>
     <ul className="mt-1 min-h-0 flex-1 overflow-auto">
-      {collected.length === 0 ? (
+      {collected.length + waiting.length === 0 ? (
         <li className="text-sm text-faint">Drive to a tree and press E.</li>
       ) : (
-        collected.map((t) => (
+        [...waiting, ...collected].map((t) => (
           <li key={t.book.slug} className="flex items-center justify-between gap-3 border-b border-border py-1">
             <div className="min-w-0">
               <p className="font-medium leading-snug">{t.book.title}</p>
               <p className="text-xs text-muted">
                 {t.book.author} · {t.book.genreLabel}
+                {deliveries.includes(t.book.slug) ? (
+                  <span className="text-primary">{library.includes(t.book.slug) ? " · Delivered" : " · Delivered, press it at its tree"}</span>
+                ) : null}
               </p>
             </div>
             <div className="flex shrink-0">

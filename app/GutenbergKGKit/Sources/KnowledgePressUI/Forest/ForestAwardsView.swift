@@ -62,6 +62,7 @@
                     .buttonStyle(.plain).focusable(false)
                 }
                 if let quest = host.questDone { Text(quest).forestPanel() }
+                if let line = host.courier { Text(line).forestPanel() }
                 if let award = host.award {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 12) {

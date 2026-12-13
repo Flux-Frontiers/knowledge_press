@@ -39,6 +39,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `-ForestAirship YES` in a debug app, and `--airship` in the Forest
   Viewer. The Curator quest now counts 11 plaques. It adds 1.3 MB of
   models.
+- **Courier, an eighth achievement.** Click or tap a delivery crate, the
+  Cyberwing's at the Landing Field or the airship's at the Mooring Mast,
+  from within 30 m to catch it: the crate goes and a book you have not
+  pressed opens in the reader, with its tree's card up. Catching one is
+  bronze, pressing a book a crate brought is silver, and five such books
+  are gold. The press list marks delivered books and lists the ones not
+  pressed yet first. On the web and in the native forest; saves keep a new
+  `deliveries` list.
 - **Forest Viewer: a movie maker.** `make cinema` opens a map to draw a camera
   path on, a timeline to shape and preview it, and settings for the light,
   season, weather and movie. It films the path to an MP4 with every leaf drawn
