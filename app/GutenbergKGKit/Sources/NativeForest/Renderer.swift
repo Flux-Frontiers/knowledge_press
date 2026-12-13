@@ -882,6 +882,9 @@ public final class ForestRenderer {
         buildEdge(mesh: mesh)
         buildExhibits(loader)
         applyTime(time)
+        // The export's own season, as applySeason would lay it.
+        tintFallen()
+        refreshFall(force: true)
     }
 
     /// :param jitter: Sub-pixel camera offset in pixels of `size` (x right, y down).
@@ -1646,14 +1649,7 @@ public final class ForestRenderer {
         }
         recolor(grass?.items, l.grass)
         recolor(rocks?.items, l.rocks)
-        if let fallenLeaves {
-            // Under the snow in winter, most of the way to its gray.
-            let snow = ForestExport.hexColor("#c8d1ce"), p = fallenLeaves.items.contents().bindMemory(to: GPUCard.self, capacity: fallenColors.count)
-            for i in fallenColors.indices {
-                let c = fallenColors[i]
-                p[i].color = SIMD4(name == "winter" ? c + (snow - c) * 0.7 : c, p[i].color.w)
-            }
-        }
+        tintFallen()
         if year == nil { recolor(cards, l.cards) } else { growRedwood() }
         for k in bark.keys { bark[k]!.draw.color = SIMD4(l.barkTint, 1) }
         let fl = floorLooks[name] ?? Self.floorLook(name, textureLoader, export.texturesDir)
@@ -1673,6 +1669,16 @@ public final class ForestRenderer {
         refreshFall(force: true)
         leavesChanged()
         return true
+    }
+
+    /// The fallen leaves in the season's light: under the snow in winter, most of the way to its gray.
+    private func tintFallen() {
+        guard let fallenLeaves else { return }
+        let snow = ForestExport.hexColor("#c8d1ce"), p = fallenLeaves.items.contents().bindMemory(to: GPUCard.self, capacity: fallenColors.count)
+        for i in fallenColors.indices {
+            let c = fallenColors[i]
+            p[i].color = SIMD4(season == "winter" ? c + (snow - c) * 0.7 : c, p[i].color.w)
+        }
     }
 
     /// Puts the fall where the sky's day (or the film's share) has it: which broadleaf leaves

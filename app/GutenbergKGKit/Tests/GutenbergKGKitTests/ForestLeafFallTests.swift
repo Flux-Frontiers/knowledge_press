@@ -51,7 +51,7 @@
         @Test func fallenShare() {
             #expect(LeafFall.fallen(1) == 0)
             #expect(LeafFall.fallen(LeafFall.bare) == 1)
-            #expect(abs(LeafFall.fallen(0.7) - 1.0 / 3) < 1e-5)
+            #expect(abs(LeafFall.fallen(0.7) - 0.3 / 0.95) < 1e-5)
         }
     }
 #endif

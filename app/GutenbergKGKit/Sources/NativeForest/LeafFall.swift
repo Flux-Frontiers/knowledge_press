@@ -7,7 +7,7 @@
 
 enum LeafFall {
     /// Winter's density (seasons.ts): where the fall ends.
-    static let bare: Float = 0.1
+    static let bare: Float = 0.05
 
     /// How far through its fall the forest is, 0 at the autumn equinox to nearly 1 the day before the
     /// solstice, in whole degrees of the sun's longitude, so about a step a day; nil out of autumn.
