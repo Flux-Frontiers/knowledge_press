@@ -22,7 +22,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `?flyover=T` starts the web forest's flights at T seconds; the first flight is at 512 s and the first landing at 1010 s.
 - **The Book Courier and the Mooring Mast.** A new exhibit, the Mooring
   Mast, stands all year at the forest's edge, where a spoke road is carried
-  on past the outermost ring: the Gilded Spire, about 21 m tall, with its
+  on past the outermost ring: the Gilded Spire, about 21 m tall, with a red
+  light at its top that blinks at night, and its
   own plaque.
   An Art Techno airship, the Book Courier, crosses the forest high over the
   redwood in about seven slots of ten (one every 10 to 15 minutes), with

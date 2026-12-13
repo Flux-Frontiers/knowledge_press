@@ -127,7 +127,7 @@ function Rod({ y0, y1, r, material }: { y0: number; y1: number; r: number; mater
 }
 
 /** A red obstruction light on the mast top, blinking at night as on any tall structure. */
-function Beacon({ y }: { y: number }) {
+export function Beacon({ y, r = 0.1 }: { y: number; r?: number }) {
   const day = useGame((s) => !lamps(s.sky).lit);
   const mat = useMemo(() => new MeshStandardMaterial({ color: "#5a1410", emissive: "#ff2a1a", emissiveIntensity: 0, roughness: 0.4 }), []);
   useEffect(() => () => mat.dispose(), [mat]);
@@ -136,7 +136,7 @@ function Beacon({ y }: { y: number }) {
   });
   return (
     <mesh position={[0, y, 0]} material={mat}>
-      <sphereGeometry args={[0.1, 10, 8]} />
+      <sphereGeometry args={[r, 10, 8]} />
     </mesh>
   );
 }

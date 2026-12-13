@@ -9,6 +9,7 @@ import type { Forest } from "./forest";
 import { ExhibitPlaque } from "./Signposts";
 import { useGame } from "./store";
 import { UplightFixtures, useUplitMaterials } from "./Uplights";
+import { Beacon } from "./WindSculptures";
 
 /**
  * The Mooring Mast: the Gilded Spire of Lumina (art_techno prompts pole-finial-v1.txt, modeled in
@@ -120,6 +121,8 @@ export function MooringField({ exhibit, forest }: { exhibit: Exhibit; forest: Fo
           <primitive object={model.scene} position={[-fit.mid.x, -fit.min, -fit.mid.z]} />
         </group>
       ) : null}
+      {/* Its red obstruction light, just under the tip where the airship's nose moors, blinking at night. */}
+      <Beacon y={STEP_TOP + height - 0.3} r={0.2} />
     </group>
   );
 }
