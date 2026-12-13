@@ -64,6 +64,8 @@
 #   make forest-export -- export the forest again (EXPORT_ARGS adds options, e.g. --season winter)
 #   make viewer-install -- put Forest Viewer, with its forest inside, in ~/Applications and on the
 #                         Desktop; a double-click opens the movie maker. Run it again to update
+#   make viewer-dmg    -- the same app in a disk image, app/ForestViewer/build/ForestViewer.dmg,
+#                         for another Mac
 #   make viewer-build  -- regenerate the project and build the Release viewer, unsigned
 #   make viewer-test   -- test the movie maker's path math
 #
@@ -116,7 +118,7 @@ define unstage_forest
 	@echo "$(1) emptied."
 endef
 
-.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-test viewer-run viewer-install viewer-install-check cinema forest-picture-check
+.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-test viewer-run viewer-install viewer-install-check viewer-dmg cinema forest-picture-check
 
 # ---------------------------------------------------------------------------
 # The web forest (web/)
@@ -269,6 +271,21 @@ viewer-install: viewer-install-check viewer-build $(if $(filter $(FOREST_DATA),$
 	ditto "$(FOREST_EXPORT)" "$(VIEWER_INSTALL)/Contents/Resources/Forest"
 	codesign --force --sign - "$(VIEWER_INSTALL)"
 	ln -sfn "$(VIEWER_INSTALL)" "$(VIEWER_LINK)"
+
+# The same app in a disk image, beside a link to /Applications, for another Mac. It is signed ad hoc
+# and not notarized, so that Mac asks before it opens it. .github/workflows/viewer.yml builds this one.
+VIEWER_DMG_ROOT := $(VIEWER_DIR)/build/dmg
+VIEWER_DMG := $(VIEWER_DIR)/build/ForestViewer.dmg
+
+viewer-dmg: viewer-build $(FOREST_DATA)/.exported
+	rm -rf "$(VIEWER_DMG_ROOT)" "$(VIEWER_DMG)"
+	mkdir -p "$(VIEWER_DMG_ROOT)"
+	ditto "$(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app" "$(VIEWER_DMG_ROOT)/Forest Viewer.app"
+	ditto "$(FOREST_DATA)" "$(VIEWER_DMG_ROOT)/Forest Viewer.app/Contents/Resources/Forest"
+	codesign --force --sign - "$(VIEWER_DMG_ROOT)/Forest Viewer.app"
+	ln -s /Applications "$(VIEWER_DMG_ROOT)/Applications"
+	hdiutil create -quiet -volname "Forest Viewer" -srcfolder "$(VIEWER_DMG_ROOT)" -format UDZO "$(VIEWER_DMG)"
+	rm -rf "$(VIEWER_DMG_ROOT)"
 
 # Checks that this checkout draws the Metal forest as BASE does, at Best, Balanced and Fast,
 # on this Mac's GPU (about a minute). Run it before a release or a merge that touches

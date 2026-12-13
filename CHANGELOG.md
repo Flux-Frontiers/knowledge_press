@@ -47,6 +47,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   export is missing or older than its sources, into `app/ForestViewer/build/forest`.
 - **`make viewer-install`** puts Forest Viewer in `~/Applications`, with the forest
   inside it, and a shortcut on the Desktop. A double-click opens the movie maker.
+- **Forest Viewer: About and Help.** About Forest Viewer, in the app menu, shows
+  the version, the copyright and the credits for the photos and fonts. Help >
+  Forest Viewer Help (Cmd-?) opens a window with the five steps of making a movie
+  and every key. Both are in the viewer's window and the movie maker's.
+- **`make viewer-dmg`** writes that app into a disk image,
+  `app/ForestViewer/build/ForestViewer.dmg`, for another Mac. A new workflow,
+  Forest Viewer (`viewer.yml`), builds the image on GitHub and keeps it as the
+  run's artifact. It runs on a pull request that changes the viewer and, once
+  it is on `main`, by hand. The image is signed ad hoc and is not notarized.
 - **Make targets that build the forest fetch what they need:** web's packages when
   they are missing or out of date, and the floor photos when they are missing.
 - **The Mac's forest on iPad.** An iPad with 8 GB of memory or more now draws

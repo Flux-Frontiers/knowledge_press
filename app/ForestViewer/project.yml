@@ -24,6 +24,11 @@ targets:
       - Sources
       # The app icon, an Icon Composer document that Xcode compiles.
       - ../icon/ForestViewer.icon
+      # What Help shows.
+      - path: HELP.md
+        buildPhase: resources
+      - path: CHEATSHEET.md
+        buildPhase: resources
     dependencies:
       - package: GutenbergKGKit
         product: NativeForest
@@ -33,6 +38,7 @@ targets:
         CFBundleDisplayName: Forest Viewer
         CFBundleShortVersionString: "0.1"
         NSPrincipalClass: NSApplication
+        NSHumanReadableCopyright: "© 2026 Eric G. Suchanek, PhD."
     scheme:
       testTargets: [ForestViewerTests]
     settings:
@@ -53,6 +59,7 @@ targets:
     sources:
       - Tests
       - Sources/Shot.swift
+      - Sources/HelpText.swift
     dependencies:
       - package: GutenbergKGKit
         product: NativeForest

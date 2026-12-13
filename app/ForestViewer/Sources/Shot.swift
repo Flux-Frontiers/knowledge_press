@@ -340,10 +340,16 @@ private struct Track {
     init(_ v: [Float], _ t: [Float], _ loops: Bool) {
         (self.v, self.t) = (v, t)
         guard v.count > 1 else { return }
-        let d = (0..<v.count - 1).map { (v[$0 + 1] - v[$0]) / (t[$0 + 1] - t[$0]) }
+        // In short steps with their types named: Xcode 26's compiler gives up on these as one expression each.
+        let d: [Float] = (0..<v.count - 1).map { i in
+            let rise: Float = v[i + 1] - v[i], run: Float = t[i + 1] - t[i]
+            return rise / run
+        }
         func mean(_ a: Float, _ b: Float) -> Float { a * b <= 0 ? 0 : 2 * a * b / (a + b) }
         let end = loops ? mean(d.last!, d[0]) : nil
-        slope = [end ?? d[0]] + (1..<d.count).map { mean(d[$0 - 1], d[$0]) } + [end ?? d.last!]
+        let first: Float = end ?? d[0], last: Float = end ?? d.last!
+        let inner: [Float] = (1..<d.count).map { mean(d[$0 - 1], d[$0]) }
+        slope = [first] + inner + [last]
     }
 
     func at(_ i: Int, _ h: Float) -> Float {
