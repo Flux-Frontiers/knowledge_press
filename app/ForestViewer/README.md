@@ -32,7 +32,9 @@ inside it, beside a link to Applications. The Forest Viewer workflow
 (`.github/workflows/viewer.yml`) runs it and keeps the image as the run's
 artifact. It runs on a pull request that changes the viewer. Once the file is on
 `main` it also runs by hand, from the Actions tab or with
-`gh workflow run viewer.yml`. The image is signed ad hoc and is not
+`gh workflow run viewer.yml`. Download the image from the run's page in a
+browser: the artifact is the image itself, not a zip, and `gh run download`
+(2.105) cannot fetch one. The image is signed ad hoc and is not
 notarized. A Mac that downloads it with a browser refuses to open the app until
 you choose Open Anyway in System Settings > Privacy & Security, or run
 `xattr -dr com.apple.quarantine "/Applications/Forest Viewer.app"`.
