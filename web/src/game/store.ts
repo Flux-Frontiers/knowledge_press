@@ -216,6 +216,10 @@ export type GameStore = {
   markQuests: (ids: string[]) => void;
   /** An evening's short New Year's show just started: the HUD offers the way to the fireworks' view. */
   fireworksOffer: boolean;
+  /** A show started with the sounds off: the HUD offers them for it (FireworksSky.tsx). */
+  soundsOffer: boolean;
+  /** The reader took that offer: the sounds play quietly until the show is over; the setting stays off. */
+  soundsForShow: boolean;
   /** A New Year's show asked for by the app's link; FireworksSky.tsx plays it and clears this. */
   askedShow: Show | null;
   /** Counts volleys of fireworks asked for (a quest done); FireworksSky.tsx launches one per change. */
@@ -449,6 +453,8 @@ export const useGame = create<GameStore>((set, get) => ({
   plaques: initial.plaques,
   quests: initial.quests,
   fireworksOffer: false,
+  soundsOffer: false,
+  soundsForShow: false,
   askedShow: null,
   fireworks: 0,
   launchFireworks: () => set({ fireworks: get().fireworks + 1 }),

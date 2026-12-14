@@ -13,6 +13,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Hear the fireworks with the sounds off.** When a New Year's show or the
+  redwood's lighting starts with the forest's sounds off, a button offers them
+  for the show. They play at the quiet level until it is over, and the setting
+  stays off. Silent mode offers nothing. In the web forest and the Metal forest.
+
 - **Leaf fall.** Through autumn the broadleaf trees lose their leaves day by
   day, from a full canopy at the September equinox to winter's bare wood at
   the December solstice, so winter no longer arrives in one step. South of the

@@ -61,6 +61,12 @@
                     }
                     .buttonStyle(.plain).focusable(false)
                 }
+                if host.offerSounds, !host.clean {
+                    Button { host.soundsForShow() } label: {
+                        Label("Sounds are off. Hear the fireworks", systemImage: "speaker.wave.2").forestPanel().contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).focusable(false)
+                }
                 if let quest = host.questDone { Text(quest).forestPanel() }
                 if let line = host.courier { Text(line).forestPanel() }
                 if let award = host.award {

@@ -546,6 +546,7 @@ export function HUD({ forest }: { forest: Forest }) {
       ) : null}
 
       <FireworksOffer forest={forest} />
+      <SoundsOffer />
       <AwardCard />
       {browsing ? <BrowsePanel forest={forest} /> : null}
       {plaque ? <PlaquePanel plaque={plaque} forest={forest} /> : null}
@@ -627,6 +628,30 @@ function FireworksOffer({ forest }: { forest: Forest }) {
       className="pointer-events-auto absolute top-20 left-1/2 min-h-11 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-4 text-sm"
     >
       Watch from the landing field
+    </button>
+  );
+}
+
+/** A show started with the sounds off: for 20 seconds, the sounds for it, quietly. */
+function SoundsOffer() {
+  const offered = useGame((s) => s.soundsOffer);
+  const clean = useGame((s) => s.cleanView);
+  useEffect(() => {
+    if (!offered) return;
+    const t = window.setTimeout(() => useGame.setState({ soundsOffer: false }), 20000);
+    return () => window.clearTimeout(t);
+  }, [offered]);
+  if (!offered || clean) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        useGame.setState({ soundsOffer: false, soundsForShow: true });
+        (document.activeElement as HTMLElement | null)?.blur();
+      }}
+      className="pointer-events-auto absolute top-34 left-1/2 min-h-11 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-4 text-sm"
+    >
+      Sounds are off. Hear the fireworks
     </button>
   );
 }

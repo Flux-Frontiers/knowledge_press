@@ -136,6 +136,8 @@
         private(set) var courier: String?
         /// A New Year's show just started, and where to watch it from, until the offer goes.
         private(set) var fireworksView: ForestMap.Stand?
+        /// A show has started with the sounds off: offer them for it.
+        private(set) var offerSounds = false
         /// The quest whose hint was put away.
         private var hintHidden: String?
 
@@ -354,11 +356,21 @@
         /// The full show opens at the fireworks' view, wherever the reader was. A short one offers a reader
         /// elsewhere the way there, for 12 seconds.
         private func showFireworks(full: Bool) {
+            if let now = drive?.settings.now, now.sounds == .off, !now.silent {
+                offerSounds = true
+                after(20) { $0.offerSounds = false }
+            }
             guard let stand = map?.fireworksView else { return }
             if full { return jump(to: stand) }
             guard hypotf(stand.x - pose.x, stand.z - pose.z) > 8 else { return }
             fireworksView = stand
             after(12) { $0.fireworksView = nil }
+        }
+
+        /// Plays the sounds, quietly, until the show is over; the setting stays off.
+        func soundsForShow() {
+            offerSounds = false
+            drive?.soundsForShow = true
         }
 
         func watchFireworks() {
