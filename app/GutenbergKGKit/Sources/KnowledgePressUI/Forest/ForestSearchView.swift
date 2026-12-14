@@ -39,7 +39,7 @@
             }
             .forestPanel(width: 320)
             // Room for the answers.
-            .onChange(of: typing) { if typing { (host.panel, host.grove) = (nil, nil) } }
+            .onChange(of: typing) { if typing { host.panel = nil } }
         }
 
         private var count: String {

@@ -19,8 +19,8 @@ field, puts the lanterns out.
 grove with its mark, its species and how many trees it holds, and every
 exhibit. Pick one to jump there. Groves you have visited are marked.
 
-On the minimap, tap a grove's dot to list its books, or tap an exhibit's gold
-diamond to jump to it.
+On the minimap, tap a grove's dot to jump to its marker, or tap an exhibit's
+gold diamond to jump to it.
 
 ## Browse every book
 
@@ -29,7 +29,7 @@ catalog grouped by grove, with each grove's mark and species at the top of
 its section. Type in the filter to narrow it by title, author or genre.
 Press ++enter++ to jump to the first book shown, or **Jump** beside any book.
 
-From a grove's signpost, or a grove's dot on the minimap, the same list opens
+From a grove's signpost, the same list opens
 showing that grove alone, with **Go to the grove** at the top.
 
 ## From the redwood

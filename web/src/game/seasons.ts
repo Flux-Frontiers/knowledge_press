@@ -67,7 +67,7 @@ export const SEASONS: Record<SeasonName, Season> = {
     label: "Winter",
     foliage: ["#8C7A5E", "#A89880", "#D7E3EA"],
     evergreen: ["#3E5648", "#4A5D52", "#5B6E64", "#C9D6DC"],
-    density: 0.1,
+    density: 0.05,
     wood: "#7A6A58",
     sky: "#101725",
     fog: "#121820",
@@ -88,4 +88,47 @@ export const SEASON_ORDER: SeasonName[] = ["spring", "summer", "autumn", "winter
 export function seasonFor(date: Date, place: Place): SeasonName {
   const lon = (solarLongitude(date) + (place.lat < 0 ? 180 : 0)) % 360;
   return SEASON_ORDER[Math.floor(lon / 90)]!;
+}
+
+/**
+ * How far autumn has gone for a date and place, from 0 at the September equinox
+ * toward 1 at the December solstice, in whole degrees of the sun's longitude
+ * (about one step a day); null outside autumn. Mirrored by the native forest.
+ */
+export function leafFallProgress(date: Date, place: Place): number | null {
+  const lon = (solarLongitude(date) + (place.lat < 0 ? 180 : 0)) % 360;
+  if (lon < 180 || lon >= 270) return null;
+  return Math.floor(lon - 180) / 90;
+}
+
+/** Broadleaf density as autumn goes: all leaves at the equinox, easing down to winter's at the solstice. */
+export function fallDensity(p: number): number {
+  return 1 - (1 - SEASONS.winter.density) * p * p * (3 - 2 * p);
+}
+
+/**
+ * The share of broadleaf leaves shown: autumn's follows the date (a hand-picked
+ * autumn too), the baked 0.7 for an autumn picked outside autumn; the other
+ * seasons keep their own. Evergreens keep every needle and do not use it.
+ */
+export function leafDensity(season: SeasonName, date: Date, place: Place): number {
+  if (season !== "autumn") return SEASONS[season].density;
+  const p = leafFallProgress(date, place);
+  if (p !== null) return fallDensity(p);
+  // Autumn still showing a day or two past the solstice (a long visit, a pinned time) stays bare.
+  const lon = (solarLongitude(date) + (place.lat < 0 ? 180 : 0)) % 360;
+  return lon >= 270 && lon < 272 ? fallDensity(1) : SEASONS.autumn.density;
+}
+
+/**
+ * The share of the fallen leaves still on the ground: all of them until the
+ * last three weeks of autumn, then fewer each day, none from the solstice on
+ * (LeafFall.swift lying). Only autumn has any; an autumn picked outside autumn keeps them all.
+ */
+export function leavesLying(season: SeasonName, date: Date, place: Place): number {
+  if (season !== "autumn") return 0;
+  const p = leafFallProgress(date, place);
+  if (p !== null) return Math.min(1, Math.max(0, (1 - p) / 0.25));
+  const lon = (solarLongitude(date) + (place.lat < 0 ? 180 : 0)) % 360;
+  return lon >= 270 && lon < 272 ? 0 : 1;
 }

@@ -126,6 +126,9 @@ struct MeshDraw {
                         // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map,
                         // pad1 is 1 in winter: snow, with the photo's light and dark but not its color
     float4 emissive;    // light given off, linear rgb; w 1 multiplies it by the glow texture
+    float4 floorMix;    // modes 3 and 5: x the share of the glow texture's floor photo over this one's,
+                        // y its tile in meters (autumn's floor as its leaves come down), z how strongly
+                        // the litter map's colors tint it, w the map's half-width in meters
 };
 
 static float3 qrot(float4 q, float3 v) {
@@ -789,10 +792,13 @@ fragment FragOut cardFragment(CardOut in [[stage_in]],
     return out(finishRedwood(lit, in.color * t.rgb, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
 }
 
-// --- floor litter: grass tufts and rocks (forestFloor.ts) ------------------
+// --- floor litter: grass tufts, rocks and fallen leaves (forestFloor.ts) ---
 //
-// Both are one mesh instanced with a position, rotation, scale and color each (the Card
+// Each is one mesh instanced with a position, rotation, scale and color each (the Card
 // layout). Grass is vertex-shaded, two-sided and sways; rocks are textured and cast shadows.
+// Fallen leaves (LeafFall) are vertex-shaded and two-sided like grass but lie still; one lies
+// once its spray's keep (scale.w) is at or past the season's density, and while its own
+// share (color.w) is within the share still lying (LeafFall.lying).
 
 struct LitterOut {
     float4 position [[position]];
@@ -817,14 +823,22 @@ vertex LitterOut litterVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
                               const device packed_float3 *shade [[buffer(3)]],
                               const device Card *items [[buffer(4)]],
                               constant Frame &f [[buffer(5)]],
-                              constant uint &grass [[buffer(6)]]) {
+                              constant uint &grass [[buffer(6)]],
+                              constant float2 &fall [[buffer(7)]]) {
     Card c = items[iid];
+    LitterOut o;
+    if (grass == 2 && (c.scale.w < fall.x || c.color.w > fall.y)) {
+        // Still on its tree, or not this season's: out of the view.
+        o.position = float4(2.0, 2.0, 2.0, 1.0);
+        o.world = o.prev = o.normal = o.color = float3(0.0);
+        o.uv = float2(0.0);
+        return o;
+    }
     float3 local = float3(pos[vid]), before = local;
-    if (grass != 0) {
+    if (grass == 1) {
         before = tuftSway(local, c.pos.xyz, f.wind.y, f.wind.w);
         local = tuftSway(local, c.pos.xyz, f.wind.x, f.wind.z);
     }
-    LitterOut o;
     o.world = c.pos.xyz + qrot(c.quat, local * c.scale.xyz);
     o.prev = c.pos.xyz + qrot(c.quat, before * c.scale.xyz);
     o.position = f.viewProj * float4(o.world, 1.0);
@@ -936,6 +950,7 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
                              texture2d<float> tex [[texture(0)]],
                              texture2d<float> normalMap [[texture(4)]],
                              texture2d<float> glow [[texture(5)]],
+                             texture2d<float> litter [[texture(6)]],
                              sampler smp [[sampler(0)]]) {
     if (d.mode == 8) {
         FragOut o;
@@ -960,6 +975,18 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
         const float3 luma = float3(0.2126, 0.7152, 0.0722);
         FloorTiles tiles = floorTiles(uv);
         float3 photo = floorColor(tex, smp, tiles);
+        if (d.floorMix.x > 0.0) {
+            // The summer floor, at its own size, under the litter still to come down.
+            FloorTiles other = floorTiles(float2(in.world.x, -in.world.z) / d.floorMix.y);
+            photo = mix(photo, floorColor(glow, smp, other), d.floorMix.x);
+        }
+        if (d.floorMix.z > 0.0) {
+            // The fallen leaves' hue (the litter map), at the photo's own light and dark.
+            float2 at = saturate(float2(in.world.x, in.world.z) / (2.0 * d.floorMix.w) + 0.5);
+            float4 lm = litter.sample(smp, at);
+            float3 hue = lm.rgb / max(dot(lm.rgb, luma), 1e-3);
+            photo = mix(photo, dot(photo, luma) * hue, 0.6 * lm.a * d.floorMix.z);
+        }
         if (d.pad1 == 1) {
             // About the photo's mean (its last mip), at a third of the contrast: litter under snow.
             float mean = dot(tex.sample(smp, uv, level(16.0)).rgb, luma);

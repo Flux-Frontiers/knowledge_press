@@ -280,6 +280,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// Moves the sky on to its clock's moment.
     private func tickSky() {
         let now = Date(), at = picked.map { $0.from + now.timeIntervalSince($0.at) } ?? now
+        renderer.south = place.lat < 0
         renderer.show(renderer.export.sky(at: at, from: (SkyTime(rawValue: settings.now.time) ?? .live).place(at, place)))
         settings.clock = at
     }
