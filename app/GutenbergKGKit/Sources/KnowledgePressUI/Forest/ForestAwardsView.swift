@@ -61,6 +61,12 @@
                     }
                     .buttonStyle(.plain).focusable(false)
                 }
+                if host.offerSounds, !host.clean, !host.starting {
+                    Button { host.soundsForShow() } label: {
+                        Label(host.drive?.settings.now.silent == true ? "Silent mode is on. Hear the fireworks" : "Sounds are off. Hear the fireworks", systemImage: "speaker.wave.2").forestPanel().contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).focusable(false)
+                }
                 if let quest = host.questDone { Text(quest).forestPanel() }
                 if let line = host.courier { Text(line).forestPanel() }
                 if let award = host.award {

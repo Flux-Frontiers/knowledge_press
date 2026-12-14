@@ -118,6 +118,16 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var signYaw: Float = 0
     /// When the redwood's lighting began, if it has.
     private var lighting: Double?
+    /// The sounds were off, or silent mode on, and the reader asked for them for this show: until it is
+    /// over, at their level, or quiet when they are off.
+    public var soundsForShow = false {
+        didSet { tickSounds() }
+    }
+    /// A show is on: the New Year's fireworks, or the redwood's lighting until its salute has been heard.
+    public var showOn: Bool {
+        newYear != nil || renderer.celebrating
+            || lighting.map { CACurrentMediaTime() - $0 < YearSign.Lighting.salute + 5 } == true
+    }
     /// The shells that end it have had their moment.
     private var saluted = false
     /// What the view of a reader sitting still follows, until they touch a control, and seconds into it;
@@ -288,8 +298,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// The sounds for now: none out of sight or on the start screen, nor under the tour's voice, a moot's or a book's.
     private func tickSounds() {
         let sky = renderer.sky
+        if soundsForShow, !showOn { soundsForShow = false }
+        let level = soundsForShow && settings.now.sounds == .off ? ForestSettings.Sounds.quiet.volume : settings.now.sounds.volume
         sounds.show(ForestSounds.Scene(
-            volume: view.isShown && !circling && !settings.now.silent ? settings.now.sounds.volume : 0, voice: guide.speaking || bookVoice() == .speaking,
+            volume: view.isShown && !circling && (soundsForShow || !settings.now.silent) ? level : 0, voice: guide.speaking || bookVoice() == .speaking,
             daylight: Double(sky.daylight), morning: sky.morning, evening: sky.evening, season: renderer.season, wind: renderer.wind,
             hour: ForestSounds.solarHour(settings.clock, lon: place.lon)))
     }
@@ -432,18 +444,18 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         newYear = (start, show.volleys)
         drop = show == .full ? (start, YearSign.year(date) == nil) : nil
         wake()
-        onFireworks?(show == .full)
         if show == .full {
             clearTheAir()
             watching = (Float(lead), .drop)
         }
+        onFireworks?(show == .full)
     }
 
-    /// The full show and the redwood's lighting want clear air, and their bangs heard. Saved, as any
-    /// setting is.
+    /// The full show and the redwood's lighting want clear air. Saved, as any setting is. Their bangs
+    /// are offered, not forced on a reader who turned the sounds off (NativeForestHost.offerSounds).
     private func clearTheAir() {
         var clear = settings.now
-        (clear.fog, clear.weather, clear.silent) = (.off, false, false)
+        (clear.fog, clear.weather) = (.off, false)
         settings.now = clear
         renderer.weather = .clear
     }

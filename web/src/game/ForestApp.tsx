@@ -27,6 +27,9 @@ import { solarHour, stepAmbience } from "./ambience";
 import { readerTarget, useGame } from "./store";
 import { UpdateBanner } from "./UpdateBanner";
 
+/** The sounds lent for a show, when they are off: the default level (preferences.ts). */
+const QUIET_SOUNDS = 0.25;
+
 export function ForestApp() {
   const [mounted, setMounted] = useState(false);
   const [forest, setForest] = useState<Forest | null>(null);
@@ -59,8 +62,9 @@ export function ForestApp() {
       if (voice === wasVoice && now - last < 1000) return;
       wasVoice = voice;
       const s = useGame.getState();
-      const on = s.playing && !s.preferences.silent && document.visibilityState === "visible";
-      stepAmbience(on ? s.preferences.sounds : 0, s.sky.daylight, s.sky.morning, s.season, voice, (now - last) / 1000, s.preferences.motion,
+      const on = s.playing && (s.soundsForShow || !s.preferences.silent) && document.visibilityState === "visible";
+      const level = s.soundsForShow && s.preferences.sounds === 0 ? QUIET_SOUNDS : s.preferences.sounds;
+      stepAmbience(on ? level : 0, s.sky.daylight, s.sky.morning, s.season, voice, (now - last) / 1000, s.preferences.motion,
         solarHour(s.sky.time, s.place?.lon ?? null), s.sky.evening);
       last = now;
     }, 200);
