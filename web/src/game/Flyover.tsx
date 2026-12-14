@@ -9,6 +9,7 @@ import { activeEvent } from "./events";
 import type { Forest } from "./forest";
 import { AIRSHIP_LENGTH, airshipAt, airshipCrateAt, airshipPassAt, crateAt, flyoverAt, type FlyoverWorld, LENGTH } from "./flyoverScript";
 import { mooringMast } from "./MooringField";
+import { LIGHTS, lightsUp } from "./newYearDrop";
 import { sim } from "./sim";
 import { lamps } from "./sky";
 import { useGame } from "./store";
@@ -228,14 +229,16 @@ function eventNow() {
 
 /**
  * The Cyberwing on its flights, there only while one is in the sky, and the crate a landing leaves;
- * while the visitor has the landing field it only passes over. And the airship: now and then it
+ * while the visitor has the landing field, or over the holidays, when the New Year's fireworks
+ * start there, it only passes over. And the airship: now and then it
  * crosses the forest high up, and in its event it moors at the mooring mast instead and brings a
  * crate of its own. A crate clicked from within CATCH_RANGE is caught: it goes, and opens a book
  * (Courier, achievements.ts).
  */
 export function Flyover({ forest }: { forest: Forest }) {
   const event = useMemo(eventNow, []);
-  const world = useMemo(() => flyoverWorld(forest, event !== "visitor"), [forest, event]);
+  const holidays = useMemo(() => LIGHTS || lightsUp(new Date()), []);
+  const world = useMemo(() => flyoverWorld(forest, event !== "visitor" && !holidays), [forest, event, holidays]);
   const moors = event === "airship" && !!world.mast;
   const group = useRef<Group>(null);
   const crate = useRef<Group>(null);
