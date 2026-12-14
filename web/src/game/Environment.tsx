@@ -437,7 +437,19 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
   const tuftGeo = useMemo(() => tuftGeometry(), []);
   const rockMat = useMemo(() => rockMaterial(), []);
   const leafGeo = useMemo(() => leafClusterGeometry(), []);
-  const leafMat = useMemo(() => new MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), []);
+  const leafMat = useMemo(() => {
+    const m = new MeshStandardMaterial({ roughness: 0.95, vertexColors: true });
+    // A fallen leaf shrinks away from 50 to 70 m, where a cluster is a few pixels: no edge to pop.
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `
+        #include <begin_vertex>
+        vec2 at = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+        transformed *= 1.0 - smoothstep(50.0, 70.0, distance(at, cameraPosition.xz));
+      `);
+    };
+    m.customProgramCacheKey = () => "forest-fallen-fade-v1";
+    return m;
+  }, []);
   const sway = useMemo(() => ({ value: 0 }), []);
   const grassMat = useMemo(() => {
     const m = new MeshStandardMaterial({ side: DoubleSide, roughness: 1, vertexColors: true });
@@ -475,7 +487,7 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
     }
   }, [litter]);
   // The broadleaf leaves fallen so far (forestFloor.ts fallenLeaves), as many as still lie, in
-  // FALLEN_CELL squares drawn only near the camera: laid again when the season, the day's density
+  // FALLEN_CELL squares drawn out to 70 m: laid again when the season, the day's density
   // or the share still lying changes, at most daily. A phone draws half of them.
   const fallen = useMemo(() => fallenLeaves(forest, season), [forest, season]);
   const cells = useMemo(() => fallenCells(fallen), [fallen]);
@@ -499,9 +511,9 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
       mesh.computeBoundingSphere();
     });
   }, [fallen, cells, down, lying]);
-  // Past 25 m from its square's edge a cluster is lost in the ground; the frustum culls the rest.
+  // Past 70 m from its square's edge a cluster has shrunk away; the frustum culls the rest.
   useFrame(({ camera }) => {
-    const reach = FALLEN_CELL * 0.71 + 25;
+    const reach = FALLEN_CELL * 0.71 + 70;
     cells.forEach((cell, c) => {
       const mesh = meshes.current[c];
       if (mesh) mesh.visible = mesh.count > 0 && Math.hypot(camera.position.x - cell.x, camera.position.z - cell.z) < reach;
