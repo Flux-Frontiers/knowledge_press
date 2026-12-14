@@ -113,6 +113,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Forest sounds is a slider in the Metal forest,** 0 to 100% in steps of
   5, as in the web forest, in place of Off, Quiet, Medium and Loud. A level
   saved before keeps its place: Quiet is 25%, Medium 50%, Loud 100%.
+- **The forest's sounds follow the ear on their slider,** in both forests:
+  the level is squared, so 25% is about 12 dB quieter than before and the
+  low end of the slider is truly quiet. 100% is as loud as it was.
 
 - **Browse has an Exhibits tab.** The exhibits used to head the Groves
   list; now Groves lists only the groves, and Exhibits, or X, lists the

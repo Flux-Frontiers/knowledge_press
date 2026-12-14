@@ -299,7 +299,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func tickSounds() {
         let sky = renderer.sky
         if soundsForShow, !showOn { soundsForShow = false }
-        let level = Float(soundsForShow && settings.now.sounds == 0 ? ForestSettings.quietSounds : settings.now.sounds)
+        let setting = Float(soundsForShow && settings.now.sounds == 0 ? ForestSettings.quietSounds : settings.now.sounds)
+        // Squared, so the slider follows the ear: 25% is 24 dB down, not 12 (ForestApp.tsx).
+        let level = setting * setting
         sounds.show(ForestSounds.Scene(
             volume: view.isShown && !circling && (soundsForShow || !settings.now.silent) ? level : 0, voice: guide.speaking || bookVoice() == .speaking,
             daylight: Double(sky.daylight), morning: sky.morning, evening: sky.evening, season: renderer.season, wind: renderer.wind,
