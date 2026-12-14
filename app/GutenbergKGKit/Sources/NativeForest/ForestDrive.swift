@@ -299,7 +299,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func tickSounds() {
         let sky = renderer.sky
         if soundsForShow, !showOn { soundsForShow = false }
-        let level = soundsForShow && settings.now.sounds == .off ? ForestSettings.Sounds.quiet.volume : settings.now.sounds.volume
+        let level = Float(soundsForShow && settings.now.sounds == 0 ? ForestSettings.quietSounds : settings.now.sounds)
         sounds.show(ForestSounds.Scene(
             volume: view.isShown && !circling && (soundsForShow || !settings.now.silent) ? level : 0, voice: guide.speaking || bookVoice() == .speaking,
             daylight: Double(sky.daylight), morning: sky.morning, evening: sky.evening, season: renderer.season, wind: renderer.wind,

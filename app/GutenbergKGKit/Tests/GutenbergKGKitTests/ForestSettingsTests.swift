@@ -30,14 +30,27 @@ struct ForestSettingsTests {
             defaults.removePersistentDomain(forName: name)
             defer { defaults.removePersistentDomain(forName: name) }
             var s = ForestSettings(season: "summer", time: "sunset", defaults: defaults)
-            #expect(s.fog == .light && s.wind && !s.weather && s.sounds == .quiet && !s.brisk && !s.narrate && s.minimap && !s.silent && s.steering == 1 && s.undergrowth)
+            #expect(s.fog == .light && s.wind && !s.weather && s.sounds == 0.25 && !s.brisk && !s.narrate && s.minimap && !s.silent && s.steering == 1 && s.undergrowth)
             #expect(ForestSettings(season: "summer", time: "sunset") == s)
-            (s.season, s.time, s.fog, s.wind, s.weather, s.sounds, s.brisk, s.narrate, s.minimap, s.silent) = ("winter", "night", .off, false, true, .loud, true, true, false, true)
+            (s.season, s.time, s.fog, s.wind, s.weather, s.sounds, s.brisk, s.narrate, s.minimap, s.silent) = ("winter", "night", .off, false, true, 0.65, true, true, false, true)
             (s.steering, s.undergrowth) = (1.5, false)
             s.save(defaults)
             var want = s
             (want.season, want.time) = ("spring", "day")
             #expect(ForestSettings(season: "spring", time: "day", defaults: defaults) == want)
+        }
+
+        /// Sounds saved as a step, before the slider, load at that step's level.
+        @Test func readsTheOldSoundSteps() throws {
+            let name = "ForestSettingsTests.steps"
+            let defaults = try #require(UserDefaults(suiteName: name))
+            defer { defaults.removePersistentDomain(forName: name) }
+            for (step, level) in [("off", 0.0), ("quiet", 0.25), ("medium", 0.5), ("loud", 1.0), ("unknown", 0.25)] {
+                defaults.set(["sounds": step], forKey: "forestSettings")
+                #expect(ForestSettings(season: "summer", time: "day", defaults: defaults).sounds == level, "\(step)")
+            }
+            defaults.set(["sounds": 1.7], forKey: "forestSettings")
+            #expect(ForestSettings(season: "summer", time: "day", defaults: defaults).sounds == 1)
         }
     #endif
 }
