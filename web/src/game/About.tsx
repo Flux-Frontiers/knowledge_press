@@ -14,7 +14,7 @@ const KEYS: [string, string][] = [
   ["Shift / Space", "hurry / brake"],
   ["E", "read the nearest tree into the press"],
   ["R", "open the book in the reader: the card's tree, or the nearest"],
-  ["G / B / L", "the grove atlas, every book, your press"],
+  ["G / X / B / L", "the groves, the exhibits, every book, your press"],
   ["H / Q", "home to the redwood / the guided tour"],
   ["C", "camera: behind, high, in the cart, god's eye"],
   ["?", "this page, at this list"],
