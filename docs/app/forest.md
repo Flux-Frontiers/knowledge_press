@@ -8,11 +8,12 @@ book's text is read from the corpus already on your device.
 Open it from **Forest** at the bottom of the screen on iPhone and iPad, or
 **The forest** in the sidebar on a Mac.
 
-- **On iPhone and iPad** it is the web forest, carried inside the app. It
-  works as the [forest guide](../forest/getting-started.md) describes.
-- **On a Mac** it is a native forest, drawn with Metal. The groves, the trees
-  and the game are the same, and [The native forest on a
-  Mac](#the-native-forest-on-a-mac) covers its controls.
+- **On iPhone, and on an iPad with less than 8 GB of memory,** it is the web
+  forest, carried inside the app. It works as the
+  [forest guide](../forest/getting-started.md) describes.
+- **On a Mac, and on an iPad with 8 GB of memory or more,** it is a native
+  forest, drawn with Metal. The groves, the trees and the game are the same,
+  and [The native forest](#the-native-forest) covers its controls.
 
 ## From a book to its tree
 
@@ -31,7 +32,7 @@ The scope picker shows the book as `<genre>/<book>`, and every passage in
 the answer comes from it. Pick another scope there to widen the question to
 the genre or the whole corpus.
 
-## The native forest on a Mac
+## The native forest
 
 The forest opens on a start screen. Click **Start driving** or press
 ++return++ to drive, or click **Guided tour** or press ++q++ for the tour.
@@ -53,7 +54,7 @@ Press **?** in the forest for the full list.
 | **R** | Open the book |
 | **Q** | Start or end the guided tour |
 | **Z** | Read the tour aloud, or stop |
-| **G / B / L** | Browse the groves and exhibits / every book / your press |
+| **G / X / B / L** | Browse the groves / the exhibits / every book / your press |
 | **T** | Open or close the timeline |
 | **M** | Open the moots |
 | **1 to 4, 0** | Picture level, best first / Automatic |
@@ -61,6 +62,15 @@ Press **?** in the forest for the full list.
 
 In god's eye, drag to move, and scroll or pinch to zoom. Click a tree for its
 card, then click **Fly there**.
+
+### Touch, on iPad
+
+Drag on the left half of the screen with your thumb to drive and steer, and
+drag anywhere else to look around. Tap a tree for its card, a plaque to read
+it, or the redwood for every book. In god's eye, drag to move and pinch to
+zoom. The camera button steps through the views and the house button goes
+home. An attached keyboard works as on a Mac, with the keys above.
+**Controls**, in the three-dot menu, lists the touches.
 
 ### Buttons and the menu
 
@@ -100,8 +110,9 @@ Forest tab. Exit to the start screen stops it.
 
 The forest opens in today's season, under the sky outside right now. Change
 the season and time of day in the three-dot menu or in **Settings**, which
-also has fog, weather, forest sounds, pace, steering response, undergrowth,
-wind and reading the tour aloud. Weather is off until you turn it on.
+also has fog, weather, pace, steering response, undergrowth, wind, reading the
+tour aloud, and **Forest sounds**, a slider from off to 100% whose low end is
+quiet. Weather is off until you turn it on.
 
 **Reset settings**, at the bottom of **Settings**, puts them all back. It also
 clears the app's worker address and the moot token, and puts the reading
@@ -126,7 +137,9 @@ a control. The year stays lit through New Year's Day, and the sign comes down
 after it.
 
 The landing field has the best view: open sky, with the redwood straight ahead.
-When a show starts, **Watch from the landing field** takes you there.
+When a show starts, **Watch from the landing field** takes you there. If the
+forest sounds are off or Silent mode is on, a button offers the show's sounds;
+they play until the show is over, and your settings stay as they are.
 
 ### Picture quality
 

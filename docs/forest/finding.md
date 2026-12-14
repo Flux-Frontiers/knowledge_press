@@ -16,8 +16,9 @@ field, puts the lanterns out.
 ## Jump to a grove
 
 ++g++, or **Browse** in the top bar and then the **Groves** tab, lists every
-grove with its mark, its species and how many trees it holds, and every
-exhibit. Pick one to jump there. Groves you have visited are marked.
+grove with its mark, its species and how many trees it holds. Pick one to jump
+there. Groves you have visited are marked. ++x++, or the **Exhibits** tab,
+lists every exhibit the same way.
 
 On the minimap, tap a grove's dot to jump to its marker, or tap an exhibit's
 gold diamond to jump to it.
