@@ -2208,9 +2208,9 @@ public final class ForestRenderer {
         if let rocks, undergrowth { drawLitter(enc, rocks, kind: 0, &f) }
         // What the fall has brought down, thinning to none by the solstice.
         if let fallenLeaves, undergrowth, season == "autumn", leafDensity < 1, leavesLying > 0 {
-            // Only near the cart: past 25 m they are lost in the floor's own litter photo. Only the ones
-            // already down are sent.
-            let eye = camera.position, reach = FallenCell.size * 0.71 + 25
+            // Every cell in view, out to 70 m, where litterVertex has shrunk them to nothing. Only the
+            // ones already down are sent.
+            let eye = camera.position, reach = FallenCell.size * 0.71 + 70
             for c in fallenCells where simd_distance(eye, c.center) < reach && FlyCamera.sphereVisible(planes, c.center, FallenCell.size * 0.71) {
                 let n = c.down(at: leafDensity)
                 if n > 0 { drawLitter(enc, fallenLeaves, kind: 2, fall: SIMD2(leafDensity, leavesLying), range: c.start..<(c.start + n), &f) }

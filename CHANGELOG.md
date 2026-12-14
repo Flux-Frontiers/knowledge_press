@@ -20,8 +20,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   in their autumn colors, drifting farther the higher they fell from, and thin
   away over autumn's last three weeks, gone by the solstice. The floor
   takes their colors under each grove, red under the maples and gold under the
-  ginkgos, far past the leaves near the cart. In the native
-  forest the leaf-litter floor fades in as they come down. Evergreens keep
+  ginkgos, past where the leaves themselves are drawn. Fallen leaves are drawn out to
+  70 m and shrink away over the last 20 m, so no patch of them pops in. In
+  the native forest the leaf-litter floor fades in as they come down. Evergreens keep
   their needles. Forest
   Viewer takes `--leaf-fall P` (0 to 1) for a fixed stage of the fall.
 

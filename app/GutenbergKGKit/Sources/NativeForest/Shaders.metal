@@ -835,6 +835,12 @@ vertex LitterOut litterVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
         return o;
     }
     float3 local = float3(pos[vid]), before = local;
+    if (grass == 2) {
+        // Fallen leaves shrink away from 50 to 70 m, where a cluster is a few pixels: no edge to pop.
+        float far = 1.0 - smoothstep(50.0, 70.0, distance(c.pos.xz, f.camPos.xz));
+        local *= far;
+        before = local;
+    }
     if (grass == 1) {
         before = tuftSway(local, c.pos.xyz, f.wind.y, f.wind.w);
         local = tuftSway(local, c.pos.xyz, f.wind.x, f.wind.z);
