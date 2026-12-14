@@ -2,7 +2,7 @@ import { WayfarersWheel } from "./WayfarersWheel";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ComponentType } from "react";
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, type FogExp2, InstancedMesh, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TextureLoader } from "three";
-import { ForestFloor, FOG_DAY, FOG_NIGHT, Sky, Sunlight, textureAnisotropy, useGroundTexture } from "./Environment";
+import { ForestFloor, FOG_DAY, FOG_NIGHT, LitterTint, Sky, Sunlight, textureAnisotropy, useGroundTexture } from "./Environment";
 import { MeteorSky } from "./MeteorSky";
 import { DAY_OVERRIDE } from "./daylight";
 import { FOG_SCALE } from "./preferences";
@@ -11,18 +11,20 @@ import { FOG_SCALE } from "./preferences";
 const GOD_EYE_FOG = 0.1;
 import type { Exhibit } from "./exhibits";
 import { bookMatchesQuery, groveApproach, groveByGenre, type Forest } from "./forest";
-import { disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, SPUR_W, type FlatMesh } from "./roads";
+import { CURB_COLOR, CURB_WINTER, curbs, disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, SPUR_W, type FlatMesh, type SolidMesh } from "./roads";
 import { CompassRose } from "./CompassRose";
 import { CorpusRedwood } from "./CorpusRedwood";
 import { Cart } from "./Cart";
 import { Fence } from "./Fence";
 import { FlameOfKnowledge } from "./FlameOfKnowledge";
+import { Flyover } from "./Flyover";
 import { GroveMarks } from "./GroveMarks";
 import { Mysterium } from "./Mysterium";
 import { Mortars } from "./Mortars";
 import { Signposts } from "./Signposts";
 import { SpiritOfGutenberg } from "./SpiritOfGutenberg";
 import { LandingField } from "./LandingField";
+import { MooringField } from "./MooringField";
 import { Sundial } from "./Sundial";
 import { SEASONS, type SeasonName } from "./seasons";
 import { sim } from "./sim";
@@ -49,6 +51,7 @@ const EXHIBIT_VIEWS: Record<string, ComponentType<{ exhibit: Exhibit; forest: Fo
   sundial: Sundial,
   gutenberg: SpiritOfGutenberg,
   landing: LandingField,
+  mooring: MooringField,
 };
 const TRAIL_N = 20;
 
@@ -105,7 +108,7 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
   // element it has already drawn. Anything here that follows the sky reads it from the store.
   const standing = useMemo(() => (
     <>
-      {portrait ? null : <Roads forest={forest} circuit={travelMode === "circuit"} />}
+      {portrait ? null : <Roads forest={forest} circuit={travelMode === "circuit"} winter={season === "winter"} />}
       {undergrowth && <ForestFloor forest={forest} season={season} />}
       {portrait ? null : (<>
         <LanternTrail forest={forest} selectedGrove={selectedGrove} query={query} searchPick={searchPick} />
@@ -147,6 +150,7 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
       <Sunlight light={sky.light} shadows={shadows} />
       <Sky sky={sky} season={season} />
       <MeteorSky sky={sky} />
+      {portrait ? null : <Flyover forest={forest} />}
       <directionalLight position={[-30, 20, -40]} intensity={0.2} color="#8aa0b8" />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
@@ -161,6 +165,7 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
         </group>
       ) : null}
       {portrait ? null : <GroveGrounds forest={forest} ground={groundColor} winter={season === "winter"} />}
+      {portrait ? null : <LitterTint forest={forest} season={season} ground={groundColor} />}
       {standing}
     </>
   );
@@ -170,6 +175,16 @@ function flatGeometry(m: FlatMesh) {
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
   g.setAttribute("normal", new BufferAttribute(new Float32Array(m.pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array(m.uv), 2));
+  g.setIndex(m.index);
+  g.computeBoundingSphere();
+  return g;
+}
+
+function solidGeometry(m: SolidMesh) {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(m.pos), 3));
+  g.setAttribute("normal", new BufferAttribute(new Float32Array(m.normal), 3));
   g.setAttribute("uv", new BufferAttribute(new Float32Array(m.uv), 2));
   g.setIndex(m.index);
   g.computeBoundingSphere();
@@ -193,7 +208,7 @@ function brickMaterial() {
  * Spokes and exhibit spurs sit lowest, the ring and its curb fillets above them, plazas on top, so each join
  * is covered by the next layer instead of z-fighting.
  */
-function Roads({ forest, circuit }: { forest: Forest; circuit: boolean }) {
+function Roads({ forest, circuit, winter }: { forest: Forest; circuit: boolean; winter: boolean }) {
   const geoms = useMemo(() => {
     const spokes: FlatMesh = { pos: [], uv: [], index: [] };
     const ring: FlatMesh = { pos: [], uv: [], index: [] };
@@ -205,19 +220,22 @@ function Roads({ forest, circuit }: { forest: Forest; circuit: boolean }) {
     // Curbs rounded where a spoke meets a ring, at the ring's level: they touch neither road's strip.
     for (const j of forest.junctions) fillets(j, RING_Y, ring);
     for (const p of forest.plazas) disc(p.x, p.z, p.r, PLAZA_Y, ring);
-    return { spokes: flatGeometry(spokes), ring: flatGeometry(ring) };
+    return { spokes: flatGeometry(spokes), ring: flatGeometry(ring), curbs: solidGeometry(curbs(forest)) };
   }, [forest]);
   const materials = useMemo(() => {
     const spoke = brickMaterial();
     const ring = spoke.clone();
-    return { spoke, ring };
+    const curb = new MeshStandardMaterial({ color: CURB_COLOR, roughness: 0.85, metalness: 0 });
+    return { spoke, ring, curb };
   }, []);
-  useEffect(() => () => { geoms.spokes.dispose(); geoms.ring.dispose(); }, [geoms]);
+  useEffect(() => { materials.curb.color.set(winter ? CURB_WINTER : CURB_COLOR); }, [materials, winter]);
+  useEffect(() => () => { geoms.spokes.dispose(); geoms.ring.dispose(); geoms.curbs.dispose(); }, [geoms]);
   useEffect(() => () => {
     materials.spoke.map?.dispose();
     materials.spoke.normalMap?.dispose();
     materials.spoke.dispose();
     materials.ring.dispose();
+    materials.curb.dispose();
   }, [materials]);
   // Riding the ring warms it slightly so the tour's road reads as the lit path.
   materials.ring.emissive.set(circuit ? "#8fad86" : "#000000");
@@ -226,6 +244,7 @@ function Roads({ forest, circuit }: { forest: Forest; circuit: boolean }) {
     <group>
       <mesh geometry={geoms.spokes} material={materials.spoke} receiveShadow />
       <mesh geometry={geoms.ring} material={materials.ring} receiveShadow />
+      <mesh geometry={geoms.curbs} material={materials.curb} receiveShadow />
     </group>
   );
 }

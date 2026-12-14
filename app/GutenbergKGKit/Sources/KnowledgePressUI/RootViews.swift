@@ -201,19 +201,16 @@ private struct ConversationHistorySheet: View {
     }
 }
 
-/// iPad: a persistent sidebar of past chats, with the chat itself alongside.
+/// iPad: Chat, Browse and the Forest at full width, chosen in the bottom bar,
+/// with a sidebar of past chats, engine and scope one tap away.
 ///
-/// The tabs are gone. They were the right shape when a chat was a single
-/// disposable buffer, but once chats persist the sidebar is what reaches
-/// them, and Browse is one row in it rather than half the tab bar.
-///
-/// Binding `columnVisibility` is what surfaces `NavigationSplitView`'s own
-/// toggle (the same reason `MacRootView` binds it): landscape shows both
-/// columns, portrait collapses the sidebar to an overlay reachable from the
-/// toolbar, exactly as Files and Notes behave.
+/// The sidebar starts hidden in both orientations, and hides again for the
+/// Forest, whose hidden navigation bar leaves no toggle to close it with.
+/// Binding `columnVisibility` also surfaces `NavigationSplitView`'s own toggle
+/// (the same reason `MacRootView` binds it).
 public struct PadRootView: View {
     @Environment(AppModel.self) private var model
-    @State private var columnVisibility = NavigationSplitViewVisibility.automatic
+    @State private var columnVisibility = NavigationSplitViewVisibility.detailOnly
     @State private var selection: SidebarItem? = .chat
     @State private var search = ""
     @State private var showingSettings = false
@@ -233,7 +230,7 @@ public struct PadRootView: View {
                 NavigationStack {
                     // The sidebar carries engine and scope too, for the quick
                     // per-chat switch; Settings keeps them so a reader who
-                    // opens it in portrait, sidebar hidden, still finds them.
+                    // opens it still finds them.
                     // Both bind to the same model state, so they agree.
                     SettingsView()
                         .navigationTitle("Settings")
@@ -247,9 +244,6 @@ public struct PadRootView: View {
                     .toolbarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .primaryAction) {
-                            // Also here, not only in the sidebar: in portrait
-                            // the sidebar is hidden, and starting a new chat
-                            // is too common to cost two taps.
                             Button("New chat", systemImage: "square.and.pencil") {
                                 model.newConversation()
                                 selection = .chat
@@ -268,8 +262,7 @@ public struct PadRootView: View {
                             ExportConversationButton()
                         }
                         // The phone's three tabs, as a bar along the bottom: a
-                        // quick way between them, also in portrait with the
-                        // sidebar hidden.
+                        // quick way between them with the sidebar hidden.
                         #if os(iOS)
                             // iOS 26 puts a glass capsule behind each bar item;
                             // the segmented control draws its own, and the two
@@ -298,6 +291,7 @@ public struct PadRootView: View {
             if case .conversation(let id) = item {
                 model.select(id)
             }
+            if item == .forest { columnVisibility = .detailOnly }
         }
         .onChange(of: model.activeConversation?.id) { _, id in
             // The first completed turn creates a conversation, which is the

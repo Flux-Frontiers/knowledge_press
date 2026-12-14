@@ -1,7 +1,9 @@
 import { BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, Object3D } from "three";
 import type { Forest } from "./forest";
 import { mulberry32 } from "./math";
-import type { SeasonName } from "./seasons";
+import { leafHash } from "./leafLod";
+import { SEASONS, type SeasonName } from "./seasons";
+import { SPECIES } from "./species";
 
 /**
  * The forest floor's litter, as data: where each grass tuft and rock stands, and
@@ -128,4 +130,209 @@ export function floorLitter(forest: Pick<Forest, "trees" | "plazas" | "roads">, 
     }
   }
   return { grass, rocks };
+}
+
+/** The most fallen-leaf clusters on the floor, all groves together. */
+export const FALLEN_MAX = 80000;
+/** Leaves in one fallen cluster. */
+const CLUSTER_LEAVES = 8;
+/** What fallen leaves brown toward on the ground (Renderer.swift fallenLeaves). */
+const LEAF_BROWN = new Color("#5a3d22");
+
+/** A hash in [0, 1) independent of leafHash, so which leaves lie on the floor has nothing to do with when they fall. */
+function pickHash(i: number, salt: number): number {
+  let h = Math.imul(i ^ salt, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * A cluster of fallen leaves, flat on the ground: eight pointed ovals spread over
+ * about 0.8 m at a leaf half-length of 0.25 m, in units of one half-length. Each
+ * leaf is four triangles, split along its midrib, which is shaded a little darker.
+ */
+export function leafClusterGeometry() {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const index: number[] = [];
+  const rng = mulberry32(613);
+  for (let k = 0; k < CLUSTER_LEAVES; k++) {
+    const a = (k / CLUSTER_LEAVES) * Math.PI * 2 + rng() * 0.8;
+    const r = 0.3 + rng() * 0.9;
+    const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+    const yaw = rng() * Math.PI * 2;
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    const len = 0.5 + rng() * 0.15, w = len * (0.32 + rng() * 0.1);
+    // Tip, base, then the right edge's upper and lower points and the left's: a pointed oval.
+    const outline: [number, number, number][] = [
+      [0, len, 0.72], [0, -len, 0.72],
+      [w, len * 0.3, 1], [w * 0.8, -len * 0.45, 1],
+      [-w, len * 0.3, 1], [-w * 0.8, -len * 0.45, 1],
+    ];
+    const first = pos.length / 3;
+    for (const [x, y, shade] of outline) {
+      pos.push(cx + x * c - y * sn, 0, cz + x * sn + y * c);
+      col.push(shade, shade, shade);
+    }
+    // Tip, base, right upper, right lower, left upper, left lower: wound to face up.
+    index.push(first, first + 2, first + 1, first + 2, first + 3, first + 1);
+    index.push(first, first + 1, first + 4, first + 4, first + 1, first + 5);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  g.setIndex(index);
+  return g;
+}
+
+/**
+ * The broadleaf leaves that fall, as clusters on the floor: a seeded subset of
+ * at most FALLEN_MAX, each flat under its leaf in that leaf's autumn colour.
+ * Instances run in falling order (leafHash, highest first: the trees keep the
+ * leaves under their density), so the fallen ones at a density are a prefix;
+ * fallenCount gives its length. `share` is each one's seeded place in the
+ * thinning at autumn's end (seasons.ts leavesLying). Only autumn has any.
+ *
+ * :param forest: The forest.
+ * :param season: The season shown.
+ * :return: The clusters, each one's leafHash, falling, and its share.
+ */
+export function fallenLeaves(forest: Pick<Forest, "leaves">, season: SeasonName): LitterSet & { hash: Float64Array; share: Float64Array } {
+  const { count, pos, scale, tint, species } = forest.leaves;
+  const empty = { count: 0, matrix: new Float32Array(0), color: new Float32Array(0), hash: new Float64Array(0), share: new Float64Array(0) };
+  if (season !== "autumn") return empty;
+  let broadleaf = 0;
+  for (let i = 0; i < count; i++) if (!SPECIES[species[i]!]!.evergreen) broadleaf++;
+  // A little under the cap, so the seeded pick stays inside it.
+  const rate = Math.min(1, (FALLEN_MAX * 0.97) / Math.max(1, broadleaf));
+  const picked: number[] = [];
+  for (let i = 0; i < count && picked.length < FALLEN_MAX; i++) {
+    if (SPECIES[species[i]!]!.evergreen || pickHash(i, 0x2f6b) >= rate) continue;
+    picked.push(i);
+  }
+  picked.sort((a, b) => leafHash(b) - leafHash(a));
+  const set = { count: picked.length, matrix: new Float32Array(picked.length * 16), color: new Float32Array(picked.length * 3), hash: new Float64Array(picked.length), share: new Float64Array(picked.length) };
+  // Each species' autumn colours, as the trees draw them (Trees.tsx).
+  const autumn = SPECIES.map((sp) => sp.seasonFoliage?.autumn?.map((hex) => new Color(hex))
+    ?? SEASONS.autumn.foliage.map((hex) => new Color(hex).offsetHSL(...sp.foliageShift)));
+  const dummy = new Object3D();
+  const color = new Color();
+  picked.forEach((i, n) => {
+    // Seeded by the leaf, so a cluster lies in the same place every day.
+    const random = mulberry32(Math.imul(i + 1, 0x9e3779b1) ^ 389);
+    const size = scale[i * 3 + 1]!;
+    // Just above the grove patches (0.015 m), under the roads (from 0.035 m), which hide the leaves on them.
+    // Drifting as it falls: up to a third of its height off, most nearer, so the floor does not trace the crown.
+    const drift = (0.3 + Math.max(pos[i * 3 + 1]!, 0) / 3) * Math.sqrt(random()), way = random() * Math.PI * 2;
+    dummy.position.set(pos[i * 3]! + Math.cos(way) * drift, 0.025, pos[i * 3 + 2]! + Math.sin(way) * drift);
+    // A slight tilt, its edges (about 1.9 half-lengths out) within 6 mm of level, so none dips
+    // through a grove patch or rises through a road.
+    const tilt = 0.003 / (1.9 * size);
+    dummy.rotation.set((random() - 0.5) * 2 * tilt, random() * Math.PI * 2, (random() - 0.5) * 2 * tilt);
+    dummy.scale.setScalar(size);
+    dummy.updateMatrix();
+    dummy.matrix.toArray(set.matrix, n * 16);
+    const own = autumn[species[i]!]!;
+    // A little darker and browner than on the tree, as the native forest lays them.
+    color.copy(own[tint[i]! % own.length]!).multiplyScalar(0.8).lerp(LEAF_BROWN, 0.15).multiplyScalar(0.8 + 0.3 * random());
+    color.toArray(set.color, n * 3);
+    set.hash[n] = leafHash(i);
+    set.share[n] = pickHash(i, 0x51ed);
+  });
+  return set;
+}
+
+/**
+ * How many of fallenLeaves' clusters lie on the floor at a density: those whose
+ * leaf the trees no longer keep (leafHash at or over the density).
+ *
+ * :param hash: fallenLeaves' `hash`, falling.
+ * :param density: The broadleaf density shown (seasons.ts leafDensity).
+ */
+export function fallenCount(hash: Float64Array, density: number): number {
+  if (density >= 0.999) return 0;
+  let lo = 0, hi = hash.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (hash[mid]! >= density) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** The side of a square of the floor whose fallen leaves draw as one batch, m. */
+export const FALLEN_CELL = 40;
+
+/**
+ * fallenLeaves' clusters by the FALLEN_CELL square they lie in, each square's
+ * in falling order, so the ones down at a density are those under fallenCount.
+ *
+ * :param fallen: fallenLeaves' clusters.
+ * :return: Each square's center and its clusters' indices into `fallen`.
+ */
+export function fallenCells(fallen: LitterSet): { x: number; z: number; index: number[] }[] {
+  const cells = new Map<string, { x: number; z: number; index: number[] }>();
+  for (let i = 0; i < fallen.count; i++) {
+    // The matrix's translation: its last column.
+    const cx = Math.floor(fallen.matrix[i * 16 + 12]! / FALLEN_CELL), cz = Math.floor(fallen.matrix[i * 16 + 14]! / FALLEN_CELL);
+    const key = `${cx},${cz}`;
+    let cell = cells.get(key);
+    if (!cell) cells.set(key, cell = { x: (cx + 0.5) * FALLEN_CELL, z: (cz + 0.5) * FALLEN_CELL, index: [] });
+    cell.index.push(i);
+  }
+  return [...cells.values()];
+}
+
+/**
+ * The litter map (Renderer.swift litterMap): every broadleaf leaf's autumn colour
+ * where it lands, drifting as fallenLeaves lays them, a metre a texel over a
+ * square 2.1 world radii wide centred on the hub, softened over about 3 m. rgb
+ * is the mean colour scaled to its brightest channel, so only its hue counts;
+ * alpha is how many land there, full from two leaves a square metre.
+ *
+ * :param forest: The forest.
+ * :return: RGBA bytes, rows from -z to +z, each from -x to +x; the side in
+ *   texels; and the square's half-width in metres.
+ */
+export function litterMap(forest: Pick<Forest, "leaves" | "worldRadius">): { data: Uint8Array; side: number; half: number } {
+  const half = forest.worldRadius * 1.05, side = Math.min(1024, Math.ceil(2 * half)), scale = side / (2 * half);
+  let sum = new Float32Array(side * side * 4);
+  const { count, pos, tint, species } = forest.leaves;
+  const autumn = SPECIES.map((sp) => sp.seasonFoliage?.autumn?.map((hex) => new Color(hex))
+    ?? SEASONS.autumn.foliage.map((hex) => new Color(hex).offsetHSL(...sp.foliageShift)));
+  for (let i = 0; i < count; i++) {
+    if (SPECIES[species[i]!]!.evergreen) continue;
+    const drift = (0.3 + Math.max(pos[i * 3 + 1]!, 0) / 3) * Math.sqrt(pickHash(i, 0x3c1)), way = pickHash(i, 0x3c2) * Math.PI * 2;
+    const u = Math.floor((pos[i * 3]! + Math.cos(way) * drift + half) * scale);
+    const v = Math.floor((pos[i * 3 + 2]! + Math.sin(way) * drift + half) * scale);
+    if (u < 0 || u >= side || v < 0 || v >= side) continue;
+    const own = autumn[species[i]!]!, c = own[tint[i]! % own.length]!, k = (v * side + u) * 4;
+    sum[k] += c.r; sum[k + 1] += c.g; sum[k + 2] += c.b; sum[k + 3] += 1;
+  }
+  // A 3 x 3 box, twice: about 3 m of softening.
+  for (let pass = 0; pass < 2; pass++) {
+    const out = sum.slice();
+    for (let v = 1; v < side - 1; v++) {
+      for (let u = 1; u < side - 1; u++) {
+        for (let j = 0; j < 4; j++) {
+          let s = 0;
+          for (let dv = -1; dv <= 1; dv++) for (let du = -1; du <= 1; du++) s += sum[((v + dv) * side + u + du) * 4 + j]!;
+          out[(v * side + u) * 4 + j] = s / 9;
+        }
+      }
+    }
+    sum = out;
+  }
+  const data = new Uint8Array(side * side * 4);
+  for (let k = 0; k < side * side; k++) {
+    const n = sum[k * 4 + 3]!;
+    if (n <= 0) continue;
+    const r = sum[k * 4]! / n, g = sum[k * 4 + 1]! / n, b = sum[k * 4 + 2]! / n, top = Math.max(r, g, b, 1e-4);
+    data[k * 4] = Math.round(Math.min(1, r / top) * 255);
+    data[k * 4 + 1] = Math.round(Math.min(1, g / top) * 255);
+    data[k * 4 + 2] = Math.round(Math.min(1, b / top) * 255);
+    data[k * 4 + 3] = Math.round(Math.min(1, (n * scale * scale) / 2) * 255);
+  }
+  return { data, side, half };
 }

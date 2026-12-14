@@ -637,7 +637,7 @@ public final class AppModel {
         return host
     }()
 
-    #if os(macOS)
+    #if canImport(NativeForest)
         /// The forest drawn with Metal, when this build carries its data. It
         /// takes the web forest's place unless it fails to build.
         @ObservationIgnored private(set) lazy var nativeForest: NativeForestHost? = {
@@ -654,14 +654,17 @@ public final class AppModel {
             host?.onWebToken = { [weak self] token in if self?.mootToken.isEmpty == true { self?.mootToken = token } }
             host?.place = ForestPlaceFinder.saved
             host?.findPlace = { ForestPlaceFinder.shared.find($0) }
-            host?.onFailure = { [weak self] slug in if let slug { self?.forest.show(tree: slug) } }
+            host?.onFailure = { [weak self, weak host] slug in
+                if let slug { self?.forest.show(tree: slug) }
+                if host?.newYearsAsked == true { self?.forest.send(.newyears) }
+            }
             return host
         }()
     #endif
 
     /// The trees of the forest the tab shows.
     private var forestCatalog: ForestCatalog? {
-        #if os(macOS)
+        #if canImport(NativeForest)
             if let nativeForest, !nativeForest.failed { return nativeForest.catalog }
         #endif
         return forest.server?.catalog
@@ -678,7 +681,7 @@ public final class AppModel {
 
     /// Stop the forest's own voice.
     private func quietForest() {
-        #if os(macOS)
+        #if canImport(NativeForest)
             if let nativeForest, !nativeForest.failed { return nativeForest.quiet() }
         #endif
         forest.quiet()
@@ -710,7 +713,7 @@ public final class AppModel {
     /// :param slug: The tree's catalog slug, from `treeSlug(genre:book:)`.
     func showForest(tree slug: String) {
         sectionRequest = SectionRequest(section: .forest)
-        #if os(macOS)
+        #if canImport(NativeForest)
             if let nativeForest, !nativeForest.failed { return nativeForest.show(tree: slug) }
         #endif
         forest.show(tree: slug)
@@ -727,6 +730,9 @@ public final class AppModel {
         guard url.scheme == "knowledgepress", url.host() == "newyears" else { return }
         openedByLink = true
         sectionRequest = SectionRequest(section: .forest)
+        #if canImport(NativeForest)
+            if let nativeForest, !nativeForest.failed { return nativeForest.newYears() }
+        #endif
         forest.send(.newyears)
     }
 

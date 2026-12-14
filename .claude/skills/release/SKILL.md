@@ -63,7 +63,10 @@ node -p "require('./web/package.json').version"
 
 Semver against what a user sees in the app or the forest: a new feature is a
 minor bump, a fix is a patch. If the version files already carry an untagged
-bump, adopt it and skip Step 3.
+bump, adopt it and skip Step 3. A `-dev` suffix is not that bump: `2.1.0-dev`
+on develop is the working name of the next release, so run Step 3 with the
+version you decide here. App Store Connect rejects a `-dev` version, and a
+push to `main` publishes the web forest, so do the bump before either.
 
 ## Step 2: Promote the changelog
 

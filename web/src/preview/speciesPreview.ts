@@ -17,7 +17,7 @@ import { leafOutline, SPECIES as ALL_SPECIES } from "../game/species";
 import { flattenSprays, growSpray, sprayTwigMesh } from "../game/twigSpray";
 
 const REP_GENRE: Record<string, string> = {
-  oak: "philosophy", chestnut: "english-literature", fir: "science-fiction", plane: "letters", blackthorn: "horror", maple: "american-literature", douglas: "natural-history",
+  oak: "philosophy", chestnut: "english-literature", ginkgo: "science-fiction", plane: "letters", copperbeech: "horror", maple: "american-literature", larch: "natural-history", fig: "ancient-classical", beech: "german-literature",
 };
 const FOLIAGE = ["#4f7a2e", "#5b8a34", "#46702a", "#6a9a3c", "#557f30", "#3f6526", "#62903a", "#4b762c"];
 

@@ -133,8 +133,22 @@ function CartView() {
   });
   return React.createElement("group", { ref: body }, React.createElement(Cart, { light: false, rearAxle: rear, frontAxle: front }));
 }
+const flyover = await load("/src/game/Flyover.tsx");
+/**
+ * The Cyberwing at rest and the crate it leaves on a landing, each turning only so it exports as
+ * a node: node 0 the craft, node 1 the crate, which Flyover.swift places. Then the airship's:
+ * node 2 the airship, node 3 the crate it brings to the mooring mast in its event.
+ */
+function FlyoverView() {
+  const refs = [React.useRef(null), React.useRef(null), React.useRef(null), React.useRef(null)];
+  useFrame((_, dt) => { for (const r of refs) r.current.rotation.y += dt; });
+  return React.createElement(React.Fragment, null,
+    ...[flyover.FlyoverCraft, flyover.FlyoverCrate, flyover.AirshipCraft, flyover.FlyoverCrate].map((Part, i) =>
+      React.createElement("group", { key: i, ref: refs[i] }, React.createElement(Part))));
+}
 const VIEW = {
   cart: CartView,
+  flyover: FlyoverView,
   mysterium: (await load("/src/game/Mysterium.tsx")).Mysterium,
   flame: (await load("/src/game/FlameOfKnowledge.tsx")).FlameOfKnowledge,
   helix: wind.HelixSculpture, darrieus: wind.DarrieusSculpture, savonius: wind.SavoniusSculpture,
@@ -142,6 +156,7 @@ const VIEW = {
   sundial: (await load("/src/game/Sundial.tsx")).Sundial,
   gutenberg: (await load("/src/game/SpiritOfGutenberg.tsx")).SpiritOfGutenberg,
   landing: (await load("/src/game/LandingField.tsx")).LandingField,
+  mooring: (await load("/src/game/MooringField.tsx")).MooringField,
   // Not in forest.exhibits: World.tsx mounts the Wheel on its own, beside the redwood.
   wayfarer: (await load("/src/game/WayfarersWheel.tsx")).WayfarersWheel,
   // The redwood's ring of floodlights, as CorpusRedwood.tsx mounts it; the tree itself is export.mjs's.
@@ -178,7 +193,9 @@ const GUSTED = new Set(["helix", "darrieus", "savonius", "dna", "mast"]);
 /** The weather mast's moving groups in scene order (WindSculptures.tsx WeatherMast): the viewer ports their rules. */
 const MAST_PARTS = ["spin", "vane", "swivel", "hinge"];
 /** The Beacon's red light (WindSculptures.tsx): it blinks at night, from the frame clock. */
-const BEACON = "ff2a1a";
+const BEACON = "ff0606";
+/** The airship's tail light (Flyover.tsx STROBE): it blinks as a beacon does, by day too. */
+const STROBE = "ff0a0a";
 const DT = 0.05;
 
 const files = { ...manifest.files };
@@ -269,9 +286,10 @@ const exhibitPlaques = [];
 // The Wayfarer's Wheel joins the exhibits here. It is drawn as a fresh player sees it: no ride
 // yet, so its studs and pin unlit and its rim plain bronze.
 // The app leaves the ones added here out of its exhibit count, by id (ForestTrees.swift ForestGroves).
-for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: forest.wayfarer.z }, { id: "redwood", x: 0, z: 0 }, { id: "cart", x: 0, z: 0 }]) {
+for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: forest.wayfarer.z }, { id: "redwood", x: 0, z: 0 }, { id: "cart", x: 0, z: 0 },
+  { id: "flyover", x: 0, z: 0 }]) {
   if (only && !only.has(e.id)) continue;
-  if (region && e.id !== "cart" && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;
+  if (region && e.id !== "cart" && e.id !== "flyover" && Math.hypot(e.x - region.x, e.z - region.z) > region.r + 10) continue;
   const View = VIEW[e.id];
   if (!View) throw new Error(`no view for exhibit ${e.id}`);
   const loadedBefore = loaded;
@@ -345,7 +363,7 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
     if (parent >= 0) pm.premultiply(moving[parent].o.matrixWorld.clone().invert());
     const node = { parent, frame: pm.elements.slice(), position: o.position.toArray(), euler: [o.rotation.x, o.rotation.y, o.rotation.z],
       scale: o.scale.toArray() };
-    node.kind = e.id === "mast" ? MAST_PARTS[i] : e.id === "cart" && i === 0 ? "cart" : "spin";
+    node.kind = e.id === "mast" ? MAST_PARTS[i] : e.id === "cart" && i === 0 ? "cart" : e.id === "flyover" ? "flyover" : "spin";
     if (node.kind === "spin") node.rate = d.map((v) => v / ((GUSTED.has(e.id) ? gust(DT, e.x) : 1) * DT));
     if (GUSTED.has(e.id)) node.gustX = e.x;
     // The sock's droop, radians, from slack to full wind.
@@ -385,7 +403,8 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
         metalness: mat.metalness ?? 0, roughness: mat.roughness ?? 1, side: mat.side,
         transparent: mat.transparent, additive, vertexColors: mat.vertexColors,
         envMap: !!mat.envMap, uplight: uplightOf(mat), normalScale: mat.normalMap ? mat.normalScale.toArray() : null,
-        beacon: mat.emissive?.getHexString() === BEACON,
+        beacon: [BEACON, STROBE].includes(mat.emissive?.getHexString()),
+        strobe: mat.emissive?.getHexString() === STROBE,
       };
       for (const k of MAPS) rec[k] = textureOut(mat[k]);
       const key = JSON.stringify(rec);
@@ -405,6 +424,16 @@ for (const e of [...forest.exhibits, { id: "wayfarer", x: forest.wayfarer.x, z: 
   });
 
   const ex = { id: e.id, label: e.label, year: e.year, x: e.x, z: e.z, nodes, materials, lights, parts: [] };
+  // What its flights clear and where it lands (flyoverScript.ts), so the viewer flies the same ones.
+  if (e.id === "flyover") {
+    // A part export that leaves the landing field out leaves the pad out with it.
+    const field = forest.exhibits.find((x) => x.id === "landing");
+    const fieldIn = !!field && (!only || only.has("landing")) && (!region || Math.hypot(field.x - region.x, field.z - region.z) <= region.r + 10);
+    ex.flyover = flyover.flyoverWorld(forest, fieldIn);
+    // And one that leaves the mooring mast out, the airship's mooring.
+    const mooring = forest.exhibits.find((x) => x.id === "mooring");
+    if (!mooring || (only && !only.has("mooring")) || (region && Math.hypot(mooring.x - region.x, mooring.z - region.z) > region.r + 10)) ex.flyover.mast = null;
+  }
   let k = 0, tris = 0;
   for (const part of parts.values()) {
     const name = `exhibit_${e.id}_${k++}`;

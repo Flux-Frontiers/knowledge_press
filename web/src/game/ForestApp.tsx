@@ -27,6 +27,9 @@ import { solarHour, stepAmbience } from "./ambience";
 import { readerTarget, useGame } from "./store";
 import { UpdateBanner } from "./UpdateBanner";
 
+/** The sounds lent for a show, when they are off: the default level (preferences.ts). */
+const QUIET_SOUNDS = 0.25;
+
 export function ForestApp() {
   const [mounted, setMounted] = useState(false);
   const [forest, setForest] = useState<Forest | null>(null);
@@ -59,8 +62,11 @@ export function ForestApp() {
       if (voice === wasVoice && now - last < 1000) return;
       wasVoice = voice;
       const s = useGame.getState();
-      const on = s.playing && !s.preferences.silent && document.visibilityState === "visible";
-      stepAmbience(on ? s.preferences.sounds : 0, s.sky.daylight, s.sky.morning, s.season, voice, (now - last) / 1000, s.preferences.motion,
+      const on = s.playing && (s.soundsForShow || !s.preferences.silent) && document.visibilityState === "visible";
+      const setting = s.soundsForShow && s.preferences.sounds === 0 ? QUIET_SOUNDS : s.preferences.sounds;
+      // Squared, so the slider follows the ear: 25% is 24 dB down, not 12 (ForestDrive.swift).
+      const level = setting * setting;
+      stepAmbience(on ? level : 0, s.sky.daylight, s.sky.morning, s.season, voice, (now - last) / 1000, s.preferences.motion,
         solarHour(s.sky.time, s.place?.lon ?? null), s.sky.evening);
       last = now;
     }, 200);
@@ -295,6 +301,7 @@ export function ForestApp() {
       if (st.paused || st.readingSlug || st.mootsOpen || st.mootId || isInputTarget(e.target)) return;
       if (e.code === "KeyL") st.toggleLibrary();
       if (e.code === "KeyG") st.toggleAtlas();
+      if (e.code === "KeyX") st.toggleExhibits();
       if (e.code === "KeyB") {
         // Browse focuses its search field, which would otherwise take the "b" itself.
         e.preventDefault();

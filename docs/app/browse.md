@@ -3,8 +3,8 @@
 **Browse** is the library itself, for reading. It does not use a language
 model or send anything anywhere.
 
-Open it from the **Browse** tab on iPhone, or **Browse the corpus** in the
-sidebar on iPad and Mac.
+Open it from **Browse** at the bottom of the screen on iPhone and iPad, or
+**Browse the corpus** in the sidebar on a Mac.
 
 ## Find a book
 

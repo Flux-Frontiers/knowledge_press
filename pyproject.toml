@@ -4,3 +4,8 @@
 # Index only the web app (web/src); skip its tests and build scripts.
 include = ["web"]
 exclude = ["tests", "scripts", "public"]
+
+[tool.swiftkg]
+# renders/ is gitignored scratch output and build/ is Xcode output (generated
+# Swift); swiftkg does not read .gitignore.
+exclude = ["renders", "build"]

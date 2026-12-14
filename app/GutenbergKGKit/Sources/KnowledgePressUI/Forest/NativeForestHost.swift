@@ -2,12 +2,13 @@
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 //
 // The Forest tab drawn with Metal (NativeForest), when the build carries its data: `make
-// mac-stage-native` fills the bundle's `NativeForest` folder. Mac only.
+// mac-stage-native` or `make ios-stage-native` fills the bundle's `NativeForest` folder. On a Mac
+// and on an iPad with the memory for it.
 //
 // Like `ForestHost`, the host outlives the view that shows it and `AppModel` owns it, so leaving
 // the tab pauses the drive rather than ending it. It speaks to the app in the same `ForestEvent`s.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import NativeForest
     import SwiftUI
@@ -41,7 +42,8 @@
         private(set) var starting = true {
             didSet {
                 drive?.circling = starting
-                if oldValue, !starting { findPlace { [weak self] in self?.place = $0 } }
+                // Not over the New Year's link's show.
+                if oldValue, !starting, !newYearsAsked { findPlace { [weak self] in self?.place = $0 } }
             }
         }
         /// Where the sky is seen from; nil for the time zone's. South of the equator the seasons
@@ -91,15 +93,12 @@
         @ObservationIgnored let map: ForestMap?
         /// The cart as the minimap shows it, changed only when that would look different.
         private(set) var pose = ForestMap.Stand(x: 0, z: 0, yaw: 0)
-        /// The grove whose books the minimap lists.
-        var grove: ForestMap.Grove?
 
         /// What the three-dot button has opened, where the minimap stands.
         enum Panel { case menu, awards, settings, picture }
         var panel: Panel? {
             didSet {
                 drive?.picture.open = panel == .picture
-                if panel != nil { grove = nil }
             }
         }
         /// Only the forest and two buttons show. The timeline turns it on, and after it, it is as it was.
@@ -111,7 +110,7 @@
         private static let visitorSeen = "ForestVisitorSeen"
 
         /// Browse's tabs (HUD.tsx BrowsePanel).
-        enum Browse { case groves, books, press }
+        enum Browse { case groves, exhibits, books, press }
         /// Browse is up, at this tab; the cart waits.
         private(set) var browse: Browse? { didSet { hold() } }
 
@@ -133,8 +132,12 @@
         private(set) var award: ForestTrack?
         /// A quest just done, until its line goes.
         private(set) var questDone: String?
+        /// A delivery crate caught, or one clicked from too far away, until its line goes.
+        private(set) var courier: String?
         /// A New Year's show just started, and where to watch it from, until the offer goes.
         private(set) var fireworksView: ForestMap.Stand?
+        /// A show is on and started with the sounds off or silent mode on: offer them for it, until it is over.
+        private(set) var offerSounds = false
         /// The quest whose hint was put away.
         private var hintHidden: String?
 
@@ -167,6 +170,20 @@
         @ObservationIgnored private var loading = false
         /// The tree to open beside once the forest is built.
         @ObservationIgnored private var requestedTree: String?
+        /// The app's New Year's link was opened, and the forest is yet to be built.
+        @ObservationIgnored private(set) var newYearsAsked = false
+
+        /// Whether this device can draw it: any Mac, where an Intel one fails later and shows the web
+        /// forest, and an iPad with 8 GB, since the forest holds about 2. The Simulator has no MetalFX.
+        static var fits: Bool {
+            #if os(macOS)
+                true
+            #elseif targetEnvironment(simulator)
+                false
+            #else
+                UIDevice.current.userInterfaceIdiom == .pad && ProcessInfo.processInfo.physicalMemory >= 7 << 30
+            #endif
+        }
 
         /// :param root: A forest3d export; nil, or a folder without trees, gives no host.
         /// :param file: Where the reader's progress is kept.
@@ -176,6 +193,7 @@
             file: ForestProgressFile? = .standard(),
             readWeb: @escaping () async -> [String: String] = { await WebForestSave.read() }
         ) {
+            guard Self.fits else { return nil }
             guard let manifest = root?.appendingPathComponent("manifest.json"), let root,
                 let trees = try? ForestTree.read(manifest: manifest), !trees.isEmpty,
                 let groves = try? ForestGroves(manifest: manifest),
@@ -247,8 +265,11 @@
                         event = "visitor"
                         UserDefaults.standard.removeObject(forKey: Self.visitorSeen)
                     }
+                    // And the airship's with `-ForestAirship YES`.
+                    if UserDefaults.standard.bool(forKey: "ForestAirship") { event = "airship" }
                 #endif
                 if event == "visitor" { drive.stageVisitor(seen: UserDefaults.standard.bool(forKey: Self.visitorSeen)) }
+                if event == "airship" { drive.stageAirship() }
                 drive.onFireworks = { [weak self] full in self?.showFireworks(full: full) }
                 drive.signYaw = map?.fireworksView?.yaw ?? 0
                 self.drive = drive
@@ -261,7 +282,7 @@
                 showWheel()
                 showLoad()
                 search()
-                if let requestedTree { show(tree: requestedTree) }
+                if newYearsAsked { newYears() } else if let requestedTree { show(tree: requestedTree) }
                 onEvent(.ready)
             } catch {
                 ForestHost.log("native forest: \(error)")
@@ -286,7 +307,7 @@
             open = nil
             listening?.stop()
             nearby.pin(nil)
-            (query, panel, grove, browse, reading, help, clean) = ("", nil, nil, nil, nil, nil, false)
+            (query, panel, browse, reading, help, clean) = ("", nil, nil, nil, nil, false)
             starting = true
             refresh()
         }
@@ -305,6 +326,20 @@
             clean = false
         }
 
+        /// The app's New Year's link: straight to the landing field, with everything else closed, and a
+        /// show, now or once the forest is built.
+        func newYears() {
+            newYearsAsked = true
+            guard let drive else { return }
+            defer { newYearsAsked = false }
+            guard let stand = map?.fireworksView else { return }
+            listening?.stop()
+            (query, panel, clean) = ("", nil, false)
+            jump(to: stand)
+            drive.askNewYear()
+            drive.takeKeys()
+        }
+
         /// Puts the cart beside a tree the search found, on the side it comes from, and ends the search.
         func jump(to tree: ForestTree) {
             query = ""
@@ -321,11 +356,29 @@
         /// The full show opens at the fireworks' view, wherever the reader was. A short one offers a reader
         /// elsewhere the way there, for 12 seconds.
         private func showFireworks(full: Bool) {
+            if let now = drive?.settings.now, now.sounds == 0 || now.silent {
+                offerSounds = true
+                endOfferWithShow()
+            }
             guard let stand = map?.fireworksView else { return }
             if full { return jump(to: stand) }
             guard hypotf(stand.x - pose.x, stand.z - pose.z) > 8 else { return }
             fireworksView = stand
             after(12) { $0.fireworksView = nil }
+        }
+
+        /// Takes the sounds offer down once the show is over.
+        private func endOfferWithShow() {
+            after(1) { host in
+                guard host.offerSounds else { return }
+                if host.drive?.showOn == true { host.endOfferWithShow() } else { host.offerSounds = false }
+            }
+        }
+
+        /// Plays the sounds until the show is over; the settings stay as they are.
+        func soundsForShow() {
+            offerSounds = false
+            drive?.soundsForShow = true
         }
 
         func watchFireworks() {
@@ -337,7 +390,6 @@
 
         /// Back to the redwood, as H does.
         func goHome() {
-            grove = nil
             drive?.goHome()
             drive?.takeKeys()
         }
@@ -365,7 +417,7 @@
             closeTimeline()
             closeMoots()
             (browse, open) = (nil, nil)
-            (starting, reading, help, flying, grove) = (false, nil, nil, overhead, nil)
+            (starting, reading, help, flying) = (false, nil, nil, overhead)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
             at = SIMD2(pose.x, pose.z)
             refresh()
@@ -453,7 +505,7 @@
         func open(_ tab: Browse) {
             guard map != nil, !starting else { return }
             closeTimeline()
-            (panel, grove, reading, browse) = (nil, nil, nil, tab)
+            (panel, reading, browse) = (nil, nil, tab)
             // From the filter's field; Books takes them again.
             drive?.takeKeys()
         }
@@ -465,6 +517,8 @@
 
         /// The books pressed, in that order.
         var pressed: [ForestTree] { progress.library.compactMap(tree) }
+        /// Books a caught crate brought that are not pressed yet, in the order they came.
+        var waiting: [ForestTree] { progress.deliveries.filter { !progress.library.contains($0) }.compactMap(tree) }
 
         func emptyPress() { update { $0.emptyPress() } }
 
@@ -479,7 +533,7 @@
         /// Erases all that was earned and the saved moots. Settings stay, and the app's bookmarks.
         func startOver() {
             if drive?.settings.touring == true { drive?.toggleTour() }
-            (hintHidden, award, questDone) = (nil, nil, nil)
+            (hintHidden, award, questDone, courier) = (nil, nil, nil, nil)
             do { try yours.clear() } catch { ForestHost.log("moots not cleared: \(error)") }
             UserDefaults.standard.removeObject(forKey: Self.visitorSeen)
             update(quietly: true) { $0 = ForestProgress() }
@@ -491,7 +545,7 @@
         /// Opens the timeline and plays it from the first year.
         func openTimeline() {
             guard hasTimeline, stop == nil, !starting else { return }
-            (query, grove, panel) = ("", nil, nil)
+            (query, panel) = ("", nil)
             (cleanBefore, clean, cleanedForShot) = (clean && !cleanedForShot, true, false)
             show(stop: 0)
             play(true)
@@ -563,17 +617,31 @@
         /// Takes a picture of the forest and asks where to save it.
         func screenshot() {
             drive?.screenshot { [weak self] image in
-                guard let window = self?.drive?.view.window else { return }
-                let panel = NSSavePanel()
-                panel.allowedContentTypes = [.png]
-                panel.nameFieldStringValue = "knowledge-press-\(Date().formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)", timeZone: .current, calendar: .current))).png"
-                panel.beginSheetModal(for: window) { answer in
-                    self?.drive?.takeKeys()
-                    guard answer == .OK, let url = panel.url else { return }
-                    do { try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url) } catch {
-                        NSAlert(error: error).beginSheetModal(for: window)
+                let name = "knowledge-press-\(Date().formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)", timeZone: .current, calendar: .current))).png"
+                #if os(macOS)
+                    guard let window = self?.drive?.view.window else { return }
+                    let panel = NSSavePanel()
+                    panel.allowedContentTypes = [.png]
+                    panel.nameFieldStringValue = name
+                    panel.beginSheetModal(for: window) { answer in
+                        self?.drive?.takeKeys()
+                        guard answer == .OK, let url = panel.url else { return }
+                        do { try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url) } catch {
+                            NSAlert(error: error).beginSheetModal(for: window)
+                        }
                     }
-                }
+                #else
+                    // The share sheet saves it to Photos or Files, or sends it on.
+                    let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+                    guard let view = self?.drive?.view, var top = view.window?.rootViewController,
+                        let data = UIImage(cgImage: image).pngData(), (try? data.write(to: url)) != nil
+                    else { return }
+                    while let over = top.presentedViewController { top = over }
+                    let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+                    sheet.popoverPresentationController?.sourceView = view
+                    sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+                    top.present(sheet, animated: true)
+                #endif
             }
         }
 
@@ -688,7 +756,6 @@
         /// Going up to god's eye or to the Wheel puts the cards away.
         private func look(_ up: Bool) {
             (overhead, atWheel, flying) = (up, drive?.atWheel == true, flying && up)
-            if up { grove = nil }
             if up, !flying {
                 nearby.pin(nil)
                 nearby.dismiss()
@@ -705,6 +772,12 @@
             // The timeline's circle is out of reach of the plaques.
             let hits = stop == nil ? plaques.compactMap { p in p.hit(from: eye, along: way).map { (p, $0) } } : []
             let tree = ForestTree.pick(trees.filter { $0.book.stands(in: year) }, from: eye, along: way)
+            // A crate before the plaque of the exhibit it stands by, when it is the nearer.
+            if stop == nil, let crate = drive?.crateHit(from: eye, along: way),
+                crate.away < min(hits.map(\.1).min() ?? .infinity, tree?.away ?? .infinity)
+            {
+                return catchCrate(crate.key, at: crate.pos)
+            }
             if let hit = hits.min(by: { $0.1 < $1.1 }), hit.1 < min(30, tree?.away ?? .infinity) { return open(hit.0) }
             if stop == nil, let trunk = map?.redwoodHit(from: eye, along: way), trunk < tree?.away ?? .infinity { return open(.books) }
             // The visitor's tree: off to a book not pressed yet.
@@ -714,6 +787,34 @@
             }
             if let tree { nearby.pin(tree.tree.book.slug) } else if card != nil { nearby.dismiss() }
             refresh()
+        }
+
+        /// How near the cart must be to catch a crate, m (Flyover.tsx CATCH_RANGE).
+        private static let catchRange: Float = 30
+
+        /// A delivery crate clicked: from near enough, it is caught and brings a book not pressed or
+        /// delivered yet (Flyover.tsx deliveryPick). Its tree's card comes up, and the book opens a
+        /// moment later, after the award the catch earned has shown.
+        private func catchCrate(_ key: String, at pos: SIMD3<Float>) {
+            let away = hypotf(pos.x - at.x, pos.z - at.y)
+            guard away <= Self.catchRange else {
+                return say("A delivery crate · move closer to catch it · \(Int((away - Self.catchRange).rounded(.up))) m")
+            }
+            let fresh = trees.filter { !progress.library.contains($0.book.slug) && !progress.deliveries.contains($0.book.slug) }
+            guard let tree = fresh.randomElement() ?? trees.filter({ !progress.library.contains($0.book.slug) }).randomElement()
+                ?? trees.randomElement()
+            else { return }
+            drive?.catchCrate(key)
+            nearby.pin(tree.book.slug)
+            refresh()
+            say("Delivered · \(tree.book.title). Press it at its tree.")
+            update { $0.deliver(tree.book.slug) }
+            after(3) { if $0.open == nil { $0.read(tree.book) } }
+        }
+
+        private func say(_ line: String) {
+            courier = line
+            after(5) { if $0.courier == line { $0.courier = nil } }
         }
 
         private func tree(_ slug: String) -> ForestTree? { trees.first { $0.book.slug == slug } }
@@ -745,7 +846,7 @@
                 }
                 return
             }
-            let tab: Browse? = [5: .groves, 11: .books, 37: .press][code]  // G, B, L
+            let tab: Browse? = [5: .groves, 7: .exhibits, 11: .books, 37: .press][code]  // G, X, B, L
             if let browse {
                 if code == 53 || tab == browse { closeBrowse() } else if let tab { open(tab) }
                 return
@@ -761,7 +862,7 @@
             case 17: if stop == nil { openTimeline() } else { closeTimeline() }  // T
             case 46: openMoots()  // M
             case 53:  // Esc
-                if panel != nil { panel = nil } else if grove != nil { grove = nil } else if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
+                if panel != nil { panel = nil } else if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
             default: if let tab { open(tab) }
             }
         }
@@ -904,12 +1005,21 @@
     }
 
     /// Places the host's long-lived Metal view; never creates or tears one down.
-    private struct MetalForest: NSViewRepresentable {
-        let view: ForestMetalView
+    #if os(macOS)
+        private struct MetalForest: NSViewRepresentable {
+            let view: ForestMetalView
 
-        func makeNSView(context: Context) -> ForestMetalView { view }
-        func updateNSView(_ nsView: ForestMetalView, context: Context) {}
-    }
+            func makeNSView(context: Context) -> ForestMetalView { view }
+            func updateNSView(_ nsView: ForestMetalView, context: Context) {}
+        }
+    #else
+        private struct MetalForest: UIViewRepresentable {
+            let view: ForestMetalView
+
+            func makeUIView(context: Context) -> ForestMetalView { view }
+            func updateUIView(_ uiView: ForestMetalView, context: Context) {}
+        }
+    #endif
 
     private struct ForestCards: View {
         let host: NativeForestHost
@@ -959,11 +1069,11 @@
                     } else if host.progress.library.contains(card.book.slug) {
                         Label("In your press", systemImage: "checkmark")
                     } else {
-                        Button(card.away.map { "Move closer · \($0) m" } ?? "Press the book · E") { host.press(card.book.slug) }
+                        Button(card.away.map { "Move closer · \($0) m" } ?? keyHint("Press the book · E")) { host.press(card.book.slug) }
                             .buttonStyle(.borderedProminent)
                             .disabled(card.away != nil)
                     }
-                    Button("Open the book · R", systemImage: "book") { host.read(card.book) }
+                    Button(keyHint("Open the book · R"), systemImage: "book") { host.read(card.book) }
                     Button("Ask about this book", systemImage: "text.bubble") { host.ask() }
                 }
                 .padding(.top, 6)

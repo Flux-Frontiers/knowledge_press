@@ -1,0 +1,68 @@
+{
+  "format": "1.0",
+  "last_update": "2026-12-11T22:59:44.029567+00:00",
+  "snapshots": [
+    {
+      "key": "2026-12-11T22:59:44.028566+00:00",
+      "branch": "develop",
+      "timestamp": "2026-12-11T22:59:44.028821+00:00",
+      "version": "0.6.0",
+      "subject": "",
+      "tool": "swift-kg",
+      "tool_version": "0.6.0",
+      "file": "2026-12-11T22:59:44.028566+00:00.json",
+      "metrics": {
+        "db_path": ".swiftkg/graph.sqlite",
+        "meaningful_nodes": 5750,
+        "module_count": 205,
+        "class_count": 60,
+        "function_count": 54,
+        "method_count": 1613,
+        "docstring_coverage": 0.428,
+        "snapshot_count": 0,
+        "vector_backend": "sqlite-vec",
+        "total_nodes": 7033,
+        "node_counts": {
+          "actor": 3,
+          "class": 60,
+          "enum": 107,
+          "extension": 44,
+          "function": 54,
+          "method": 1613,
+          "module": 205,
+          "property": 3224,
+          "protocol": 5,
+          "struct": 424,
+          "symbol": 1283,
+          "typealias": 11
+        },
+        "total_edges": 16055,
+        "edge_counts": {
+          "CALLS": 9245,
+          "CONFORMS": 504,
+          "CONTAINS": 5549,
+          "EXTENDS": 44,
+          "IMPORTS": 495,
+          "INHERITS": 19,
+          "RESOLVES_TO": 199
+        },
+        "swift_types": 599,
+        "swift_classes": 60,
+        "swift_structs": 424,
+        "swift_enums": 107,
+        "swift_protocols": 5,
+        "swift_actors": 3,
+        "swift_extensions": 44,
+        "swift_conformances": 504,
+        "swift_inheritances": 19,
+        "swift_extension_ratio": 0.0735,
+        "critical_issues": 7,
+        "complexity_median": 13.0
+      },
+      "deltas": {
+        "vs_previous": null,
+        "vs_baseline": null
+      }
+    }
+  ]
+}

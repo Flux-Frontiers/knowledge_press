@@ -123,6 +123,8 @@ public final class ForestExport {
     /// Leaves each species draws of a spray's perLeaf, in `species` order: the first that many
     /// (export.mjs --leaf-area); perLeaf for every species in an export without it.
     let drawn: [Int]
+    /// Each species' leaf length in meters, in `species` order (0.15 in an export without it).
+    let leafSizes: [Float]
     let variants: Int
     public let reach: Float
     /// Species in prototype-slot order.
@@ -154,6 +156,9 @@ public final class ForestExport {
     /// The rock: unindexed faceted triangles with uvs and flat normals.
     var rockMesh: MeshArrays?
     var roads: [MeshArrays] = []
+    /// Pale stone curbs along the paving's edges (roads.ts curbs), with their color and their darker
+    /// winter one (the same in an older export); none in an older still.
+    var curbs: (mesh: MeshArrays, color: SIMD3<Float>, winter: SIMD3<Float>)?
     var groveGrounds: [(mesh: MeshArrays, color: SIMD3<Float>)] = []
     let groundColor: SIMD3<Float>
     let barkTint: SIMD3<Float>
@@ -254,6 +259,7 @@ public final class ForestExport {
         drawn = species.map { name in
             max(1, min((spSpecies[name] as? [String: Any])?["leaves"] as? Int ?? n, n))
         }
+        leafSizes = species.map { Float((spSpecies[$0] as? [String: Any])?["leafSize"] as? Double ?? 0.15) }
 
         groundColor = Self.vec3(m["ground"])
         barkTint = Self.vec3(m["barkTint"])
@@ -378,6 +384,10 @@ public final class ForestExport {
         }
         for name in m["roads"] as? [String] ?? [] {
             roads.append(MeshArrays(pos: try array("\(name)_pos"), uv: try array("\(name)_uv"), index: try array("\(name)_index")))
+        }
+        if let c = m["curbs"] as? [String: Any], let name = c["name"] as? String {
+            curbs = (MeshArrays(pos: try array("\(name)_pos"), normal: try array("\(name)_normal"), uv: try array("\(name)_uv"),
+                                index: try array("\(name)_index")), Self.vec3(c["color"]), Self.vec3(c["winter"] ?? c["color"]))
         }
         for g in m["groves"] as? [[String: Any]] ?? [] {
             let name = g["name"] as! String

@@ -155,7 +155,7 @@ amusement; nothing is locked behind them.
 
 ## Achievements
 
-Seven tracks each have a bronze, silver and gold level. The **Press** tab under
+Eight tracks each have a bronze, silver and gold level. The **Press** tab under
 **Browse** lists them, with what the next level asks and how far along you
 are. A card shows when you reach a level; with **Read each grove aloud on the
 ring** on, it is said aloud too.
@@ -169,6 +169,7 @@ ring** on, it is said aloud too.
 | Night Owl | Press or read a book at night | 5 books at night | 15 books at night |
 | Botanist | Press books from 3 kinds of tree | From 6 kinds | From every kind of tree in the forest |
 | Moot-goer | Watch a moot | Watch 2 moots | Watch 5 moots |
+| Courier | Catch a delivery crate | Press a book a crate brought you | Press 5 books crates brought you |
 
 A ride counts for Wayfarer once the tour has stopped at every grove and
 brought the cart home, even across rides broken off and reloads.
@@ -179,6 +180,15 @@ Night. Botanist counts the kinds of tree among the books in your press; each
 genre grows one kind. Moot-goer counts each saved moot once and every live
 moot you hold; the forest ships with two saved moots, so gold needs live
 moots from a worker or moots of your own.
+
+Courier starts when you catch a delivery crate: the one the Cyberwing leaves
+at the Landing Field, or the airship's beside the Mooring Mast during its
+event. Click or tap the crate while the cart is within 30 m of it. The crate
+goes, and a book you have not pressed opens in the reader, with its tree's
+card up. Press that book at its tree for silver; five such books earn gold.
+The press list puts delivered books not yet pressed at the top, marked
+"Delivered, press it at its tree", with a way to jump there; pressed ones are
+marked "Delivered".
 
 The "every" levels (every grove, every book, every exhibit's plaque, every
 kind of tree) count what is in the forest now. When an update adds books,

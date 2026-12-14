@@ -182,7 +182,7 @@ public struct ForestGroves: Sendable {
         let m = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: manifest))
         groves = m.chunks
         // The export lists these with the exhibits; the game does not count them.
-        exhibits = m.exhibits.count { !["wayfarer", "redwood", "cart"].contains($0.id) }
+        exhibits = m.exhibits.count { !["wayfarer", "redwood", "cart", "flyover"].contains($0.id) }
     }
 
     /// :returns: The grove the cart has just arrived in. The same one counts again only after the

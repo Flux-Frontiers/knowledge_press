@@ -126,7 +126,10 @@ shell ends it. The view follows along until you touch a control. The year stays
 lit through New Year's Day. The bangs follow the forest's sound volume.
 
 The lighting and the midnight show set fog to its thinnest (off on the Mac) and
-turn off random weather and Silent mode. The settings stay that way afterward.
+turn off random weather; those settings stay that way afterward. If the forest
+sounds are off or Silent mode is on when a show starts, a button offers the
+show's sounds. They play until the show is over, at the quiet level if the
+sounds were off, and your settings stay as they are.
 
 The landing field has the best view: open sky, with the redwood straight ahead.
 When a show starts, **Watch from the landing field** takes you there.
@@ -144,11 +147,19 @@ equator. Pick another under **Environment** in settings.
 | --- | --- |
 | Spring | Fresh leaves, the canopy filling in |
 | Summer | Full canopy |
-| Autumn | Turned leaves, the canopy thinning |
-| Winter | No leaves. The wood is the point: every limb and its thickness |
+| Autumn | Turned leaves, falling day by day |
+| Winter | A few last leaves. The wood is the point: every limb and its thickness |
 
-Firs and pines are evergreen: they keep every needle all year, in a dark
-green that is fresher in spring and frosted in winter, as the redwood does.
+Through autumn the broadleaf trees drop their leaves day by day, from a full
+canopy at the September equinox to bare wood at the December solstice. The
+fallen leaves lie under their trees in their autumn colors, and the floor
+takes those colors under each grove, red under the maples and gold under the
+ginkgos. They thin away over autumn's last three weeks. South of the equator
+the fall comes half a year later.
+
+The redwood is evergreen: it keeps every needle all year, in a dark green
+that is fresher in spring and frosted in winter. The larch is a conifer that
+sheds: emerald in spring, amber in autumn and bare in winter.
 
 A season you pick lasts until you reload.
 
@@ -169,7 +180,8 @@ motion** is off.
 
 The sounds stop while a voice speaks, and while the forest is hidden or in
 **Silent mode**. **Forest sounds**, under **Environment** in
-[settings](settings.md#environment), sets the volume or turns them off.
+[settings](settings.md#environment), sets the volume or turns them off. The
+slider follows the ear, so its low end is quiet.
 
 The recordings are CC0, from Freesound. `web/public/sounds/CREDITS.md` in
 the repository lists each one.

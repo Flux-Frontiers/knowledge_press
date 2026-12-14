@@ -14,7 +14,11 @@
 // Every other key goes to `onKey`. Idle, it paces itself as app/ForestViewer does: 30 frames a
 // second after half a second without input, none once nothing moves, and none while it is hidden.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import MetalKit
 import simd
 
@@ -106,12 +110,24 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// New Year's Eve's show: when the last one started, and what is left of it.
     private var newYearAt: Date?
     private var newYear: (start: Double, volleys: [(at: Double, shells: Int)])?
+    /// The show the app's New Year's link asked for, until it starts.
+    private var askedShow: NewYear.Show?
     /// The full show's drop (YearSign.swift): when it began, and whether on another day, to try it.
     private var drop: (start: Double, tried: Bool)?
     /// The way one face of the New Year's sign looks: to the fireworks' view.
     public var signYaw: Float = 0
     /// When the redwood's lighting began, if it has.
     private var lighting: Double?
+    /// The sounds were off, or silent mode on, and the reader asked for them for this show: until it is
+    /// over, at their level, or quiet when they are off.
+    public var soundsForShow = false {
+        didSet { tickSounds() }
+    }
+    /// A show is on: the New Year's fireworks, or the redwood's lighting until its salute has been heard.
+    public var showOn: Bool {
+        newYear != nil || renderer.celebrating
+            || lighting.map { CACurrentMediaTime() - $0 < YearSign.Lighting.salute + 5 } == true
+    }
     /// The shells that end it have had their moment.
     private var saluted = false
     /// What the view of a reader sitting still follows, until they touch a control, and seconds into it;
@@ -177,7 +193,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         srand48(Int(Date().timeIntervalSince1970))   // other meteors every run
         let (renderer, upscaler) = try await Task.detached(priority: .userInitiated) {
             let export = try ForestExport(dir: dir)
+            #if os(macOS)
             let renderer = try ForestRenderer(device: device, export: export, k: export.perLeaf)
+            #else
+            // An iPad draws half the sprays, thins them smoothly, and gives small leaves simpler outlines.
+            let renderer = try ForestRenderer(device: device, export: export, k: export.perLeaf, leafShapes: true)
+            (renderer.leafComplexity, renderer.fadeLeaves, renderer.simpleLeaves) = (0.5, true, true)
+            #endif
             guard renderer.hasCart else { throw ExportError(description: "this export has no cart") }
             return (renderer, try Upscaler(device: device, presentFormat: .bgra8Unorm_srgb))
         }.value
@@ -190,7 +212,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         view = ForestMetalView(frame: .zero, device: device)
         choice = PictureChoice(gpu: device.name, defaults: .standard)
         super.init()
-        renderer.apply([choice.picked ?? choice.settled].compactMap { $0 }.first(where: renderer.qualities.contains) ?? renderer.qualities[0])
+        #if os(macOS)
+        let first = renderer.qualities[0]
+        #else
+        // Ray tracing is too slow on an iPad to start from; a reader can still pick it.
+        let first = renderer.qualities.first { $0.lighting == .maps } ?? renderer.qualities[0]
+        #endif
+        renderer.apply([choice.picked ?? choice.settled].compactMap { $0 }.first(where: renderer.qualities.contains) ?? first)
         goHome()
         apply(since: nil)
         setClock()
@@ -262,6 +290,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// Moves the sky on to its clock's moment.
     private func tickSky() {
         let now = Date(), at = picked.map { $0.from + now.timeIntervalSince($0.at) } ?? now
+        renderer.south = place.lat < 0
         renderer.show(renderer.export.sky(at: at, from: (SkyTime(rawValue: settings.now.time) ?? .live).place(at, place)))
         settings.clock = at
     }
@@ -269,8 +298,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// The sounds for now: none out of sight or on the start screen, nor under the tour's voice, a moot's or a book's.
     private func tickSounds() {
         let sky = renderer.sky
+        if soundsForShow, !showOn { soundsForShow = false }
+        let setting = Float(soundsForShow && settings.now.sounds == 0 ? ForestSettings.quietSounds : settings.now.sounds)
+        // Squared, so the slider follows the ear: 25% is 24 dB down, not 12 (ForestApp.tsx).
+        let level = setting * setting
         sounds.show(ForestSounds.Scene(
-            volume: view.isShown && !circling && !settings.now.silent ? settings.now.sounds.volume : 0, voice: guide.speaking || bookVoice() == .speaking,
+            volume: view.isShown && !circling && (soundsForShow || !settings.now.silent) ? level : 0, voice: guide.speaking || bookVoice() == .speaking,
             daylight: Double(sky.daylight), morning: sky.morning, evening: sky.evening, season: renderer.season, wind: renderer.wind,
             hour: ForestSounds.solarHour(settings.clock, lon: place.lon)))
     }
@@ -371,11 +404,14 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// `-ForestNewYear full` or `short`, or the redwood's lighting with `lighting`; `lights` only puts them up.
     private func tickNewYear() {
         guard view.isShown, canCelebrate else { return }
-        var due = NewYear.due(Date(), last: newYearAt, dark: renderer.sky.daylight < 0.2)
+        var due = askedShow ?? NewYear.due(Date(), last: newYearAt, dark: renderer.sky.daylight < 0.2)
         #if DEBUG
             if newYearAt == nil, let pick = Self.tried { due = pick == "full" ? .full : pick == "short" ? .short : nil }
         #endif
-        if let due { return play(due) }
+        if let due {
+            askedShow = nil
+            return play(due)
+        }
         // December 25: the reader's first ride after dark sees the redwood lit, and then every battery fires one shell.
         if lighting == nil, newYear == nil, renderer.sky.daylight < 0.2, YearSign.Lighting.isDay(Date()) || Self.tried == "lighting" {
             lighting = CACurrentMediaTime()
@@ -384,6 +420,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             onFireworks?(true)
             watching = (0, .lighting)
         }
+    }
+
+    /// Plays a New Year's show, on any day, once the reader can see it. By day the sky goes to night for it.
+    public func askNewYear() {
+        askedShow = NewYear.linked(Date())
+        if renderer.sky.daylight >= 0.2 { settings.now.time = SkyTime.night.rawValue }
+        wake()
     }
 
     /// What a debug build was asked to try.
@@ -403,18 +446,18 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         newYear = (start, show.volleys)
         drop = show == .full ? (start, YearSign.year(date) == nil) : nil
         wake()
-        onFireworks?(show == .full)
         if show == .full {
             clearTheAir()
             watching = (Float(lead), .drop)
         }
+        onFireworks?(show == .full)
     }
 
-    /// The full show and the redwood's lighting want clear air, and their bangs heard. Saved, as any
-    /// setting is.
+    /// The full show and the redwood's lighting want clear air. Saved, as any setting is. Their bangs
+    /// are offered, not forced on a reader who turned the sounds off (NativeForestHost.offerSounds).
     private func clearTheAir() {
         var clear = settings.now
-        (clear.fog, clear.weather, clear.silent) = (.off, false, false)
+        (clear.fog, clear.weather) = (.off, false)
         settings.now = clear
         renderer.weather = .clear
     }
@@ -440,7 +483,16 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// :param seen: The landing was watched before, so the craft is already down.
     public func stageVisitor(seen: Bool) {
         staged = renderer.visitorRig != nil
+        // The Cyberwing passes over while the field is kept for the visitor; it lands again after.
+        renderer.landingFieldTaken = staged
         if staged, seen { renderer.visitorTime = VisitorScript.end + 60 }
+        wake()
+    }
+
+    /// Puts the airship event on: the Book Courier moors at the mooring mast at the forest's edge,
+    /// again and again, instead of crossing the forest now and then (Flyover.swift Airship).
+    public func stageAirship() {
+        renderer.airshipEvent = renderer.hasAirship
         wake()
     }
 
@@ -449,11 +501,28 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.visitor?.grown == true ? renderer.visitorRig?.treeHit(from: eye, along: way) : nil
     }
 
+    /// The delivery crate a ray passes within a meter of the center of, by flight, with its center and
+    /// how far along the ray it is; nil when it misses them all.
+    public func crateHit(from eye: SIMD3<Float>, along way: SIMD3<Float>) -> (key: String, pos: SIMD3<Float>, away: Float)? {
+        let d2 = simd_length_squared(way)
+        guard d2 > 0 else { return nil }
+        return renderer.cratesNow.compactMap { c -> (key: String, pos: SIMD3<Float>, away: Float)? in
+            let t = simd_dot(c.pos - eye, way) / d2
+            return t > 0 && simd_distance(eye + way * t, c.pos) < 1 ? (c.key, c.pos, t) : nil
+        }.min { $0.away < $1.away }
+    }
+
+    /// Takes a caught crate off the ground.
+    public func catchCrate(_ key: String) {
+        renderer.caughtCrates.insert(key)
+        wake()
+    }
+
     /// Moves the landing on, as LandingField.tsx does. It waits while the reader is elsewhere.
     private func stepVisitor(_ input: CartInput, _ now: Double, dt: Float) {
         guard staged, let rig = renderer.visitorRig, let cart = renderer.cart else { return }
         let field = rig.world(.zero), away = hypotf(cart.x - field.x, cart.z - field.z)
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let still = reduceMotion
         if renderer.visitor == nil, canCelebrate, away < 30 { renderer.visitorTime = 0 }
         stillFor = input.isActive || input.dragging ? 0 : stillFor + dt
         guard let before = renderer.visitor else { return }
@@ -503,7 +572,31 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     }
 
     /// Takes the keys back from a text field.
-    public func takeKeys() { view.window?.makeFirstResponder(view) }
+    public func takeKeys() {
+        #if os(macOS)
+        view.window?.makeFirstResponder(view)
+        #else
+        view.becomeFirstResponder()
+        #endif
+    }
+
+    /// The system's Reduce Motion.
+    private var reduceMotion: Bool {
+        #if os(macOS)
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #else
+        UIAccessibility.isReduceMotionEnabled
+        #endif
+    }
+
+    /// The display's pixels to a point.
+    private var pixelsPerPoint: CGFloat {
+        #if os(macOS)
+        view.window?.backingScaleFactor ?? 2
+        #else
+        view.contentScaleFactor
+        #endif
+    }
 
     /// Every grove on the ring.
     public var circuit: [String] { renderer.export.tour?.stops.map(\.genre) ?? [] }
@@ -716,7 +809,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
 
     /// With Reduce Motion on, the view cuts to the year, then the sky over the redwood, and back, and holds still between.
     private func watchGreatShell(_ input: CartInput, dt: Float) {
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let still = reduceMotion
         if let w = watching {
             let t = w.t + dt, top = renderer.export.redwoodHeight, sign = YearSignRig.heights(redwood: top)
             watching = (t, w.sight)
@@ -753,7 +846,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     private func slowDown(_ now: Double) {
         let quiet = now - lastInput
         guard !circling, view.keys.isEmpty, quiet > 0.5 else { return }
-        if !renderer.wind && renderer.weather == .clear && !settings.now.weather && !renderer.blinking && !renderer.meteorsFall && renderer.visitor == nil && quiet > 1.5 {
+        if !renderer.wind && renderer.weather == .clear && !settings.now.weather && !renderer.blinking && !renderer.meteorsFall && renderer.visitor == nil && !renderer.flyoverAirborne && quiet > 1.5 {
             view.isPaused = true
         } else if view.preferredFramesPerSecond != ForestMetalView.idleRate {
             view.preferredFramesPerSecond = ForestMetalView.idleRate
@@ -771,6 +864,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         renderer.cloudTime += dt
         last = now
         let before = camera.position, yaw = camera.yaw
+        #if os(iOS)
+        self.view.panning = god != nil
+        #endif
         let input = input()
         if !held, !circling, !inTimeline { renderer.ride(cartView, input, &ground, dt: dt, busy: guide.speaking) }
         watchGreatShell(input, dt: dt)
@@ -820,12 +916,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
         if renderer.celebrating { lastInput = now }
         if renderer.wind { renderer.windTime += dt }
+        renderer.flyoverClock = (renderer.flyoverClock ?? 0) + dt
         slowDown(now)
 
         let size = view.drawableSize
         guard size.width > 0, size.height > 0, let drawable = view.currentDrawable, let cb = queue.makeCommandBuffer() else { return }
         // Render at the display's point resolution: half on a Retina screen, full on a 1x one.
-        upscaler.prepare(output: Int(size.width), Int(size.height), scale: Float(1 / (view.window?.backingScaleFactor ?? 2)), mode: .temporal)
+        upscaler.prepare(output: Int(size.width), Int(size.height), scale: Float(1 / pixelsPerPoint), mode: .temporal)
         let jitter = upscaler.nextJitter()
         renderer.encode(cb, pass: upscaler.pass(), camera: camera, aspect: Float(size.width / size.height), jitter: jitter,
                         size: upscaler.inputSize, onStats: { _ in })

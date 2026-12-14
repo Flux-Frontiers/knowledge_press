@@ -45,7 +45,8 @@ plaque. The groves are out along the roads.
 | ++c++ | Next camera: behind the cart, high view, in the cart, god's eye. |
 | Mouse wheel | In god's eye, zoom toward the cursor. Drag to pan. |
 | ++q++ | Start or end the guided tour. |
-| ++g++ | Browse: the groves and exhibits. |
+| ++g++ | Browse: the groves. |
+| ++x++ | Browse: the exhibits. |
 | ++b++ | Browse: every book. |
 | ++l++ | Browse: the press, the books you have read. |
 | ++h++ | Home, in front of the corpus redwood. |
@@ -70,8 +71,8 @@ On a phone or tablet the controls are on screen:
 - **Pinch:** in god's eye, zooms toward the point between your fingers and
   pans as they move. One finger pans.
 
-Everything else is in the top bar: home, **Browse** (groves, every book and
-the press), and the three-dot menu. On a phone the menu holds the clock, the
+Everything else is in the top bar: home, **Browse** (groves, exhibits, every
+book and the press), and the three-dot menu. On a phone the menu holds the clock, the
 camera view, silent mode, the screenshot button, clean view, settings, Moots,
 About and **Exit to the start screen**. On a wider screen the camera,
 screenshot and clean view are buttons in the bar, and the menu keeps the clock,
@@ -91,7 +92,7 @@ silent mode, Moots, settings, About and Exit.
 
 - **Top left:** the forest's name, the season and the sky's time.
 - **Top right:** clean view, the screenshot button, the camera, home,
-  **Browse** (groves, every book and the press) and the three-dot menu. On a
+  **Browse** (groves, exhibits, every book and the press) and the three-dot menu. On a
   phone the bar keeps home and Browse, and the rest move to the menu.
 - **Time of day:** in the three-dot menu. Each tap steps through live, dawn,
   day, noon, dusk, twilight and night. See [Sky, seasons and weather](sky.md).
@@ -99,7 +100,8 @@ silent mode, Moots, settings, About and Exit.
   autumn and winter. Each visit starts in the season of the date.
 - **The minimap:** under the buttons, the roads, the groves as colored dots,
   the exhibits as gold diamonds, and you. Tap a grove to list its books. It
-  is hidden in god's eye, which is already the map.
+  is hidden in god's eye, which is already the map. **Minimap** in the
+  three-dot menu turns it off and on.
 - **The lantern query:** at the bottom. Type a word to light the groves that
   match it. On an upright phone it sits right of the stick, above the
   **Guided tour** button. See

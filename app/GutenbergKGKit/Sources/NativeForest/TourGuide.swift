@@ -169,7 +169,9 @@ public struct TourOverlay: View {
     }
 }
 
+#if os(macOS)
 /// Lets every click and drag through to the forest.
 public final class TourOverlayView: NSHostingView<TourOverlay> {
     public override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
+#endif

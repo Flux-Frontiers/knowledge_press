@@ -1,0 +1,121 @@
+{
+  "key": "2026-12-11T22:59:44.028566+00:00",
+  "branch": "develop",
+  "timestamp": "2026-12-11T22:59:44.028821+00:00",
+  "version": "0.6.0",
+  "subject": "",
+  "tool": "swift-kg",
+  "tool_version": "0.6.0",
+  "tree_hash": "fd63513e51b4dcb4973dfce3f27eec648c0c15f3",
+  "metrics": {
+    "db_path": ".swiftkg/graph.sqlite",
+    "meaningful_nodes": 5750,
+    "module_count": 205,
+    "class_count": 60,
+    "function_count": 54,
+    "method_count": 1613,
+    "docstring_coverage": 0.428,
+    "snapshot_count": 0,
+    "vector_backend": "sqlite-vec",
+    "total_nodes": 7033,
+    "node_counts": {
+      "actor": 3,
+      "class": 60,
+      "enum": 107,
+      "extension": 44,
+      "function": 54,
+      "method": 1613,
+      "module": 205,
+      "property": 3224,
+      "protocol": 5,
+      "struct": 424,
+      "symbol": 1283,
+      "typealias": 11
+    },
+    "total_edges": 16055,
+    "edge_counts": {
+      "CALLS": 9245,
+      "CONFORMS": 504,
+      "CONTAINS": 5549,
+      "EXTENDS": 44,
+      "IMPORTS": 495,
+      "INHERITS": 19,
+      "RESOLVES_TO": 199
+    },
+    "swift_types": 599,
+    "swift_classes": 60,
+    "swift_structs": 424,
+    "swift_enums": 107,
+    "swift_protocols": 5,
+    "swift_actors": 3,
+    "swift_extensions": 44,
+    "swift_conformances": 504,
+    "swift_inheritances": 19,
+    "swift_extension_ratio": 0.0735,
+    "critical_issues": 7,
+    "complexity_median": 13.0
+  },
+  "hotspots": [
+    {
+      "name": "meth:app/GutenbergKGKit/Sources/NativeForest/Canvas.swift:CanvasDrawing.font",
+      "callers": 45,
+      "callees": 16
+    },
+    {
+      "name": "meth:app/GutenbergKGKit/Sources/KnowledgePressUI/TextScale.swift:View.kpFont",
+      "callers": 40,
+      "callees": 2
+    },
+    {
+      "name": "meth:app/GutenbergKGKit/Sources/NativeForest/ForestDrive.swift:ForestDrive.wake",
+      "callers": 18,
+      "callees": 1
+    },
+    {
+      "name": "meth:app/GutenbergKGKit/Sources/KnowledgePressUI/AppModel.swift:AppModel.persistActiveConversation",
+      "callers": 18,
+      "callees": 7
+    },
+    {
+      "name": "meth:app/GutenbergKGKit/Sources/GutenbergKGKit/Retrieval/SQLiteConnection.swift:SQLiteConnection.string",
+      "callers": 16,
+      "callees": 2
+    },
+    {
+      "name": "meth:app/GutenbergKGKit/Sources/NativeForest/ForestData.swift:ForestExport.hexColor",
+      "callers": 15,
+      "callees": 6
+    },
+    {
+      "name": "meth:app/GutenbergKGKit/Sources/KnowledgePressUI/Forest/ForestAwardsView.swift:View.forestPanel",
+      "callers": 15,
+      "callees": 8
+    },
+    {
+      "name": "meth:app/GutenbergKGKit/Sources/GutenbergKGKit/WorkerClient.swift:WorkerClient.post",
+      "callers": 13,
+      "callees": 7
+    },
+    {
+      "name": "meth:app/GutenbergKGKit/Sources/KnowledgePressUI/Forest/ForestView.swift:ForestHost.log",
+      "callers": 12,
+      "callees": 1
+    },
+    {
+      "name": "fn:app/icon/render_icons.swift:write",
+      "callers": 12,
+      "callees": 3
+    }
+  ],
+  "issues": [
+    "[WARN] 188 orphaned declarations: `application`, `draw`, `mtkView`, `scene`, `touchesBegan` (and 183 more) \u2014 zero callers detected; verify these aren't dead code",
+    "[WARN] 1 high fan-out functions \u2014 potential orchestrators or god objects",
+    "[LOW] Low doc-comment coverage (37.9%) \u2014 semantic query quality will be poor; undocumented nodes embed only identifiers, not natural language",
+    "[WARN] `NativeForestHost.swift` has 63 declarations \u2014 consider splitting into focused modules",
+    "[WARN] `Renderer.swift` has 59 declarations \u2014 consider splitting into focused modules",
+    "[WARN] `ForestDrive.swift` has 50 declarations \u2014 consider splitting into focused modules",
+    "[WARN] `AppModel.swift` has 47 declarations \u2014 consider splitting into focused modules"
+  ],
+  "vs_previous": null,
+  "vs_baseline": null
+}

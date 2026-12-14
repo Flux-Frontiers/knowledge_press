@@ -163,3 +163,217 @@ export function disc(x: number, z: number, r: number, y: number, out: FlatMesh, 
   }
   for (let s = 0; s < segments; s++) out.index.push(centre, centre + 2 + s, centre + 1 + s);
 }
+
+/** A mesh with its own normals: the curbs, whose sides face out and in. */
+export type SolidMesh = FlatMesh & { normal: number[] };
+
+/** The curbs' pale granite, light enough to stand out from brick and forest floor in any light. */
+export const CURB_COLOR = "#b9b2a6";
+/** The same granite in winter, a little darker and grayer, so it does not glare against the snow. */
+export const CURB_WINTER = "#9f9a90";
+/** Curb stone width and the height of its top, m: above every paving layer, so it reads as an edge. */
+export const CURB_W = 0.22;
+export const CURB_Y = 0.08;
+/** How far each sloped side reaches out from the top, m. */
+const CURB_BEVEL = 0.07;
+/** Longest curb piece, m: short enough that a gap at an opening ends within a few centimetres of it. */
+const CURB_STEP = 0.4;
+
+/**
+ * An edge to curb: inner points on the paving's edge, outer ones CURB_W beyond, from start to end,
+ * and how much higher than CURB_Y its top is, so curbs that meet at a join do not flicker.
+ */
+type Edge = { inner: [number, number][]; outer: [number, number][]; lift: number };
+
+/** n points from a toward b, evenly spaced, a included and b left for the next piece. */
+function steps(a: [number, number], b: [number, number], n: number): [number, number][] {
+  return Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * (k / n), a[1] + (b[1] - a[1]) * (k / n)]);
+}
+
+/** Both edges of a road, offset along the same bisectors ribbon() paves with. */
+function lineEdges(line: RoadLine, width: number): Edge[] {
+  const { pts, closed } = line, n = pts.length;
+  if (n < 2) return [];
+  const at = (i: number, off: number): [number, number] => {
+    const prev = pts[closed ? (i - 1 + n) % n : Math.max(0, i - 1)]!;
+    const next = pts[closed ? (i + 1) % n : Math.min(n - 1, i + 1)]!;
+    let tx = next[0] - prev[0], tz = next[1] - prev[1];
+    const tl = Math.hypot(tx, tz) || 1;
+    tx /= tl;
+    tz /= tl;
+    return [pts[i]![0] - tz * off, pts[i]![1] + tx * off];
+  };
+  const out: Edge[] = [];
+  for (const side of [1, -1]) {
+    const e: Edge = { inner: [], outer: [], lift: 0 };
+    const last = closed ? n : n - 1;
+    for (let i = 0; i < last; i++) {
+      const j = (i + 1) % n;
+      const [ia, ib, oa, ob] = [at(i, side * width / 2), at(j, side * width / 2), at(i, side * (width / 2 + CURB_W)), at(j, side * (width / 2 + CURB_W))];
+      // As many pieces inside as out, at most CURB_STEP long on the longer side.
+      const k = Math.max(1, Math.ceil(Math.max(Math.hypot(ib[0] - ia[0], ib[1] - ia[1]), Math.hypot(ob[0] - oa[0], ob[1] - oa[1])) / CURB_STEP));
+      e.inner.push(...steps(ia, ib, k));
+      e.outer.push(...steps(oa, ob, k));
+    }
+    e.inner.push(at(closed ? 0 : n - 1, side * width / 2));
+    e.outer.push(at(closed ? 0 : n - 1, side * (width / 2 + CURB_W)));
+    out.push(e);
+  }
+  return out;
+}
+
+/** The rounded edges of a junction's fillets, curbed on the forest side, toward each arc's centre. */
+function filletEdges(j: Junction, steps = 16): Edge[] {
+  const hr = RING_W / 2, hs = SPOKE_W / 2, f = FILLET_R;
+  return corners(j).map(([su, sv]) => {
+    const e: Edge = { inner: [], outer: [], lift: 0.003 };
+    for (let k = 0; k <= steps; k++) {
+      const q = (Math.PI / 2) * (k / steps), c = Math.cos(q), s = Math.sin(q);
+      e.inner.push(junctionPoint(j, su * (hr + f - f * c), sv * (hs + f - f * s)));
+      e.outer.push(junctionPoint(j, su * (hr + f - (f - CURB_W) * c), sv * (hs + f - (f - CURB_W) * s)));
+    }
+    return e;
+  });
+}
+
+/** A plaza's rim. */
+function circleEdge(x: number, z: number, r: number): Edge {
+  const n = Math.max(24, Math.ceil((2 * Math.PI * r) / CURB_STEP));
+  const e: Edge = { inner: [], outer: [], lift: 0.006 };
+  for (let k = 0; k <= n; k++) {
+    const a = (2 * Math.PI * k) / n;
+    e.inner.push([x + Math.cos(a) * r, z + Math.sin(a) * r]);
+    e.outer.push([x + Math.cos(a) * (r + CURB_W), z + Math.sin(a) * (r + CURB_W)]);
+  }
+  return e;
+}
+
+/**
+ * Whether (x, z) is paved, as surfaceY(...) > 0, with the road segments sorted into a grid
+ * first: the curbs ask it tens of thousands of times.
+ */
+function pavedTest(forest: Pick<Forest, "roadLines" | "plazas" | "junctions">): (x: number, z: number) => boolean {
+  const CELL = 4;
+  const grid = new Map<string, { ax: number; az: number; bx: number; bz: number; h: number }[]>();
+  for (const line of forest.roadLines) {
+    const h = (line.kind === "ring" ? RING_W : line.kind === "spoke" ? SPOKE_W : SPUR_W) / 2;
+    const n = line.pts.length;
+    for (let i = 0; i < (line.closed ? n : n - 1); i++) {
+      const [ax, az] = line.pts[i]!, [bx, bz] = line.pts[(i + 1) % n]!;
+      const seg = { ax, az, bx, bz, h };
+      for (let cx = Math.floor((Math.min(ax, bx) - h) / CELL); cx <= Math.floor((Math.max(ax, bx) + h) / CELL); cx++) {
+        for (let cz = Math.floor((Math.min(az, bz) - h) / CELL); cz <= Math.floor((Math.max(az, bz) + h) / CELL); cz++) {
+          const key = `${cx},${cz}`;
+          (grid.get(key) ?? grid.set(key, []).get(key)!).push(seg);
+        }
+      }
+    }
+  }
+  return (x, z) => {
+    if (Math.hypot(x, z) < ROSE_R || forest.plazas.some((p) => Math.hypot(x - p.x, z - p.z) < p.r)) return true;
+    for (const s of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
+      const dx = s.bx - s.ax, dz = s.bz - s.az, len2 = dx * dx + dz * dz;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / len2)) : 0;
+      if (Math.hypot(x - s.ax - t * dx, z - s.az - t * dz) < s.h) return true;
+    }
+    return forest.junctions.some((j) => onFillet(x, z, j));
+  };
+}
+
+/**
+ * Pale stone curbs along every edge of the paving that meets the forest floor, so the roads read
+ * in any light: on both sides of each road, round each junction's fillets and each plaza's rim.
+ * A piece is left out where paving lies just beyond it, so the curbs open where roads join.
+ * Each piece has a flat top at CURB_Y and a face down to the ground on either side.
+ */
+export function curbs(forest: Pick<Forest, "roadLines" | "plazas" | "junctions">): SolidMesh {
+  const out: SolidMesh = { pos: [], uv: [], index: [], normal: [] };
+  const edges: Edge[] = [];
+  for (const line of forest.roadLines) {
+    edges.push(...lineEdges(line, line.kind === "ring" ? RING_W : line.kind === "spoke" ? SPOKE_W : SPUR_W));
+  }
+  for (const j of forest.junctions) edges.push(...filletEdges(j));
+  for (const p of forest.plazas) edges.push(circleEdge(p.x, p.z, p.r));
+  const on = pavedTest(forest);
+  const paved = (p: [number, number], q: [number, number]) => {
+    // A little past the stone's outer edge, away from the paving it curbs.
+    const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1;
+    return on(q[0] + (dx / l) * 0.05, q[1] + (dz / l) * 0.05);
+  };
+  const add = (x: number, y: number, z: number, n: [number, number, number]) => {
+    out.pos.push(x, y, z);
+    out.uv.push(x, z);
+    out.normal.push(...n);
+    return out.pos.length / 3 - 1;
+  };
+  /** Two triangles over a, b, c, d (a-b one side, c-d the other), turned to face n. */
+  const quad = (a: number, b: number, c: number, d: number, n: [number, number, number]) => {
+    const P = (i: number) => [out.pos[i * 3]!, out.pos[i * 3 + 1]!, out.pos[i * 3 + 2]!];
+    const [p0, p1, p2] = [P(a), P(c), P(b)];
+    const u = [p1[0]! - p0[0]!, p1[1]! - p0[1]!, p1[2]! - p0[2]!], v = [p2[0]! - p0[0]!, p2[1]! - p0[1]!, p2[2]! - p0[2]!];
+    const face = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    if (face[0]! * n[0] + face[1]! * n[1] + face[2]! * n[2] >= 0) out.index.push(a, c, b, b, c, d);
+    else out.index.push(a, b, c, b, d, c);
+  };
+  const sy = CURB_BEVEL / Math.hypot(CURB_BEVEL, CURB_Y), sx = CURB_Y / Math.hypot(CURB_BEVEL, CURB_Y);
+  const g = -0.01, bv = CURB_BEVEL, up: [number, number, number] = [0, 1, 0];
+  for (const e of edges) {
+    const n = e.inner.length - 1;
+    // The four corners, and whether each end meets a corner's curb, which carries on from it.
+    type Piece = [[number, number], [number, number], [number, number], [number, number], boolean, boolean];
+    const pieces = Array.from({ length: n }, (_, k): Piece | null => {
+      let [i0, i1, o0, o1] = [e.inner[k]!, e.inner[k + 1]!, e.outer[k]!, e.outer[k + 1]!];
+      // A corner's own curb meets road curbs at both its ends.
+      let [join0, join1] = e.lift === 0.003 ? [k === 0, k === n - 1] : [false, false];
+      {
+        // A curb ends exactly where other paving meets its edge: a corner's curve, a plaza, a road.
+        const dx = o0[0] + o1[0] - i0[0] - i1[0], dz = o0[1] + o1[1] - i0[1] - i1[1], dl = Math.hypot(dx, dz) || 1;
+        const corner = (p: [number, number]) => on(p[0] + (dx / dl) * 0.01, p[1] + (dz / dl) * 0.01);
+        const a = corner(i0), b = corner(i1);
+        if (a && b) return null;
+        if (a !== b) {
+          let lo = 0, hi = 1;
+          const at = (t: number): [number, number] => [i0[0] + (i1[0] - i0[0]) * t, i0[1] + (i1[1] - i0[1]) * t];
+          for (let it = 0; it < 24; it++) {
+            const m = (lo + hi) / 2;
+            if (corner(at(m)) === a) lo = m; else hi = m;
+          }
+          const t = (lo + hi) / 2, lerp = (p: [number, number], q: [number, number]): [number, number] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+          if (a) [i0, o0, join0] = [lerp(i0, i1), lerp(o0, o1), true];
+          else [i1, o1, join1] = [lerp(i0, i1), lerp(o0, o1), true];
+        }
+      }
+      // Paving just beyond it, or its middle on paving (where a corner's curve leaves a road's edge).
+      const om: [number, number] = [(o0[0] + o1[0]) / 2, (o0[1] + o1[1]) / 2], im: [number, number] = [(i0[0] + i1[0]) / 2, (i0[1] + i1[1]) / 2];
+      if (paved(i0, o0) || paved(i1, o1) || paved(im, om) || on((im[0] + om[0]) / 2, (im[1] + om[1]) / 2)) return null;
+      return [i0, i1, o0, o1, join0, join1];
+    });
+    // A closed edge (a ring's, a plaza's rim) runs on from its last piece into its first.
+    const closed = Math.hypot(e.inner[0]![0] - e.inner[n]![0], e.inner[0]![1] - e.inner[n]![1]) < 1e-6;
+    const kept = (k: number) => !!(closed ? pieces[(k + n) % n] : k >= 0 && k < n && pieces[k]);
+    for (let k = 0; k < n; k++) {
+      const piece = pieces[k];
+      if (!piece) continue;
+      const [i0, i1, o0, o1, join0, join1] = piece;
+      const dx = o0[0] + o1[0] - i0[0] - i1[0], dz = o0[1] + o1[1] - i0[1] - i1[1], dl = Math.hypot(dx, dz) || 1;
+      const ox = dx / dl, oz = dz / dl, y = CURB_Y + e.lift;
+      // The sides slope down CURB_BEVEL out from the top, so they face the sky and read pale in shade too.
+      const outN: [number, number, number] = [ox * sx, sy, oz * sx], inN: [number, number, number] = [-ox * sx, sy, -oz * sx];
+      quad(add(i0[0], y, i0[1], up), add(o0[0], y, o0[1], up), add(i1[0], y, i1[1], up), add(o1[0], y, o1[1], up), up);
+      quad(add(o0[0], y, o0[1], outN), add(o0[0] + ox * bv, g, o0[1] + oz * bv, outN),
+        add(o1[0], y, o1[1], outN), add(o1[0] + ox * bv, g, o1[1] + oz * bv, outN), outN);
+      quad(add(i0[0], y, i0[1], inN), add(i0[0] - ox * bv, g, i0[1] - oz * bv, inN),
+        add(i1[0], y, i1[1], inN), add(i1[0] - ox * bv, g, i1[1] - oz * bv, inN), inN);
+      // An end, where the run stops: its face spans the top and both slopes.
+      const cap = (i: [number, number], o: [number, number], toward: [number, number]) => {
+        // Tilted up as the sides are, so an end in shade is not black.
+        const cx = i[0] - toward[0], cz = i[1] - toward[1], cl = Math.hypot(cx, cz) || 1, c: [number, number, number] = [(cx / cl) * sx, sy, (cz / cl) * sx];
+        const a = add(i[0] - ox * bv, g, i[1] - oz * bv, c), b = add(i[0], y, i[1], c), d = add(o[0], y, o[1], c), f = add(o[0] + ox * bv, g, o[1] + oz * bv, c);
+        quad(a, b, f, d, c);
+      };
+      if (!kept(k - 1) && !join0) cap(i0, o0, i1);
+      if (!kept(k + 1) && !join1) cap(i1, o1, i0);
+    }
+  }
+  return out;
+}

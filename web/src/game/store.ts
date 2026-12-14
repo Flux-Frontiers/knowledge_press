@@ -4,7 +4,7 @@ import { clearLandingSeen } from "./events";
 import type { TimeOfDay } from "./daylight";
 import { effectiveTime, moonPhaseName, nextSunEvent, skyPlace, skyState, timeZonePlace, type Place, type SkyState, type TimeMode } from "./sky";
 import { LIGHTS, lightsUp } from "./newYearDrop";
-import { seasonFor, type SeasonName } from "./seasons";
+import { leafDensity, leavesLying, seasonFor, type SeasonName } from "./seasons";
 import type { LiveRequest } from "./liveMoots";
 import { readPreferences, type Preferences } from "./preferences";
 import { resetInput } from "./input";
@@ -40,6 +40,8 @@ type SaveBlob = {
   nightBooks: string[];
   /** Moots watched, by id (a live one gets a fresh id): Moot-goer progress. */
   moots: string[];
+  /** Books a caught delivery crate brought, by slug: Courier progress. */
+  deliveries: string[];
   /** Times each grove has been arrived at (driven into, or stopped at on the ring), by genre. */
   groveVisits: Record<string, number>;
   /** Times each book has been opened in the reader, by slug. */
@@ -61,6 +63,7 @@ function loadSave(): SaveBlob {
     ring: readRing(null),
     nightBooks: [],
     moots: [],
+    deliveries: [],
     groveVisits: {},
     reads: {},
     place: null,
@@ -82,6 +85,7 @@ function loadSave(): SaveBlob {
       ring: readRing(parsed.ring),
       nightBooks: strings(parsed.nightBooks),
       moots: strings(parsed.moots),
+      deliveries: strings(parsed.deliveries),
       groveVisits: readTally(parsed.groveVisits),
       reads: readTally(parsed.reads),
       place: parsed.place && Number.isFinite(parsed.place.lat) && Number.isFinite(parsed.place.lon) ? parsed.place : null,
@@ -127,6 +131,7 @@ function persist(s: {
   ring: RingProgress;
   nightBooks: string[];
   moots: string[];
+  deliveries: string[];
   groveVisits: Record<string, number>;
   reads: Record<string, number>;
   place: Place | null;
@@ -142,6 +147,7 @@ function persist(s: {
       ring: s.ring,
       nightBooks: s.nightBooks,
       moots: s.moots,
+      deliveries: s.deliveries,
       groveVisits: s.groveVisits,
       reads: s.reads,
       place: s.place,
@@ -210,6 +216,10 @@ export type GameStore = {
   markQuests: (ids: string[]) => void;
   /** An evening's short New Year's show just started: the HUD offers the way to the fireworks' view. */
   fireworksOffer: boolean;
+  /** A show is on and started with the sounds off or silent mode on: the HUD offers them for it until it is over (FireworksSky.tsx). */
+  soundsOffer: boolean;
+  /** The reader took that offer: the sounds play until the show is over, quietly if they are off; the settings stay. */
+  soundsForShow: boolean;
   /** A New Year's show asked for by the app's link; FireworksSky.tsx plays it and clears this. */
   askedShow: Show | null;
   /** Counts volleys of fireworks asked for (a quest done); FireworksSky.tsx launches one per change. */
@@ -220,6 +230,10 @@ export type GameStore = {
   nightBooks: string[];
   /** Moots watched, by id (a live one gets a fresh id): Moot-goer progress. */
   moots: string[];
+  /** Books a caught delivery crate brought, by slug: Courier progress. */
+  deliveries: string[];
+  /** A delivery crate caught: record its book and pin its tree; Flyover.tsx opens it a moment later. */
+  catchDelivery: (slug: string) => void;
   /** Times each grove has been arrived at, by genre; grows its stud on the Wayfarer's Wheel. */
   groveVisits: Record<string, number>;
   /** Times each book has been opened in the reader, by slug; grows its grove's stud. */
@@ -258,6 +272,8 @@ export type GameStore = {
   lastReadSlug: string | null;
   selectedGrove: string | null;
   atlasOpen: boolean;
+  /** Which list the open atlas shows: the groves, or the exhibits. */
+  atlasTab: "groves" | "exhibits";
   /** The corpus catalog: every book, to jump to its tree. */
   catalogOpen: boolean;
   /** The genre the book list is narrowed to, when opened from a grove's marker. */
@@ -329,6 +345,8 @@ export type GameStore = {
   setLastRead: (slug: string | null) => void;
   selectGrove: (genre: string | null) => void;
   toggleAtlas: () => void;
+  /** Opens the atlas at the exhibits, or closes it when they are up. */
+  toggleExhibits: () => void;
   setAtlasOpen: (v: boolean) => void;
   toggleCatalog: () => void;
   setCatalogOpen: (v: boolean) => void;
@@ -383,6 +401,17 @@ function readSky(mode: TimeMode, place: Place | null, from: GameStore["timeFrom"
   };
 }
 
+/**
+ * The broadleaf density the forest shows (seasons.ts leafDensity) for the sky's moment and the
+ * place. A number, so a component that selects it redraws only when it changes, about once a day.
+ */
+export const selectLeafDensity = (s: Pick<GameStore, "season" | "sky" | "place">) =>
+  leafDensity(s.season, new Date(s.sky.time), s.place ?? timeZonePlace(new Date(s.sky.time)));
+
+/** The share of the fallen leaves still on the ground (seasons.ts leavesLying), for the same day and place. */
+export const selectLeavesLying = (s: Pick<GameStore, "season" | "sky" | "place">) =>
+  leavesLying(s.season, new Date(s.sky.time), s.place ?? timeZonePlace(new Date(s.sky.time)));
+
 /** Distance from a trunk, m, within which a book can be read into the press. */
 export const READ_RANGE = 6.8;
 /** A nearby book's card pops up only below this cart speed, m/s. */
@@ -428,6 +457,8 @@ export const useGame = create<GameStore>((set, get) => ({
   plaques: initial.plaques,
   quests: initial.quests,
   fireworksOffer: false,
+  soundsOffer: false,
+  soundsForShow: false,
   askedShow: null,
   fireworks: 0,
   launchFireworks: () => set({ fireworks: get().fireworks + 1 }),
@@ -440,6 +471,15 @@ export const useGame = create<GameStore>((set, get) => ({
   ring: initial.ring,
   nightBooks: initial.nightBooks,
   moots: initial.moots,
+  deliveries: initial.deliveries,
+  catchDelivery: (slug) => {
+    const book = bookBySlug(slug);
+    if (!book) return;
+    const deliveries = get().deliveries.includes(slug) ? get().deliveries : [...get().deliveries, slug];
+    set({ deliveries, toast: `Delivered · ${book.title}. Press it at its tree.` });
+    get().pinTree(slug);
+    persist(get());
+  },
   groveVisits: initial.groveVisits,
   reads: initial.reads,
   nearbySlug: null,
@@ -461,6 +501,7 @@ export const useGame = create<GameStore>((set, get) => ({
   lastReadSlug: null,
   selectedGrove: null,
   atlasOpen: false,
+  atlasTab: "groves",
   catalogOpen: false,
   catalogGenre: null,
   plaque: null,
@@ -543,7 +584,7 @@ export const useGame = create<GameStore>((set, get) => ({
     // Everything earned on this device; the settings are Reset settings' and stay as they are.
     set({
       library: [], lastReadSlug: null, grovesVisited: [], plaques: [], quests: [], ring: readRing(null),
-      nightBooks: [], moots: [], groveVisits: {}, reads: {}, preferences: { ...get().preferences, readingAt: {}, bookmarks: {} },
+      nightBooks: [], moots: [], deliveries: [], groveVisits: {}, reads: {}, preferences: { ...get().preferences, readingAt: {}, bookmarks: {} },
       questHintHidden: null, award: null, travelMode: "free", selectedGrove: null,
     });
     persist(get());
@@ -620,7 +661,8 @@ export const useGame = create<GameStore>((set, get) => ({
   toggleHelp: (at = "top") => set(get().helpOpen ? { helpOpen: false } : { helpOpen: true, helpAt: at }),
   setLastRead: (lastReadSlug) => set({ lastReadSlug }),
   selectGrove: (selectedGrove) => set({ selectedGrove }),
-  toggleAtlas: () => set({ atlasOpen: !get().atlasOpen, libraryOpen: false, catalogOpen: false }),
+  toggleAtlas: () => set({ atlasOpen: !(get().atlasOpen && get().atlasTab === "groves"), atlasTab: "groves", libraryOpen: false, catalogOpen: false }),
+  toggleExhibits: () => set({ atlasOpen: !(get().atlasOpen && get().atlasTab === "exhibits"), atlasTab: "exhibits", libraryOpen: false, catalogOpen: false }),
   setAtlasOpen: (atlasOpen) => set({ atlasOpen }),
   toggleCatalog: () => set({ catalogOpen: !get().catalogOpen, catalogGenre: null, atlasOpen: false, libraryOpen: false }),
   openCatalog: (catalogGenre) => set({ catalogOpen: true, catalogGenre, atlasOpen: false, libraryOpen: false }),

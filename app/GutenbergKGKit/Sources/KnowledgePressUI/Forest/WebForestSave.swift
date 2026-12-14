@@ -6,7 +6,7 @@
 // Only a page at the web forest's address can read it, so a blank one is loaded there, in a web
 // view that is never shown. It needs no web forest in the build, and changes nothing.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import WebKit
 
     @MainActor

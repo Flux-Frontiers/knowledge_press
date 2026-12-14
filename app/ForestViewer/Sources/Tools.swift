@@ -44,7 +44,7 @@ func runCheck(_ export: ForestExport, _ url: URL) -> Bool {
 /// Renders offscreen `frames` times and writes the last frame as a PNG.
 func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ out: URL) throws {
     let (w, h) = o.size
-    let renderer = try ForestRenderer(device: device, export: export, k: o.k, lighting: o.lighting)
+    let renderer = try ForestRenderer(device: device, export: export, k: o.k, lighting: o.lighting, leafShapes: o.leafBuckets)
     o.apply(renderer)
     renderer.keepCover = o.keepCover
     renderer.lodDistance = o.lod
@@ -111,11 +111,12 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
         let cb = queue.makeCommandBuffer()!
         var frameStats = FrameStats()
         let jitter = up.nextJitter()
-        renderer.encode(cb, pass: up.pass(), camera: camera, aspect: Float(w) / Float(h), jitter: jitter, size: up.inputSize) { frameStats = $0 }
+        let slot = renderer.encode(cb, pass: up.pass(), camera: camera, aspect: Float(w) / Float(h), jitter: jitter, size: up.inputSize) { frameStats = $0 }
         up.encode(cb, jitter: jitter, to: color)
         cb.commit()
         cb.waitUntilCompleted()
         if let e = cb.error { throw e }
+        if o.noLeafDraw { FileHandle.standardError.write((renderer.bucketCounts(slot: slot).joined(separator: "\n") + "\n").data(using: .utf8)!) }
         stats = frameStats
         times.append((cb.gpuEndTime - cb.gpuStartTime) * 1000)
     }

@@ -4,7 +4,7 @@
 // The native forest's title, buttons and three-dot menu, laid out as the game's (HUD.tsx). Plain
 // buttons throughout: a system menu would take the driving keys from the forest.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import NativeForest
     import SwiftUI
@@ -53,14 +53,14 @@
         private var buttons: some View {
             HStack(spacing: 8) {
                 button(host.clean ? "Show the buttons" : "Clean view: hide the buttons and the map", host.clean ? "eye" : "eye.slash") {
-                    (host.panel, host.grove) = (nil, nil)
+                    host.panel = nil
                     host.clean.toggle()
                     drive.takeKeys()
                 }
                 button("Screenshot", "camera") { host.screenshot() }
-                button("Next view · C", "video") { drive.nextView() }
+                button(keyHint("Next view · C"), "video") { drive.nextView() }
                 if !host.clean {
-                    button("Home to the redwood · H", "house") { host.goHome() }
+                    button(keyHint("Home to the redwood · H"), "house") { host.goHome() }
                     if host.map != nil { browse }
                     button("Menu", "ellipsis", on: host.panel != nil) { host.panel = host.panel == nil ? .menu : nil }
                 }
@@ -79,7 +79,7 @@
             }
             .buttonStyle(.plain)
             .focusable(false)
-            .help("Groves · G, books · B, your press · L")
+            .help(ForestKeys.browse)
             .accessibilityLabel("Browse: \(host.progress.library.count) books in the press")
         }
 
@@ -109,7 +109,7 @@
         private var menu: some View {
             VStack(alignment: .leading, spacing: 0) {
                 if host.hasTimeline {
-                    row(host.stop == nil ? "Timeline · grow by date · T" : "Timeline · off · T", "clock.arrow.circlepath") {
+                    row(keyHint(host.stop == nil ? "Timeline · grow by date · T" : "Timeline · off · T"), "clock.arrow.circlepath") {
                         host.panel = nil
                         if host.stop == nil { host.openTimeline() } else { host.closeTimeline() }
                     }
@@ -123,7 +123,7 @@
                 row("Silent mode · \(settings.now.silent ? "on" : "off")", settings.now.silent ? "bell.slash" : "bell") { settings.now.silent.toggle() }
                     .help("No cards that come up by themselves, no sounds and no voice")
                 if host.hasMoots {
-                    row("Moots · M", "bubble.left.and.bubble.right") {
+                    row(keyHint("Moots · M"), "bubble.left.and.bubble.right") {
                         host.panel = nil
                         host.openMoots()
                     }
@@ -131,7 +131,7 @@
                 row("Achievements", "medal") { host.panel = .awards }
                 row("Settings", "slider.horizontal.3") { host.panel = .settings }
                 row("Picture · \(picture.current?.name.lowercased() ?? "your own")", "sparkles") { host.panel = .picture }
-                row("Keys · ?", "keyboard") {
+                row(ForestKeys.row, ForestKeys.icon) {
                     host.panel = nil
                     host.help = .keys
                 }
@@ -186,7 +186,7 @@
                 let wide = space.size.width >= Self.wide
                 VStack(alignment: .trailing, spacing: 8) {
                     // A small window has no room for it between a list and a panel.
-                    if !wide, host.panel == nil, host.grove == nil, !host.searching { tour }
+                    if !wide, host.panel == nil, !host.searching { tour }
                     Group {
                         if let stop = host.stop { ForestTimelineBar(host: host, drive: drive, at: stop) } else { ForestSearch(host: host, drive: drive) }
                     }
@@ -201,7 +201,7 @@
         @ViewBuilder private var tour: some View {
             if !host.clean {
                 Button { drive.toggleTour() } label: {
-                    Label(settings.touring ? "End the tour · Q" : "Guided tour · Q", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    Label(keyHint(settings.touring ? "End the tour · Q" : "Guided tour · Q"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                         .forestPanel()
                         .contentShape(Rectangle())
                 }

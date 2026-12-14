@@ -1,7 +1,7 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import NativeForest
     import SwiftUI
 
@@ -21,12 +21,18 @@
                 choices("Time of day", model.times, \.time) { $0.capitalized }
                 choices("Fog", ForestSettings.Fog.allCases, \.fog) { $0.rawValue.capitalized }
                 choices(model.now.weather ? "Weather · now \(model.weatherName.lowercased())" : "Weather", [true, false], \.weather) { $0 ? "On" : "Off" }
-                choices("Forest sounds", ForestSettings.Sounds.allCases, \.sounds) { $0.rawValue.capitalized }
+                VStack(alignment: .leading, spacing: 3) {
+                    // As the web forest's (PauseOverlay.tsx): 0 to 100% in steps of 5.
+                    Text("Forest sounds · \(model.now.sounds > 0 ? "\(Int((model.now.sounds * 100).rounded()))%" : "off")")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Slider(value: $model.now.sounds, in: 0...1, step: 0.05)
+                        .accessibilityLabel("Forest sounds")
+                }
                 choices("Pace", [false, true], \.brisk) { $0 ? "Brisk" : "Gentle" }
                 choices("Steering response", ForestSettings.steerings, \.steering) { "\($0.formatted())×" }
                 choices("Undergrowth", [true, false], \.undergrowth) { $0 ? "On" : "Off" }
                 choices("Wind", [true, false], \.wind) { $0 ? "On" : "Off" }
-                choices("Tour reads aloud · Z", [true, false], \.narrate) { $0 ? "On" : "Off" }
+                choices(keyHint("Tour reads aloud · Z"), [true, false], \.narrate) { $0 ? "On" : "Off" }
                 Text("The worker, its moot token and the voices are in the app's Settings.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {

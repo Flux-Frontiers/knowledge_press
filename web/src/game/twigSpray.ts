@@ -32,7 +32,7 @@ export type SprayHabit = {
   divergence: number;
   /** How far the twigs sag toward the ground over the spray's length, in spray units. */
   droop: number;
-  /** 1 keeps shoots and leaves in the spray's plane (a fir's flat spray); 0 lets them stand all round the twig. */
+  /** 1 keeps shoots and leaves in the spray's plane (a beech's flat spray); 0 lets them stand all round the twig. */
   flat: number;
   /** Leaf area over the spray's footprint: the spray's own leaf area index. Sets the leaf's size for a given count. */
   cover: number;
@@ -44,19 +44,17 @@ export type SprayHabit = {
   blade?: number;
   /**
    * A conifer's needles on one shoot (`needleOutline`), in meters: count either side, length,
-   * width and angle from the shoot (radians). Real needles are 1.5 to 2 mm wide. The firs draw
-   * them at three times that, so fewer shoots fill a crown; each stone pine needle stands for
-   * its pair, at four times one needle's width. Thin needles cost frame rate twice over: in
-   * triangles to draw and in the shadow and AO rays that graze them.
+   * width and angle from the shoot (radians). Real needles are under 2 mm wide. The larch
+   * draws them at several times that, so fewer shoots fill a crown. Thin needles cost frame
+   * rate twice over: in triangles to draw and in the shadow and AO rays that graze them.
    */
   needles?: { perSide: number; length: number; width: number; angle: number };
   /**
    * Leaf area index of an open-grown crown: one-sided leaf area over the crown's ground
    * footprint. With `blade` it sets how many leaves a spray needs (export.mjs --leaf-area).
    * Oak 4.4 (Karlik), plane 2.7 (Peper 2001), birch 3.7, sugar maple 5.5 (4 to 7); horse
-   * chestnut, blackthorn, willow and poplar are assumed, and so are the conifers, for which no
-   * crown figure was found. Silver and Douglas fir started at an assumed 7 and 8 and were halved
-   * to 3.5 and 4 for frame rate; the open stone pine parasol is an assumed 3.
+   * chestnut, willow, poplar, ginkgo, fig, larch and both beeches are assumed: no crown
+   * figure was found for them.
    */
   lai?: number;
 };
@@ -67,16 +65,14 @@ export const SPRAY_HABITS: Record<SpeciesName, SprayHabit> = {
   oak: { arrangement: "alternate", shootAngle: 0.95, divergence: 0.9, droop: 0.05, flat: 0.55, cover: 1.7, blade: 0.11, lai: 4.4 },
   // Horse chestnut: stout shoots, opposite pairs.
   chestnut: { arrangement: "opposite", shootAngle: 0.85, divergence: 0.95, droop: 0.1, flat: 0.5, cover: 1.8, blade: 0.2, lai: 4 },
-  // Silver fir: flat sprays, needles ranked either side.
-  fir: { arrangement: "ranked", shootAngle: 1.0, divergence: 0.7, droop: 0.12, flat: 0.92, cover: 1.5, blade: 0.12, lai: 3.5,
-    needles: { perSide: 10, length: 0.024, width: 0.006, angle: 1.2 } },
+  // Ginkgo: fans on short spurs, standing all round the twig.
+  ginkgo: { arrangement: "alternate", shootAngle: 1.0, divergence: 0.9, droop: 0.05, flat: 0.4, cover: 1.5, blade: 0.075, lai: 3.5 },
   // London plane: big leaves on long, open shoots.
   plane: { arrangement: "alternate", shootAngle: 0.9, divergence: 0.85, droop: 0.12, flat: 0.6, cover: 1.5, blade: 0.15, lai: 2.7 },
-  // Blackthorn: short spur shoots square to the twig, small leaves.
-  blackthorn: { arrangement: "alternate", shootAngle: 1.3, divergence: 0.8, droop: 0, flat: 0.3, cover: 1.3, blade: 0.033, lai: 3 },
-  // Stone pine: tufts standing all round the shoot.
-  pine: { arrangement: "ranked", shootAngle: 0.7, divergence: 0.6, droop: 0, flat: 0.25, cover: 1.4, blade: 0.25, lai: 3,
-    needles: { perSide: 5, length: 0.12, width: 0.006, angle: 0.5 } },
+  // Copper beech: the beech's spray.
+  copperbeech: { arrangement: "alternate", shootAngle: 0.85, divergence: 0.85, droop: 0.1, flat: 0.8, cover: 1.7, blade: 0.075, lai: 5 },
+  // Common fig: big leaves on stout, open shoots.
+  fig: { arrangement: "alternate", shootAngle: 0.9, divergence: 0.9, droop: 0.05, flat: 0.5, cover: 1.5, blade: 0.18, lai: 3 },
   // Silver birch: fine shoots that hang.
   birch: { arrangement: "alternate", shootAngle: 0.75, divergence: 0.8, droop: 0.45, flat: 0.5, cover: 1.3, blade: 0.05, lai: 3.7 },
   // Weeping willow: long whips close to the twig, hanging straight down.
@@ -85,9 +81,11 @@ export const SPRAY_HABITS: Record<SpeciesName, SprayHabit> = {
   poplar: { arrangement: "alternate", shootAngle: 0.5, divergence: 0.9, droop: -0.1, flat: 0.4, cover: 1.5, blade: 0.075, lai: 3 },
   // Sugar maple: opposite pairs, held flat to the light.
   maple: { arrangement: "opposite", shootAngle: 0.9, divergence: 0.95, droop: 0.08, flat: 0.7, cover: 1.7, blade: 0.11, lai: 5.5 },
-  // Douglas fir: needles all round the twig, shoots sagging a little.
-  douglas: { arrangement: "ranked", shootAngle: 0.9, divergence: 0.75, droop: 0.2, flat: 0.45, cover: 1.5, blade: 0.14, lai: 4,
-    needles: { perSide: 10, length: 0.025, width: 0.0045, angle: 1.35 } },
+  // European larch: soft needles all round a shoot that hangs.
+  larch: { arrangement: "ranked", shootAngle: 0.9, divergence: 0.75, droop: 0.35, flat: 0.3, cover: 1.4, blade: 0.1, lai: 3,
+    needles: { perSide: 8, length: 0.03, width: 0.006, angle: 0.9 } },
+  // European beech: leaves in two flat rows, a layered spray held to the light.
+  beech: { arrangement: "alternate", shootAngle: 0.85, divergence: 0.85, droop: 0.1, flat: 0.8, cover: 1.7, blade: 0.075, lai: 5 },
 };
 
 export type SprayPrototype = {

@@ -4,7 +4,7 @@
 // The native forest's achievements list, the card for a level just reached, and the quest lines
 // (the game's AwardCard.tsx and HUD.tsx).
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import SwiftUI
 
@@ -61,7 +61,14 @@
                     }
                     .buttonStyle(.plain).focusable(false)
                 }
+                if host.offerSounds, !host.clean, !host.starting {
+                    Button { host.soundsForShow() } label: {
+                        Label(host.drive?.settings.now.silent == true ? "Silent mode is on. Hear the fireworks" : "Sounds are off. Hear the fireworks", systemImage: "speaker.wave.2").forestPanel().contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).focusable(false)
+                }
                 if let quest = host.questDone { Text(quest).forestPanel() }
+                if let line = host.courier { Text(line).forestPanel() }
                 if let award = host.award {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 12) {

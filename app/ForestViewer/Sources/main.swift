@@ -1,10 +1,14 @@
 // Forest Viewer: a Metal viewer for a forest3d export with twig sprays.
 //
-//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--exposure E]
+//   ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--leaf-fall P] [--grove GENRE] [--meteors RATE] [--exposure E]
 //   ForestViewer EXPORT_DIR --snapshot OUT.png [--size W H] [--frames N] ...
 //   ForestViewer EXPORT_DIR --check REF.json
+//   ForestViewer EXPORT_DIR --cinema [--path SHOT.json]
+//   ForestViewer EXPORT_DIR --path SHOT.json --movie OUT.mp4 [--size W H] [--samples N] [--draft]
 //
 // --snapshot renders offscreen, with no window, and reports GPU time per frame.
+// With a forest in the app (make viewer-install) and no arguments, it opens the movie maker.
+// --cinema opens the movie maker (Cinema.swift), and --movie films a shot it saved, with no window.
 // --check compares the spray composition with twigSpray.ts flattenSprays (a JSON dump).
 
 import AppKit
@@ -27,6 +31,10 @@ struct Options {
     var year: Int?
     /// Snapshot: seconds into a volley of fireworks.
     var fireworks: Float?
+    /// Seconds on the Cyberwing's clock (Flyover.swift): a snapshot holds it there; the window starts it there.
+    var flyover: Float?
+    /// The airship event is on: the airship moors at the mooring mast, on the Cyberwing's clock.
+    var airship = false
     /// Snapshot: seconds into the New Year's drop, with next year's sign on the redwood.
     var newYear: Float?
     var christmas = false
@@ -38,6 +46,14 @@ struct Options {
     /// Shadows by ray tracing or shadow maps; the GPU's best by default.
     var lighting: ForestLighting?
     var lod: Float = 30
+    /// The share of the sprays drawn.
+    var leaves: Float = 1
+    var fadeLeaves = false
+    var simpleLeaves = false
+    /// The simpler outlines' buckets, whether or not they are drawn (a test).
+    var leafBuckets = false
+    /// A test: sort the sprays, draw none, print each bucket's counts.
+    var noLeafDraw = false
     var shadows = true
     var aoRays = 1
     var skyGrid = false
@@ -62,6 +78,8 @@ struct Options {
     var season: String?
     /// One of the times of day the export baked; nil shows the export's own.
     var time: String?
+    /// How far through the autumn leaf fall, 0 to 1, whatever the day; nil follows the sky's day.
+    var leafFall: Float?
     /// The grove the lantern trail leads to; nil draws no trail.
     var grove: String?
     /// The game's `?meteors=` knob: `10`, `perseids` or `perseids:20`; nil is the real rates.
@@ -76,6 +94,15 @@ struct Options {
     var after: Float = 0
     /// Overrides the renderer's exposure (1 by day, up to 1.5 at night).
     var exposure: Float?
+    /// Opens the movie maker, on this shot or a new one.
+    var cinema = false
+    var path: URL?
+    /// Films the shot here, with no window.
+    var movie: URL?
+    var sizeSet = false
+    var samples: Int?
+    /// Thins leaves with distance, for speed.
+    var draft = false
 
     init(_ args: [String]) {
         var i = 0
@@ -94,10 +121,17 @@ struct Options {
             case "--year": year = Int(next())
             case "--books": books = Int(next()) ?? 0
             case "--fireworks": fireworks = f()
+            case "--flyover": flyover = f()
+            case "--airship": airship = true
             case "--newyear": newYear = f()
             case "--christmas": christmas = true
             case "--snapshot": snapshot = URL(fileURLWithPath: next())
-            case "--size": size = (Int(next()) ?? 1920, Int(next()) ?? 1080)
+            case "--size": size = (Int(next()) ?? 1920, Int(next()) ?? 1080); sizeSet = true
+            case "--cinema": cinema = true
+            case "--path": path = URL(fileURLWithPath: next())
+            case "--movie": movie = URL(fileURLWithPath: next())
+            case "--samples": samples = Int(next())
+            case "--draft": draft = true
             case "--frames": frames = Int(next()) ?? frames
             case "--check": check = URL(fileURLWithPath: next())
             case "--thin": keepCover = false
@@ -106,6 +140,11 @@ struct Options {
                 guard let l = ForestLighting(rawValue: name) else { fail("--lighting \(name): rays or maps") }
                 lighting = l
             case "--lod": lod = f()
+            case "--leaves": leaves = f()
+            case "--fade-leaves": fadeLeaves = true
+            case "--simple-leaves": simpleLeaves = true; leafBuckets = true
+            case "--leaf-buckets": leafBuckets = true
+            case "--no-leaf-draw": noLeafDraw = true
             case "--no-shadows": shadows = false
             case "--ao": aoRays = Int(next()) ?? aoRays
             case "--quality":
@@ -129,6 +168,7 @@ struct Options {
                 if s > 0 { windStrength = s }
             case "--season": season = next()
             case "--time": time = next()
+            case "--leaf-fall": leafFall = min(max(f(), 0), 1)
             case "--grove": grove = next()
             case "--meteors": meteors = next()
             case "--ride":
@@ -147,7 +187,13 @@ struct Options {
     }
 
     func apply(_ r: ForestRenderer) {
+        r.flyoverClock = flyover
+        r.airshipEvent = airship && r.hasAirship
         r.fogDensity = fog
+        r.leafComplexity = leaves
+        r.fadeLeaves = fadeLeaves
+        r.simpleLeaves = simpleLeaves
+        r.skipLeafDraw = noLeafDraw
         r.weather = weather
         let genres = r.export.trails.map(\.genre)
         if !genres.isEmpty { r.show(load: (0..<books).map { (slug: "book-\($0)", genre: genres[$0 / 4 % genres.count]) }) }
@@ -156,6 +202,7 @@ struct Options {
             r.show(year: year)
         }
         r.wind = wind
+        r.fallOverride = leafFall
         if let windStrength { r.windStrength = windStrength }
         if let season, !r.applySeason(season) {
             fail("--season \(season): this export has \(r.export.looks.map(\.name).joined(separator: ", "))")
@@ -197,9 +244,14 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-let options = Options(Array(CommandLine.arguments.dropFirst()))
+var options = Options(Array(CommandLine.arguments.dropFirst()))
+// Opened from the Finder: make viewer-install put a forest in the app. It opens the movie maker.
+if CommandLine.arguments.count == 1, let forest = Bundle.main.url(forResource: "Forest", withExtension: nil) {
+    options.dir = forest
+    options.cinema = true
+}
 guard let dir = options.dir else {
-    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--tour] [--exposure E] [--snapshot OUT.png] [--check REF.json]")
+    fail("usage: ForestViewer EXPORT_DIR [--k N] [--lod M] [--eye X Y Z --target X Y Z] [--fov DEG] [--fog D] [--wind S] [--season NAME] [--time NAME] [--leaf-fall P] [--grove GENRE] [--meteors RATE] [--ride VIEW] [--tour] [--exposure E] [--flyover T] [--airship] [--snapshot OUT.png] [--check REF.json] [--cinema] [--path SHOT.json [--movie OUT.mp4]]")
 }
 guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
 
@@ -217,4 +269,16 @@ if let out = options.snapshot {
     do { try runSnapshot(device, export, options, out) } catch { fail("snapshot failed: \(error)") }
     exit(0)
 }
-runWindow(device, export, options)
+var shot: Shot?
+if let path = options.path {
+    do { shot = try Shot(json: Data(contentsOf: path)) } catch { fail("cannot read \(path.path): \(error)") }
+}
+if let out = options.movie {
+    guard var shot else { fail("--movie needs --path SHOT.json, which --cinema saves") }
+    if options.sizeSet { (shot.output.width, shot.output.height) = (options.size.0 / 2 * 2, options.size.1 / 2 * 2) }
+    if let n = options.samples { shot.output.samples = max(1, n) }
+    if options.draft { shot.output.everyLeaf = false }
+    do { try runMovie(device, ForestRenderer(device: device, export: export, k: options.k, lighting: options.lighting, leafShapes: true), shot, out) } catch { fail("the movie failed: \(error)") }
+    exit(0)
+}
+if options.cinema { MainActor.assumeIsolated { runCinema(device, export, shot, options.path) } } else { runWindow(device, export, options) }

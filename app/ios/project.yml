@@ -42,6 +42,10 @@ targets:
       # empty, the Forest tab says how to.
       - path: Forest
         type: folder
+      # The native forest's data, which an iPad with the memory for it shows.
+      # `make ios-stage-native` fills it; empty, the tab shows the web forest.
+      - path: NativeForest
+        type: folder
     dependencies:
       - package: GutenbergKGKit
         product: KnowledgePressUI
@@ -114,7 +118,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.fluxfrontiers.knowledgepress
         # The release version; scripts/check_version.py fails when it
         # disagrees with web/package.json or the other version sites.
-        MARKETING_VERSION: "2.0.2"
+        MARKETING_VERSION: "2.1.0"
         # Overridden by the Makefile with `git rev-list --count HEAD`.
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"

@@ -10,7 +10,11 @@
 // indirect indexed draw: instance i is visible spray i / k, rank i % k.
 
 import Metal
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import MetalKit
 import simd
 
@@ -72,6 +76,11 @@ struct SprayDraw {
     var k: UInt32
     var protoN: UInt32
     var leafGrow: Float
+    /// The next tier's k; `k` or 0 for no fade toward it.
+    var nextK: UInt32 = 0
+    var tierStart: Float = 0
+    var keepCover: UInt32 = 0
+    var pad: UInt32 = 0
 }
 
 struct MeshDraw {
@@ -81,6 +90,9 @@ struct MeshDraw {
     var pad0: UInt32 = 0, pad1: UInt32 = 0
     /// Light the surface gives off, linear rgb; w 1 multiplies it by the glow texture.
     var emissive = SIMD4<Float>(0, 0, 0, 0)
+    /// The forest floor: x the share of the glow texture's photo over this one's, y its tile in meters,
+    /// z how strongly the fallen leaves' colors (the litter map) tint it, w the map's half-width in meters.
+    var floorMix = SIMD4<Float>(0, 0, 0, 0)
 }
 
 /// Shaders.metal ExhibitDraw.
@@ -152,6 +164,10 @@ struct CullParams {
     var twigDistance: Float
     /// The season's density: a spray shows when its keep value is under it.
     var density: Float = 1
+    /// The share of the sprays drawn.
+    var complexity: Float = 1
+    var buckets: UInt32
+    var simple: UInt32 = 0
 }
 
 struct TwigDraw {
@@ -215,6 +231,8 @@ public final class ForestRenderer {
     private var skyGrid: SkyGrid?
     public var aoRange: Float = 100
     var aoStrength: Float = 1
+    /// Light added by day to the book trees' bark out of the sun, 0 for none.
+    public var barkLift: Float = 0.15
     /// The Forest's leaf wind: crowns sway, leaves flap, and the shadows follow the sway.
     public var wind = true
     /// The leaf wind's strength against the game's: its sway, flap and grass. The game's full
@@ -267,8 +285,62 @@ public final class ForestRenderer {
     /// Meters out to which sprays keep the k dial's density; past it leaves halve with each
     /// sqrt 2 of distance. 0 turns distance tiers off.
     public var lodDistance: Float = 30
+    /// Leaves too small on screen to show their outlines are drawn with simpler ones. Only with
+    /// `leafShapes`; off on the Mac.
+    public var simpleLeaves = false
+    /// How much farther off than in the window leaves keep their own outlines: a movie's picture is larger.
+    public var outlineReach: Float = 1
+    /// Built with the simpler outlines.
+    private let leafShapes: Bool
+    /// Each species' simpler outlines.
+    private var simpleShapes: [String: (mid: (vb: MTLBuffer, ib: MTLBuffer, count: Int), far: (vb: MTLBuffer, ib: MTLBuffer, count: Int))] = [:]
+    /// How far, in meters, each species' leaves show their whole outline, and the middle one.
+    private var shapeReach: [SIMD2<Float>] = []
+    /// `argsTemplate` with the simpler outlines, and what it was made for.
+    private var simpleArgs: (template: MTLBuffer, tier: Int, lod: Float)?
+    /// A species' buckets: its tiers, then the first tier's near and middle leaves.
+    private var buckets: Int { tiers + (leafShapes ? 2 : 0) }
+
+    /// The outline a bucket's leaves are drawn with. Past the first tier leaves grow as they thin,
+    /// and stay about as big on screen as where the thinning starts.
+    private func shape(_ si: Int, _ bucket: Int) -> (vb: MTLBuffer, ib: MTLBuffer, count: Int)? {
+        guard let full = shapes[export.species[si]] else { return nil }
+        guard simpleLeaves, let simple = simpleShapes[export.species[si]], bucket != tiers else { return full }
+        if bucket == tiers + 1 { return simple.mid }
+        if bucket == firstTier || lodDistance <= 0 { return simple.far }
+        return lodDistance < shapeReach[si].x ? full : lodDistance < shapeReach[si].y ? simple.mid : simple.far
+    }
+
+    /// The frame's empty indirect arguments, for the outlines in use.
+    private func emptyArgs() -> MTLBuffer {
+        guard simpleLeaves else { return argsTemplate }
+        if let a = simpleArgs, a.tier == firstTier, a.lod == lodDistance { return a.template }
+        var words: [UInt32] = []
+        for si in export.species.indices {
+            for bucket in 0..<buckets { words += [UInt32(shape(si, bucket)?.count ?? 0), 0, 0, 0, 0] }
+        }
+        let template = device.makeBuffer(bytes: words, length: words.count * 4, options: .storageModeShared)!
+        simpleArgs = (template, firstTier, lodDistance)
+        return template
+    }
+
+    /// Leaves thin smoothly with distance rather than tier by tier. Off on the Mac.
+    public var fadeLeaves = false
+    /// A test: the sprays are sorted into their buckets and none is drawn.
+    public var skipLeafDraw = false
+    /// A test: each species' buckets in `slot`, as index count x instance count; valid once its
+    /// command buffer has completed.
+    public func bucketCounts(slot s: Int) -> [String] {
+        let a = args[s].contents().bindMemory(to: UInt32.self, capacity: listBases.count * 5)
+        return export.species.enumerated().map { si, name in
+            "\(name) k=\(leavesAt(si, firstTier)): " + (0..<buckets).map { "\(a[(si * buckets + $0) * 5])x\(a[(si * buckets + $0) * 5 + 1])" }.joined(separator: " ")
+        }
+    }
+    /// The share of the passages drawn as sprays, the game's Leaf complexity: 1 is Ultra, 0.5 High,
+    /// 0.25 Medium, 0.1 Low. With ray tracing, the shadows still fall from them all.
+    public var leafComplexity: Float = 1 { didSet { if leafComplexity != oldValue { shadowMaps?.stale = true } } }
     /// Meters within which sprays draw their twigs; 0 draws none.
-    var twigDistance: Float = 20
+    public var twigDistance: Float = 20
     /// The fewest leaves a far spray keeps.
     let minK = 4
     /// Frames in flight, each with its own indirect arguments and visible list.
@@ -294,10 +366,38 @@ public final class ForestRenderer {
     private var twigArgsTemplate: MTLBuffer
     private var twigArgs: [MTLBuffer] = []
     private var twigVisible: [MTLBuffer] = []
-    /// The floor litter: one mesh and its instances (GPUCard layout) for grass, one for rocks.
+    /// The floor litter: one mesh and its instances (GPUCard layout) for grass, one for rocks, one
+    /// for the leaves fallen in autumn.
     private struct Litter { let mesh: GPUMesh; let shade: MTLBuffer?; let items: MTLBuffer; let count: Int }
     private var grass: Litter?
     private var rocks: Litter?
+    private var fallenLeaves: Litter?
+    /// Each grove's fallen leaves: its sphere and its run of instances, drawn when near and in view.
+    private var fallenCells: [FallenCell] = []
+    /// Where the curbs are in `flats`, for their winter color.
+    private var curbFlat: Int?
+    /// The fallen leaves' colors over the whole floor, a meter a texel (Renderer.litterMap): what tints
+    /// the ground past the near leaves. Alpha is how many fall there. Nil with no autumn look.
+    private var litterMap: MTLTexture?
+    /// A 20 m square of the floor's fallen leaves: its center, and its run of instances in fall order
+    /// (keep, highest first), so the ones down at a density are the run's first `down(at:)`.
+    struct FallenCell {
+        static let size: Float = 20
+        let center: SIMD3<Float>
+        let start: Int
+        /// The run's keep values, falling.
+        let keeps: [Float]
+
+        /// How many of the run lie at this density: those whose keep is at or past it.
+        func down(at density: Float) -> Int {
+            var lo = 0, hi = keeps.count
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if keeps[mid] >= density { lo = mid + 1 } else { hi = mid }
+            }
+            return lo
+        }
+    }
     private var cards: MTLBuffer?
     private var cardCount = 0
     /// The box round the needle cards, as the rays meet them; with none, a far point.
@@ -362,6 +462,8 @@ public final class ForestRenderer {
     let exhibits: [Exhibit]
     private var exhibitParts: [[ExhibitGPU]] = []
     private let started = Date()
+    /// Seconds on the beacons' clock, for a movie; nil runs it by the wall clock.
+    public var beaconTime: Double?
     public var isNight: Bool { sky.isNight }
     /// True when a beacon blinks: with the lights on and a mast in the export. The window keeps drawing for it.
     public var blinking: Bool { sky.isLit && exhibits.contains { $0.materials.contains { $0.beacon != nil } } }
@@ -387,6 +489,53 @@ public final class ForestRenderer {
     private var visitorSettled = false
     private var visitorHidden = false
     private var visitorBooks = 0
+
+    /// Seconds on the Cyberwing's clock (Flyover.swift); nil flies none, as a still wants.
+    public var flyoverClock: Float?
+    /// True while the Cyberwing is in the sky: the view keeps drawing for it.
+    public var flyoverAirborne: Bool {
+        guard let t = flyoverClock, let w = flyoverWorld else { return false }
+        return Flyover.pose(t, w) != nil || Flyover.crate(t, w).map { $0.grow < 1 } == true
+            || (airshipEvent ? Airship.pose(t, w) != nil || Airship.crate(t, w).map { $0.grow < 1 } == true : Airship.passPose(t, w) != nil)
+    }
+    /// Delivery crates caught, by flight ("wing:3", "ship:0"): a caught one is gone.
+    public var caughtCrates = Set<String>()
+    /// The delivery crates on the ground now and not caught, by flight, with their centers.
+    public var cratesNow: [(key: String, pos: SIMD3<Float>)] {
+        guard let t = flyoverClock, let w = flyoverWorld else { return [] }
+        let all = [Flyover.crate(t, w).map { ("wing:\($0.flight)", $0.pos) }, airshipEvent ? Airship.crate(t, w).map { ("ship:\($0.flight)", $0.pos) } : nil]
+        return all.compactMap { $0 }.filter { !caughtCrates.contains($0.0) }.map { (key: $0.0, pos: $0.1) }
+    }
+    /// The visitor event is on, so the landing field is kept for it (ForestDrive.stageVisitor).
+    public var landingFieldTaken = false
+    /// The airship event is on: the airship moors at the mooring mast instead of crossing (Flyover.swift Airship).
+    public var airshipEvent = false
+    /// What the Cyberwing's flights clear; with no pad while an event has the landing field, or over the
+    /// holidays, when the New Year's fireworks start there.
+    var flyoverWorld: FlyoverWorld? {
+        guard var w = exhibits.lazy.compactMap(\.flyover).first else { return nil }
+        if landingFieldTaken || visitor != nil || forestLit { w.pad = nil }
+        return w
+    }
+    /// Whether this export has the Cyberwing (exports from before it do not).
+    public var hasFlyover: Bool { exhibits.contains { $0.flyover != nil } }
+    /// Whether this export has the mooring mast the airship moors at (exports from before it do not).
+    public var hasAirship: Bool { flyoverWorld?.mast != nil }
+    /// When the first flight after t starts on the Cyberwing's clock, or nil without it.
+    public func flyoverStart(after t: Float, landing: Bool = false) -> Float? {
+        guard let w = flyoverWorld else { return nil }
+        var slot = max(0, Int((t / Flyover.slot).rounded(.down)))
+        while slot < Int(t / Flyover.slot) + 100 {
+            if let f = Flyover.flight(in: slot, w), f.start > t, !landing || f.landing != nil { return f.start }
+            slot += 1
+        }
+        return nil
+    }
+    /// Its node last frame, for motion vectors; nil while it is out of the sky.
+    private var prevFlyover: [simd_float4x4]?
+    private var flyoverHidden = false
+    /// Which of its nodes are out: the craft, its crate, the airship, the airship's crate.
+    private var flyoverShown = [false, false, false, false]
     /// Lights the tree's dies for the books pressed.
     private func light(_ books: Int) {
         visitorBooks = books
@@ -445,6 +594,15 @@ public final class ForestRenderer {
     /// The season shown, one of the export's looks, and its look; applySeason changes them.
     public private(set) var season: String
     private var look: SeasonLook
+    /// The share of the broadleaf leaves shown: the season's, or through autumn the fall's on the
+    /// sky's day (LeafFall); a spray shows when its keep is under it.
+    private(set) var leafDensity: Float = 1
+    /// The share of the fallen leaves still on the ground (LeafFall.lying): none by the solstice.
+    private var leavesLying: Float = 1
+    /// South of the equator, where the fall comes half a year on.
+    public var south = false { didSet { if south != oldValue { refreshFall() } } }
+    /// A fixed share of the way through the fall, 0 to 1, for a film; nil follows the sky's day.
+    public var fallOverride: Float? { didSet { if fallOverride != oldValue { refreshFall() } } }
     /// The forest floor's photo per season (autumn's is the leaf litter), loaded on first use.
     private struct FloorLook { let floor: MTLTexture?; let normal: MTLTexture?; let tile: Float; let gain: Float; let photo: Bool }
     private var floorLooks: [String: FloorLook] = [:]
@@ -479,7 +637,8 @@ public final class ForestRenderer {
     private var cartMoved = false
 
     /// :param lighting: Defaults to the best the GPU has the hardware for.
-    public init(device: MTLDevice, export: ForestExport, k: Int, lighting: ForestLighting? = nil) throws {
+    public init(device: MTLDevice, export: ForestExport, k: Int, lighting: ForestLighting? = nil, leafShapes: Bool = false) throws {
+        self.leafShapes = leafShapes
         self.device = device
         let lighting = lighting ?? .best(for: device)
         self.lighting = lighting
@@ -517,7 +676,7 @@ public final class ForestRenderer {
         sd.sAddressMode = .repeat; sd.tAddressMode = .repeat
         sd.maxAnisotropy = 8
         sampler = device.makeSamplerState(descriptor: sd)!
-        dummy = device.makeBuffer(length: 16)!
+        dummy = device.makeBuffer(length: 64)!   // an InstanceDescriptor, the largest thing it stands in for
 
         let ds = MTLDepthStencilDescriptor()
         ds.depthCompareFunction = .less
@@ -547,7 +706,7 @@ public final class ForestRenderer {
         var bases: [UInt32] = [], template: [UInt32] = [], total = 0
         for (si, name) in export.species.enumerated() {
             let indexCount = UInt32(shapes[name]?.count ?? 0)
-            for _ in 0..<tiers {
+            for _ in 0..<tiers + (leafShapes ? 2 : 0) {
                 bases.append(UInt32(total))
                 total += perSpecies[si]
                 template += [indexCount, 0, 0, 0, 0]
@@ -555,6 +714,22 @@ public final class ForestRenderer {
         }
         listBases = bases
         listBase = buffer(bases)
+        shapeReach = Array(repeating: .zero, count: max(export.species.count, 1))
+        if leafShapes {
+            for (si, name) in export.species.enumerated() {
+                guard let s = export.shapes[name] else { continue }
+                let simple = LeafShapes.simpler(s)
+                func gpu(_ s: LeafShapes.Shape) -> (vb: MTLBuffer, ib: MTLBuffer, count: Int) { (buffer(s.xy), buffer(s.index), s.index.count) }
+                simpleShapes[name] = (gpu(simple.mid), gpu(simple.far))
+                // A middling leaf's length, meters: 14 pixels or more shows the whole outline, 5 the
+                // middle one, in a picture 834 pixels high at 55 degrees.
+                let long = (stride(from: 1, to: s.xy.count, by: 2).map { s.xy[$0] }.max() ?? 1) - (stride(from: 1, to: s.xy.count, by: 2).map { s.xy[$0] }.min() ?? -1)
+                let sizes = export.sprays.lazy.filter { Int($0.species) == si }.map(\.posScale.w).sorted()
+                let leaf = long * export.protos[Int(export.sprays.first { Int($0.species) == si }?.proto ?? 0) * export.perLeaf].scale.y
+                    * (sizes.isEmpty ? 1 : sizes[sizes.count / 2])
+                shapeReach[si] = SIMD2(800 / 14, 800 / 5) * leaf
+            }
+        }
         // Twigs: one list a species, room for all its sprays.
         var tb: [UInt32] = [], twigTotal = 0
         for si in 0..<export.species.count { tb.append(UInt32(twigTotal)); twigTotal += perSpecies[si] }
@@ -653,6 +828,12 @@ public final class ForestRenderer {
             flats.append(mesh(r, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 4, uvScale: 1),
                               texture: texture("road/brick_color.jpg"), normalMap: normals("road/brick_normal.jpg")))
         }
+        if let c = export.curbs {
+            // Plain stone in its color, lit by its own normals: the tops face up, the sides out and in.
+            let white = Faces.texture(device, device.makeCommandQueue()!, [255, 255, 255, 255], 1, 1)
+            curbFlat = flats.count
+            flats.append(mesh(c.mesh, MeshDraw(color: SIMD4(export.season == "winter" ? c.winter : c.color, 1), mode: 0, uvScale: 1), texture: white))
+        }
         func items(_ l: [ForestExport.Litter]) -> MTLBuffer {
             buffer(l.map { GPUCard(pos: SIMD4($0.pos, 1), quat: $0.quat.vector, scale: SIMD4($0.scale, 0), color: SIMD4($0.color, 1)) })
         }
@@ -663,6 +844,18 @@ public final class ForestRenderer {
         if let r = export.rockMesh, !export.rocks.isEmpty {
             rocks = Litter(mesh: mesh(r, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 0, uvScale: 1), texture: texture("rock/rock_color.jpg")),
                            shade: nil, items: items(export.rocks), count: export.rocks.count)
+        }
+        if let autumn = export.look("autumn") {
+            let (cluster, shade, laid, runs) = Self.fallenLeaves(export, autumn: autumn.sprays)
+            if !laid.isEmpty {
+                fallenCells = runs
+                let (px, side) = Self.litterMap(export, autumn: autumn.sprays)
+                let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: side, height: side, mipmapped: false)
+                litterMap = device.makeTexture(descriptor: d)
+                litterMap?.replace(region: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0, withBytes: px, bytesPerRow: side * 4)
+                fallenLeaves = Litter(mesh: mesh(cluster, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 1, uvScale: 1)),
+                                      shade: buffer(shade), items: buffer(laid), count: laid.count)
+            }
         }
         // The ground: a disc well past the forest, at y = 0. From above it ends just past
         // the mortars, which is 1 from the middle in its uvs.
@@ -719,6 +912,8 @@ public final class ForestRenderer {
         buildEdge(mesh: mesh)
         buildExhibits(loader)
         applyTime(time)
+        // The export's own season, as applySeason would lay it.
+        refreshFall(force: true)
     }
 
     /// :param jitter: Sub-pixel camera offset in pixels of `size` (x right, y down).
@@ -744,7 +939,7 @@ public final class ForestRenderer {
             sunColor: SIMD4(sky.lightColor * sky.lightIntensity * powf(clearAir, 1.5), 0),
             skyColor: SIMD4(skyLight, 1),
             groundColor: SIMD4(look.ground, 1),
-            params: SIMD4(air, exposure ?? (lifted ? 1.25 + 1 - sky.daylight : 1 + 0.5 * (1 - sky.daylight)), shadows && sky.lightCasts ? 1 : 0, 0),
+            params: SIMD4(air, exposure ?? (lifted ? 1.25 + 1 - sky.daylight : 1 + 0.5 * (1 - sky.daylight)), shadows && sky.lightCasts ? 1 : 0, barkLift),
             ao: SIMD4(!usesSkyGrid ? Float(aoRays) : skyGrid?.volume != nil ? -1 : 0, aoRange, aoStrength, frameNumber),
             camRight: SIMD4(right, tanY * aspect), camUp: SIMD4(up, tanY), camFwd: SIMD4(fwd, 0),
             fog: SIMD4(air, fogFalloff, fogAnisotropy, fogFar),
@@ -950,8 +1145,10 @@ public final class ForestRenderer {
             var copy = px
             let ctx = CGContext(data: &copy, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            #if os(macOS)
             let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
             try? rep.representation(using: .png, properties: [:])?.write(to: dump.appendingPathComponent(String(format: "face-%02d.png", dumped)))
+            #endif
             dumped += 1
         }
         func face(_ b: Builder, _ px: [UInt8], _ w: Int, _ h: Int, lamps: [CGFloat], glow: Float) {
@@ -1114,8 +1311,10 @@ public final class ForestRenderer {
             if let dir = ProcessInfo.processInfo.environment["FOREST_FACES"],
                let cg = CGContext(data: &px, width: d.width, height: d.height, bitsPerComponent: 8, bytesPerRow: d.width * 4,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage() {
+                #if os(macOS)
                 try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?
                     .write(to: URL(fileURLWithPath: dir).appendingPathComponent("canvas-\(painted.count).png"))
+                #endif
             }
             return t
         }
@@ -1254,6 +1453,34 @@ public final class ForestRenderer {
                 }
                 return (now, prev)
             }
+            if e.flyover != nil, let w = flyoverWorld {
+                let craft = flyoverClock.flatMap { Flyover.matrix($0, w) }
+                let ship = flyoverClock.flatMap { t in (airshipEvent ? Airship.pose(t, w) : Airship.passPose(t, w)).map { Flyover.frame($0.pos, $0.yaw) } }
+                func frame(_ c: (pos: SIMD3<Float>, yaw: Float, grow: Float, flight: Int)?, _ kind: String) -> simd_float4x4? {
+                    c.flatMap { caughtCrates.contains("\(kind):\($0.flight)") ? nil : Flyover.frame($0.pos, $0.yaw, max($0.grow, 1e-3)) }
+                }
+                let box = frame(flyoverClock.flatMap { Flyover.crate($0, w) }, "wing")
+                let shipBox = airshipEvent ? frame(flyoverClock.flatMap { Airship.crate($0, w) }, "ship") : nil
+                guard craft != nil || box != nil || ship != nil || shipBox != nil else {
+                    if !flyoverHidden {
+                        // Out of the sky, its ray instances wait under the ground with the cart's.
+                        for index in rayScene?.exhibitInstances[i] ?? [] where index >= 0 { moves.append((index, Self.cartAway)) }
+                        (flyoverHidden, prevFlyover, cartMoved) = (true, nil, true)
+                    }
+                    return ([], [])
+                }
+                // Node 0 is the craft, node 1 its crate, 2 the airship and 3 the airship's crate
+                // (export_exhibits.mjs FlyoverView); an export from before the airship has the first two only.
+                let was = flyoverShown, frames = [craft, box, ship, shipBox]
+                flyoverShown = frames.map { $0 != nil }
+                let now = e.poses(0).enumerated().map { n, rest in ((n < frames.count ? frames[n] : nil) ?? Self.cartAway) * rest }
+                // A node just out has no last frame to blur from.
+                let prev = prevFlyover.map { p in now.indices.map { was.indices.contains($0) && was[$0] ? p[$0] : now[$0] } } ?? now
+                if prevFlyover != now || flyoverHidden { cartMoved = true }
+                (prevFlyover, flyoverHidden) = (now, false)
+                for (n, index) in (rayScene?.exhibitInstances[i] ?? []).enumerated() where index >= 0 { moves.append((index, now[n])) }
+                return (now, prev)
+            }
             if e.visitor != nil {
                 guard let visitor else {
                     if !visitorHidden {
@@ -1291,8 +1518,8 @@ public final class ForestRenderer {
     private func drawExhibits(_ enc: MTLRenderCommandEncoder, _ poses: [(now: [simd_float4x4], prev: [simd_float4x4])],
                               _ planes: [SIMD4<Float>], additive: Bool, visitorOnly: Bool = false, _ f: inout FrameUniforms) {
         // The beacons blink at night, a quarter second in every second and a half, by the clock
-        // rather than the wind's (WindSculptures.tsx Beacon).
-        let beaconOn = sky.isLit && fmod(Date().timeIntervalSince(started), 1.5) < 0.25
+        // rather than the wind's (WindSculptures.tsx Beacon); a strobe blinks by day too.
+        let blink = fmod(beaconTime ?? Date().timeIntervalSince(started), 1.5) < 0.25
         enc.setFragmentTexture(moonMap, index: 3)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 4)
@@ -1303,10 +1530,22 @@ public final class ForestRenderer {
             if e.visitor != nil ? visitorPoses == nil || additive != visitorOnly : visitorOnly { continue }
             // The cart's sphere goes where it does.
             if e.isCart && cart == nil || !stands(e.year) { continue }
+            // The Cyberwing, when it is in the sky.
+            if e.flyover != nil && poses[i].now.isEmpty { continue }
             let at = e.isCart ? cart!.matrix * SIMD4(e.center, 1) : SIMD4(e.center, 1)
-            // It comes in from far off.
-            guard visitor?.over == false && e.visitor != nil || FlyCamera.sphereVisible(planes, SIMD3(at.x, at.y, at.z), e.radius) else { continue }
+            // The visitor comes in from far off; the Cyberwing's two nodes are tested one by one below.
+            guard visitor?.over == false && e.visitor != nil || e.flyover != nil || FlyCamera.sphereVisible(planes, SIMD3(at.x, at.y, at.z), e.radius) else { continue }
             for p in exhibitParts[i] where p.additive == additive && p.indexCount > 0 {
+                if e.flyover != nil {
+                    guard flyoverShown.indices.contains(p.node), flyoverShown[p.node] else { continue }
+                    let c = poses[i].now[p.node] * SIMD4(0, 0, 0, 1)
+                    let reach: Float = switch p.node {
+                    case 0: Flyover.length / 2 + 1
+                    case 2: Airship.length / 2 + 2
+                    default: 1.5
+                    }
+                    guard FlyCamera.sphereVisible(planes, SIMD3(c.x, c.y, c.z), reach) else { continue }
+                }
                 var d = p.draw
                 if e.visitor != nil, let visitor {
                     guard visitorPoses!.shown[p.node] else { continue }
@@ -1314,7 +1553,7 @@ public final class ForestRenderer {
                 }
                 guard d.color.w > 0 else { continue }
                 if p.node >= 0 { d.model = poses[i].now[p.node]; d.prevModel = poses[i].prev[p.node] }
-                if let b = p.material.beacon, beaconOn { d.emissive = SIMD4(b * 3, 0) }
+                if let b = p.material.beacon, blink, sky.isLit || p.material.strobe { d.emissive = SIMD4(b * 3, 0) }
                 enc.setCullMode(p.cull)
                 enc.setVertexBuffer(p.pos, offset: 0, index: 0)
                 enc.setVertexBuffer(p.normal, offset: 0, index: 1)
@@ -1439,6 +1678,7 @@ public final class ForestRenderer {
         }
         recolor(grass?.items, l.grass)
         recolor(rocks?.items, l.rocks)
+        if let i = curbFlat, let c = export.curbs { flats[i].draw.color = SIMD4(name == "winter" ? c.winter : c.color, 1) }
         if year == nil { recolor(cards, l.cards) } else { growRedwood() }
         for k in bark.keys { bark[k]!.draw.color = SIMD4(l.barkTint, 1) }
         let fl = floorLooks[name] ?? Self.floorLook(name, textureLoader, export.texturesDir)
@@ -1455,8 +1695,145 @@ public final class ForestRenderer {
             floored(&flats[groveFlatStart + i], Self.groveTint(c, name, fl.gain))
         }
         floored(&ground, Self.groundTint(name, fl.gain))
+        refreshFall(force: true)
         leavesChanged()
         return true
+    }
+
+    /// Puts the fall where the sky's day (or the film's share) has it: which broadleaf leaves
+    /// still show and, in autumn, how much of the floor is the litter photo.
+    ///
+    /// :param force: Lays the floor again though the density is the same: the season changed.
+    private func refreshFall(force: Bool = false) {
+        let p = fallOverride ?? LeafFall.progress(lon: Double(sky.solarLon), south: south)
+        let d = season != "autumn" ? look.density
+            : fallOverride.map(LeafFall.density) ?? LeafFall.autumnDensity(lon: Double(sky.solarLon), south: south, baked: look.density)
+        // Past the solstice (autumnDensity's bare days) none lie; out of autumn, a picked autumn keeps them all.
+        leavesLying = season != "autumn" ? 0 : p.map(LeafFall.lying) ?? (d == LeafFall.bare ? 0 : 1)
+        guard force || d != leafDensity else { return }
+        let changed = d != leafDensity
+        leafDensity = d
+        // Autumn's floor comes in with its leaves: the summer photo over the litter until they are down.
+        var summer: MTLTexture?, mix = SIMD4<Float>(0, 0, 0, 0)
+        if season == "autumn", floorLooks["autumn"]?.photo == true {
+            let s = floorLooks["summer"] ?? Self.floorLook("summer", textureLoader, export.texturesDir)
+            floorLooks["summer"] = s
+            if s.photo, let t = s.floor { (summer, mix) = (t, SIMD4(1 - LeafFall.fallen(d), s.tile, 0, 0)) }
+        }
+        // The fallen leaves' own colors, as many as are down and still lie.
+        if season == "autumn", litterMap != nil { (mix.z, mix.w) = (LeafFall.fallen(d) * leavesLying, export.worldRadius * 1.05) }
+        ground.glow = summer
+        ground.draw.floorMix = mix
+        for i in groveFlatStart..<min(groveFlatStart + export.groveGrounds.count, flats.count) {
+            flats[i].glow = summer
+            flats[i].draw.floorMix = mix
+        }
+        if changed { leavesChanged() }
+    }
+
+    /// The litter map: every broadleaf spray's autumn color where its leaves land (drifting as
+    /// fallenLeaves lays them), a meter a texel over a square 2.1 world radii wide, centered on the hub,
+    /// softened over 3 m. rgb is the mean color scaled to its brightest channel, so only its hue
+    /// counts; alpha is how many land there, full from two sprays a square meter.
+    ///
+    /// :returns: RGBA8 rows from -z to +z, each from -x to +x, and the side in texels.
+    static func litterMap(_ export: ForestExport, autumn: [SIMD3<Float>]) -> ([UInt8], Int) {
+        let half = export.worldRadius * 1.05, side = min(1024, Int((2 * half).rounded(.up)))
+        let scale = Float(side) / (2 * half)
+        var sum = [SIMD4<Float>](repeating: .zero, count: side * side)
+        func hash(_ i: Int, _ salt: UInt32) -> Float {
+            var h = UInt32(truncatingIfNeeded: i) &* 0x9E37_79B1 ^ salt
+            h = (h ^ (h >> 15)) &* 0x2C1B_3C6D
+            h = (h ^ (h >> 12)) &* 0x297A_2D39
+            h ^= h >> 15
+            return Float(h >> 8) / Float(1 << 24)
+        }
+        for i in export.sprays.indices where i < autumn.count && export.sprays[i].color.w >= 0 {
+            let p = export.sprays[i].posScale
+            let a = hash(i, 0xF2) * 2 * .pi, r = (0.3 + max(p.y, 0) / 3) * sqrtf(hash(i, 0xF3))
+            let u = Int((p.x + r * cosf(a) + half) * scale), v = Int((p.z + r * sinf(a) + half) * scale)
+            guard u >= 0, u < side, v >= 0, v < side else { continue }
+            sum[v * side + u] += SIMD4(autumn[i], 1)
+        }
+        // A 3 x 3 box, twice: about 3 m of softening.
+        for _ in 0..<2 {
+            var out = sum
+            for v in 1..<(side - 1) {
+                for u in 1..<(side - 1) {
+                    var s = SIMD4<Float>.zero
+                    for dv in -1...1 { for du in -1...1 { s += sum[(v + dv) * side + u + du] } }
+                    out[v * side + u] = s / 9
+                }
+            }
+            sum = out
+        }
+        var px = [UInt8](repeating: 0, count: side * side * 4)
+        for k in sum.indices where sum[k].w > 0 {
+            let c = SIMD3(sum[k].x, sum[k].y, sum[k].z) / sum[k].w, top = max(c.x, c.y, c.z, 1e-4)
+            let a = min(sum[k].w * scale * scale / 2, 1)
+            for (j, x) in [c.x / top, c.y / top, c.z / top, a].enumerated() { px[k * 4 + j] = UInt8(min(max(x, 0), 1) * 255) }
+        }
+        return (px, side)
+    }
+
+    /// The autumn litter: a cluster of leaves on the ground under a hashed share of the broadleaf
+    /// sprays, at most about 250,000, each lying once its spray has dropped (scale.w its keep) in
+    /// that spray's autumn color, a little darker and browner, as leaves on the ground are. color.w is its
+    /// own share, which the end of autumn thins away. They lie at 2 cm: over the grove patches, under the roads
+    /// and curbs, which hide the ones that land there.
+    ///
+    /// :returns: The cluster mesh, its per-vertex shade, the instances, and their 20 m cells.
+    static func fallenLeaves(_ export: ForestExport, autumn: [SIMD3<Float>]) -> (MeshArrays, [Float], [GPUCard], [FallenCell]) {
+        func hash(_ i: Int, _ salt: UInt32) -> Float {
+            var h = UInt32(truncatingIfNeeded: i) &* 0x9E37_79B1 ^ salt
+            h = (h ^ (h >> 15)) &* 0x2C1B_3C6D
+            h = (h ^ (h >> 12)) &* 0x297A_2D39
+            h ^= h >> 15
+            return Float(h >> 8) / Float(1 << 24)
+        }
+        // Eight leaves, 20 cm by 9, fanned within 45 cm, each a pointed oval round its midrib.
+        var pos: [Float] = [], normal: [Float] = [], shade: [Float] = [], index: [UInt32] = []
+        let outline: [SIMD2<Float>] = [SIMD2(0, -0.1), SIMD2(-0.045, -0.033), SIMD2(-0.036, 0.04), SIMD2(0, 0.1),
+                                       SIMD2(0.036, 0.04), SIMD2(0.045, -0.033)]
+        for k in 0..<8 {
+            let a = hash(k, 0x51) * 2 * .pi, r = 0.45 * sqrtf(hash(k, 0x52)), yaw = hash(k, 0x53) * 2 * .pi
+            let at = SIMD3<Float>(r * cosf(a), 0.002 * Float(k), r * sinf(a)), tilt = 0.25 * (hash(k, 0x54) - 0.5)
+            let base = UInt32(pos.count / 3)
+            for (j, v) in ([SIMD2<Float>(0, 0)] + outline).enumerated() {
+                let x = v.x * cosf(yaw) - v.y * sinf(yaw), z = v.x * sinf(yaw) + v.y * cosf(yaw)
+                pos += [at.x + x, at.y + z * tilt, at.z + z]
+                normal += [0, 1, -tilt]
+                // Gray, as the shader reads a color a vertex: the midrib a little darker.
+                shade += [Float](repeating: j == 0 ? 0.7 : 1, count: 3)
+            }
+            for j in 0..<UInt32(outline.count) { index += [base, base + 1 + j, base + 1 + (j + 1) % UInt32(outline.count)] }
+        }
+        let broad = export.sprays.indices.filter { export.sprays[$0].color.w >= 0 }.count
+        let share = min(1, 250_000 / Float(max(broad, 1)))
+        var cells: [SIMD2<Int32>: [GPUCard]] = [:]
+        let brown = ForestExport.hexColor("#5a3d22")
+        for g in export.groves {
+            for i in g.sprayStart..<min(g.sprayStart + g.sprayCount, autumn.count) where export.sprays[i].color.w >= 0 && hash(i, 0xF1) < share {
+            let s = export.sprays[i], p = s.posScale
+            // Drifting as it falls: up to a third of its height off, most nearer (forestFloor.ts fallenLeaves).
+            let a = hash(i, 0xF2) * 2 * .pi, r = (0.3 + max(p.y, 0) / 3) * sqrtf(hash(i, 0xF3))
+            let size = min(max(export.leafSizes[Int(s.species)] / 0.15, 0.7), 2.2)
+            let c = (autumn[i] * 0.8 + (brown - autumn[i] * 0.8) * 0.15) * (0.8 + 0.3 * hash(i, 0xF4))
+            let x = p.x + r * cosf(a), z = p.z + r * sinf(a)
+            cells[SIMD2(Int32(floorf(x / FallenCell.size)), Int32(floorf(z / FallenCell.size))), default: []].append(
+                GPUCard(pos: SIMD4(x, 0.02 + 0.006 * hash(i, 0xF5), z, 1),
+                        quat: simd_quatf(angle: hash(i, 0xF6) * 2 * .pi, axis: SIMD3(0, 1, 0)).vector,
+                        scale: SIMD4(size, size, size, s.color.w), color: SIMD4(c, hash(i, 0xF7))))
+            }
+        }
+        var laid: [GPUCard] = [], runs: [FallenCell] = []
+        for (key, cards) in cells.sorted(by: { ($0.key.x, $0.key.y) < ($1.key.x, $1.key.y) }) {
+            let sorted = cards.sorted { $0.scale.w > $1.scale.w }
+            let center = SIMD3((Float(key.x) + 0.5) * FallenCell.size, 0, (Float(key.y) + 0.5) * FallenCell.size)
+            runs.append(FallenCell(center: center, start: laid.count, keeps: sorted.map(\.scale.w)))
+            laid += sorted
+        }
+        return (MeshArrays(pos: pos, normal: normal, index: index), shade, laid, runs)
     }
 
     /// Puts the rocks' shadows where the rocks are, or away with no undergrowth.
@@ -1642,6 +2019,7 @@ public final class ForestRenderer {
                 exhibitParts[i][j].draw.uplight = SIMD4(up.x * lamps, up.y * lamps, up.z * lamps, up.w)
             }
         }
+        refreshFall()
     }
 
     /// Drops the motion history: the next frame's motion vectors are zero.
@@ -1691,14 +2069,15 @@ public final class ForestRenderer {
 
         if drawSprays {
             let blit = cb.makeBlitCommandEncoder()!
-            blit.copy(from: argsTemplate, sourceOffset: 0, to: args[s], destinationOffset: 0, size: argsTemplate.length)
+            blit.copy(from: emptyArgs(), sourceOffset: 0, to: args[s], destinationOffset: 0, size: argsTemplate.length)
             blit.copy(from: twigArgsTemplate, sourceOffset: 0, to: twigArgs[s], destinationOffset: 0, size: twigArgsTemplate.length)
             blit.endEncoding()
             var c = CullParams(planes: (planes[0], planes[1], planes[2], planes[3], planes[4]),
                                camPos: SIMD4(camera.position, 1), sprayCount: UInt32(export.sprays.count),
                                tiers: UInt32(tiers), firstTier: UInt32(firstTier), protoN: UInt32(export.perLeaf),
                                lodDistance: lodDistance, wind: max(f.wind.z, f.wind.w),
-                               twigDistance: twigPos != nil ? twigDistance : 0, density: look.density)
+                               twigDistance: twigPos != nil ? twigDistance : 0, density: leafDensity, complexity: leafComplexity,
+                               buckets: UInt32(buckets), simple: simpleLeaves ? 1 : 0)
             let ce = cb.makeComputeCommandEncoder()!
             ce.setComputePipelineState(pipes.cullPipeline)
             ce.setBuffer(sprays, offset: 0, index: 0)
@@ -1710,6 +2089,7 @@ public final class ForestRenderer {
             ce.setBuffer(twigArgs[s], offset: 0, index: 6)
             ce.setBuffer(twigVisible[s], offset: 0, index: 7)
             ce.setBuffer(twigBase, offset: 0, index: 8)
+            ce.setBytes(shapeReach.map { $0 * outlineReach }, length: shapeReach.count * 8, index: 9)
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
                                threadsPerThreadgroup: MTLSize(width: pipes.cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
@@ -1730,7 +2110,7 @@ public final class ForestRenderer {
             ce.setBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
             ce.setBytes(&countRays, length: 8, index: 3)
             ce.setBuffer(sprayWind, offset: 0, index: 4)
-            var seasonArgs = SIMD2<Float>(look.density, reshapeRays ? 1 : 0)
+            var seasonArgs = SIMD2<Float>(leafDensity, reshapeRays ? 1 : 0)
             ce.setBytes(&seasonArgs, length: 8, index: 5)
             reshapeRays = false
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
@@ -1826,7 +2206,17 @@ public final class ForestRenderer {
             if let b = bark[g.id], b.indexCount > 0 { drawMesh(enc, b, &f) }
         }
         if let r = redwood { drawMesh(enc, r, &f) }
-        if let rocks, undergrowth { drawLitter(enc, rocks, grass: false, &f) }
+        if let rocks, undergrowth { drawLitter(enc, rocks, kind: 0, &f) }
+        // What the fall has brought down, thinning to none by the solstice.
+        if let fallenLeaves, undergrowth, season == "autumn", leafDensity < 1, leavesLying > 0 {
+            // Every cell in view, out to 70 m, where litterVertex has shrunk them to nothing. Only the
+            // ones already down are sent.
+            let eye = camera.position, reach = FallenCell.size * 0.71 + 70
+            for c in fallenCells where simd_distance(eye, c.center) < reach && FlyCamera.sphereVisible(planes, c.center, FallenCell.size * 0.71) {
+                let n = c.down(at: leafDensity)
+                if n > 0 { drawLitter(enc, fallenLeaves, kind: 2, fall: SIMD2(leafDensity, leavesLying), range: c.start..<(c.start + n), &f) }
+            }
+        }
         enc.setRenderPipelineState(pipes.exhibitPipeline)
         drawExhibits(enc, exPoses, planes, additive: false, &f)
         enc.setCullMode(.none)
@@ -1834,7 +2224,7 @@ public final class ForestRenderer {
         enc.setRenderPipelineState(pipes.meshPipeline)
         for m in signMeshes where stands(m.year) { drawMesh(enc, m, &f) }
         // No grass stands above the snow.
-        if let grass, undergrowth, season != "winter" { drawLitter(enc, grass, grass: true, &f) }
+        if let grass, undergrowth, season != "winter" { drawLitter(enc, grass, kind: 1, &f) }
         if let cards, let cardPos, let cardUVs, let cardIndex {
             enc.setRenderPipelineState(pipes.cardPipeline)
             enc.setVertexBuffer(cardPos, offset: 0, index: 0)
@@ -1890,13 +2280,19 @@ public final class ForestRenderer {
         enc.setVertexBuffer(sprayWind, offset: 0, index: 6)
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
         for (si, name) in export.species.enumerated() {
-            guard let shape = shapes[name] else { continue }
-            enc.setVertexBuffer(shape.vb, offset: 0, index: 0)
-            for t in firstTier..<tiers {
-                let b = si * tiers + t
+            guard shapes[name] != nil, !skipLeafDraw else { continue }
+            for bucket in firstTier..<buckets {
+                guard let shape = shape(si, bucket) else { continue }
+                enc.setVertexBuffer(shape.vb, offset: 0, index: 0)
+                let b = si * buckets + bucket, t = bucket < tiers ? bucket : firstTier
                 let kt = leavesAt(si, t)
                 var d = SprayDraw(listBase: listBases[b], k: UInt32(kt), protoN: UInt32(export.perLeaf),
                                   leafGrow: keepCover ? sqrtf(Float(export.drawn[si]) / Float(kt)) : 1)
+                if fadeLeaves, lodDistance > 0, t + 1 < tiers {
+                    d.nextK = UInt32(leavesAt(si, t + 1))
+                    d.tierStart = lodDistance * powf(2, Float(t - firstTier) / 2)
+                    d.keepCover = keepCover ? 1 : 0
+                }
                 enc.setVertexBytes(&d, length: MemoryLayout<SprayDraw>.stride, index: 4)
                 enc.drawIndexedPrimitives(type: .triangle, indexType: .uint32, indexBuffer: shape.ib,
                                           indexBufferOffset: 0, indirectBuffer: args[s], indirectBufferOffset: b * 20)
@@ -2014,7 +2410,7 @@ public final class ForestRenderer {
             let pl = pass.strip
             var c = CullParams(planes: (pl[0], pl[1], pl[2], pl[3], pl[4]), camPos: .zero, sprayCount: UInt32(export.sprays.count),
                                tiers: UInt32(tiers), firstTier: UInt32(tier), protoN: UInt32(export.perLeaf),
-                               lodDistance: 0, wind: 0, twigDistance: 0, density: look.density)
+                               lodDistance: 0, wind: 0, twigDistance: 0, density: leafDensity, complexity: leafComplexity, buckets: UInt32(buckets))
             let ce = cb.makeComputeCommandEncoder()!
             ce.setComputePipelineState(pipes.cullPipeline)
             ce.setBuffer(sprays, offset: 0, index: 0)
@@ -2027,6 +2423,7 @@ public final class ForestRenderer {
             ce.setBuffer(twigArgs[slot], offset: 0, index: 6)
             ce.setBuffer(twigVisible[slot], offset: 0, index: 7)
             ce.setBuffer(twigBase, offset: 0, index: 8)
+            ce.setBytes(shapeReach, length: shapeReach.count * 8, index: 9)
             ce.dispatchThreads(MTLSize(width: export.sprays.count, height: 1, depth: 1),
                                threadsPerThreadgroup: MTLSize(width: pipes.cullPipeline.threadExecutionWidth * 4, height: 1, depth: 1))
             ce.endEncoding()
@@ -2045,7 +2442,7 @@ public final class ForestRenderer {
                 enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32, indexBuffer: m.index, indexBufferOffset: 0, instanceCount: m.copies)
             }
             if pass.map == ShadowMaps.count - 1 {
-                drawExhibitShadows(enc, vp, moving: true) { i, n in self.exhibits[i].isCart || self.exhibits[i].visitor != nil ? nil : self.exhibits[i].poses(0)[n] }
+                drawExhibitShadows(enc, vp, moving: true) { i, n in self.exhibits[i].isCart || self.exhibits[i].visitor != nil || self.exhibits[i].flyover != nil ? nil : self.exhibits[i].poses(0)[n] }
             }
         }
         enc.setRenderPipelineState(pipes.shadowMesh)
@@ -2082,7 +2479,7 @@ public final class ForestRenderer {
         enc.setVertexBuffer(shadowVisible, offset: 0, index: 5)
         for (si, name) in export.species.enumerated() {
             guard let shape = shapes[name] else { continue }
-            let b = si * tiers + tier, kt = leavesAt(si, tier)
+            let b = si * buckets + tier, kt = leavesAt(si, tier)
             var d = SprayDraw(listBase: listBases[b], k: UInt32(kt), protoN: UInt32(export.perLeaf),
                               leafGrow: sqrtf(Float(export.drawn[si]) / Float(kt)) * pass.leafSize)
             enc.setVertexBuffer(shape.vb, offset: 0, index: 0)
@@ -2110,9 +2507,10 @@ public final class ForestRenderer {
         let a = args[s].contents().bindMemory(to: UInt32.self, capacity: listBases.count * 5)
         var st = FrameStats()
         for (si, name) in export.species.enumerated() {
-            let tris = (shapes[name]?.count ?? 0) / 3
-            for t in 0..<tiers {
-                let leaves = Int(a[(si * tiers + t) * 5 + 1])
+            guard shapes[name] != nil else { continue }
+            for b in 0..<buckets {
+                let tris = Int(a[(si * buckets + b) * 5]) / 3, t = b < tiers ? b : firstTier
+                let leaves = Int(a[(si * buckets + b) * 5 + 1])
                 st.leaves += leaves
                 st.sprays += leaves / leavesAt(si, t)
                 st.triangles += leaves * tris
@@ -2121,22 +2519,27 @@ public final class ForestRenderer {
         return st
     }
 
-    private func drawLitter(_ enc: MTLRenderCommandEncoder, _ l: Litter, grass: Bool, _ f: inout FrameUniforms) {
-        var g: UInt32 = grass ? 1 : 0
+    /// :param kind: 0 rocks, 1 grass, 2 fallen leaves.
+    /// :param fall: For fallen leaves: the density they lie at or past, and the share of them that shows.
+    /// :param range: The instances to draw; nil for all.
+    private func drawLitter(_ enc: MTLRenderCommandEncoder, _ l: Litter, kind: UInt32, fall: SIMD2<Float> = SIMD2(0, 1),
+                            range: Range<Int>? = nil, _ f: inout FrameUniforms) {
+        var g = kind, fall = fall
         enc.setRenderPipelineState(pipes.litterPipeline)
         enc.setVertexBuffer(l.mesh.pos, offset: 0, index: 0)
         enc.setVertexBuffer(l.mesh.normal ?? dummy, offset: 0, index: 1)
         enc.setVertexBuffer(l.mesh.uv ?? dummy, offset: 0, index: 2)
         enc.setVertexBuffer(l.shade ?? dummy, offset: 0, index: 3)
-        enc.setVertexBuffer(l.items, offset: 0, index: 4)
+        enc.setVertexBuffer(l.items, offset: (range?.lowerBound ?? 0) * MemoryLayout<GPUCard>.stride, index: 4)
         enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 5)
         enc.setVertexBytes(&g, length: 4, index: 6)
+        enc.setVertexBytes(&fall, length: 8, index: 7)
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
         enc.setFragmentBytes(&g, length: 4, index: 1)
         enc.setFragmentTexture(l.mesh.texture, index: 0)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.drawIndexedPrimitives(type: .triangle, indexCount: l.mesh.indexCount, indexType: .uint32,
-                                  indexBuffer: l.mesh.index, indexBufferOffset: 0, instanceCount: l.count)
+                                  indexBuffer: l.mesh.index, indexBufferOffset: 0, instanceCount: range?.count ?? l.count)
     }
 
     /// The lantern trail (World.tsx LanternTrail): unlit, see-through lanterns on a straight line
@@ -2190,6 +2593,7 @@ public final class ForestRenderer {
         enc.setFragmentTexture(m.texture, index: 0)
         enc.setFragmentTexture(m.normalMap, index: 4)
         enc.setFragmentTexture(m.glow, index: 5)
+        enc.setFragmentTexture(litterMap, index: 6)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32,
                                   indexBuffer: m.index, indexBufferOffset: 0, instanceCount: m.copies)

@@ -1,4 +1,4 @@
-import { Bell, BellOff, BookOpen, Leaf, Camera, Check, ChevronLeft, ChevronRight, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, SunMedium, Sunrise, Sunset, Square, X, Video } from "lucide-react";
+import { Bell, BellOff, BookOpen, Leaf, Camera, Check, ChevronLeft, ChevronRight, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, Map as MapIcon, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, SunMedium, Sunrise, Sunset, Square, X, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { goToShot, OWNED_SHOT } from "./cinema";
 import { COARSE_POINTER } from "./Environment";
@@ -79,6 +79,7 @@ export function HUD({ forest }: { forest: Forest }) {
   const clean = useGame((s) => s.cleanView);
   const toggleCleanView = useGame((s) => s.toggleCleanView);
   const silent = useGame((s) => s.preferences.silent);
+  const minimap = useGame((s) => s.preferences.minimap);
   const camera = useGame((s) => s.preferences.camera);
   const stepCamera = () => setPreferences({ camera: nextCamera(camera) });
   const godEye = useGame((s) => s.preferences.camera === "god" && !s.flight);
@@ -239,7 +240,7 @@ export function HUD({ forest }: { forest: Forest }) {
                   "grid size-11 place-items-center rounded-md border " +
                   (menuOpen ? "border-primary bg-primary text-primary-fg" : "border-border bg-surface")
                 }
-                aria-label="More: time of day, silent mode, moots, settings, shots, about, exit, and on a phone the other buttons too"
+                aria-label="More: time of day, minimap, silent mode, moots, settings, shots, about, exit, and on a phone the other buttons too"
                 aria-expanded={menuOpen}
               >
                 <Ellipsis className="size-4" strokeWidth={1.75} />
@@ -255,6 +256,8 @@ export function HUD({ forest }: { forest: Forest }) {
                   <MenuItem icon={<TimeIcon mode={timeMode} />} label={`Time of day · ${timeMode === "live" ? "live" : `from ${TIME_NAME[timeMode].toLowerCase()}`}`} onClick={toggleTimeOfDay} />
                   <MenuItem icon={<Leaf className="size-4" strokeWidth={1.75} />} label={`Season · ${SEASONS[season].label.toLowerCase()}`}
                     onClick={() => setSeason(SEASON_ORDER[(SEASON_ORDER.indexOf(season) + 1) % SEASON_ORDER.length]!)} />
+                  <MenuItem icon={<MapIcon className="size-4" strokeWidth={1.75} />} label={`Minimap · ${minimap ? "on" : "off"}`}
+                    onClick={() => setPreferences({ minimap: !minimap })} />
                   <MenuItem phoneOnly icon={<Video className="size-4" strokeWidth={1.75} />} label={`Camera · ${CAMERA_NAME[camera]}`} onClick={stepCamera} />
                   <MenuItem icon={silent ? <BellOff className="size-4" strokeWidth={1.75} /> : <Bell className="size-4" strokeWidth={1.75} />}
                     label={silent ? "Silent · no pop-up cards" : "Pop-up cards on"} onClick={() => setPreferences({ silent: !silent })} />
@@ -289,7 +292,7 @@ export function HUD({ forest }: { forest: Forest }) {
 
           {/* Under the buttons, not at a fixed offset, so a wrapped button row can never cover it.
               Not in god's eye, which is already the map, nor during the dive out of it. */}
-          {clean || overhead ? null : <div className="pointer-events-auto w-28 sm:w-40">
+          {clean || overhead || !minimap ? null : <div className="pointer-events-auto w-28 sm:w-40">
             <Minimap forest={forest} x={x} z={z} yaw={yaw} pins={query.trim() ? results : []} picked={searchPick} />
             {selected ? (
               // On the minimap's own dark plate: bare, the blue-grey text vanished against the day sky.
@@ -306,7 +309,7 @@ export function HUD({ forest }: { forest: Forest }) {
                 />
               </p>
             ) : (
-              <p className="mt-1 rounded-md border border-border bg-bg/80 px-1.5 py-0.5 text-xs text-muted">Tap a grove for its books</p>
+              <p className="mt-1 rounded-md border border-border bg-bg/80 px-1.5 py-0.5 text-xs text-muted">Tap a grove to go there</p>
             )}
           </div>}
         </div>
@@ -543,6 +546,7 @@ export function HUD({ forest }: { forest: Forest }) {
       ) : null}
 
       <FireworksOffer forest={forest} />
+      <SoundsOffer />
       <AwardCard />
       {browsing ? <BrowsePanel forest={forest} /> : null}
       {plaque ? <PlaquePanel plaque={plaque} forest={forest} /> : null}
@@ -628,6 +632,27 @@ function FireworksOffer({ forest }: { forest: Forest }) {
   );
 }
 
+/** A show started with the sounds off: until it is over (FireworksSky.tsx), the sounds for it, quietly. */
+function SoundsOffer() {
+  const offered = useGame((s) => s.soundsOffer);
+  const clean = useGame((s) => s.cleanView);
+  const playing = useGame((s) => s.playing);
+  const silent = useGame((s) => s.preferences.silent);
+  if (!offered || clean || !playing) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        useGame.setState({ soundsOffer: false, soundsForShow: true });
+        (document.activeElement as HTMLElement | null)?.blur();
+      }}
+      className="pointer-events-auto absolute top-34 left-1/2 min-h-11 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-4 text-sm"
+    >
+      {silent ? "Silent mode is on. Hear the fireworks" : "Sounds are off. Hear the fireworks"}
+    </button>
+  );
+}
+
 function jumpToExhibit(e: Exhibit) {
   useGame.getState().selectGrove(null);
   useGame.getState().requestJump(exhibitApproach(e), e.label);
@@ -692,9 +717,9 @@ function Minimap({ forest, x, z, yaw, pins, picked }: {
               transform: "translate(-50%, -50%)",
               boxShadow: on ? `0 0 0 2px var(--color-fg)` : "none",
             }}
-            title={`${g.label}: its books`}
-            aria-label={`${g.label}: list its books`}
-            onClick={() => useGame.getState().openCatalog(g.genre)}
+            title={`Jump to the ${g.label} grove`}
+            aria-label={`Jump to the ${g.label} grove`}
+            onClick={() => jumpToGrove(g)}
           />
         );
       })}
@@ -732,12 +757,14 @@ function Minimap({ forest, x, z, yaw, pins, picked }: {
 /** The groves, every book and the press as tabs of one panel; G, B and L open their tabs. */
 function BrowsePanel({ forest }: { forest: Forest }) {
   const atlasOpen = useGame((s) => s.atlasOpen);
+  const atlasTab = useGame((s) => s.atlasTab);
   const libraryOpen = useGame((s) => s.libraryOpen);
   const library = useGame((s) => s.library);
-  const tab = atlasOpen ? "groves" : libraryOpen ? "press" : "books";
+  const tab = atlasOpen ? atlasTab : libraryOpen ? "press" : "books";
   const close = () => useGame.setState({ atlasOpen: false, catalogOpen: false, libraryOpen: false });
   const tabs = [
     { id: "groves", label: "Groves", open: () => useGame.getState().toggleAtlas() },
+    { id: "exhibits", label: "Exhibits", open: () => useGame.getState().toggleExhibits() },
     { id: "books", label: "Books", open: () => useGame.getState().openCatalog(null) },
     { id: "press", label: `Press · ${library.length}`, open: () => useGame.getState().toggleLibrary() },
   ] as const;
@@ -778,19 +805,17 @@ function BrowsePanel({ forest }: { forest: Forest }) {
             <X className="size-5" strokeWidth={1.75} />
           </button>
         </div>
-        {tab === "groves" ? <GrovesTab forest={forest} /> : tab === "press" ? <PressTab forest={forest} /> : <BooksTab forest={forest} />}
+        {tab === "groves" ? <GrovesTab forest={forest} /> : tab === "exhibits" ? <ExhibitsTab forest={forest} /> : tab === "press" ? <PressTab forest={forest} /> : <BooksTab forest={forest} />}
       </div>
     </div>
   );
 }
 
-function GrovesTab({ forest }: { forest: Forest }) {
-  const grovesVisited = useGame((s) => s.grovesVisited);
-  const selectedGrove = useGame((s) => s.selectedGrove);
+function ExhibitsTab({ forest }: { forest: Forest }) {
   const timelineYear = useGame((s) => s.timelineYear);
 
   return (<>
-    <p className="mt-2 text-sm text-muted">Jump to an exhibit or a grove. The cart stays yours; steer to hop off.</p>
+    <p className="mt-2 text-sm text-muted">Jump to an exhibit. The cart stays yours; steer to hop off.</p>
     <ul className="mt-3 min-h-0 flex-1 space-y-1 overflow-auto">
       {forest.exhibits.filter((e) => bookShown(e, timelineYear)).map((e) => (
         <li key={e.id}>
@@ -805,6 +830,17 @@ function GrovesTab({ forest }: { forest: Forest }) {
           </button>
         </li>
       ))}
+    </ul>
+  </>);
+}
+
+function GrovesTab({ forest }: { forest: Forest }) {
+  const grovesVisited = useGame((s) => s.grovesVisited);
+  const selectedGrove = useGame((s) => s.selectedGrove);
+
+  return (<>
+    <p className="mt-2 text-sm text-muted">Jump to a grove. The cart stays yours; steer to hop off.</p>
+    <ul className="mt-3 min-h-0 flex-1 space-y-1 overflow-auto">
       {forest.groves.map((g) => {
         const visited = grovesVisited.includes(g.genre);
         const on = selectedGrove === g.genre;
@@ -837,8 +873,11 @@ function GrovesTab({ forest }: { forest: Forest }) {
 /** The achievements, and behind the count, the books collected: on a phone there is no room for both. */
 function PressTab({ forest }: { forest: Forest }) {
   const library = useGame((s) => s.library);
+  const deliveries = useGame((s) => s.deliveries);
   const [books, setBooks] = useState(false);
   const collected = forest.trees.filter((t) => library.includes(t.book.slug));
+  // Books a caught crate brought, not pressed yet, first: their trees are where Courier's silver is.
+  const waiting = forest.trees.filter((t) => deliveries.includes(t.book.slug) && !library.includes(t.book.slug));
   const count = `${collected.length} collected of ${forest.trees.length}`;
 
   if (!books) return (<>
@@ -857,15 +896,18 @@ function PressTab({ forest }: { forest: Forest }) {
       <span className="text-muted tabular-nums">{count}</span>
     </div>
     <ul className="mt-1 min-h-0 flex-1 overflow-auto">
-      {collected.length === 0 ? (
+      {collected.length + waiting.length === 0 ? (
         <li className="text-sm text-faint">Drive to a tree and press E.</li>
       ) : (
-        collected.map((t) => (
+        [...waiting, ...collected].map((t) => (
           <li key={t.book.slug} className="flex items-center justify-between gap-3 border-b border-border py-1">
             <div className="min-w-0">
               <p className="font-medium leading-snug">{t.book.title}</p>
               <p className="text-xs text-muted">
                 {t.book.author} · {t.book.genreLabel}
+                {deliveries.includes(t.book.slug) ? (
+                  <span className="text-primary">{library.includes(t.book.slug) ? " · Delivered" : " · Delivered, press it at its tree"}</span>
+                ) : null}
               </p>
             </div>
             <div className="flex shrink-0">

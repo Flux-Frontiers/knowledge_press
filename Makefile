@@ -24,7 +24,7 @@
 #   make ios-unstage-corpus -- empty app/ios/Corpus again
 #   make ios-stage-forest   -- build the web forest and copy it into app/ios/Forest
 #   make ios-unstage-forest -- empty app/ios/Forest again
-#   make ios-archive        -- Release .xcarchive, corpus and forest staged and bundled
+#   make ios-archive        -- Release .xcarchive, corpus and both forests staged and bundled
 #   make ios-upload         -- export the archive as an .ipa and send it to App Store Connect
 #   make ios-sim            -- Simulator build with the corpus, for screenshots (SIM=<name>)
 #                              (runs ios-sim-build, ios-sim-boot, ios-sim-install-corpus, ios-sim-launch)
@@ -48,7 +48,7 @@
 #   make mac-upload    -- export the archive as a .pkg and send it to App Store Connect
 #
 # The web forest (web/):
-#   make web-install   -- npm install
+#   make web-install   -- npm install (targets that need it run it themselves)
 #   make web-dev       -- Vite dev server on port 5173
 #   make web-test      -- the node test suite
 #   make web-build     -- typecheck and production build
@@ -58,10 +58,18 @@
 #   make web-books-publish -- upload that text for the Pages build, then redeploy
 #
 # The Metal Forest Viewer (app/ForestViewer) -- see its README:
-#   make forest-export -- export the forest with sprays and exhibits into FOREST_EXPORT
-#                         (default /tmp/forest-sprays; EXPORT_ARGS adds options, e.g. --date 2026-06-29)
+#   make cinema        -- build, then open the movie maker (SHOT=path.json opens a shot)
+#   make viewer-run    -- build, then open the viewer (VIEWER_ARGS adds options)
+#                         Both export the forest first if it is missing or older than its sources.
+#   make forest-export -- export the forest again (EXPORT_ARGS adds options, e.g. --season winter)
+#   make viewer-install -- put Forest Viewer, with its forest inside, in ~/Applications and on the
+#                         Desktop; a double-click opens the movie maker. Run it again to update
+#   make viewer-dmg    -- the same app in a disk image, app/ForestViewer/build/ForestViewer.dmg,
+#                         for another Mac
+#   make viewer-sign   -- that disk image signed with your Developer ID, uploading nothing
+#                         (build/signed/ForestViewer.dmg)
 #   make viewer-build  -- regenerate the project and build the Release viewer, unsigned
-#   make viewer-run    -- build, then open the viewer on FOREST_EXPORT (VIEWER_ARGS adds options)
+#   make viewer-test   -- test the movie maker's path math
 #
 # The user guide (docs/):
 #   make docs-install  -- create .venv-docs with mkdocs-material
@@ -77,11 +85,15 @@
 
 GUTENBERG_KG_DIR ?= ../gutenberg_kg
 
+# What building the forest needs, fetched by whichever target first wants it: web's packages (Node 22),
+# installed when missing or older than the lock file, and the floor photos, kept in one cache for every checkout.
+WEB_DEPS := web/node_modules/.package-lock.json
+FLOOR_PHOTOS := $(foreach f,forrest_ground_01 leaves_forest_ground,$(foreach m,diff nor_gl,\
+  $(HOME)/Library/Caches/knowledge_press/polyhaven/$(f)/$(m)_2k.jpg))
+
 # The web forest staged into an app shell's Forest folder, and taken out again;
 # used by the ios-/mac-stage-forest targets. $(1) is the folder.
 define stage_forest
-	@test -d web/node_modules \
-	  || { echo "web/node_modules is missing -- run 'make web-install' (Node 22) first."; exit 1; }
 	@$(MAKE) web-build
 	@cd web && node scripts/export-catalog.mjs
 	@rm -rf $(1) && cp -R web/dist $(1)
@@ -91,13 +103,24 @@ define stage_forest
 	@echo "Staged forest $$(node -p 'require("./web/package.json").version') into $(1) ($$(du -sh $(1) | cut -f1))."
 endef
 
+# The native forest's export, with its exhibits, into $(1).
+define stage_native
+	@cd web && node scripts/forest3d/export.mjs ../$(1) --sprays 1024 --spray-reach 1.5 \
+	  --leaf-area --time sunset --date 2026-06-29
+	@cd web && node scripts/forest3d/export_exhibits.mjs ../$(1)
+	@for f in forrest_ground_01 leaves_forest_ground; do for m in diff nor_gl; do \
+	  test -f $(1)/textures/ground/$$f/$${m}_2k.jpg \
+	  || { echo "No $$f photo -- run 'python3 web/scripts/forest3d/fetch_polyhaven.py' first."; exit 1; }; done; done
+	@du -sh $(1)
+endef
+
 define unstage_forest
 	@rm -rf $(1) && mkdir -p $(1)
 	@git checkout -- $(1)/.gitkeep 2>/dev/null || true
 	@echo "$(1) emptied."
 endef
 
-.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-run
+.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-test viewer-run viewer-install viewer-install-check viewer-dmg viewer-sign viewer-sign-check cinema forest-picture-check
 
 # ---------------------------------------------------------------------------
 # The web forest (web/)
@@ -126,13 +149,20 @@ docs-gallery:
 web-install:
 	cd web && npm install
 
-web-dev:
+$(WEB_DEPS): web/package-lock.json
+	cd web && npm install
+	@touch $@
+
+$(FLOOR_PHOTOS):
+	python3 web/scripts/forest3d/fetch_polyhaven.py
+
+web-dev: $(WEB_DEPS)
 	cd web && npm run dev
 
-web-test:
+web-test: $(WEB_DEPS)
 	cd web && npm test
 
-web-build:
+web-build: $(WEB_DEPS)
 	cd web && npm run build
 
 # The compiled bundle, as the release zip ships it: the fair place to judge the
@@ -179,25 +209,126 @@ web-books-publish:
 # The Metal Forest Viewer (app/ForestViewer): a developer tool, not shipped.
 # ---------------------------------------------------------------------------
 
-FOREST_EXPORT ?= /tmp/forest-sprays
+# The viewer's own export of the forest, at the Mac app's quality. cinema and viewer-run make it when it
+# is missing or a source is newer. FOREST_EXPORT=DIR opens another export, which they never write to.
+FOREST_DATA := $(CURDIR)/app/ForestViewer/build/forest
+FOREST_EXPORT ?= $(FOREST_DATA)
+FOREST_SOURCES := $(wildcard web/src/game/*.ts web/src/game/*.tsx web/src/game/*.json web/scripts/forest3d/*.mjs)
 EXPORT_ARGS ?=
 VIEWER_ARGS ?=
 VIEWER_DIR := app/ForestViewer
 VIEWER := $(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app/Contents/MacOS/ForestViewer
 
-forest-export:
-	cd web && node scripts/forest3d/export.mjs "$(FOREST_EXPORT)" --sprays 128 --spray-reach 1.5 $(EXPORT_ARGS)
-	cd web && node scripts/forest3d/export_exhibits.mjs "$(FOREST_EXPORT)"
+# The first of a repeated option counts, so EXPORT_ARGS comes first. .exported marks a finished export.
+define export_forest
+	cd web && node scripts/forest3d/export.mjs "$(1)" $(EXPORT_ARGS) --sprays 1024 --spray-reach 1.5 \
+	  --leaf-area --time sunset --date 2026-06-29
+	cd web && node scripts/forest3d/export_exhibits.mjs "$(1)"
+	@touch "$(1)/.exported"
+endef
+
+forest-export: $(WEB_DEPS) $(FLOOR_PHOTOS)
+	$(call export_forest,$(abspath $(FOREST_EXPORT)))
+
+$(FOREST_DATA)/.exported: $(FOREST_SOURCES) $(FLOOR_PHOTOS) | $(WEB_DEPS)
+	$(call export_forest,$(FOREST_DATA))
 
 viewer-build:
 	cd $(VIEWER_DIR) && xcodegen generate
 	cd $(VIEWER_DIR) && xcodebuild -project ForestViewer.xcodeproj -scheme ForestViewer \
 	  -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
 
-viewer-run: viewer-build
+# The path math of the movie maker (app/ForestViewer/Tests).
+viewer-test:
+	cd $(VIEWER_DIR) && xcodegen generate
+	cd $(VIEWER_DIR) && xcodebuild -project ForestViewer.xcodeproj -scheme ForestViewer \
+	  -derivedDataPath build CODE_SIGNING_ALLOWED=NO test -quiet
+
+viewer-run: viewer-build $(if $(filter $(FOREST_DATA),$(FOREST_EXPORT)),$(FOREST_DATA)/.exported)
 	@test -f "$(FOREST_EXPORT)/manifest.json" \
-	  || { echo "No export in $(FOREST_EXPORT) -- run 'make forest-export' first."; exit 1; }
+	  || { echo "No export in $(FOREST_EXPORT)."; exit 1; }
 	"$(VIEWER)" "$(FOREST_EXPORT)" $(VIEWER_ARGS)
+
+cinema: VIEWER_ARGS += --cinema $(if $(SHOT),--path "$(SHOT)")
+cinema: viewer-run
+
+# Forest Viewer as an app to double-click, with the forest inside it, so it needs neither this checkout
+# nor a Terminal. The Desktop gets a link to it. It is signed for this Mac only, not to give away.
+VIEWER_INSTALL := $(HOME)/Applications/Forest Viewer.app
+VIEWER_LINK := $(HOME)/Desktop/Forest Viewer
+
+# First, so it stops before the build and not after.
+viewer-install-check:
+	@! pgrep -qxf "$(VIEWER_INSTALL)/Contents/MacOS/ForestViewer" \
+	  || { echo "Forest Viewer is open -- quit it first."; exit 1; }
+	@test -L "$(VIEWER_LINK)" || test ! -e "$(VIEWER_LINK)" \
+	  || { echo "$(VIEWER_LINK) is not a link -- move it first."; exit 1; }
+
+viewer-install: viewer-install-check viewer-build $(if $(filter $(FOREST_DATA),$(FOREST_EXPORT)),$(FOREST_DATA)/.exported)
+	@test -f "$(FOREST_EXPORT)/manifest.json" \
+	  || { echo "No export in $(FOREST_EXPORT)."; exit 1; }
+	mkdir -p "$(HOME)/Applications"
+	rm -rf "$(VIEWER_INSTALL)"
+	ditto "$(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app" "$(VIEWER_INSTALL)"
+	ditto "$(FOREST_EXPORT)" "$(VIEWER_INSTALL)/Contents/Resources/Forest"
+	codesign --force --sign - "$(VIEWER_INSTALL)"
+	ln -sfn "$(VIEWER_INSTALL)" "$(VIEWER_LINK)"
+
+# The same app in a disk image, beside a link to /Applications, for another Mac. It is signed ad hoc
+# and not notarized, so that Mac asks before it opens it. .github/workflows/viewer.yml builds this one.
+VIEWER_DMG_ROOT := $(VIEWER_DIR)/build/dmg
+VIEWER_DMG := $(VIEWER_DIR)/build/ForestViewer.dmg
+
+viewer-dmg: viewer-build $(FOREST_DATA)/.exported
+	rm -rf "$(VIEWER_DMG_ROOT)" "$(VIEWER_DMG)"
+	mkdir -p "$(VIEWER_DMG_ROOT)"
+	ditto "$(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app" "$(VIEWER_DMG_ROOT)/Forest Viewer.app"
+	ditto "$(FOREST_DATA)" "$(VIEWER_DMG_ROOT)/Forest Viewer.app/Contents/Resources/Forest"
+	codesign --force --sign - "$(VIEWER_DMG_ROOT)/Forest Viewer.app"
+	ln -s /Applications "$(VIEWER_DMG_ROOT)/Applications"
+	hdiutil create -quiet -volname "Forest Viewer" -srcfolder "$(VIEWER_DMG_ROOT)" -format UDZO "$(VIEWER_DMG)"
+	rm -rf "$(VIEWER_DMG_ROOT)"
+
+# The same disk image, with the app and the image signed with the Developer ID Application
+# certificate in your login keychain: they carry your name, and macOS can tell if anything in
+# them changed. Nothing is uploaded and no Apple login is needed; --timestamp sends only a hash of
+# each signature to Apple's time server, so the signature stays valid after the certificate expires.
+# It is not notarized, so a Mac that downloads it still asks once (Open Anyway) before it opens.
+VIEWER_SIGNED := $(VIEWER_DIR)/build/signed
+VIEWER_SIGNED_APP := $(VIEWER_SIGNED)/dmg/Forest Viewer.app
+VIEWER_IDENTITY = $$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
+
+# First, so it stops before the build and not after.
+viewer-sign-check:
+	@security find-identity -v -p codesigning | grep -q '"Developer ID Application: ' \
+	  || { echo "No Developer ID Application certificate in the login keychain."; \
+	       echo "Xcode > Settings > Accounts > Manage Certificates > + > Developer ID Application."; exit 1; }
+
+viewer-sign: viewer-sign-check viewer-build $(FOREST_DATA)/.exported
+	rm -rf "$(VIEWER_SIGNED)"
+	mkdir -p "$(VIEWER_SIGNED)/dmg"
+	ditto "$(VIEWER_DIR)/build/Build/Products/Release/ForestViewer.app" "$(VIEWER_SIGNED_APP)"
+	ditto "$(FOREST_DATA)" "$(VIEWER_SIGNED_APP)/Contents/Resources/Forest"
+	codesign --force --options runtime --timestamp --sign "$(VIEWER_IDENTITY)" "$(VIEWER_SIGNED_APP)"
+	codesign --verify --strict --deep "$(VIEWER_SIGNED_APP)"
+	ln -s /Applications "$(VIEWER_SIGNED)/dmg/Applications"
+	hdiutil create -quiet -volname "Forest Viewer" -srcfolder "$(VIEWER_SIGNED)/dmg" -format UDZO \
+	  "$(VIEWER_SIGNED)/ForestViewer.dmg"
+	codesign --force --timestamp --sign "$(VIEWER_IDENTITY)" "$(VIEWER_SIGNED)/ForestViewer.dmg"
+	codesign --verify --strict "$(VIEWER_SIGNED)/ForestViewer.dmg"
+	rm -rf "$(VIEWER_SIGNED)/dmg"
+	@echo "Signed: $(VIEWER_SIGNED)/ForestViewer.dmg"
+
+# Checks that this checkout draws the Metal forest as BASE does, at Best, Balanced and Fast,
+# on this Mac's GPU (about a minute). Run it before a release or a merge that touches
+# NativeForest. The export is the one mac-stage-native writes; the pictures stay in
+# PICTURE_OUT. See scripts/forest_picture_check.sh.
+PICTURE_BASE ?= origin/main
+PICTURE_EXPORT ?= app/macos/NativeForest
+PICTURE_OUT ?= app/ForestViewer/build/picture-check
+
+forest-picture-check:
+	scripts/forest_picture_check.sh "$(PICTURE_EXPORT)" "$(PICTURE_BASE)" "$(PICTURE_OUT)"
 
 # ---------------------------------------------------------------------------
 # The app icon (app/icon)
@@ -460,6 +591,7 @@ ios-stage-corpus:
 	@echo "Staging corpus into app/ios/Corpus ..."
 	@rm -rf app/ios/Corpus && mkdir -p app/ios/Corpus
 	@cp -R "$(IOS_CORPUS_DIR)/." app/ios/Corpus/
+	@git checkout -- app/ios/Corpus/.gitkeep 2>/dev/null || true
 	@du -sh app/ios/Corpus
 
 # Remove the staged corpus, so an ordinary device build stops carrying it.
@@ -473,25 +605,36 @@ ios-unstage-corpus:
 # catalog.json, the slug -> (genre, book) table the app uses to answer the
 # reader's books/<slug>.json from its own corpus packs. Built from this
 # checkout, so the forest and the app always carry the same version.
-ios-stage-forest:
+ios-stage-forest: $(WEB_DEPS)
 	$(call stage_forest,app/ios/Forest)
 
 # Remove the staged forest; the Forest tab goes back to its placeholder.
 ios-unstage-forest:
 	$(call unstage_forest,app/ios/Forest)
 
+# Export the native forest into app/ios/NativeForest, as mac-stage-native does
+# for the Mac. An iPad with the memory for it shows it; every other device
+# keeps the web forest. ios-archive runs it.
+ios-stage-native: $(WEB_DEPS) $(FLOOR_PHOTOS) ios-unstage-native
+	$(call stage_native,app/ios/NativeForest)
+
+# Remove the staged native forest from app/ios/NativeForest.
+ios-unstage-native:
+	$(call unstage_forest,app/ios/NativeForest)
+
 # Release archive for App Store Connect. Requires the corpus to be staged --
 # checked rather than assumed, because an archive that builds, uploads and
 # passes review with an empty Corpus folder is an app that does nothing, and
-# the only symptom is a reviewer's rejection a week later. Stages the forest
-# too, built from this checkout, so the Forest tab never ships its
-# placeholder. Needs Node 22 and web/node_modules (make web-install).
+# the only symptom is a reviewer's rejection a week later. Stages both forests
+# too, built from this checkout: the web one, so the Forest tab never ships its
+# placeholder, and the native one for an iPad with the memory for it. Needs
+# Node 22; web's packages and the floor photos are fetched when missing.
 #
 # Ends by checking the archive holds none of the debug-only private WebKit
 # calls (scripts/check_private_api.py); the upload targets check again, since
 # `make -o ios-archive ios-upload` sends an archive made earlier. mac-archive
 # and mac-upload do the same.
-ios-archive: ios-stage-corpus ios-stage-forest ios-generate
+ios-archive: ios-stage-corpus ios-stage-forest ios-stage-native ios-generate
 	@$(ios_resolve_team); \
 	cd app/ios && xcodebuild CURRENT_PROJECT_VERSION=$(APP_BUILD) -project KnowledgePress.xcodeproj -scheme KnowledgePress \
 	  -destination 'generic/platform=iOS' -archivePath build/KnowledgePress.xcarchive \
@@ -621,7 +764,7 @@ mac-unstage-corpus:
 	@echo "app/macos/Corpus emptied."
 
 # The Mac twin of ios-stage-forest.
-mac-stage-forest:
+mac-stage-forest: $(WEB_DEPS)
 	$(call stage_forest,app/macos/Forest)
 
 # Remove the staged forest from app/macos/Forest.
@@ -631,16 +774,8 @@ mac-unstage-forest:
 # Export the native forest (NativeForest, drawn with Metal) afresh from this
 # checkout into app/macos/NativeForest. The photo floor comes from a cache, so
 # it is checked: without it the forest would ship with a plainer one.
-mac-stage-native: mac-unstage-native
-	@test -d web/node_modules \
-	  || { echo "web/node_modules is missing -- run 'make web-install' (Node 22) first."; exit 1; }
-	@cd web && node scripts/forest3d/export.mjs ../app/macos/NativeForest --sprays 1024 --spray-reach 1.5 \
-	  --leaf-area --time sunset --date 2026-06-29
-	@cd web && node scripts/forest3d/export_exhibits.mjs ../app/macos/NativeForest
-	@for f in forrest_ground_01 leaves_forest_ground; do for m in diff nor_gl; do \
-	  test -f app/macos/NativeForest/textures/ground/$$f/$${m}_2k.jpg \
-	  || { echo "No $$f photo -- run 'python3 web/scripts/forest3d/fetch_polyhaven.py' first."; exit 1; }; done; done
-	@du -sh app/macos/NativeForest
+mac-stage-native: $(WEB_DEPS) $(FLOOR_PHOTOS) mac-unstage-native
+	$(call stage_native,app/macos/NativeForest)
 
 # Remove the staged native forest from app/macos/NativeForest.
 mac-unstage-native:

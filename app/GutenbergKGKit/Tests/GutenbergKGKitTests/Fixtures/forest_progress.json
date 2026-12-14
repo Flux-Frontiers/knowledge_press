@@ -16,6 +16,7 @@
      "lapDone": false
     },
     "nightBooks": [],
+    "deliveries": [],
     "groveVisits": {},
     "reads": {}
    }
@@ -65,7 +66,10 @@
     },
     "preferences": {
      "pace": "brisk"
-    }
+    },
+    "deliveries": [
+     "emma"
+    ]
    },
    "want": {
     "version": 1,
@@ -97,6 +101,9 @@
      "lapDone": true
     },
     "nightBooks": [
+     "emma"
+    ],
+    "deliveries": [
      "emma"
     ],
     "groveVisits": {
@@ -151,7 +158,13 @@
      "travel": "4",
      "spanish": true
     },
-    "reads": []
+    "reads": [],
+    "deliveries": [
+     "emma",
+     "emma",
+     3,
+     null
+    ]
    },
    "want": {
     "version": 1,
@@ -177,6 +190,9 @@
     "nightBooks": [
      "emma"
     ],
+    "deliveries": [
+     "emma"
+    ],
     "groveVisits": {
      "letters": 2
     },
@@ -189,7 +205,8 @@
      "hamlet"
     ],
     "ring": "x",
-    "groveVisits": 7
+    "groveVisits": 7,
+    "deliveries": "emma"
    },
    "want": {
     "version": 1,
@@ -207,6 +224,7 @@
      "lapDone": false
     },
     "nightBooks": [],
+    "deliveries": [],
     "groveVisits": {},
     "reads": {}
    }
@@ -233,6 +251,7 @@
      "lapDone": false
     },
     "nightBooks": [],
+    "deliveries": [],
     "groveVisits": {},
     "reads": {}
    }
@@ -261,6 +280,7 @@
      "lapDone": false
     },
     "nightBooks": [],
+    "deliveries": [],
     "groveVisits": {},
     "reads": {}
    }
@@ -287,6 +307,7 @@
      "lapDone": false
     },
     "nightBooks": [],
+    "deliveries": [],
     "groveVisits": {},
     "reads": {}
    }
@@ -316,6 +337,7 @@
     "nightBooks": [
      "emma"
     ],
+    "deliveries": [],
     "groveVisits": {},
     "reads": {}
    }
@@ -345,6 +367,7 @@
     "nightBooks": [
      "emma"
     ],
+    "deliveries": [],
     "groveVisits": {},
     "reads": {
      "hamlet": 1
@@ -377,6 +400,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {},
     "reads": {
      "hamlet": 2
@@ -410,6 +434,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 1
     },
@@ -445,6 +470,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 2
     },
@@ -484,6 +510,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 2
     },
@@ -518,6 +545,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 2
     },
@@ -555,6 +583,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 3
     },
@@ -592,6 +621,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 4
     },
@@ -633,6 +663,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 4
     },
@@ -669,6 +700,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 4
     },
@@ -707,6 +739,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 4,
      "letters": 1
@@ -752,6 +785,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 4,
      "letters": 1
@@ -797,6 +831,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 4,
      "letters": 1
@@ -834,6 +869,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 4,
      "letters": 1
@@ -874,6 +910,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 4,
      "letters": 2
@@ -915,6 +952,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 5,
      "letters": 2
@@ -960,6 +998,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 5,
      "letters": 2
@@ -1003,6 +1042,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 5,
      "letters": 2
@@ -1046,6 +1086,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 5,
      "letters": 2
@@ -1091,6 +1132,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 5,
      "letters": 2
@@ -1136,6 +1178,7 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 5,
      "letters": 2
@@ -1182,12 +1225,218 @@
      "emma",
      "hamlet"
     ],
+    "deliveries": [],
     "groveVisits": {
      "drama": 5,
      "letters": 2
     },
     "reads": {
      "hamlet": 2
+    }
+   }
+  },
+  {
+   "step": {
+    "do": "deliver",
+    "slug": "macbeth"
+   },
+   "want": {
+    "version": 1,
+    "library": [
+     "hamlet",
+     "emma"
+    ],
+    "grovesVisited": [
+     "drama"
+    ],
+    "plaques": [
+     "sundial"
+    ],
+    "quests": [],
+    "moots": [
+     "a-b-sea",
+     "yours-1"
+    ],
+    "ring": {
+     "stops": [
+      "letters",
+      "drama"
+     ],
+     "laps": 2,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": true
+    },
+    "nightBooks": [
+     "emma",
+     "hamlet"
+    ],
+    "deliveries": [
+     "macbeth"
+    ],
+    "groveVisits": {
+     "drama": 5,
+     "letters": 2
+    },
+    "reads": {
+     "hamlet": 2
+    }
+   }
+  },
+  {
+   "step": {
+    "do": "read",
+    "slug": "macbeth",
+    "night": true
+   },
+   "want": {
+    "version": 1,
+    "library": [
+     "hamlet",
+     "emma"
+    ],
+    "grovesVisited": [
+     "drama"
+    ],
+    "plaques": [
+     "sundial"
+    ],
+    "quests": [],
+    "moots": [
+     "a-b-sea",
+     "yours-1"
+    ],
+    "ring": {
+     "stops": [
+      "letters",
+      "drama"
+     ],
+     "laps": 2,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": true
+    },
+    "nightBooks": [
+     "emma",
+     "hamlet",
+     "macbeth"
+    ],
+    "deliveries": [
+     "macbeth"
+    ],
+    "groveVisits": {
+     "drama": 5,
+     "letters": 2
+    },
+    "reads": {
+     "hamlet": 2,
+     "macbeth": 1
+    }
+   }
+  },
+  {
+   "step": {
+    "do": "deliver",
+    "slug": "macbeth"
+   },
+   "want": {
+    "version": 1,
+    "library": [
+     "hamlet",
+     "emma"
+    ],
+    "grovesVisited": [
+     "drama"
+    ],
+    "plaques": [
+     "sundial"
+    ],
+    "quests": [],
+    "moots": [
+     "a-b-sea",
+     "yours-1"
+    ],
+    "ring": {
+     "stops": [
+      "letters",
+      "drama"
+     ],
+     "laps": 2,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": true
+    },
+    "nightBooks": [
+     "emma",
+     "hamlet",
+     "macbeth"
+    ],
+    "deliveries": [
+     "macbeth"
+    ],
+    "groveVisits": {
+     "drama": 5,
+     "letters": 2
+    },
+    "reads": {
+     "hamlet": 2,
+     "macbeth": 1
+    }
+   }
+  },
+  {
+   "step": {
+    "do": "press",
+    "slug": "macbeth",
+    "night": false
+   },
+   "want": {
+    "version": 1,
+    "library": [
+     "hamlet",
+     "emma",
+     "macbeth"
+    ],
+    "grovesVisited": [
+     "drama"
+    ],
+    "plaques": [
+     "sundial"
+    ],
+    "quests": [],
+    "moots": [
+     "a-b-sea",
+     "yours-1"
+    ],
+    "ring": {
+     "stops": [
+      "letters",
+      "drama"
+     ],
+     "laps": 2,
+     "seasons": [
+      "summer"
+     ],
+     "lapDone": true
+    },
+    "nightBooks": [
+     "emma",
+     "hamlet",
+     "macbeth"
+    ],
+    "deliveries": [
+     "macbeth"
+    ],
+    "groveVisits": {
+     "drama": 5,
+     "letters": 2
+    },
+    "reads": {
+     "hamlet": 2,
+     "macbeth": 1
     }
    }
   },
@@ -1222,14 +1471,19 @@
     },
     "nightBooks": [
      "emma",
-     "hamlet"
+     "hamlet",
+     "macbeth"
+    ],
+    "deliveries": [
+     "macbeth"
     ],
     "groveVisits": {
      "drama": 5,
      "letters": 2
     },
     "reads": {
-     "hamlet": 2
+     "hamlet": 2,
+     "macbeth": 1
     }
    }
   }

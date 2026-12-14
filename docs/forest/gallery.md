@@ -75,26 +75,26 @@ quests.
 
 ## On the Origin of Species
 
-![On the Origin of Species as a tree: a Douglas fir, a tall bare trunk under an open cone](../assets/trees/on_the_origin_of_species_charles_darwin.jpg)
+![On the Origin of Species as a tree: a European larch, a tall bare trunk under an open cone](../assets/trees/on_the_origin_of_species_charles_darwin.jpg)
 
-Charles Darwin · Natural history · Douglas fir · 2,329 chunks
+Charles Darwin · Natural history · European larch · 2,329 chunks
 
 A book about the tree of life, grown as a tree. Natural history grows as
-Douglas fir, named for the naturalist David Douglas: one central leader, a
-tall bare trunk, and an open cone of limbs that dip at their ends. Darwin's
+European larch, the conifer that sheds its needles: one central leader, a
+tall bare trunk, and an open cone of limbs whose side shoots hang. Darwin's
 *Descent of Man* and *Voyage of the Beagle* stand in the same grove.
 
 [Open in the forest](https://flux-frontiers.github.io/knowledge_press/?tree=on_the_origin_of_species_charles_darwin)
 
 ## Frankenstein
 
-![Frankenstein as a tree: a silver fir, shorter than Darwin's](../assets/trees/frankenstein.jpg)
+![Frankenstein as a tree: a ginkgo, shorter than Darwin's larch](../assets/trees/frankenstein.jpg)
 
-Mary Wollstonecraft Shelley · Science fiction · silver fir · 1,022 chunks
+Mary Wollstonecraft Shelley · Science fiction · ginkgo · 1,022 chunks
 
-Science fiction grows as silver fir, a near cousin of natural history's
-Douglas fir: *Frankenstein* is branched almost to the ground, where *Origin of
-Species* stands on a tall bare trunk. Mary
+Science fiction grows as ginkgo, the last species of a line that goes back
+to the Jurassic: an open cone on one leader, with fan leaves that turn one
+clear yellow in autumn. Mary
 Shelley's mother wrote *A Vindication of the Rights of Woman*, further down
 this page.
 
@@ -119,9 +119,9 @@ translators' wording only moves it by a few dozen leaves.
 
 ## Don Quixote
 
-![Don Quixote as a tree: a London plane with a broad round crown](../assets/trees/don_quixote.jpg)
+![Don Quixote as a tree: a common fig with a wide crown on a short trunk](../assets/trees/don_quixote.jpg)
 
-Miguel de Cervantes Saavedra · Spanish literature · London plane · 4,032 chunks
+Miguel de Cervantes Saavedra · Spanish literature · common fig · 4,032 chunks
 
 The only book in the Spanish literature grove, so a whole grove, signpost and
 mark belong to one tree. The mark on its plaza is a windmill.
@@ -153,14 +153,14 @@ wide and low. Philosophy is the forest's largest grove, with 39 books.
 
 ## The Bible
 
-![The Bible as a tree: a stone pine with a wide, flat umbrella crown](../assets/trees/the_bible.jpg)
+![The Bible as a tree: a London plane, a long clean trunk under a tall crown](../assets/trees/the_bible.jpg)
 
-Various · Sacred texts · stone pine · 6,696 chunks
+Various · Sacred texts · London plane · 6,696 chunks
 
-The stone pine spreads a wide, flat crown on a tall bare trunk, and *The
-Bible* is the widest tree on this page. The sacred texts grove also holds
-*The Quran* (2,649 chunks) and the *Tao Te Ching* (142), one of the smallest
-trees in the forest.
+The London plane lifts a tall, egg-shaped crown of rising limbs on a long
+clean trunk, and *The Bible* is among the largest trees on this page. The
+sacred texts grove also holds *The Quran* (2,649 chunks) and the *Tao Te
+Ching* (142), one of the smallest trees in the forest.
 
 [Open in the forest](https://flux-frontiers.github.io/knowledge_press/?tree=the_bible)
 

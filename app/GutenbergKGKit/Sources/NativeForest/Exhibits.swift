@@ -39,11 +39,14 @@ struct ExhibitMaterial {
     var canvas: Bool
     /// What the game draws on that canvas, recorded by the export, for Canvas.swift to replay.
     var drawing: CanvasDrawing?
+    /// It blinks by day too: the airship's tail light (Flyover.tsx STROBE).
+    var strobe = false
 }
 
 struct ExhibitNode {
-    /// `cart` is the cart's body, which Cart.swift places; `visitor` is Visitor.swift's.
-    enum Kind { case spin, vane, swivel, hinge, cart, visitor }
+    /// `cart` is the cart's body, which Cart.swift places; `visitor` is Visitor.swift's; `flyover`
+    /// is the Cyberwing, which Flyover.swift flies.
+    enum Kind { case spin, vane, swivel, hinge, cart, visitor, flyover }
     let parent: Int
     /// The parent's frame: the world's, or the moving parent's.
     let frame: simd_float4x4
@@ -104,6 +107,9 @@ struct Exhibit {
     var isCart: Bool { id == "cart" }
     /// The visitor event's craft and what it brings, there only while the event is on.
     var visitor: VisitorRig?
+    /// The Cyberwing: what its flights clear and where it lands. Its nodes, the craft and the crate it
+    /// leaves, are in their own frames, which Flyover.swift places.
+    var flyover: FlyoverWorld?
 
     /// The bounding sphere of every part at rest, for the frustum test.
     let center: SIMD3<Float>
@@ -137,7 +143,7 @@ struct Exhibit {
             return SIMD3(0, yaw + 0.04 * sinf(t * 1.7), 0)
         case .swivel:
             return SIMD3(0, yaw + 0.05 * Self.sockFill(g) * sinf(t * 5.3), 0)
-        case .cart, .visitor:
+        case .cart, .visitor, .flyover:
             return .zero
         case .hinge:
             let fill = Self.sockFill(g)
@@ -185,6 +191,7 @@ extension ForestExport {
                 case "hinge": .hinge
                 case "cart": .cart
                 case "visitor": .visitor
+                case "flyover": .flyover
                 default: .spin
                 }
                 let sock = (n["sock"] as? [Double]) ?? [0, 0]
@@ -218,7 +225,8 @@ extension ForestExport {
                     map: tex("map")?["image"] as? String, normalMap: tex("normalMap")?["image"] as? String,
                     metalRoughMap: (tex("metalnessMap") ?? tex("roughnessMap"))?["image"] as? String,
                     normalScale: ns.map { SIMD2(Float($0[0]), Float($0[1])) } ?? SIMD2(1, 1),
-                    canvas: ["map", "normalMap"].contains { tex($0)?["canvas"] as? Bool ?? false }, drawing: drawing)
+                    canvas: ["map", "normalMap"].contains { tex($0)?["canvas"] as? Bool ?? false }, drawing: drawing,
+                    strobe: m["strobe"] as? Bool ?? false)
             }
             var lo = SIMD3<Float>(repeating: .infinity), hi = -lo
             let parts = try (e["parts"] as! [[String: Any]]).map { p -> ExhibitPart in
@@ -242,8 +250,19 @@ extension ForestExport {
                     lo = simd_min(lo, SIMD3(w.x, w.y, w.z)); hi = simd_max(hi, SIMD3(w.x, w.y, w.z))
                 }
             }
-            out.append(Exhibit(id: id, year: ex0.year, x: ex0.x, z: ex0.z, nodes: nodes, materials: materials, parts: parts, lights: lights(e),
-                               center: (lo + hi) / 2, radius: simd_length(hi - lo) / 2))
+            var ex = Exhibit(id: id, year: ex0.year, x: ex0.x, z: ex0.z, nodes: nodes, materials: materials, parts: parts, lights: lights(e),
+                             center: (lo + hi) / 2, radius: simd_length(hi - lo) / 2)
+            if let w = e["flyover"] as? [String: Any] {
+                ex.flyover = FlyoverWorld(radius: f(w["radius"]), redwoodTop: f(w["redwoodTop"]), treeTop: f(w["treeTop"]))
+                if let p = w["pad"] as? [String: Any], let c = p["crate"] as? [Any], c.count == 3 {
+                    ex.flyover?.pad = FlyoverPad(x: f(p["x"]), z: f(p["z"]), top: f(p["top"]), crate: SIMD3(f(c[0]), f(c[1]), f(c[2])), crateYaw: f(p["crateYaw"]))
+                }
+                if let m = w["mast"] as? [String: Any], let c = m["crate"] as? [Any], c.count == 3 {
+                    ex.flyover?.mast = FlyoverMast(x: f(m["x"]), z: f(m["z"]), base: f(m["base"]), top: f(m["top"]),
+                                                   crate: SIMD3(f(c[0]), f(c[1]), f(c[2])), crateYaw: f(m["crateYaw"]))
+                }
+            }
+            out.append(ex)
         }
         return out
     }

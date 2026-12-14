@@ -1,7 +1,7 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import SwiftUI
 
@@ -19,7 +19,7 @@
                         .labelStyle(.iconOnly).buttonStyle(.borderless).focusable(false)
                 }
                 Text(host.byline(plaque)).foregroundStyle(.secondary)
-                Button("Read the plaque · E") { host.open(plaque) }
+                Button(keyHint("Read the plaque · E")) { host.open(plaque) }
                     .buttonStyle(.borderedProminent).focusable(false)
                     .padding(.top, 6)
             }

@@ -19,7 +19,8 @@ name: App
 # usefully own, and it is also what separates a code failure from a signing
 # failure when something does break.
 
-# Runs on every PR and push to main, so its build can be a required check.
+# Runs on every PR into main or develop and every push to main, so its build
+# can be a required check.
 # The changes job decides whether anything the build covers changed; when
 # nothing did, the build is skipped, and a skipped required check counts as
 # passed. That keeps the old path filter's saving without leaving a required
@@ -28,7 +29,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
 
 concurrency:

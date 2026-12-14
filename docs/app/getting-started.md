@@ -51,14 +51,17 @@ where you read the books. Where they sit depends on the device.
 
 === "iPad"
 
-    A sidebar on the left holds **New chat**, **Browse the corpus**, the
-    answer engine and corpus scope, and your past chats. **Settings** is at
-    the bottom of the sidebar and opens as a popover. The toolbar has **New
-    chat**, **Delete** and **Export as Markdown**.
+    The app opens at full width, with **Chat**, **Browse** and **Forest** in a
+    bar along the bottom. The toolbar has **New chat**, **Delete** and **Export
+    as Markdown**, and a sidebar button at the top left. The sidebar holds the
+    answer engine and corpus scope, your past chats, and **Settings**, which
+    opens as a popover.
 
 === "Mac"
 
-    The same sidebar as the iPad. **Settings** opens the standard Settings
+    A sidebar on the left holds **New chat**, **Browse the corpus**, **The
+    forest**, the answer engine and corpus scope, and your past chats.
+    **Settings** opens the standard Settings
     window (++cmd+comma++). The toolbar has **Export as Markdown** and
     **Delete**. The sidebar can be hidden with the toolbar's sidebar button.
 

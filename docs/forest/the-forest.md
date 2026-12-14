@@ -29,17 +29,21 @@ central leader or forks low.
 | --- | --- |
 | English oak, *Quercus robur* | Philosophy |
 | Horse chestnut, *Aesculus hippocastanum* | English literature, Biography |
-| Silver fir, *Abies alba* | Science fiction |
-| London plane, *Platanus × acerifolia* | French literature, World literature, Spanish literature |
-| Blackthorn, *Prunus spinosa* | Horror, German literature |
-| Stone pine, *Pinus pinea* | Ancient and classical, Sacred texts |
+| Ginkgo, *Ginkgo biloba* | Science fiction |
+| London plane, *Platanus × acerifolia* | French literature, World literature, Sacred texts |
+| Copper beech, *Fagus sylvatica* f. *purpurea* | Horror |
+| Common fig, *Ficus carica* | Ancient and classical, Spanish literature |
 | Silver birch, *Betula pendula* | Russian literature, Letters, Diaries |
 | Weeping willow, *Salix babylonica* | Shakespeare, Drama |
 | Lombardy poplar, *Populus nigra* 'Italica' | Travel, Technical reference |
 | Sugar maple, *Acer saccharum* | American literature |
-| Douglas fir, *Pseudotsuga menziesii* | Natural history |
+| European larch, *Larix decidua* | Natural history |
+| European beech, *Fagus sylvatica* | German literature |
 
-The sugar maple keeps its own autumn colours: scarlet, orange and gold.
+The sugar maple keeps its own autumn colours: scarlet, orange and gold. The
+ginkgo turns one clear yellow, the larch amber and the beech copper. The
+copper beech is red in spring and wine purple all summer. Every grove sheds
+for winter, the larch too; only the redwood stays green.
 
 The species is named on each grove's signpost and under each genre in the
 book list.
@@ -72,8 +76,9 @@ forest's north, the same north the sun, the stars and the sundial use.
 
 ## Exhibits
 
-Nine exhibits stand in roadside glades on short spurs off the rings. They
-are gold diamonds on the minimap and entries in the atlas.
+Eleven exhibits stand in roadside glades on short spurs off the rings, and
+one past the outermost ring. They are gold diamonds on the minimap, and
+++x++ or the **Exhibits** tab in **Browse** lists them.
 
 | Exhibit | What it is |
 | --- | --- |
@@ -84,9 +89,22 @@ are gold diamonds on the minimap and entries in the atlas.
 | Weather Mast | An instrument mast that reads the forest's wind |
 | Armillary Sundial | A brass ring dial built for 39° N. Its rod points at the celestial pole, and the rod's shadow on the hour ring tells local solar time |
 | Spirit of Gutenberg | An Art Techno statue of the printer, lifting one piece of type like a rising sun |
+| The Landing Field | An open plaza with a landing pad, and the best view of the fireworks |
+| The Mooring Mast | The Gilded Spire, about 21 m tall at the forest's edge, with a red light at its top that blinks at night |
 
 Each exhibit has a plaque standing between the piece and the road. Tap the
 plaque to read it at reading size; it does not open on its own.
+
+## Flights
+
+The **Cyberwing**, an Art Techno clipper, crosses the sky about every five
+minutes, high enough to clear the trees and the redwood. One flight in four
+lands on the Landing Field, leaves a crate of books at the foot of its ramp,
+and flies off; the crate stays for about a minute. Over the holidays,
+December 25 through January 2, it only passes over, since the fireworks have
+the field. The **Book Courier**, an airship, crosses high over the redwood
+now and then. Catch a crate for the **Courier** achievement; see
+[Achievements](reading.md#achievements).
 
 ## The corpus
 

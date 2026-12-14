@@ -152,3 +152,39 @@ test("the cart rides on the paving: the rose, a plaza, the ring, a spoke, and th
   assert.ok(y === 0 || y >= SPOKE_Y);
   assert.equal(surfaceY(f, 1e4, 1e4), 0);
 });
+
+test("curbs line the paving's edges and open where roads join", () => {
+  const { buildForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const { curbs, surfaceY, CURB_Y, CURB_W } = require(`${process.env.FOREST_TEST_BUILD}/roads.js`);
+  const forest = buildForest(1);
+  const t0 = performance.now();
+  const m = curbs(forest);
+  const ms = performance.now() - t0;
+  assert.ok(m.index.length > 3000, `${m.index.length / 3} triangles`);
+  assert.equal(m.normal.length, m.pos.length);
+  assert.ok(ms < 3000, `${ms} ms`);
+  // Every curb top stands on the forest floor beside the paving, never on a road or plaza.
+  for (let v = 0; v < m.pos.length / 3; v++) {
+    if (m.normal[v * 3 + 1] !== 1) continue;
+    assert.ok(Math.abs(m.pos[v * 3 + 1] - CURB_Y) < 0.01);
+  }
+  // A curb stands on the forest floor just off the paving. Only slivers where a corner's curve
+  // leaves a road's edge reach a few millimetres onto it.
+  let tops = 0, on = 0;
+  for (let k = 0; k < m.index.length; k += 3) {
+    const [a, b, c] = [m.index[k], m.index[k + 1], m.index[k + 2]];
+    if (m.normal[a * 3 + 1] !== 1) continue;
+    const x = (m.pos[a * 3] + m.pos[b * 3] + m.pos[c * 3]) / 3, z = (m.pos[a * 3 + 2] + m.pos[b * 3 + 2] + m.pos[c * 3 + 2]) / 3;
+    tops++;
+    if (surfaceY(forest, x, z) > 0) on++;
+  }
+  assert.ok(on / tops < 0.002, `${on} of ${tops} curb tops on the paving`);
+  // Across a spoke's mouth at a ring there is no curb: the ring's edge there has none.
+  const j = forest.junctions.find((q) => q.through);
+  const hr = 3.4 / 2 + CURB_W / 2, r = j.ring - hr;
+  const x = r * Math.cos(j.a), z = r * Math.sin(j.a);
+  for (let k = 0; k < m.index.length; k += 3) {
+    const a = m.index[k];
+    assert.ok(Math.hypot(m.pos[a * 3] - x, m.pos[a * 3 + 2] - z) > 0.6, "a curb across a spoke's mouth");
+  }
+});

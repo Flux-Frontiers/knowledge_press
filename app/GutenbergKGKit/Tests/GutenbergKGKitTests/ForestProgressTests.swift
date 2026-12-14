@@ -33,7 +33,7 @@ struct ForestProgressTests {
     @Test func playsAsTheGameDoes() throws {
         var p = ForestProgress()
         let play = try #require(try fixture()["play"])
-        #expect(play.count == 26)
+        #expect(play.count == 30)
         for (i, move) in play.enumerated() {
             let step = try #require(move["step"] as? [String: Any])
             let slug = step["slug"] as? String ?? "", grove = step["grove"] as? String ?? ""
@@ -42,6 +42,7 @@ struct ForestProgressTests {
             case "empty": p.emptyPress()
             case "press": p.press(slug, night: night)
             case "read": p.read(slug, night: night)
+            case "deliver": p.deliver(slug)
             case "plaque": p.read(plaque: step["exhibit"] as? String ?? "")
             case "moot": p.watch(moot: step["id"] as? String ?? "")
             case "enter": p.enter(grove: grove)
@@ -78,21 +79,21 @@ struct ForestProgressTests {
         }
         var p = try progress(
             """
-            {"library": ["emma"], "groveVisits": {"drama": 3, "horror": 1}, "quests": ["three"],
+            {"library": ["emma"], "groveVisits": {"drama": 3, "horror": 1}, "quests": ["three"], "deliveries": ["emma"],
              "ring": {"stops": ["drama"], "laps": 1, "seasons": ["summer"]}}
             """)
         let web = try progress(
             """
             {"library": ["hamlet", "emma"], "plaques": ["dna"], "moots": ["m"], "nightBooks": ["emma"],
              "grovesVisited": ["drama"], "groveVisits": {"drama": 2, "letters": 4}, "reads": {"emma": 2},
-             "quests": ["hamlet"], "ring": {"stops": ["letters"], "laps": 4, "seasons": ["winter"]}}
+             "quests": ["hamlet"], "deliveries": ["hamlet"], "ring": {"stops": ["letters"], "laps": 4, "seasons": ["winter"]}}
             """)
         p.merge(web)
         let want = try progress(
             """
             {"library": ["emma", "hamlet"], "plaques": ["dna"], "moots": ["m"], "nightBooks": ["emma"],
              "grovesVisited": ["drama"], "groveVisits": {"drama": 3, "horror": 1, "letters": 4}, "reads": {"emma": 2},
-             "quests": ["three", "hamlet"], "ring": {"stops": ["drama", "letters"], "laps": 4, "seasons": ["summer", "winter"]}}
+             "quests": ["three", "hamlet"], "deliveries": ["emma", "hamlet"], "ring": {"stops": ["drama", "letters"], "laps": 4, "seasons": ["summer", "winter"]}}
             """)
         #expect(p == want)
         p.merge(web)

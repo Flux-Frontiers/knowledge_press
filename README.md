@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-[![Version](https://img.shields.io/badge/version-2.0.2-blue.svg)](https://github.com/Flux-Frontiers/knowledge_press/releases)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](https://github.com/Flux-Frontiers/knowledge_press/releases)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.22969736-blue.svg)](https://doi.org/10.5281/zenodo.22969736)
 [![License: Elastic-2.0](https://img.shields.io/badge/License-Elastic%202.0%20%7C%20app%20proprietary-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-iOS%2026%20%7C%20macOS%2026%20%7C%20web-lightgrey.svg)](app/RUNBOOK.md)
@@ -42,6 +42,29 @@ public-domain books and four diaries in 20 genres.
 The app is free. On-device answers need Apple Intelligence turned on. Without
 it you can still search, read the passages, and browse and read the books.
 
+## What's new in 2.1.0
+
+- **Leaf fall.** Through autumn the broadleaf trees lose their leaves day by
+  day, and the fallen leaves color the floor under each grove until the
+  winter solstice. Seven groves grow new trees, among them a ginkgo, a larch,
+  a fig and a copper beech, and every grove changes with the seasons.
+- **The Metal forest on iPad.** An iPad with 8 GB of memory or more draws the
+  forest with Metal, as the Mac does, driven by touch or an attached keyboard.
+- **Flights over the forest.** The Cyberwing crosses the sky about every five
+  minutes and now and then lands at the Landing Field with a crate of books.
+  The Book Courier airship passes over the redwood, and the Mooring Mast
+  stands at the forest's edge. Catching a crate starts **Courier**, the eighth
+  achievement.
+- **Sounds that follow the ear.** Forest sounds is a 0 to 100% slider in
+  every forest, and its low end is now truly quiet. When a holiday show
+  starts with the sounds off or Silent mode on, a button offers its sounds
+  for that show.
+- **Also:** an Exhibits tab in Browse (X on a keyboard), stone curbs on
+  every road, clouds that hide the stars, and brighter bark in the Metal
+  forest.
+
+[CHANGELOG.md](CHANGELOG.md) lists every change.
+
 ## What the app does
 
 - **Answers from the books.** Ask a question and the app searches the whole
@@ -60,9 +83,10 @@ it you can still search, read the passages, and browse and read the books.
   is a leaf. A **Tree** button on a book or a citation takes you to its tree,
   and a tree's card asks a question about its book.
 
-## The native forest in the Mac app
+## The native forest in the Mac and iPad app
 
-On the Mac, the app draws its forest with Metal. The renderer is the
+On the Mac, and on an iPad with 8 GB of memory or more, the app draws its
+forest with Metal. The renderer is the
 `NativeForest` target of the app's Swift package, not a web view.
 
 **The picture**
@@ -89,7 +113,9 @@ On the Mac, the app draws its forest with Metal. The renderer is the
   rates. With your permission it uses your location for true sunrise and
   sunset.
 - The forest opens in the date's season. Spring, summer, autumn and winter
-  switch live, and so does the time of day.
+  switch live, and so does the time of day. Through autumn the broadleaf
+  trees drop their leaves day by day, and the fallen leaves lie under them
+  in their autumn colors.
 - Weather, when you turn it on, brings drifting clouds, mist and fog. Sounds
   follow the hour:
   crickets and frogs from dusk, a dawn chorus, birdsong by day.
@@ -105,18 +131,18 @@ On the Mac, the app draws its forest with Metal. The renderer is the
 - See the whole forest from above in god's eye, click a tree, and fly down to
   it.
 - Follow the minimap: the ring roads, the groves, the exhibits, a search's
-  answers and you. Click a grove to list its books.
+  answers and you. Click a grove to go to its marker.
 - Play the timeline to grow the forest by literary date, year by year.
 - Play a moot: two books talk about a topic, each from its own text, read
   aloud in voices that fit the two authors. With a worker set in the app's
   Settings, hold a new one on a topic you choose.
-- Earn the 13 quests and seven achievements, with fireworks over the trees.
+- Earn the 13 quests and eight achievements, with fireworks over the trees.
   The Wayfarer's Wheel beside the redwood lights a stud for each grove the
   tour has stopped at.
 - Keep your progress. The app saves it, and takes over what you had in the
   Mac app's earlier web forest.
 
-On iPhone and iPad the app carries the web forest inside it, where it works
+On iPhone, and on an iPad with less memory, the app carries the web forest inside it, where it works
 without a network. [The forest in the app](docs/app/forest.md) has
 the details.
 
@@ -124,7 +150,7 @@ the details.
 
 [Knowledge Press Forest](https://flux-frontiers.github.io/knowledge_press/)
 is the same forest in a browser: Vite, React and Three. Each genre grows as a
-real tree species, from English oak for philosophy to Douglas fir for natural
+real tree species, from English oak for philosophy to European larch for natural
 history, in groves on two ring roads around a redwood that stands for the
 whole corpus. A tree's size follows its book, one leaf for each passage, and
 its shape follows the species.
@@ -221,17 +247,15 @@ make ios-push-all
 
 # Mac app, signed for development with your own developer team, with the
 # corpus exported in gutenberg_kg and the native forest
-make web-install
 make mac-stage-native
 make mac-dev-run
 
 # Web forest
-make web-install
 make web-dev
 
-# The native forest in its developer window
-make forest-export
+# The native forest in its developer window, and its movie maker
 make viewer-run
+make cinema
 ```
 
 `make mac-stage-native` exports the forest into the Mac app, and says what to
@@ -262,13 +286,13 @@ number.
 
 If you use The Knowledge Press in your research or project, please cite it:
 
-> Suchanek, E. G. (2026). *The Knowledge Press: Reading a GutenbergKG Corpus* (Version 2.0.2) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.22969736
+> Suchanek, E. G. (2026). *The Knowledge Press: Reading a GutenbergKG Corpus* (Version 2.1.0) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.22969736
 
 ```bibtex
 @software{suchanek_knowledgepress,
   author    = {Suchanek, Eric G.},
   title     = {The {Knowledge Press}: Reading a {GutenbergKG} Corpus},
-  version   = {2.0.2},
+  version   = {2.1.0},
   year      = {2026},
   publisher = {Flux-Frontiers},
   doi       = {10.5281/zenodo.22969736},

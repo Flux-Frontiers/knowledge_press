@@ -109,6 +109,9 @@
             for c in game.cases {
                 #expect(NewYear.due(at(c.now), last: c.last.map(at), dark: c.dark, calendar: calendar).map { "\($0)" } == c.show, "\(c)")
             }
+            // The app's link, as web/tests/fireworks.test.mjs has it.
+            let linked = [[2026, 12, 8, 12, 0], [2026, 12, 31, 23, 0], [2027, 1, 1, 1, 0], [2027, 1, 1, 2, 0]].map { NewYear.linked(at($0), calendar: calendar) }
+            #expect(linked == [.short, .short, .full, .short])
             let guns = Battery.all(world: 280)
             #expect(guns.count == game.batteries.count && zip(guns, game.batteries).allSatisfy { simd_distance(SIMD3($0.at, $0.yaw), SIMD3($1[0], $1[1], $1[2])) < 1e-3 })
             for (show, volleys) in [(NewYear.Show.short, game.short), (.full, game.full)] {

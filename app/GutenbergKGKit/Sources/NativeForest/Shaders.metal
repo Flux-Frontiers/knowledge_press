@@ -24,7 +24,7 @@ struct Frame {
     float4 sunColor;    // linear rgb times intensity
     float4 skyColor;
     float4 groundColor;
-    float4 params;      // x fog density per meter, y exposure, z sun shadows on
+    float4 params;      // x fog density per meter, y exposure, z sun shadows on, w the bark's light in shade
     float4 ao;          // x rays per pixel (0 off), y range in meters, z strength, w frame number
     float4 camRight;    // xyz camera right, w tan of half the horizontal field of view
     float4 camUp;       // xyz camera up, w tan of half the vertical field of view
@@ -106,6 +106,10 @@ struct SprayDraw {
     uint k;             // leaves drawn per spray: the first k in rank order
     uint protoN;        // leaves per prototype in the buffer
     float leafGrow;     // leaf size factor that keeps coverage when k < protoN
+    uint nextK;         // the next tier's k; k itself for no fade toward it
+    float tierStart;    // meters at which this tier starts; it ends sqrt 2 farther out
+    uint keepCover;     // whether the leaves that stay grow
+    uint pad;
 };
 
 struct MeshDraw {
@@ -122,6 +126,9 @@ struct MeshDraw {
                         // modes 3 and 5: pad0 is 1 when normalMap holds the floor's normal map,
                         // pad1 is 1 in winter: snow, with the photo's light and dark but not its color
     float4 emissive;    // light given off, linear rgb; w 1 multiplies it by the glow texture
+    float4 floorMix;    // modes 3 and 5: x the share of the glow texture's floor photo over this one's,
+                        // y its tile in meters (autumn's floor as its leaves come down), z how strongly
+                        // the litter map's colors tint it, w the map's half-width in meters
 };
 
 static float3 qrot(float4 q, float3 v) {
@@ -459,6 +466,14 @@ static float3 skyAmbient(float3 n, constant Frame &f) {
     return (mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, up) + night) * 0.35;
 }
 
+/// More light for a book tree's bark out of the sun, or it reads as black. By daylight alone, so a
+/// low winter sun or cloud takes none of it and the night has none. The sun takes back less than
+/// it gives, so bark full in it changes little and a shadow is never the brighter.
+static float3 barkLight(float3 albedo, float3 n, float sun, constant Frame &f) {
+    float3 lit = saturate(f.sunColor.rgb * 0.5) * (sun * max(dot(n, f.sunDir.xyz), 0.0));
+    return albedo * (f.params.w * f.skySun.w) * (1.0 - lit);
+}
+
 /// Lambert sun plus hemisphere ambient scaled by how open the sky is; `translucent` lets
 /// back-lit leaves glow.
 static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, float translucent, float sun, float sky) {
@@ -510,7 +525,16 @@ vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
     Spray s = sprays[si];
     uint r = iid % d.k;
     ProtoLeaf p = protos[s.proto * d.protoN + r];
-    float3 local = float3(shape[vid] * p.scale.xy * d.leafGrow, 0.0);
+    // Across a tier the leaves the next one drops shrink away and the rest grow to keep the
+    // cover, so a spray reaches the next tier looking as that one draws it: nothing pops.
+    float grow = d.leafGrow;
+    if (d.nextK > 0 && d.nextK < d.k) {
+        float away = max(distance(s.posScale.xyz, f.camPos.xyz) - s.radius, 0.0);
+        float stay = 1.0 - clamp(2.0 * log2(max(away, 1e-3) / d.tierStart), 0.0, 1.0);
+        if (r >= d.nextK) grow *= stay;
+        else if (d.keepCover) grow *= sqrt((float(d.k) - float(d.k - d.nextK) * stay * stay) / float(d.nextK));
+    }
+    float3 local = float3(shape[vid] * p.scale.xy * grow, 0.0);
     float3 inSpray = p.posShade.xyz + qrot(p.quat, local);
     float3 rest = s.posScale.xyz + s.posScale.w * qrot(s.quat, inSpray);
     float3 n = qrot(s.quat, qrot(p.quat, float3(0, 0, 1)));
@@ -524,7 +548,7 @@ vertex LeafOut sprayVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
         // about its stalk (the shape's y = -1), phased by its own place in the spray.
         SprayWind w = wind[si];
         float3 center = s.posScale.xyz + s.posScale.w * qrot(s.quat, p.posShade.xyz);
-        float reach = (shape[vid].y + 1.0) * 0.5 * s.posScale.w * p.scale.y * d.leafGrow;
+        float reach = (shape[vid].y + 1.0) * 0.5 * s.posScale.w * p.scale.y * grow;
         o.flap = flapAt(center, f.wind.x, w.gust.x) * reach;
         o.world = rest + float3(w.sway.x, 0.0, w.sway.y) + n * o.flap;
         o.prev = rest + float3(w.sway.z, 0.0, w.sway.w) + n * flapAt(center, f.wind.y, w.gust.y) * reach;
@@ -576,6 +600,9 @@ struct CullParams {
     float wind;         // the wind's strength, this frame or last, whichever is more
     float twigDistance; // meters within which a spray draws its twigs
     float density;      // the season's: a spray shows when its keep value (color.w) is under it
+    float complexity;   // the share of the sprays drawn, spread evenly over every tree
+    uint buckets;       // a species' buckets: its tiers, then the first tier's near and middle leaves
+    uint simple;        // whether the first tier is split so
 };
 
 kernel void cullSprays(uint i [[thread_position_in_grid]],
@@ -587,10 +614,13 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
                        const device uint *drawn [[buffer(5)]],
                        device atomic_uint *twigArgs [[buffer(6)]],
                        device uint *twigVisible [[buffer(7)]],
-                       const device uint *twigBase [[buffer(8)]]) {
+                       const device uint *twigBase [[buffer(8)]],
+                       constant float2 *shapeReach [[buffer(9)]]) {
     if (i >= c.sprayCount) return;
     Spray s = sprays[i];
     if (s.color.w >= c.density) return;   // a leaf the season has dropped
+    // Golden-ratio steps: any share is spread evenly, and a smaller one is part of a larger.
+    if (c.complexity < 1.0 && float(i * 2654435769u) * 0x1p-32 >= c.complexity) return;
     float3 p = s.posScale.xyz;
     // The wind moves a spray up to 0.0126 m per meter of height, and flaps its leaves a little.
     float r = s.radius + c.wind * (0.0126 * max(p.y, 0.0) + 0.1);
@@ -610,7 +640,13 @@ kernel void cullSprays(uint i [[thread_position_in_grid]],
     }
     t = min(t, c.tiers - 1);
     uint k = max(1u, drawn[s.species] >> t);
-    uint bucket = s.species * c.tiers + t;
+    uint bucket = s.species * c.buckets + t;
+    if (c.simple && t == c.firstTier) {
+        // In meters: within x a leaf shows its whole outline, within y the middle one.
+        float2 reach = shapeReach[s.species];
+        if (d < reach.x) bucket = s.species * c.buckets + c.tiers;
+        else if (d < reach.y) bucket = s.species * c.buckets + c.tiers + 1;
+    }
     // MTLDrawIndexedPrimitivesIndirectArguments: instanceCount is the second of five words.
     uint slot = atomic_fetch_add_explicit(&args[bucket * 5 + 1], k, memory_order_relaxed) / k;
     visible[listBase[bucket] + slot] = i;
@@ -672,9 +708,9 @@ fragment FragOut twigFragment(TwigOut in [[stage_in]],
                              sampler smp [[sampler(0)]]) {
     float3 albedo = d.color.rgb * tex.sample(smp, in.uv).rgb;
     float3 n = normalize(in.normal);
-    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, false, in.position.xy, f, TRACE),
-                       skyOpen(in.world, n, in.position.xy, f, TRACE));
-    lit += treeLight(albedo, in.world, f);
+    float sun = sunVisible(in.world, n, false, in.position.xy, f, TRACE);
+    float3 lit = light(albedo, n, in.world, f, 0.0, sun, skyOpen(in.world, n, in.position.xy, f, TRACE));
+    lit += treeLight(albedo, in.world, f) + barkLight(albedo, n, sun, f);
     return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
 }
 
@@ -756,10 +792,13 @@ fragment FragOut cardFragment(CardOut in [[stage_in]],
     return out(finishRedwood(lit, in.color * t.rgb, in.world, in.position.xy, f, fogVol), 1.0, in.world, f);
 }
 
-// --- floor litter: grass tufts and rocks (forestFloor.ts) ------------------
+// --- floor litter: grass tufts, rocks and fallen leaves (forestFloor.ts) ---
 //
-// Both are one mesh instanced with a position, rotation, scale and color each (the Card
+// Each is one mesh instanced with a position, rotation, scale and color each (the Card
 // layout). Grass is vertex-shaded, two-sided and sways; rocks are textured and cast shadows.
+// Fallen leaves (LeafFall) are vertex-shaded and two-sided like grass but lie still; one lies
+// once its spray's keep (scale.w) is at or past the season's density, and while its own
+// share (color.w) is within the share still lying (LeafFall.lying).
 
 struct LitterOut {
     float4 position [[position]];
@@ -784,14 +823,28 @@ vertex LitterOut litterVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
                               const device packed_float3 *shade [[buffer(3)]],
                               const device Card *items [[buffer(4)]],
                               constant Frame &f [[buffer(5)]],
-                              constant uint &grass [[buffer(6)]]) {
+                              constant uint &grass [[buffer(6)]],
+                              constant float2 &fall [[buffer(7)]]) {
     Card c = items[iid];
+    LitterOut o;
+    if (grass == 2 && (c.scale.w < fall.x || c.color.w > fall.y)) {
+        // Still on its tree, or not this season's: out of the view.
+        o.position = float4(2.0, 2.0, 2.0, 1.0);
+        o.world = o.prev = o.normal = o.color = float3(0.0);
+        o.uv = float2(0.0);
+        return o;
+    }
     float3 local = float3(pos[vid]), before = local;
-    if (grass != 0) {
+    if (grass == 2) {
+        // Fallen leaves shrink away from 50 to 70 m, where a cluster is a few pixels: no edge to pop.
+        float far = 1.0 - smoothstep(50.0, 70.0, distance(c.pos.xz, f.camPos.xz));
+        local *= far;
+        before = local;
+    }
+    if (grass == 1) {
         before = tuftSway(local, c.pos.xyz, f.wind.y, f.wind.w);
         local = tuftSway(local, c.pos.xyz, f.wind.x, f.wind.z);
     }
-    LitterOut o;
     o.world = c.pos.xyz + qrot(c.quat, local * c.scale.xyz);
     o.prev = c.pos.xyz + qrot(c.quat, before * c.scale.xyz);
     o.position = f.viewProj * float4(o.world, 1.0);
@@ -903,6 +956,7 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
                              texture2d<float> tex [[texture(0)]],
                              texture2d<float> normalMap [[texture(4)]],
                              texture2d<float> glow [[texture(5)]],
+                             texture2d<float> litter [[texture(6)]],
                              sampler smp [[sampler(0)]]) {
     if (d.mode == 8) {
         FragOut o;
@@ -927,6 +981,18 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
         const float3 luma = float3(0.2126, 0.7152, 0.0722);
         FloorTiles tiles = floorTiles(uv);
         float3 photo = floorColor(tex, smp, tiles);
+        if (d.floorMix.x > 0.0) {
+            // The summer floor, at its own size, under the litter still to come down.
+            FloorTiles other = floorTiles(float2(in.world.x, -in.world.z) / d.floorMix.y);
+            photo = mix(photo, floorColor(glow, smp, other), d.floorMix.x);
+        }
+        if (d.floorMix.z > 0.0) {
+            // The fallen leaves' hue (the litter map), at the photo's own light and dark.
+            float2 at = saturate(float2(in.world.x, in.world.z) / (2.0 * d.floorMix.w) + 0.5);
+            float4 lm = litter.sample(smp, at);
+            float3 hue = lm.rgb / max(dot(lm.rgb, luma), 1e-3);
+            photo = mix(photo, dot(photo, luma) * hue, 0.6 * lm.a * d.floorMix.z);
+        }
         if (d.pad1 == 1) {
             // About the photo's mean (its last mip), at a third of the contrast: litter under snow.
             float mean = dot(tex.sample(smp, uv, level(16.0)).rgb, luma);
@@ -972,9 +1038,10 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
     float open = skyOpen(in.world, n, in.position.xy, f, TRACE);
     // Nothing stands near them to throw light back, and their dark paint would read as black.
     if (d.mode == 0 && d.pad0 == 3) open *= 2.5;
-    float3 lit = light(albedo, n, in.world, f, 0.0, sunVisible(in.world, n, false, in.position.xy, f, TRACE), open);
+    float sun = sunVisible(in.world, n, false, in.position.xy, f, TRACE);
+    float3 lit = light(albedo, n, in.world, f, 0.0, sun, open);
     if (d.mode == 0 && d.pad0 == 2) return out(finishRedwood(lit, albedo, in.world, in.position.xy, f, fogVol), alpha, in.world, f);
-    if (d.mode == 0 && d.pad0 == 1) lit += treeLight(albedo, in.world, f);
+    if (d.mode == 0 && d.pad0 == 1) lit += treeLight(albedo, in.world, f) + barkLight(albedo, n, sun, f);
     lit += d.emissive.rgb * (d.emissive.w > 0.5 ? glow.sample(smp, in.uv).rgb : float3(1.0));
     float3 shown = finish(lit, in.world, in.position.xy, f, fogVol);
     if (d.mode == 3) {
@@ -1131,8 +1198,8 @@ struct StarOut {
 };
 
 /// Brighter stars are bigger and stronger; twilight washes out the faint ones first; the air
-/// dims them near the horizon; the moon's disc hides the ones behind it. A planet (tint.w 1) is
-/// a little larger and stronger than a star.
+/// dims them near the horizon; the moon's disc and the clouds hide the ones behind them. A planet
+/// (tint.w 1) is a little larger and stronger than a star.
 vertex StarOut starVertex(uint vid [[vertex_id]], const device float4 *star [[buffer(0)]],
                           const device float4 *tint [[buffer(1)]], constant Frame &f [[buffer(2)]]) {
     float3 d = star[vid].xyz;
@@ -1140,7 +1207,7 @@ vertex StarOut starVertex(uint vid [[vertex_id]], const device float4 *star [[bu
     float bright = clamp(6.0 - mag, 0.0, 7.5);
     bool planet = tint[vid].w > 0.5;
     float level = (planet ? clamp(0.6 + 0.12 * bright, 0.6, 1.15) : clamp(0.45 + 0.13 * bright, 0.45, 1.0)) * smoothstep(0.0, 0.12, d.y)
-                * smoothstep(f.skyLook.z + 0.6, f.skyLook.z - 0.6, mag) * f.skyLook.y;
+                * smoothstep(f.skyLook.z + 0.6, f.skyLook.z - 0.6, mag) * f.skyLook.y * (1.0 - cloudsAt(d, f).x);
     if (f.moon.y > -0.03) level *= step(dot(d, f.moon.xyz), cos(MOON_R * 1.15));
     StarOut o;
     // A direction, w 0: at infinity, so it turns with the camera and never moves with it.
@@ -1167,7 +1234,8 @@ struct MeteorOut {
     float2 motion;
 };
 
-/// A meteor's trail as 64 points, tail to head (MeteorSky.tsx), dimmed near the horizon like the stars.
+/// A meteor's trail as 64 points, tail to head (MeteorSky.tsx), dimmed near the horizon and hidden
+/// by the clouds like the stars.
 vertex MeteorOut meteorVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
                             const device Meteor *meteors [[buffer(0)]], constant Frame &f [[buffer(2)]]) {
     Meteor m = meteors[iid];
@@ -1180,7 +1248,7 @@ vertex MeteorOut meteorVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
     float4 c = f.curViewProj * float4(d, 0.0), p = f.prevViewProj * float4(m.start.xyz * cos(b) + m.along.xyz * sin(b), 0.0);
     o.motion = c.w > 0.0 && p.w > 0.0 ? (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5) : float2(0.0);
     o.size = max(m.color.w * (0.5 + 0.5 * t) * f.screen.y / 900.0, 1.5);
-    o.color = m.color.rgb * t * t * smoothstep(0.0, 0.12, d.y);
+    o.color = m.color.rgb * t * t * smoothstep(0.0, 0.12, d.y) * (1.0 - cloudsAt(d, f).x);
     return o;
 }
 

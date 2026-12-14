@@ -21,19 +21,10 @@ public struct ForestSettings: Equatable {
         }
     }
 
-    public enum Sounds: String, CaseIterable {
-        case off, quiet, medium, loud
-
-        /// The game's volume, 0 to 1.
-        var volume: Float {
-            switch self {
-            case .off: 0
-            case .quiet: 0.25
-            case .medium: 0.5
-            case .loud: 1
-            }
-        }
-    }
+    /// The sounds' level as first run, and as lent for a show when they are off (preferences.ts).
+    public static let quietSounds = 0.25
+    /// The levels the sounds had as four steps, before the slider, as saved by earlier versions.
+    private static let soundSteps = ["off": 0, "quiet": quietSounds, "medium": 0.5, "loud": 1]
 
     /// One of the export's seasons, and a `SkyTime`.
     public var season: String
@@ -42,8 +33,8 @@ public struct ForestSettings: Equatable {
     public var wind = true
     /// Random weather, off to begin with, as in the game.
     public var weather = false
-    /// Crickets, birdsong and wind.
-    public var sounds = Sounds.quiet
+    /// Crickets, birdsong and wind: the game's volume, 0 (off) to 1.
+    public var sounds = quietSounds
     /// The cart's brisk pace rather than the gentle one.
     public var brisk = false
     /// How fast the cart turns, against the game's 1.
@@ -65,7 +56,7 @@ public struct ForestSettings: Equatable {
         fog = (kept["fog"] as? String).flatMap(Fog.init) ?? fog
         wind = kept["wind"] as? Bool ?? wind
         weather = kept["weather"] as? Bool ?? weather
-        sounds = (kept["sounds"] as? String).flatMap(Sounds.init) ?? sounds
+        sounds = (kept["sounds"] as? Double).map { min(1, max(0, $0)) } ?? (kept["sounds"] as? String).flatMap { Self.soundSteps[$0] } ?? sounds
         brisk = kept["brisk"] as? Bool ?? brisk
         steering = (kept["steering"] as? Double).flatMap { Self.steerings.contains($0) ? $0 : nil } ?? steering
         undergrowth = kept["undergrowth"] as? Bool ?? undergrowth
@@ -78,7 +69,7 @@ public struct ForestSettings: Equatable {
     init(season: String, time: String) { (self.season, self.time) = (season, time) }
 
     func save(_ defaults: UserDefaults) {
-        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "sounds": sounds.rawValue, "brisk": brisk, "steering": steering, "undergrowth": undergrowth, "narrate": narrate, "minimap": minimap, "silent": silent] as [String: Any], forKey: Self.key)
+        defaults.set(["fog": fog.rawValue, "wind": wind, "weather": weather, "sounds": sounds, "brisk": brisk, "steering": steering, "undergrowth": undergrowth, "narrate": narrate, "minimap": minimap, "silent": silent] as [String: Any], forKey: Self.key)
     }
 }
 

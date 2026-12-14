@@ -14,7 +14,10 @@
 // A last pass samples the result into the drawable (or a snapshot texture), which sRGB-encodes it.
 
 import Metal
+// The iOS Simulator has no MetalFX: there every frame is native, and the app shows the web forest.
+#if canImport(MetalFX)
 import MetalFX
+#endif
 
 public enum UpscaleMode: String, CaseIterable {
     case native, spatial, temporal
@@ -28,8 +31,10 @@ public final class Upscaler {
     public private(set) var mode: UpscaleMode = .native
     public private(set) var inputSize = (0, 0)
     public private(set) var outputSize = (0, 0)
+    #if canImport(MetalFX)
     private var spatial: MTLFXSpatialScaler?
     private var temporal: MTLFXTemporalScaler?
+    #endif
     private var color: MTLTexture?
     private var motion: MTLTexture?
     private var depth: MTLTexture?
@@ -78,11 +83,12 @@ public final class Upscaler {
             depth = tex(.depth32Float, w, h, [.renderTarget, .shaderRead])
         }
         inputs(iw, ih)
-        spatial = nil
-        temporal = nil
         output = nil
         mode = .native
 
+        #if canImport(MetalFX)
+        spatial = nil
+        temporal = nil
         if want == .temporal {
             let d = MTLFXTemporalScalerDescriptor()
             d.inputWidth = iw; d.inputHeight = ih
@@ -115,6 +121,7 @@ public final class Upscaler {
                 return
             }
         }
+        #endif
         // Native: render at the output size.
         inputSize = (w, h)
         inputs(w, h)
@@ -154,6 +161,7 @@ public final class Upscaler {
     public func encode(_ cb: MTLCommandBuffer, jitter: SIMD2<Float>, to target: MTLTexture) {
         guard let color else { return }
         var result = color
+        #if canImport(MetalFX)
         if let t = temporal, let output {
             t.colorTexture = color
             t.depthTexture = depth
@@ -171,6 +179,7 @@ public final class Upscaler {
             s.encode(commandBuffer: cb)
             result = output
         }
+        #endif
         let p = MTLRenderPassDescriptor()
         p.colorAttachments[0].texture = target
         p.colorAttachments[0].loadAction = .dontCare

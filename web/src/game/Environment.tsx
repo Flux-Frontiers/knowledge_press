@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BackSide, Color, DirectionalLight, DoubleSide, InstancedMesh, Matrix3, MeshStandardMaterial, Object3D, RepeatWrapping, ShaderChunk, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3 } from "three";
+import { AdditiveBlending, BackSide, Color, DataTexture, DirectionalLight, DoubleSide, InstancedMesh, Matrix3, MeshStandardMaterial, Object3D, RepeatWrapping, ShaderChunk, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3 } from "three";
 import type { Forest } from "./forest";
 import type { SkyState } from "./sky";
 import { planetPositions } from "./planets";
@@ -10,10 +10,10 @@ import { shadowCenter, shadowStale, snapToTexels, type ShadowState } from "./sha
 import { fadeShadowChunk } from "./shadowFade";
 import { host } from "./host";
 import { cinema, OWNED_SHOT } from "./cinema";
-import { floorLitter, rockGeometry, tuftGeometry } from "./forestFloor";
-import type { SeasonName } from "./seasons";
+import { FALLEN_CELL, fallenCells, fallenCount, fallenLeaves, floorLitter, leafClusterGeometry, litterMap, rockGeometry, tuftGeometry } from "./forestFloor";
+import { SEASONS, type SeasonName } from "./seasons";
 import { sim } from "./sim";
-import { useGame } from "./store";
+import { selectLeafDensity, selectLeavesLying, useGame } from "./store";
 
 /**
  * A camera-centred sky: no distant sphere edge when exploring the outer groves.
@@ -399,12 +399,57 @@ function rockMaterial() {
 
 const litterColor = new Color();
 
+/**
+ * The fallen leaves' colours over the whole floor (forestFloor.ts litterMap): a
+ * faint layer over the grove patches and under the roads, as strong as the fall
+ * has brought down and as much as still lies. Autumn only. The native floor
+ * takes the same hue in its shader (Renderer.swift litterMap).
+ */
+export function LitterTint({ forest, season, ground }: { forest: Forest; season: SeasonName; ground: Color }) {
+  const map = useMemo(() => {
+    const m = litterMap(forest);
+    const texture = new DataTexture(m.data, m.side, m.side);
+    // Rows run from -z, and the laid-down plane's v from +z.
+    texture.repeat.set(1, -1);
+    texture.offset.set(0, 1);
+    texture.needsUpdate = true;
+    return { texture, half: m.half };
+  }, [forest]);
+  useEffect(() => () => map.texture.dispose(), [map]);
+  const density = useGame(selectLeafDensity);
+  const lying = useGame(selectLeavesLying);
+  const strength = season === "autumn" ? Math.min(1, Math.max(0, (1 - density) / (1 - SEASONS.winter.density))) * lying : 0;
+  // The hue at about the floor's own light: the ground colour times the photo's mean.
+  const shade = useMemo(() => new Color().setScalar(0.55 * (0.2126 * ground.r + 0.7152 * ground.g + 0.0722 * ground.b)), [ground]);
+  if (strength <= 0) return null;
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
+      <planeGeometry args={[2 * map.half, 2 * map.half]} />
+      <meshStandardMaterial map={map.texture} color={shade} transparent opacity={0.5 * strength} depthWrite={false} roughness={1} />
+    </mesh>
+  );
+}
+
 export function ForestFloor({ forest, season }: { forest: Forest; season: SeasonName }) {
   const grass = useRef<InstancedMesh>(null);
   const rocks = useRef<InstancedMesh>(null);
   const rockGeo = useMemo(() => rockGeometry(3.7), []);
   const tuftGeo = useMemo(() => tuftGeometry(), []);
   const rockMat = useMemo(() => rockMaterial(), []);
+  const leafGeo = useMemo(() => leafClusterGeometry(), []);
+  const leafMat = useMemo(() => {
+    const m = new MeshStandardMaterial({ roughness: 0.95, vertexColors: true });
+    // A fallen leaf shrinks away from 50 to 70 m, where a cluster is a few pixels: no edge to pop.
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `
+        #include <begin_vertex>
+        vec2 at = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+        transformed *= 1.0 - smoothstep(50.0, 70.0, distance(at, cameraPosition.xz));
+      `);
+    };
+    m.customProgramCacheKey = () => "forest-fallen-fade-v1";
+    return m;
+  }, []);
   const sway = useMemo(() => ({ value: 0 }), []);
   const grassMat = useMemo(() => {
     const m = new MeshStandardMaterial({ side: DoubleSide, roughness: 1, vertexColors: true });
@@ -423,7 +468,8 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
   useEffect(() => () => {
     rockGeo.dispose(); tuftGeo.dispose(); grassMat.dispose();
     rockMat.map?.dispose(); rockMat.normalMap?.dispose(); rockMat.dispose();
-  }, [rockGeo, tuftGeo, grassMat, rockMat]);
+    leafGeo.dispose(); leafMat.dispose();
+  }, [rockGeo, tuftGeo, grassMat, rockMat, leafGeo, leafMat]);
   useFrame((_, delta) => {
     const s = useGame.getState();
     if (s.preferences.motion && !s.paused) sway.value += Math.min(delta, 0.1);
@@ -440,9 +486,45 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
       mesh.computeBoundingSphere();
     }
   }, [litter]);
+  // The broadleaf leaves fallen so far (forestFloor.ts fallenLeaves), as many as still lie, in
+  // FALLEN_CELL squares drawn out to 70 m: laid again when the season, the day's density
+  // or the share still lying changes, at most daily. A phone draws half of them.
+  const fallen = useMemo(() => fallenLeaves(forest, season), [forest, season]);
+  const cells = useMemo(() => fallenCells(fallen), [fallen]);
+  const meshes = useRef<(InstancedMesh | null)[]>([]);
+  const down = fallenCount(fallen.hash, useGame(selectLeafDensity));
+  const lying = useGame(selectLeavesLying) * (COARSE_POINTER ? 0.5 : 1);
+  useLayoutEffect(() => {
+    cells.forEach((cell, c) => {
+      const mesh = meshes.current[c];
+      if (!mesh) return;
+      let n = 0;
+      for (const i of cell.index) {
+        if (i >= down || fallen.share[i]! >= lying) continue;
+        mesh.instanceMatrix.array.set(fallen.matrix.subarray(i * 16, i * 16 + 16), n * 16);
+        mesh.setColorAt(n, litterColor.fromArray(fallen.color, i * 3));
+        n++;
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.count = n;
+      mesh.computeBoundingSphere();
+    });
+  }, [fallen, cells, down, lying]);
+  // Past 70 m from its square's edge a cluster has shrunk away; the frustum culls the rest.
+  useFrame(({ camera }) => {
+    const reach = FALLEN_CELL * 0.71 + 70;
+    cells.forEach((cell, c) => {
+      const mesh = meshes.current[c];
+      if (mesh) mesh.visible = mesh.count > 0 && Math.hypot(camera.position.x - cell.x, camera.position.z - cell.z) < reach;
+    });
+  });
   return <>
     {/* No grass stands above the snow. */}
     <instancedMesh ref={grass} visible={season !== "winter"} args={[tuftGeo, grassMat, litter.grass.count]} receiveShadow />
     <instancedMesh ref={rocks} args={[rockGeo, rockMat, litter.rocks.count]} receiveShadow castShadow />
+    {cells.map((cell, c) => (
+      <instancedMesh key={`${cell.x},${cell.z}`} ref={(m) => { meshes.current[c] = m; }} args={[leafGeo, leafMat, cell.index.length]} receiveShadow />
+    ))}
   </>;
 }

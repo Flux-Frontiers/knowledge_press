@@ -71,7 +71,7 @@ final class ForestHost: NSObject {
     @ObservationIgnored private var pageReady = false
     /// The command waiting for `ready`. Only the latest matters: two Tree
     /// taps before the forest has grown should land at the second tree.
-    @ObservationIgnored private var pendingCommand: ForestCommand?
+    @ObservationIgnored private(set) var pendingCommand: ForestCommand?
 
     /// The app's worker address, sent to the page when it is ready and when
     /// it changes. Kept apart from `pendingCommand`, which a tree tap replaces.
@@ -429,7 +429,7 @@ struct ForestView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        #if os(macOS)
+        #if canImport(NativeForest)
             if let native = model.nativeForest, !native.failed {
                 NativeForestView(host: native)
             } else {

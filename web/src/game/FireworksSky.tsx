@@ -23,10 +23,16 @@ function canCelebrate(s: GameStore): boolean {
     && !s.readingSlug && !s.plaque && !s.mootId && !s.mootsOpen && !s.catalogOpen && !s.atlasOpen && !s.libraryOpen && !s.helpOpen;
 }
 
-/** The full show and the redwood's lighting want clear air, and their bangs heard. Saved, as any setting is. */
+/** The full show and the redwood's lighting want clear air. Saved, as any setting is. Their bangs are offered (offerSounds). */
 function clearTheAir() {
-  useGame.getState().setPreferences({ fog: "clear", weather: false, silent: false });
+  useGame.getState().setPreferences({ fog: "clear", weather: false });
   Object.assign(weather, WEATHER_OVERRIDES.clear);
+}
+
+/** A show has started: with the sounds off or silent mode on, the HUD offers them for it. */
+function offerSounds() {
+  const { preferences } = useGame.getState();
+  if (preferences.sounds === 0 || preferences.silent) useGame.setState({ soundsOffer: true });
 }
 
 /**
@@ -117,6 +123,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
           yearShow.tried = signYear(date) === null;
         }
         useGame.setState({ fireworksOffer: due === "short", askedShow: null });
+        offerSounds();
       } else if (lightingStart.current === null && !s.left.length && game.sky.daylight < 0.2 && (tryLighting || lightingDay(date))) {
         lightingStart.current = now;
         clearTheAir();
@@ -124,6 +131,7 @@ export function FireworksSky({ forest }: { forest: Forest }) {
         const view = fireworksView(forest.exhibits);
         if (view) game.requestJump(view);
         watching.current = { t: 0, gaze: (t) => lightingGaze(foot, top, t), still: (foot + top) / 2 };
+        offerSounds();
       }
     }
     if (lightingStart.current !== null) lighting.t = now - lightingStart.current;
@@ -138,6 +146,9 @@ export function FireworksSky({ forest }: { forest: Forest }) {
       }
     }
     yearShow.t = s.full ? now - s.start : null;
+    // The show is over: the sounds lent for it go back off, and the offer of them goes.
+    const lit = lightingStart.current !== null && lighting.t! < LIGHTING.salute + 5;
+    if ((game.soundsForShow || game.soundsOffer) && !s.left.length && !group.children.length && !lit) useGame.setState({ soundsForShow: false, soundsOffer: false });
     const next = s.left[0];
     if (!next || now - s.start < next.at) return;
     s.left.shift();

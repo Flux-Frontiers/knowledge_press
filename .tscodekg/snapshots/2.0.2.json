@@ -1,0 +1,100 @@
+{
+  "key": "2.0.2",
+  "branch": "develop",
+  "timestamp": "2026-12-09T02:38:34.664947+00:00",
+  "version": "2.0.2",
+  "subject": "repo:knowledge_press",
+  "tool": "tscode-kg",
+  "tool_version": "0.8.2",
+  "tree_hash": "820258656a86d330b8fa88038220c2c16128d23d",
+  "metrics": {
+    "db_path": ".tscodekg/graph.sqlite",
+    "meaningful_nodes": 956,
+    "module_count": 125,
+    "class_count": 2,
+    "function_count": 674,
+    "method_count": 0,
+    "docstring_coverage": 0.697,
+    "snapshot_count": 22,
+    "vector_backend": "sqlite-vec",
+    "total_nodes": 956,
+    "node_counts": {
+      "class": 2,
+      "function": 674,
+      "interface": 2,
+      "module": 125,
+      "type_alias": 153
+    },
+    "total_edges": 2945,
+    "edge_counts": {
+      "CALLS": 1601,
+      "CONTAINS": 831,
+      "IMPORTS": 511,
+      "INHERITS": 2
+    },
+    "critical_issues": 3,
+    "complexity_median": 8.0
+  },
+  "hotspots": [
+    {
+      "name": "fn:web/src/game/speech.ts:synth",
+      "callers": 15,
+      "callees": 1
+    },
+    {
+      "name": "fn:web/src/game/math.ts:clamp",
+      "callers": 13,
+      "callees": 0
+    },
+    {
+      "name": "fn:web/src/game/math.ts:mulberry32",
+      "callers": 11,
+      "callees": 0
+    },
+    {
+      "name": "fn:web/src/game/timeline.ts:bookShown",
+      "callers": 11,
+      "callees": 0
+    },
+    {
+      "name": "fn:web/src/game/Signposts.tsx:ExhibitPlaque",
+      "callers": 10,
+      "callees": 1
+    },
+    {
+      "name": "fn:web/src/game/sky.ts:lamps",
+      "callers": 8,
+      "callees": 1
+    },
+    {
+      "name": "fn:web/src/game/Environment.tsx:textureAnisotropy",
+      "callers": 8,
+      "callees": 0
+    },
+    {
+      "name": "fn:web/src/game/math.ts:seedFromKey",
+      "callers": 8,
+      "callees": 0
+    },
+    {
+      "name": "fn:web/src/game/Uplights.tsx:useNightLamps",
+      "callers": 7,
+      "callees": 2
+    },
+    {
+      "name": "fn:web/src/game/sky.ts:toDays",
+      "callers": 7,
+      "callees": 0
+    }
+  ],
+  "issues": [
+    "[WARN] 77 orphaned declarations: `redwoodBark`, `sprayTexture`, `starUniformSet`, `FlameOfKnowledge`, `ForestApp` (and 72 more) \u2014 zero callers detected; verify these aren't dead code",
+    "[WARN] Moderate JSDoc coverage (63.8%) \u2014 semantic retrieval is degraded for undocumented nodes; prioritize high-fan-in functions first",
+    "[WARN] `speech.ts` has 31 declarations \u2014 consider splitting into focused modules"
+  ],
+  "vs_previous": null,
+  "vs_baseline": {
+    "nodes": 641,
+    "edges": 2134
+  }
+}

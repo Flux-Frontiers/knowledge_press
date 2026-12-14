@@ -1,0 +1,44 @@
+# XcodeGen spec for the bare test of the native forest on an iPad: the renderer, touch and a benchmark.
+#   cd app/ForestPad && xcodegen generate
+# The export goes in NativeForest/ (see `make mac-stage-native` for the commands). Nothing here ships.
+name: ForestPad
+options:
+  bundleIdPrefix: com.fluxfrontiers
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  GutenbergKGKit:
+    path: ../GutenbergKGKit
+targets:
+  ForestPad:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - path: NativeForest
+        type: folder
+    dependencies:
+      - package: GutenbergKGKit
+        product: NativeForest
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Forest Pad
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fluxfrontiers.forestpad
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "2"
+        GENERATE_INFOPLIST_FILE: NO
+        MTL_FAST_MATH: YES
+        CODE_SIGN_STYLE: Automatic

@@ -1,12 +1,12 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import NativeForest
     import SwiftUI
 
-    /// The groves, every book and the press as tabs of one panel (HUD.tsx BrowsePanel).
+    /// The groves, the exhibits, every book and the press as tabs of one panel (HUD.tsx BrowsePanel).
     struct ForestBrowse: View {
         let host: NativeForestHost
         let drive: ForestDrive
@@ -18,6 +18,7 @@
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 4) {
                         title("Groves", .groves, key: "G")
+                        title("Exhibits", .exhibits, key: "X")
                         title("Books", .books, key: "B")
                         title("Press · \(host.progress.library.count)", .press, key: "L")
                         Spacer()
@@ -26,6 +27,7 @@
                     }
                     switch tab {
                     case .groves: GrovesTab(host: host, map: map)
+                    case .exhibits: ExhibitsTab(host: host, map: map)
                     case .books: BooksTab(host: host, map: map)
                     case .press: PressTab(host: host)
                     }
@@ -43,35 +45,58 @@
             }
             .buttonStyle(.plain)
             .focusable(false)
-            .help("\(name) · \(key)")
+            .help(keyHint("\(name) · \(key)"))
             .accessibilityAddTraits(tab == to ? .isSelected : [])
         }
     }
 
-    /// A jump to each exhibit and grove.
+    /// A jump to each grove.
     private struct GrovesTab: View {
         let host: NativeForestHost
         let map: ForestMap
 
         var body: some View {
-            Text("Jump to an exhibit or a grove.").font(.callout).foregroundStyle(.secondary)
+            Text("Jump to a grove.").font(.callout).foregroundStyle(.secondary)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(map.exhibits, id: \.id) { e in
-                        row(e.label, "Exhibit", e.stand) {
-                            Rectangle().fill(Color(hex: "#c9a24a")).frame(width: 9, height: 9).rotationEffect(.degrees(45))
-                        }
-                    }
                     ForEach(map.groves, id: \.genre) { g in
-                        row(g.label, "\(host.trees(in: g).count) trees" + (host.progress.grovesVisited.contains(g.genre) ? " · visited" : ""), g.stand) {
+                        StandRow(host: host, label: g.label, under: "\(host.trees(in: g).count) trees" + (host.progress.grovesVisited.contains(g.genre) ? " · visited" : ""), stand: g.stand) {
                             Circle().fill(Color(hex: g.color)).frame(width: 12, height: 12)
                         }
                     }
                 }
             }
         }
+    }
 
-        private func row(_ label: String, _ under: String, _ stand: ForestMap.Stand, @ViewBuilder mark: () -> some View) -> some View {
+    /// A jump to each exhibit.
+    private struct ExhibitsTab: View {
+        let host: NativeForestHost
+        let map: ForestMap
+
+        var body: some View {
+            Text("Jump to an exhibit.").font(.callout).foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(map.exhibits, id: \.id) { e in
+                        StandRow(host: host, label: e.label, under: "Exhibit", stand: e.stand) {
+                            Rectangle().fill(Color(hex: "#c9a24a")).frame(width: 9, height: 9).rotationEffect(.degrees(45))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A row that jumps to a grove or an exhibit.
+    private struct StandRow<Mark: View>: View {
+        let host: NativeForestHost
+        let label: String
+        let under: String
+        let stand: ForestMap.Stand
+        @ViewBuilder let mark: () -> Mark
+
+        var body: some View {
             Button { host.jump(to: stand) } label: {
                 HStack(spacing: 12) {
                     mark().frame(width: 16)
@@ -108,7 +133,7 @@
                     .textFieldStyle(.plain)
                     .focused($typing)
                     .onSubmit { if let first = sections.first?.trees.first { host.jump(to: first) } }
-                    .onExitCommand { host.closeBrowse() }
+                    .onEscape { host.closeBrowse() }
             }
             .padding(8)
             .background(.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 6))
@@ -144,22 +169,27 @@
         }
     }
 
-    /// The books pressed: open one, or go to its tree.
+    /// The books pressed, after the ones a caught crate brought that wait to be pressed: open one,
+    /// or go to its tree.
     private struct PressTab: View {
         let host: NativeForestHost
         @State private var emptying = false
 
         var body: some View {
-            let pressed = host.pressed
+            let pressed = host.pressed, delivered = host.progress.deliveries
+            let rows = host.waiting + pressed
             Text("\(pressed.count) collected of \(host.books)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
-            if pressed.isEmpty {
-                Text("Drive to a tree and press E.").foregroundStyle(.secondary)
+            if rows.isEmpty {
+                Text(ForestKeys.pressing).foregroundStyle(.secondary)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(pressed, id: \.book.slug) { tree in
+                        ForEach(rows, id: \.book.slug) { tree in
+                            let mark =
+                                !delivered.contains(tree.book.slug) ? ""
+                                : host.progress.library.contains(tree.book.slug) ? " · Delivered" : " · Delivered, press it at its tree"
                             HStack {
-                                TreeRow(host: host, tree: tree, under: "\(tree.book.author) · \(tree.book.genreLabel)")
+                                TreeRow(host: host, tree: tree, under: "\(tree.book.author) · \(tree.book.genreLabel)\(mark)")
                                 Button("Open \(tree.book.title)", systemImage: "book") {
                                     host.closeBrowse()
                                     host.read(tree.book)
@@ -170,7 +200,7 @@
                     }
                 }
                 Button("Empty the press") { emptying = true }
-                    .focusable(false)
+                    .focusable(false).disabled(pressed.isEmpty)
                     .confirmationDialog("Empty the press?", isPresented: $emptying) {
                         Button("Empty the press", role: .destructive) { host.emptyPress() }
                     } message: {

@@ -1,7 +1,7 @@
 // © 2026 Eric G. Suchanek, PhD — Flux-Frontiers · SPDX-License-Identifier: LicenseRef-Flux-Frontiers-Proprietary
 // The Knowledge Press. Not redistributable; see app/LICENSE.
 
-#if os(macOS)
+#if canImport(NativeForest)
     import GutenbergKGKit
     import SwiftUI
 
@@ -117,6 +117,7 @@
         }
     }
 
+    #if os(macOS)
     /// Lets the forest's Up and Down scroll the page, whose own scroll view has no such call.
     private struct PageScroller: NSViewRepresentable {
         let page: BookPage
@@ -153,6 +154,34 @@
             return view.window?.contentView.map(all)?.last { $0.convert($0.bounds, to: nil).contains(middle) }
         }
     }
+    #else
+    /// Lets the forest's Up and Down scroll the page, whose own scroll view has no such call.
+    private struct PageScroller: UIViewRepresentable {
+        let page: BookPage
+
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            page.scroll = { [weak view] share in
+                guard let view, let pane = Self.scrollView(over: view) else { return }
+                let top = -pane.adjustedContentInset.top
+                let bottom = max(top, pane.contentSize.height + pane.adjustedContentInset.bottom - pane.bounds.height)
+                let y = min(bottom, max(top, pane.contentOffset.y + pane.bounds.height * share))
+                pane.setContentOffset(CGPoint(x: pane.contentOffset.x, y: y), animated: true)
+            }
+            return view
+        }
+
+        func updateUIView(_ view: UIView, context: Context) {}
+
+        /// The front scroll view over this view's middle; a list behind the book may have one too.
+        private static func scrollView(over view: UIView) -> UIScrollView? {
+            func all(_ view: UIView) -> [UIScrollView] { (view as? UIScrollView).map { [$0] } ?? view.subviews.flatMap(all) }
+            let frame = view.convert(view.bounds, to: nil), middle = CGPoint(x: frame.midX, y: frame.midY)
+            return view.window.map(all)?.last { $0.convert($0.bounds, to: nil).contains(middle) }
+        }
+    }
+    #endif
 
     /// A book read aloud after its page closed: what it is, pause, stop, and back to the page.
     struct ListeningStrip: View {

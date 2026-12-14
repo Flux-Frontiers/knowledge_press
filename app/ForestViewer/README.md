@@ -2,7 +2,7 @@
 
 A Metal viewer for the web forest's geometry with twig sprays: step 3 of
 the native cinematic forest. It reads a forest3d export from a folder named
-on the command line. It is a developer tool and does not ship in the app.
+on the command line, or from inside the app once installed. It is a developer tool and does not ship in the app.
 
 The renderer, the cart and the tour are the `NativeForest` target of the
 app's package (`../GutenbergKGKit/Sources/NativeForest`), which the
@@ -14,13 +14,45 @@ Mac app's Forest tab also runs. The Swift files and shaders named below are ther
 From the repository root, the Makefile does all of it:
 
 ```bash
-make forest-export   # sprays and exhibits into /tmp/forest-sprays (FOREST_EXPORT=DIR to change it)
-make viewer-build    # xcodegen, then an unsigned Release build
 make viewer-run      # build, then fly; VIEWER_ARGS="--k 128" passes options
+make cinema          # build, then open the movie maker
+make viewer-install  # the movie maker as an app, with a shortcut on the Desktop
+make viewer-dmg      # the same app in a disk image, for another Mac
+make viewer-sign     # that image signed with your Developer ID
+make viewer-build    # xcodegen, then an unsigned Release build
+make forest-export   # export the forest again
 ```
 
+`viewer-install` puts `Forest Viewer.app` in `~/Applications`, with the forest
+inside it, and links it on the Desktop. A double-click opens the movie maker, with
+no Terminal and no checkout. Run it again to update the app. It is signed for this
+Mac only.
+
+`viewer-dmg` writes `build/ForestViewer.dmg` here: the same app, with the forest
+inside it, beside a link to Applications. The Forest Viewer workflow
+(`.github/workflows/viewer.yml`) runs it and keeps the image as the run's
+artifact. It runs on a pull request that changes the viewer. Once the file is on
+`main` it also runs by hand, from the Actions tab or with
+`gh workflow run viewer.yml`. Download the image from the run's page in a
+browser: the artifact is the image itself, not a zip, and `gh run download`
+(2.105) cannot fetch one. The image is signed ad hoc and is not
+notarized. A Mac that downloads it with a browser refuses to open the app until
+you choose Open Anyway in System Settings > Privacy & Security, or run
+`xattr -dr com.apple.quarantine "/Applications/Forest Viewer.app"`.
+
+`viewer-sign` writes `build/signed/ForestViewer.dmg`: the app, with the hardened
+runtime, and the image, both signed with the Developer ID Application
+certificate in your login keychain. They carry your name, and macOS can tell if
+anything in them changed. Nothing is uploaded and no Apple login is needed; the
+timestamp sends only a hash of each signature to Apple's time server. The image
+is not notarized, so a Mac that downloads it still asks once (Open Anyway).
+
+`viewer-run`, `cinema` and `viewer-install` export the forest into `build/forest`
+here when it is missing or older than its sources in `web/`, with the Mac app's
+settings. They first install web's packages and fetch the floor photos if those
+are missing; you need only Node 22, Python 3, Xcode and XcodeGen. `FOREST_EXPORT=DIR` opens another export instead.
 `EXPORT_ARGS` passes options to `export.mjs`, for example
-`make forest-export EXPORT_ARGS="--date 2026-06-29"`. By hand, run from `web/`,
+`make forest-export EXPORT_ARGS="--season winter"`. By hand, run from `web/`,
 then from `app/ForestViewer`:
 
 ```bash
@@ -70,6 +102,8 @@ $V /tmp/forest-sprays --k 128
 | `--sky-grid` | Ambient occlusion from the sky grid instead of rays; with shadow maps it always is |
 | `--scale S` | Render at S times the output resolution and upscale with MetalFX. The window defaults to the display's point resolution (0.5 on Retina); snapshots default to 1 |
 | `--exposure E` | Exposure (default 1 by day, rising to 1.5 at night) |
+| `--flyover T` | Start the Cyberwing's clock at T seconds. A snapshot shows it as it is at T; without the option, no craft flies in a snapshot |
+| `--airship` | Stage the airship event: the Book Courier moors at the Mooring Mast at the forest's edge, every 300 s from 10 s on the Cyberwing's clock, instead of crossing the forest now and then. With `--flyover 100` a snapshot shows it moored |
 | `--fog D` | Fog density per meter at the ground (default 0.01; 0 is off). It thins with height |
 | `--weather NAME` | The game's `?weather=`: clear, clouds, mist, fog or soup (default clear) |
 | `--fog-ambient A --fog-g G --fog-falloff F` | Fog tuning: sky light it scatters (0.2), forward scatter of sunlight (0.75), thinning per meter of height (0.08) |
@@ -125,6 +159,42 @@ start screen does (not while the tour drives), if the wind blows, a beacon blink
 it stops drawing a second later and the title says so. A minimized or
 covered window draws nothing. Any input brings back the full rate. Time
 frames with `--snapshot`, which does not idle, and close the window first.
+
+## The movie maker
+
+`make cinema` (or `--cinema`) opens a window for flying a camera through the
+forest and filming it. `SHOT=path.json` opens a saved shot.
+
+The five steps, from drawing a path to filming it, are in [HELP.md](HELP.md).
+The app shows that page and [CHEATSHEET.md](CHEATSHEET.md) under Help >
+Forest Viewer Help (Cmd-?), in the viewer's window too. About Forest Viewer is
+in the app menu.
+
+The view thins distant leaves to keep up; a movie does not have to, and draws
+every leaf and twig. Leaves a few pixels long show a simpler outline of the same
+area, which films about 2.7 times faster and looks the same; **Finest** keeps
+every outline whole. What is out of frame is still skipped, which changes nothing
+in the picture: its shadows are traced all the same. Each frame averages 16 full
+pictures (Good), each with the camera nudged by part of a pixel and a little later
+while the shutter is open. That smooths edges and gives real motion blur, with
+none of the temporal upscaler's smearing. On an M5 Max, one second
+of a flight over the groves at 1920 x 1080 (Best, Good, haze 0.01, 30 frames)
+took 0.5 s a frame. Motion blur can be turned off. The GPU is the limit and is
+already full: two films at once take as long as one after the other.
+**Draft** thins leaves as the view does and averages 4.
+
+The movie runs on its own clock and the same random meteors each time, so a shot
+films the same way however long it takes.
+
+To film a saved shot with no window:
+
+```bash
+ForestViewer EXPORT_DIR --path shot.json --movie out.mp4 [--size W H] [--samples N] [--draft]
+```
+
+`Shot.swift` has the file format and the path math, tested by `make viewer-test`;
+`Movie.swift` films; `Cinema.swift`, `CinemaMap.swift`, `CinemaPanel.swift` and
+`Places.swift` are the window; `Help.swift` and `HelpText.swift` are About and Help. A file may leave out anything that has a default.
 
 ## How it draws
 
