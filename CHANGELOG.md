@@ -14,9 +14,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - **Hear the fireworks with the sounds off.** When a New Year's show or the
-  redwood's lighting starts with the forest's sounds off, a button offers them
-  for the show. They play at the quiet level until it is over, and the setting
-  stays off. Silent mode offers nothing. In the web forest and the Metal forest.
+  redwood's lighting starts with the forest's sounds off or silent mode on, a
+  button offers the sounds for the show. They play until it is over, at the
+  quiet level if they were off, and the settings stay as they were. In the web
+  forest and the Metal forest.
 
 - **Leaf fall.** Through autumn the broadleaf trees lose their leaves day by
   day, from a full canopy at the September equinox to winter's bare wood at
@@ -108,6 +109,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   between visits.
 
 ### Changed
+
+- **The New Year's show and the redwood's lighting no longer turn silent
+  mode off.** They offer their sounds instead.
 
 - **Winter keeps 5% of the broadleaf leaves**, down from 10%.
 - **The road curbs are a shade darker all year, and grayer in winter**, so they no longer

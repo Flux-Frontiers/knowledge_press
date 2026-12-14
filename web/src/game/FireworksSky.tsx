@@ -23,16 +23,16 @@ function canCelebrate(s: GameStore): boolean {
     && !s.readingSlug && !s.plaque && !s.mootId && !s.mootsOpen && !s.catalogOpen && !s.atlasOpen && !s.libraryOpen && !s.helpOpen;
 }
 
-/** The full show and the redwood's lighting want clear air, and their bangs heard. Saved, as any setting is. */
+/** The full show and the redwood's lighting want clear air. Saved, as any setting is. Their bangs are offered (offerSounds). */
 function clearTheAir() {
-  useGame.getState().setPreferences({ fog: "clear", weather: false, silent: false });
+  useGame.getState().setPreferences({ fog: "clear", weather: false });
   Object.assign(weather, WEATHER_OVERRIDES.clear);
 }
 
-/** A show has started: with the sounds off and silent mode not on, the HUD offers them for it. */
+/** A show has started: with the sounds off or silent mode on, the HUD offers them for it. */
 function offerSounds() {
   const { preferences } = useGame.getState();
-  if (preferences.sounds === 0 && !preferences.silent) useGame.setState({ soundsOffer: true });
+  if (preferences.sounds === 0 || preferences.silent) useGame.setState({ soundsOffer: true });
 }
 
 /**

@@ -216,9 +216,9 @@ export type GameStore = {
   markQuests: (ids: string[]) => void;
   /** An evening's short New Year's show just started: the HUD offers the way to the fireworks' view. */
   fireworksOffer: boolean;
-  /** A show is on and started with the sounds off: the HUD offers them for it until it is over (FireworksSky.tsx). */
+  /** A show is on and started with the sounds off or silent mode on: the HUD offers them for it until it is over (FireworksSky.tsx). */
   soundsOffer: boolean;
-  /** The reader took that offer: the sounds play quietly until the show is over; the setting stays off. */
+  /** The reader took that offer: the sounds play until the show is over, quietly if they are off; the settings stay. */
   soundsForShow: boolean;
   /** A New Year's show asked for by the app's link; FireworksSky.tsx plays it and clears this. */
   askedShow: Show | null;

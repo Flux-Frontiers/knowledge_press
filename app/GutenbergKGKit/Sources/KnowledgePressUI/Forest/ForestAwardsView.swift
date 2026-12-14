@@ -63,7 +63,7 @@
                 }
                 if host.offerSounds, !host.clean, !host.starting {
                     Button { host.soundsForShow() } label: {
-                        Label("Sounds are off. Hear the fireworks", systemImage: "speaker.wave.2").forestPanel().contentShape(Rectangle())
+                        Label(host.drive?.settings.now.silent == true ? "Silent mode is on. Hear the fireworks" : "Sounds are off. Hear the fireworks", systemImage: "speaker.wave.2").forestPanel().contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).focusable(false)
                 }

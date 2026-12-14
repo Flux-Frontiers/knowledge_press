@@ -118,7 +118,8 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var signYaw: Float = 0
     /// When the redwood's lighting began, if it has.
     private var lighting: Double?
-    /// The sounds were off and the reader turned them on for this show: quiet, until it is over.
+    /// The sounds were off, or silent mode on, and the reader asked for them for this show: until it is
+    /// over, at their level, or quiet when they are off.
     public var soundsForShow = false {
         didSet { tickSounds() }
     }
@@ -300,7 +301,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         if soundsForShow, !showOn { soundsForShow = false }
         let level = soundsForShow && settings.now.sounds == .off ? ForestSettings.Sounds.quiet.volume : settings.now.sounds.volume
         sounds.show(ForestSounds.Scene(
-            volume: view.isShown && !circling && !settings.now.silent ? level : 0, voice: guide.speaking || bookVoice() == .speaking,
+            volume: view.isShown && !circling && (soundsForShow || !settings.now.silent) ? level : 0, voice: guide.speaking || bookVoice() == .speaking,
             daylight: Double(sky.daylight), morning: sky.morning, evening: sky.evening, season: renderer.season, wind: renderer.wind,
             hour: ForestSounds.solarHour(settings.clock, lon: place.lon)))
     }
@@ -450,11 +451,11 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         onFireworks?(show == .full)
     }
 
-    /// The full show and the redwood's lighting want clear air, and their bangs heard. Saved, as any
-    /// setting is.
+    /// The full show and the redwood's lighting want clear air. Saved, as any setting is. Their bangs
+    /// are offered, not forced on a reader who turned the sounds off (NativeForestHost.offerSounds).
     private func clearTheAir() {
         var clear = settings.now
-        (clear.fog, clear.weather, clear.silent) = (.off, false, false)
+        (clear.fog, clear.weather) = (.off, false)
         settings.now = clear
         renderer.weather = .clear
     }

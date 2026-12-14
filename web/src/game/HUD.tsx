@@ -637,6 +637,7 @@ function SoundsOffer() {
   const offered = useGame((s) => s.soundsOffer);
   const clean = useGame((s) => s.cleanView);
   const playing = useGame((s) => s.playing);
+  const silent = useGame((s) => s.preferences.silent);
   if (!offered || clean || !playing) return null;
   return (
     <button
@@ -647,7 +648,7 @@ function SoundsOffer() {
       }}
       className="pointer-events-auto absolute top-34 left-1/2 min-h-11 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-4 text-sm"
     >
-      Sounds are off. Hear the fireworks
+      {silent ? "Silent mode is on. Hear the fireworks" : "Sounds are off. Hear the fireworks"}
     </button>
   );
 }
