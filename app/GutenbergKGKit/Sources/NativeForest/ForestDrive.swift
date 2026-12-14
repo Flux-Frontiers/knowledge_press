@@ -123,7 +123,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         didSet { tickSounds() }
     }
     /// A show is on: the New Year's fireworks, or the redwood's lighting until its salute has been heard.
-    private var showOn: Bool {
+    public var showOn: Bool {
         newYear != nil || renderer.celebrating
             || lighting.map { CACurrentMediaTime() - $0 < YearSign.Lighting.salute + 5 } == true
     }

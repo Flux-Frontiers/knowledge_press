@@ -632,16 +632,12 @@ function FireworksOffer({ forest }: { forest: Forest }) {
   );
 }
 
-/** A show started with the sounds off: for 20 seconds, the sounds for it, quietly. */
+/** A show started with the sounds off: until it is over (FireworksSky.tsx), the sounds for it, quietly. */
 function SoundsOffer() {
   const offered = useGame((s) => s.soundsOffer);
   const clean = useGame((s) => s.cleanView);
-  useEffect(() => {
-    if (!offered) return;
-    const t = window.setTimeout(() => useGame.setState({ soundsOffer: false }), 20000);
-    return () => window.clearTimeout(t);
-  }, [offered]);
-  if (!offered || clean) return null;
+  const playing = useGame((s) => s.playing);
+  if (!offered || clean || !playing) return null;
   return (
     <button
       type="button"
