@@ -12,12 +12,12 @@
 
         #if os(macOS)
             static let name = "Keys", row = "Keys · ?", icon = "keyboard"
-            static let browse = "Groves · G, books · B, your press · L"
+            static let browse = "Groves · G, exhibits · X, books · B, your press · L"
             static let pressing = "Drive to a tree and press E."
             private static var shown: [(title: String, keys: [(key: String, does: String)])] { groups }
         #else
             static let name = "Controls", row = "Controls", icon = "hand.tap"
-            static let browse = "Groves, books, your press"
+            static let browse = "Groves, exhibits, books, your press"
             static let pressing = "Drive to a tree and press its book."
             /// By touch. Nothing here goes faster or brakes: those are a keyboard's and a controller's.
             private static let shown: [(title: String, keys: [(key: String, does: String)])] = [
@@ -31,7 +31,7 @@
                 ("God's eye", [("Drag", "Move over the forest"), ("Pinch", "Zoom"), ("Camera button", "On to the Wheel, then down to the cart")]),
                 ("Timeline", [("Menu", "Grow the forest by date, or stop"), ("Camera button", "Round the redwood, or god's eye")]),
                 ("Moots", [("Menu", "Two books talking"), ("Its buttons", "Pause or play, next, close")]),
-                ("Browse", [("Browse button", "Groves and exhibits, every book, your press")]),
+                ("Browse", [("Browse button", "Groves, exhibits, every book, your press")]),
                 ("Guided tour", [("Tour button", "Start or end it"), ("Settings", "Read it aloud, or not")]),
                 (
                     "Books and plaques",
@@ -61,7 +61,7 @@
             ("God's eye", [("Drag", "Move over the forest"), ("Scroll or pinch", "Zoom"), ("W A S D", "Back down to the cart")]),
             ("Timeline", [("T", "Grow the forest by date, or stop"), ("C", "Round the redwood, or god's eye")]),
             ("Moots", [("M", "Two books talking"), ("Space", "Pause or play"), ("Esc", "Close")]),
-            ("Browse", [("G", "Groves and exhibits"), ("B", "Every book"), ("L", "Your press")]),
+            ("Browse", [("G", "Groves"), ("X", "Exhibits"), ("B", "Every book"), ("L", "Your press")]),
             ("Guided tour", [("Q", "Start or end it"), ("Z", "Read it aloud, or stop")]),
             (
                 "Books and plaques",

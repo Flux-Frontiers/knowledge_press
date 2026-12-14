@@ -299,6 +299,7 @@ export function ForestApp() {
       if (st.paused || st.readingSlug || st.mootsOpen || st.mootId || isInputTarget(e.target)) return;
       if (e.code === "KeyL") st.toggleLibrary();
       if (e.code === "KeyG") st.toggleAtlas();
+      if (e.code === "KeyX") st.toggleExhibits();
       if (e.code === "KeyB") {
         // Browse focuses its search field, which would otherwise take the "b" itself.
         e.preventDefault();
