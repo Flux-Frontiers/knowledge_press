@@ -90,7 +90,8 @@ struct MeshDraw {
     var pad0: UInt32 = 0, pad1: UInt32 = 0
     /// Light the surface gives off, linear rgb; w 1 multiplies it by the glow texture.
     var emissive = SIMD4<Float>(0, 0, 0, 0)
-    /// The forest floor: x the share of the glow texture's photo over this one's, y its tile in meters.
+    /// The forest floor: x the share of the glow texture's photo over this one's, y its tile in meters,
+    /// z how strongly the fallen leaves' colors (the litter map) tint it, w the map's half-width in meters.
     var floorMix = SIMD4<Float>(0, 0, 0, 0)
 }
 
@@ -373,6 +374,9 @@ public final class ForestRenderer {
     private var fallenLeaves: Litter?
     /// Each grove's fallen leaves: its sphere and its run of instances, drawn when near and in view.
     private var fallenCells: [FallenCell] = []
+    /// The fallen leaves' colors over the whole floor, a meter a texel (Renderer.litterMap): what tints
+    /// the ground past the near leaves. Alpha is how many fall there. Nil with no autumn look.
+    private var litterMap: MTLTexture?
     /// A 20 m square of the floor's fallen leaves: its center, and its run of instances in fall order
     /// (keep, highest first), so the ones down at a density are the run's first `down(at:)`.
     struct FallenCell {
@@ -841,6 +845,10 @@ public final class ForestRenderer {
             let (cluster, shade, laid, runs) = Self.fallenLeaves(export, autumn: autumn.sprays)
             if !laid.isEmpty {
                 fallenCells = runs
+                let (px, side) = Self.litterMap(export, autumn: autumn.sprays)
+                let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: side, height: side, mipmapped: false)
+                litterMap = device.makeTexture(descriptor: d)
+                litterMap?.replace(region: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0, withBytes: px, bytesPerRow: side * 4)
                 fallenLeaves = Litter(mesh: mesh(cluster, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 1, uvScale: 1)),
                                       shade: buffer(shade), items: buffer(laid), count: laid.count)
             }
@@ -1707,6 +1715,8 @@ public final class ForestRenderer {
             floorLooks["summer"] = s
             if s.photo, let t = s.floor { (summer, mix) = (t, SIMD4(1 - LeafFall.fallen(d), s.tile, 0, 0)) }
         }
+        // The fallen leaves' own colors, as many as are down and still lie.
+        if season == "autumn", litterMap != nil { (mix.z, mix.w) = (LeafFall.fallen(d) * leavesLying, export.worldRadius * 1.05) }
         ground.glow = summer
         ground.draw.floorMix = mix
         for i in groveFlatStart..<min(groveFlatStart + export.groveGrounds.count, flats.count) {
@@ -1714,6 +1724,51 @@ public final class ForestRenderer {
             flats[i].draw.floorMix = mix
         }
         if changed { leavesChanged() }
+    }
+
+    /// The litter map: every broadleaf spray's autumn color where its leaves land (drifting as
+    /// fallenLeaves lays them), a meter a texel over a square 2.1 world radii wide, centered on the hub,
+    /// softened over 3 m. rgb is the mean color scaled to its brightest channel, so only its hue
+    /// counts; alpha is how many land there, full from two sprays a square meter.
+    ///
+    /// :returns: RGBA8 rows from -z to +z, each from -x to +x, and the side in texels.
+    static func litterMap(_ export: ForestExport, autumn: [SIMD3<Float>]) -> ([UInt8], Int) {
+        let half = export.worldRadius * 1.05, side = min(1024, Int((2 * half).rounded(.up)))
+        let scale = Float(side) / (2 * half)
+        var sum = [SIMD4<Float>](repeating: .zero, count: side * side)
+        func hash(_ i: Int, _ salt: UInt32) -> Float {
+            var h = UInt32(truncatingIfNeeded: i) &* 0x9E37_79B1 ^ salt
+            h = (h ^ (h >> 15)) &* 0x2C1B_3C6D
+            h = (h ^ (h >> 12)) &* 0x297A_2D39
+            h ^= h >> 15
+            return Float(h >> 8) / Float(1 << 24)
+        }
+        for i in export.sprays.indices where i < autumn.count && export.sprays[i].color.w >= 0 {
+            let p = export.sprays[i].posScale
+            let a = hash(i, 0xF2) * 2 * .pi, r = (0.3 + max(p.y, 0) / 3) * sqrtf(hash(i, 0xF3))
+            let u = Int((p.x + r * cosf(a) + half) * scale), v = Int((p.z + r * sinf(a) + half) * scale)
+            guard u >= 0, u < side, v >= 0, v < side else { continue }
+            sum[v * side + u] += SIMD4(autumn[i], 1)
+        }
+        // A 3 x 3 box, twice: about 3 m of softening.
+        for _ in 0..<2 {
+            var out = sum
+            for v in 1..<(side - 1) {
+                for u in 1..<(side - 1) {
+                    var s = SIMD4<Float>.zero
+                    for dv in -1...1 { for du in -1...1 { s += sum[(v + dv) * side + u + du] } }
+                    out[v * side + u] = s / 9
+                }
+            }
+            sum = out
+        }
+        var px = [UInt8](repeating: 0, count: side * side * 4)
+        for k in sum.indices where sum[k].w > 0 {
+            let c = SIMD3(sum[k].x, sum[k].y, sum[k].z) / sum[k].w, top = max(c.x, c.y, c.z, 1e-4)
+            let a = min(sum[k].w * scale * scale / 2, 1)
+            for (j, x) in [c.x / top, c.y / top, c.z / top, a].enumerated() { px[k * 4 + j] = UInt8(min(max(x, 0), 1) * 255) }
+        }
+        return (px, side)
     }
 
     /// The autumn litter: a cluster of leaves on the ground under a hashed share of the broadleaf
@@ -2533,6 +2588,7 @@ public final class ForestRenderer {
         enc.setFragmentTexture(m.texture, index: 0)
         enc.setFragmentTexture(m.normalMap, index: 4)
         enc.setFragmentTexture(m.glow, index: 5)
+        enc.setFragmentTexture(litterMap, index: 6)
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.drawIndexedPrimitives(type: .triangle, indexCount: m.indexCount, indexType: .uint32,
                                   indexBuffer: m.index, indexBufferOffset: 0, instanceCount: m.copies)

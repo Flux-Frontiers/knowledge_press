@@ -127,7 +127,8 @@ struct MeshDraw {
                         // pad1 is 1 in winter: snow, with the photo's light and dark but not its color
     float4 emissive;    // light given off, linear rgb; w 1 multiplies it by the glow texture
     float4 floorMix;    // modes 3 and 5: x the share of the glow texture's floor photo over this one's,
-                        // y its tile in meters (autumn's floor as its leaves come down)
+                        // y its tile in meters (autumn's floor as its leaves come down), z how strongly
+                        // the litter map's colors tint it, w the map's half-width in meters
 };
 
 static float3 qrot(float4 q, float3 v) {
@@ -949,6 +950,7 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
                              texture2d<float> tex [[texture(0)]],
                              texture2d<float> normalMap [[texture(4)]],
                              texture2d<float> glow [[texture(5)]],
+                             texture2d<float> litter [[texture(6)]],
                              sampler smp [[sampler(0)]]) {
     if (d.mode == 8) {
         FragOut o;
@@ -977,6 +979,13 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
             // The summer floor, at its own size, under the litter still to come down.
             FloorTiles other = floorTiles(float2(in.world.x, -in.world.z) / d.floorMix.y);
             photo = mix(photo, floorColor(glow, smp, other), d.floorMix.x);
+        }
+        if (d.floorMix.z > 0.0) {
+            // The fallen leaves' hue (the litter map), at the photo's own light and dark.
+            float2 at = saturate(float2(in.world.x, in.world.z) / (2.0 * d.floorMix.w) + 0.5);
+            float4 lm = litter.sample(smp, at);
+            float3 hue = lm.rgb / max(dot(lm.rgb, luma), 1e-3);
+            photo = mix(photo, dot(photo, luma) * hue, 0.6 * lm.a * d.floorMix.z);
         }
         if (d.pad1 == 1) {
             // About the photo's mean (its last mip), at a third of the contrast: litter under snow.
