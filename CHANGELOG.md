@@ -102,7 +102,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 
 - **Winter keeps 5% of the broadleaf leaves**, down from 10%.
-- **The road curbs are a darker, grayer stone in winter**, so they no longer
+- **The road curbs are a shade darker all year, and grayer in winter**, so they no longer
   glare against the snow.
 - **A grove's dot on the minimap jumps to the grove's marker** instead of
   listing its books, in the web forest and the apps.
