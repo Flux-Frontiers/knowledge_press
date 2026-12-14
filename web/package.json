@@ -1,7 +1,7 @@
 {
   "name": "knowledge-press-forest",
   "private": true,
-  "version": "2.1.0-dev",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host --port 5173",
