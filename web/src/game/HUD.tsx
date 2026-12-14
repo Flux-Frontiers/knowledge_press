@@ -309,7 +309,7 @@ export function HUD({ forest }: { forest: Forest }) {
                 />
               </p>
             ) : (
-              <p className="mt-1 rounded-md border border-border bg-bg/80 px-1.5 py-0.5 text-xs text-muted">Tap a grove for its books</p>
+              <p className="mt-1 rounded-md border border-border bg-bg/80 px-1.5 py-0.5 text-xs text-muted">Tap a grove to go there</p>
             )}
           </div>}
         </div>
@@ -695,9 +695,9 @@ function Minimap({ forest, x, z, yaw, pins, picked }: {
               transform: "translate(-50%, -50%)",
               boxShadow: on ? `0 0 0 2px var(--color-fg)` : "none",
             }}
-            title={`${g.label}: its books`}
-            aria-label={`${g.label}: list its books`}
-            onClick={() => useGame.getState().openCatalog(g.genre)}
+            title={`Jump to the ${g.label} grove`}
+            aria-label={`Jump to the ${g.label} grove`}
+            onClick={() => jumpToGrove(g)}
           />
         );
       })}

@@ -105,7 +105,7 @@ On the Mac, the app draws its forest with Metal. The renderer is the
 - See the whole forest from above in god's eye, click a tree, and fly down to
   it.
 - Follow the minimap: the ring roads, the groves, the exhibits, a search's
-  answers and you. Click a grove to list its books.
+  answers and you. Click a grove to go to its marker.
 - Play the timeline to grow the forest by literary date, year by year.
 - Play a moot: two books talk about a topic, each from its own text, read
   aloud in voices that fit the two authors. With a worker set in the app's

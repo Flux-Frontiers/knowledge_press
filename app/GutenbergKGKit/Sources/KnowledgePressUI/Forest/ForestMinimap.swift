@@ -7,7 +7,7 @@
     import SwiftUI
 
     /// The forest from above (HUD.tsx Minimap), north up: the ring roads, the groves, the exhibits as
-    /// gold diamonds, a search's answers, and the cart. A grove lists its books; the rest are jumps.
+    /// gold diamonds, a search's answers, and the cart. Each is a jump, a grove to its marker.
     struct ForestMinimap: View {
         let host: NativeForestHost
         let map: ForestMap
@@ -24,7 +24,7 @@
                         .accessibilityHidden(true)
                     ForEach(map.groves, id: \.genre) { g in
                         let on = host.grove?.genre == g.genre, across = max(10, CGFloat(g.radius / map.reach) * Self.size / 2)
-                        spot("\(g.label): its books", g.x, g.z) { host.grove = on ? nil : g } mark: {
+                        spot("Jump to the \(g.label) grove", g.x, g.z) { host.jump(to: g.stand) } mark: {
                             Circle().fill(Color(hex: g.color).opacity(on ? 1 : 0.72))
                                 .stroke(.white, lineWidth: on ? 2 : 0)
                                 .frame(width: across, height: across)
