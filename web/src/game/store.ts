@@ -268,6 +268,8 @@ export type GameStore = {
   lastReadSlug: string | null;
   selectedGrove: string | null;
   atlasOpen: boolean;
+  /** Which list the open atlas shows: the groves, or the exhibits. */
+  atlasTab: "groves" | "exhibits";
   /** The corpus catalog: every book, to jump to its tree. */
   catalogOpen: boolean;
   /** The genre the book list is narrowed to, when opened from a grove's marker. */
@@ -339,6 +341,8 @@ export type GameStore = {
   setLastRead: (slug: string | null) => void;
   selectGrove: (genre: string | null) => void;
   toggleAtlas: () => void;
+  /** Opens the atlas at the exhibits, or closes it when they are up. */
+  toggleExhibits: () => void;
   setAtlasOpen: (v: boolean) => void;
   toggleCatalog: () => void;
   setCatalogOpen: (v: boolean) => void;
@@ -491,6 +495,7 @@ export const useGame = create<GameStore>((set, get) => ({
   lastReadSlug: null,
   selectedGrove: null,
   atlasOpen: false,
+  atlasTab: "groves",
   catalogOpen: false,
   catalogGenre: null,
   plaque: null,
@@ -650,7 +655,8 @@ export const useGame = create<GameStore>((set, get) => ({
   toggleHelp: (at = "top") => set(get().helpOpen ? { helpOpen: false } : { helpOpen: true, helpAt: at }),
   setLastRead: (lastReadSlug) => set({ lastReadSlug }),
   selectGrove: (selectedGrove) => set({ selectedGrove }),
-  toggleAtlas: () => set({ atlasOpen: !get().atlasOpen, libraryOpen: false, catalogOpen: false }),
+  toggleAtlas: () => set({ atlasOpen: !(get().atlasOpen && get().atlasTab === "groves"), atlasTab: "groves", libraryOpen: false, catalogOpen: false }),
+  toggleExhibits: () => set({ atlasOpen: !(get().atlasOpen && get().atlasTab === "exhibits"), atlasTab: "exhibits", libraryOpen: false, catalogOpen: false }),
   setAtlasOpen: (atlasOpen) => set({ atlasOpen }),
   toggleCatalog: () => set({ catalogOpen: !get().catalogOpen, catalogGenre: null, atlasOpen: false, libraryOpen: false }),
   openCatalog: (catalogGenre) => set({ catalogOpen: true, catalogGenre, atlasOpen: false, libraryOpen: false }),

@@ -104,6 +104,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **Browse has an Exhibits tab.** The exhibits used to head the Groves
+  list; now Groves lists only the groves, and Exhibits, or X, lists the
+  exhibits. In the web forest and the Metal forest.
+
 - **Winter keeps 5% of the broadleaf leaves**, down from 10%.
 - **The road curbs are a shade darker all year, and grayer in winter**, so they no longer
   glare against the snow.
@@ -141,6 +145,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **A key held in the Mac's forest or the Forest Viewer can no longer keep moving
   the camera after it is let go.** If the key's release never arrives, the forest
   asks macOS whether the key is still down and lets go of it.
+- **Clouds hide the stars in the Metal forest** on the Mac and iPad. Stars,
+  planets and meteors used to shine through the clouds on a cloudy night.
 
 ## [2.0.2] - 2026-12-08
 

@@ -6,7 +6,7 @@
     import NativeForest
     import SwiftUI
 
-    /// The groves, every book and the press as tabs of one panel (HUD.tsx BrowsePanel).
+    /// The groves, the exhibits, every book and the press as tabs of one panel (HUD.tsx BrowsePanel).
     struct ForestBrowse: View {
         let host: NativeForestHost
         let drive: ForestDrive
@@ -18,6 +18,7 @@
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 4) {
                         title("Groves", .groves, key: "G")
+                        title("Exhibits", .exhibits, key: "X")
                         title("Books", .books, key: "B")
                         title("Press · \(host.progress.library.count)", .press, key: "L")
                         Spacer()
@@ -26,6 +27,7 @@
                     }
                     switch tab {
                     case .groves: GrovesTab(host: host, map: map)
+                    case .exhibits: ExhibitsTab(host: host, map: map)
                     case .books: BooksTab(host: host, map: map)
                     case .press: PressTab(host: host)
                     }
@@ -48,30 +50,53 @@
         }
     }
 
-    /// A jump to each exhibit and grove.
+    /// A jump to each grove.
     private struct GrovesTab: View {
         let host: NativeForestHost
         let map: ForestMap
 
         var body: some View {
-            Text("Jump to an exhibit or a grove.").font(.callout).foregroundStyle(.secondary)
+            Text("Jump to a grove.").font(.callout).foregroundStyle(.secondary)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(map.exhibits, id: \.id) { e in
-                        row(e.label, "Exhibit", e.stand) {
-                            Rectangle().fill(Color(hex: "#c9a24a")).frame(width: 9, height: 9).rotationEffect(.degrees(45))
-                        }
-                    }
                     ForEach(map.groves, id: \.genre) { g in
-                        row(g.label, "\(host.trees(in: g).count) trees" + (host.progress.grovesVisited.contains(g.genre) ? " · visited" : ""), g.stand) {
+                        StandRow(host: host, label: g.label, under: "\(host.trees(in: g).count) trees" + (host.progress.grovesVisited.contains(g.genre) ? " · visited" : ""), stand: g.stand) {
                             Circle().fill(Color(hex: g.color)).frame(width: 12, height: 12)
                         }
                     }
                 }
             }
         }
+    }
 
-        private func row(_ label: String, _ under: String, _ stand: ForestMap.Stand, @ViewBuilder mark: () -> some View) -> some View {
+    /// A jump to each exhibit.
+    private struct ExhibitsTab: View {
+        let host: NativeForestHost
+        let map: ForestMap
+
+        var body: some View {
+            Text("Jump to an exhibit.").font(.callout).foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(map.exhibits, id: \.id) { e in
+                        StandRow(host: host, label: e.label, under: "Exhibit", stand: e.stand) {
+                            Rectangle().fill(Color(hex: "#c9a24a")).frame(width: 9, height: 9).rotationEffect(.degrees(45))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A row that jumps to a grove or an exhibit.
+    private struct StandRow<Mark: View>: View {
+        let host: NativeForestHost
+        let label: String
+        let under: String
+        let stand: ForestMap.Stand
+        @ViewBuilder let mark: () -> Mark
+
+        var body: some View {
             Button { host.jump(to: stand) } label: {
                 HStack(spacing: 12) {
                     mark().frame(width: 16)

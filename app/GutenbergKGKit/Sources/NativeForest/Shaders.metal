@@ -1198,8 +1198,8 @@ struct StarOut {
 };
 
 /// Brighter stars are bigger and stronger; twilight washes out the faint ones first; the air
-/// dims them near the horizon; the moon's disc hides the ones behind it. A planet (tint.w 1) is
-/// a little larger and stronger than a star.
+/// dims them near the horizon; the moon's disc and the clouds hide the ones behind them. A planet
+/// (tint.w 1) is a little larger and stronger than a star.
 vertex StarOut starVertex(uint vid [[vertex_id]], const device float4 *star [[buffer(0)]],
                           const device float4 *tint [[buffer(1)]], constant Frame &f [[buffer(2)]]) {
     float3 d = star[vid].xyz;
@@ -1207,7 +1207,7 @@ vertex StarOut starVertex(uint vid [[vertex_id]], const device float4 *star [[bu
     float bright = clamp(6.0 - mag, 0.0, 7.5);
     bool planet = tint[vid].w > 0.5;
     float level = (planet ? clamp(0.6 + 0.12 * bright, 0.6, 1.15) : clamp(0.45 + 0.13 * bright, 0.45, 1.0)) * smoothstep(0.0, 0.12, d.y)
-                * smoothstep(f.skyLook.z + 0.6, f.skyLook.z - 0.6, mag) * f.skyLook.y;
+                * smoothstep(f.skyLook.z + 0.6, f.skyLook.z - 0.6, mag) * f.skyLook.y * (1.0 - cloudsAt(d, f).x);
     if (f.moon.y > -0.03) level *= step(dot(d, f.moon.xyz), cos(MOON_R * 1.15));
     StarOut o;
     // A direction, w 0: at infinity, so it turns with the camera and never moves with it.
@@ -1234,7 +1234,8 @@ struct MeteorOut {
     float2 motion;
 };
 
-/// A meteor's trail as 64 points, tail to head (MeteorSky.tsx), dimmed near the horizon like the stars.
+/// A meteor's trail as 64 points, tail to head (MeteorSky.tsx), dimmed near the horizon and hidden
+/// by the clouds like the stars.
 vertex MeteorOut meteorVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
                             const device Meteor *meteors [[buffer(0)]], constant Frame &f [[buffer(2)]]) {
     Meteor m = meteors[iid];
@@ -1247,7 +1248,7 @@ vertex MeteorOut meteorVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
     float4 c = f.curViewProj * float4(d, 0.0), p = f.prevViewProj * float4(m.start.xyz * cos(b) + m.along.xyz * sin(b), 0.0);
     o.motion = c.w > 0.0 && p.w > 0.0 ? (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5) : float2(0.0);
     o.size = max(m.color.w * (0.5 + 0.5 * t) * f.screen.y / 900.0, 1.5);
-    o.color = m.color.rgb * t * t * smoothstep(0.0, 0.12, d.y);
+    o.color = m.color.rgb * t * t * smoothstep(0.0, 0.12, d.y) * (1.0 - cloudsAt(d, f).x);
     return o;
 }
 

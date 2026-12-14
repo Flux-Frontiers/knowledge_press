@@ -735,12 +735,14 @@ function Minimap({ forest, x, z, yaw, pins, picked }: {
 /** The groves, every book and the press as tabs of one panel; G, B and L open their tabs. */
 function BrowsePanel({ forest }: { forest: Forest }) {
   const atlasOpen = useGame((s) => s.atlasOpen);
+  const atlasTab = useGame((s) => s.atlasTab);
   const libraryOpen = useGame((s) => s.libraryOpen);
   const library = useGame((s) => s.library);
-  const tab = atlasOpen ? "groves" : libraryOpen ? "press" : "books";
+  const tab = atlasOpen ? atlasTab : libraryOpen ? "press" : "books";
   const close = () => useGame.setState({ atlasOpen: false, catalogOpen: false, libraryOpen: false });
   const tabs = [
     { id: "groves", label: "Groves", open: () => useGame.getState().toggleAtlas() },
+    { id: "exhibits", label: "Exhibits", open: () => useGame.getState().toggleExhibits() },
     { id: "books", label: "Books", open: () => useGame.getState().openCatalog(null) },
     { id: "press", label: `Press · ${library.length}`, open: () => useGame.getState().toggleLibrary() },
   ] as const;
@@ -781,19 +783,17 @@ function BrowsePanel({ forest }: { forest: Forest }) {
             <X className="size-5" strokeWidth={1.75} />
           </button>
         </div>
-        {tab === "groves" ? <GrovesTab forest={forest} /> : tab === "press" ? <PressTab forest={forest} /> : <BooksTab forest={forest} />}
+        {tab === "groves" ? <GrovesTab forest={forest} /> : tab === "exhibits" ? <ExhibitsTab forest={forest} /> : tab === "press" ? <PressTab forest={forest} /> : <BooksTab forest={forest} />}
       </div>
     </div>
   );
 }
 
-function GrovesTab({ forest }: { forest: Forest }) {
-  const grovesVisited = useGame((s) => s.grovesVisited);
-  const selectedGrove = useGame((s) => s.selectedGrove);
+function ExhibitsTab({ forest }: { forest: Forest }) {
   const timelineYear = useGame((s) => s.timelineYear);
 
   return (<>
-    <p className="mt-2 text-sm text-muted">Jump to an exhibit or a grove. The cart stays yours; steer to hop off.</p>
+    <p className="mt-2 text-sm text-muted">Jump to an exhibit. The cart stays yours; steer to hop off.</p>
     <ul className="mt-3 min-h-0 flex-1 space-y-1 overflow-auto">
       {forest.exhibits.filter((e) => bookShown(e, timelineYear)).map((e) => (
         <li key={e.id}>
@@ -808,6 +808,17 @@ function GrovesTab({ forest }: { forest: Forest }) {
           </button>
         </li>
       ))}
+    </ul>
+  </>);
+}
+
+function GrovesTab({ forest }: { forest: Forest }) {
+  const grovesVisited = useGame((s) => s.grovesVisited);
+  const selectedGrove = useGame((s) => s.selectedGrove);
+
+  return (<>
+    <p className="mt-2 text-sm text-muted">Jump to a grove. The cart stays yours; steer to hop off.</p>
+    <ul className="mt-3 min-h-0 flex-1 space-y-1 overflow-auto">
       {forest.groves.map((g) => {
         const visited = grovesVisited.includes(g.genre);
         const on = selectedGrove === g.genre;

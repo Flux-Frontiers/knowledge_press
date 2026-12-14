@@ -110,7 +110,7 @@
         private static let visitorSeen = "ForestVisitorSeen"
 
         /// Browse's tabs (HUD.tsx BrowsePanel).
-        enum Browse { case groves, books, press }
+        enum Browse { case groves, exhibits, books, press }
         /// Browse is up, at this tab; the cart waits.
         private(set) var browse: Browse? { didSet { hold() } }
 
@@ -826,7 +826,7 @@
                 }
                 return
             }
-            let tab: Browse? = [5: .groves, 11: .books, 37: .press][code]  // G, B, L
+            let tab: Browse? = [5: .groves, 7: .exhibits, 11: .books, 37: .press][code]  // G, X, B, L
             if let browse {
                 if code == 53 || tab == browse { closeBrowse() } else if let tab { open(tab) }
                 return
