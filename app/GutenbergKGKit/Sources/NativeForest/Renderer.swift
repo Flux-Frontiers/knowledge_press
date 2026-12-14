@@ -371,8 +371,6 @@ public final class ForestRenderer {
     private var grass: Litter?
     private var rocks: Litter?
     private var fallenLeaves: Litter?
-    /// The fallen leaves' autumn colors, as laid on the ground, in instance order.
-    private var fallenColors: [SIMD3<Float>] = []
     /// Each grove's fallen leaves: its sphere and its run of instances, drawn when near and in view.
     private var fallenGroves: [(center: SIMD3<Float>, radius: Float, start: Int, count: Int)] = []
     private var cards: MTLBuffer?
@@ -573,6 +571,8 @@ public final class ForestRenderer {
     /// The share of the broadleaf leaves shown: the season's, or through autumn the fall's on the
     /// sky's day (LeafFall); a spray shows when its keep is under it.
     private(set) var leafDensity: Float = 1
+    /// The share of the fallen leaves still on the ground (LeafFall.lying): none by the solstice.
+    private var leavesLying: Float = 1
     /// South of the equator, where the fall comes half a year on.
     public var south = false { didSet { if south != oldValue { refreshFall() } } }
     /// A fixed share of the way through the fall, 0 to 1, for a film; nil follows the sky's day.
@@ -819,12 +819,11 @@ public final class ForestRenderer {
                            shade: nil, items: items(export.rocks), count: export.rocks.count)
         }
         if let autumn = export.look("autumn") {
-            let (cluster, shade, laid, colors, runs) = Self.fallenLeaves(export, autumn: autumn.sprays)
+            let (cluster, shade, laid, runs) = Self.fallenLeaves(export, autumn: autumn.sprays)
             if !laid.isEmpty {
                 fallenGroves = runs
                 fallenLeaves = Litter(mesh: mesh(cluster, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 1, uvScale: 1)),
                                       shade: buffer(shade), items: buffer(laid), count: laid.count)
-                fallenColors = colors
             }
         }
         // The ground: a disc well past the forest, at y = 0. From above it ends just past
@@ -883,7 +882,6 @@ public final class ForestRenderer {
         buildExhibits(loader)
         applyTime(time)
         // The export's own season, as applySeason would lay it.
-        tintFallen()
         refreshFall(force: true)
     }
 
@@ -1649,7 +1647,6 @@ public final class ForestRenderer {
         }
         recolor(grass?.items, l.grass)
         recolor(rocks?.items, l.rocks)
-        tintFallen()
         if year == nil { recolor(cards, l.cards) } else { growRedwood() }
         for k in bark.keys { bark[k]!.draw.color = SIMD4(l.barkTint, 1) }
         let fl = floorLooks[name] ?? Self.floorLook(name, textureLoader, export.texturesDir)
@@ -1671,23 +1668,16 @@ public final class ForestRenderer {
         return true
     }
 
-    /// The fallen leaves in the season's light: under the snow in winter, most of the way to its gray.
-    private func tintFallen() {
-        guard let fallenLeaves else { return }
-        let snow = ForestExport.hexColor("#c8d1ce"), p = fallenLeaves.items.contents().bindMemory(to: GPUCard.self, capacity: fallenColors.count)
-        for i in fallenColors.indices {
-            let c = fallenColors[i]
-            p[i].color = SIMD4(season == "winter" ? c + (snow - c) * 0.7 : c, p[i].color.w)
-        }
-    }
-
     /// Puts the fall where the sky's day (or the film's share) has it: which broadleaf leaves
     /// still show and, in autumn, how much of the floor is the litter photo.
     ///
     /// :param force: Lays the floor again though the density is the same: the season changed.
     private func refreshFall(force: Bool = false) {
+        let p = fallOverride ?? LeafFall.progress(lon: Double(sky.solarLon), south: south)
         let d = season != "autumn" ? look.density
             : fallOverride.map(LeafFall.density) ?? LeafFall.autumnDensity(lon: Double(sky.solarLon), south: south, baked: look.density)
+        // Past the solstice (autumnDensity's bare days) none lie; out of autumn, a picked autumn keeps them all.
+        leavesLying = season != "autumn" ? 0 : p.map(LeafFall.lying) ?? (d == LeafFall.bare ? 0 : 1)
         guard force || d != leafDensity else { return }
         let changed = d != leafDensity
         leafDensity = d
@@ -1710,13 +1700,13 @@ public final class ForestRenderer {
     /// The autumn litter: a cluster of leaves on the ground under a hashed share of the broadleaf
     /// sprays, at most about 250,000, each lying once its spray has dropped (scale.w its keep) in
     /// that spray's autumn color, a little darker and browner, as leaves on the ground are. color.w is its
-    /// own share, which winter halves. They lie at 2 cm: over the grove patches, under the roads
+    /// own share, which the end of autumn thins away. They lie at 2 cm: over the grove patches, under the roads
     /// and curbs, which hide the ones that land there.
     ///
-    /// :returns: The cluster mesh, its per-vertex shade, the instances, their colors, and each
+    /// :returns: The cluster mesh, its per-vertex shade, the instances, and each
     ///     grove's sphere and run of instances.
     static func fallenLeaves(_ export: ForestExport, autumn: [SIMD3<Float>])
-        -> (MeshArrays, [Float], [GPUCard], [SIMD3<Float>], [(center: SIMD3<Float>, radius: Float, start: Int, count: Int)]) {
+        -> (MeshArrays, [Float], [GPUCard], [(center: SIMD3<Float>, radius: Float, start: Int, count: Int)]) {
         func hash(_ i: Int, _ salt: UInt32) -> Float {
             var h = UInt32(truncatingIfNeeded: i) &* 0x9E37_79B1 ^ salt
             h = (h ^ (h >> 15)) &* 0x2C1B_3C6D
@@ -1743,7 +1733,7 @@ public final class ForestRenderer {
         }
         let broad = export.sprays.indices.filter { export.sprays[$0].color.w >= 0 }.count
         let share = min(1, 250_000 / Float(max(broad, 1)))
-        var laid: [GPUCard] = [], colors: [SIMD3<Float>] = [], runs: [(center: SIMD3<Float>, radius: Float, start: Int, count: Int)] = []
+        var laid: [GPUCard] = [], runs: [(center: SIMD3<Float>, radius: Float, start: Int, count: Int)] = []
         let brown = ForestExport.hexColor("#5a3d22")
         for g in export.groves {
             let start = laid.count
@@ -1756,11 +1746,10 @@ public final class ForestRenderer {
             laid.append(GPUCard(pos: SIMD4(p.x + r * cosf(a), 0.02 + 0.006 * hash(i, 0xF5), p.z + r * sinf(a), 1),
                                 quat: simd_quatf(angle: hash(i, 0xF6) * 2 * .pi, axis: SIMD3(0, 1, 0)).vector,
                                 scale: SIMD4(size, size, size, s.color.w), color: SIMD4(c, hash(i, 0xF7))))
-            colors.append(c)
             }
             if laid.count > start { runs.append((g.center, g.radius, start, laid.count - start)) }
         }
-        return (MeshArrays(pos: pos, normal: normal, index: index), shade, laid, colors, runs)
+        return (MeshArrays(pos: pos, normal: normal, index: index), shade, laid, runs)
     }
 
     /// Puts the rocks' shadows where the rocks are, or away with no undergrowth.
@@ -2134,12 +2123,12 @@ public final class ForestRenderer {
         }
         if let r = redwood { drawMesh(enc, r, &f) }
         if let rocks, undergrowth { drawLitter(enc, rocks, kind: 0, &f) }
-        // What the fall has brought down; under the snow in winter, half of it showing.
-        if let fallenLeaves, undergrowth, season == "autumn" || season == "winter", leafDensity < 1 {
+        // What the fall has brought down, thinning to none by the solstice.
+        if let fallenLeaves, undergrowth, season == "autumn", leafDensity < 1, leavesLying > 0 {
             // A 20 cm leaf is about a pixel at 70 m.
             let eye = camera.position
             for g in fallenGroves where FlyCamera.sphereVisible(planes, g.center, g.radius) && simd_distance(eye, g.center) < g.radius + 70 {
-                drawLitter(enc, fallenLeaves, kind: 2, fall: SIMD2(leafDensity, season == "winter" ? 0.5 : 1), range: g.start..<(g.start + g.count), &f)
+                drawLitter(enc, fallenLeaves, kind: 2, fall: SIMD2(leafDensity, leavesLying), range: g.start..<(g.start + g.count), &f)
             }
         }
         enc.setRenderPipelineState(pipes.exhibitPipeline)

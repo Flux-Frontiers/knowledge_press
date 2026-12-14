@@ -48,6 +48,13 @@
             #expect(LeafFall.autumnDensity(lon: 180, south: false, baked: 0.7) == 1)
         }
 
+        @Test func litterGoneBySolstice() {
+            #expect(LeafFall.lying(0.5) == 1)
+            #expect(LeafFall.lying(0.75) == 1)
+            #expect(LeafFall.lying(1) == 0)
+            #expect(LeafFall.lying(0.875) == 0.5)
+        }
+
         @Test func fallenShare() {
             #expect(LeafFall.fallen(1) == 0)
             #expect(LeafFall.fallen(LeafFall.bare) == 1)

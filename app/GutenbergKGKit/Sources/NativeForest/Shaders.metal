@@ -797,7 +797,7 @@ fragment FragOut cardFragment(CardOut in [[stage_in]],
 // layout). Grass is vertex-shaded, two-sided and sways; rocks are textured and cast shadows.
 // Fallen leaves (LeafFall) are vertex-shaded and two-sided like grass but lie still; one lies
 // once its spray's keep (scale.w) is at or past the season's density, and while its own
-// share (color.w) is within the season's.
+// share (color.w) is within the share still lying (LeafFall.lying).
 
 struct LitterOut {
     float4 position [[position]];

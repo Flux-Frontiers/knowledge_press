@@ -61,7 +61,6 @@ test("fallen leaves: at most FALLEN_MAX, in falling order, flat between patches 
     const k = fallenCount(a.hash, d);
     assert.equal(k, a.hash.filter((h) => h >= d).length);
   }
-  // Winter keeps about half of them, paler.
-  const w = fallenLeaves(f, "winter");
-  assert.ok(w.count > a.count * 0.4 && w.count < a.count * 0.6, `winter ${w.count} of ${a.count}`);
+  // Only autumn has any: they are gone by the solstice.
+  assert.equal(fallenLeaves(f, "winter").count, 0);
 });

@@ -119,3 +119,16 @@ export function leafDensity(season: SeasonName, date: Date, place: Place): numbe
   const lon = (solarLongitude(date) + (place.lat < 0 ? 180 : 0)) % 360;
   return lon >= 270 && lon < 272 ? fallDensity(1) : SEASONS.autumn.density;
 }
+
+/**
+ * The share of the fallen leaves still on the ground: all of them until the
+ * last three weeks of autumn, then fewer each day, none from the solstice on
+ * (LeafFall.swift lying). Only autumn has any; an autumn picked outside autumn keeps them all.
+ */
+export function leavesLying(season: SeasonName, date: Date, place: Place): number {
+  if (season !== "autumn") return 0;
+  const p = leafFallProgress(date, place);
+  if (p !== null) return Math.min(1, Math.max(0, (1 - p) / 0.25));
+  const lon = (solarLongitude(date) + (place.lat < 0 ? 180 : 0)) % 360;
+  return lon >= 270 && lon < 272 ? 0 : 1;
+}

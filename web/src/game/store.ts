@@ -4,7 +4,7 @@ import { clearLandingSeen } from "./events";
 import type { TimeOfDay } from "./daylight";
 import { effectiveTime, moonPhaseName, nextSunEvent, skyPlace, skyState, timeZonePlace, type Place, type SkyState, type TimeMode } from "./sky";
 import { LIGHTS, lightsUp } from "./newYearDrop";
-import { leafDensity, seasonFor, type SeasonName } from "./seasons";
+import { leafDensity, leavesLying, seasonFor, type SeasonName } from "./seasons";
 import type { LiveRequest } from "./liveMoots";
 import { readPreferences, type Preferences } from "./preferences";
 import { resetInput } from "./input";
@@ -399,6 +399,10 @@ function readSky(mode: TimeMode, place: Place | null, from: GameStore["timeFrom"
  */
 export const selectLeafDensity = (s: Pick<GameStore, "season" | "sky" | "place">) =>
   leafDensity(s.season, new Date(s.sky.time), s.place ?? timeZonePlace(new Date(s.sky.time)));
+
+/** The share of the fallen leaves still on the ground (seasons.ts leavesLying), for the same day and place. */
+export const selectLeavesLying = (s: Pick<GameStore, "season" | "sky" | "place">) =>
+  leavesLying(s.season, new Date(s.sky.time), s.place ?? timeZonePlace(new Date(s.sky.time)));
 
 /** Distance from a trunk, m, within which a book can be read into the press. */
 export const READ_RANGE = 6.8;

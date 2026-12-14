@@ -136,8 +136,6 @@ export function floorLitter(forest: Pick<Forest, "trees" | "plazas" | "roads">, 
 export const FALLEN_MAX = 80000;
 /** Leaves in one fallen cluster. */
 const CLUSTER_LEAVES = 8;
-/** The winter ground's colour (World.tsx) times the floor photo's mean (sRGB 170, linear about 0.4), linear. */
-const SNOW_FLOOR = new Color("#c8d1ce").multiplyScalar(0.4);
 /** What fallen leaves brown toward on the ground (Renderer.swift fallenLeaves). */
 const LEAF_BROWN = new Color("#5a3d22");
 
@@ -193,17 +191,17 @@ export function leafClusterGeometry() {
  * at most FALLEN_MAX, each flat under its leaf in that leaf's autumn colour.
  * Instances run in falling order (leafHash, highest first: the trees keep the
  * leaves under their density), so the fallen ones at a density are a prefix;
- * fallenCount gives its length. Winter keeps a seeded half, gone most of the
- * way to the snow's colour; spring and summer have none.
+ * fallenCount gives its length. `share` is each one's seeded place in the
+ * thinning at autumn's end (seasons.ts leavesLying). Only autumn has any.
  *
  * :param forest: The forest.
  * :param season: The season shown.
- * :return: The clusters, and each one's leafHash, falling.
+ * :return: The clusters, each one's leafHash, falling, and its share.
  */
-export function fallenLeaves(forest: Pick<Forest, "leaves">, season: SeasonName): LitterSet & { hash: Float64Array } {
+export function fallenLeaves(forest: Pick<Forest, "leaves">, season: SeasonName): LitterSet & { hash: Float64Array; share: Float64Array } {
   const { count, pos, scale, tint, species } = forest.leaves;
-  const empty = { count: 0, matrix: new Float32Array(0), color: new Float32Array(0), hash: new Float64Array(0) };
-  if (season !== "autumn" && season !== "winter") return empty;
+  const empty = { count: 0, matrix: new Float32Array(0), color: new Float32Array(0), hash: new Float64Array(0), share: new Float64Array(0) };
+  if (season !== "autumn") return empty;
   let broadleaf = 0;
   for (let i = 0; i < count; i++) if (!SPECIES[species[i]!]!.evergreen) broadleaf++;
   // A little under the cap, so the seeded pick stays inside it.
@@ -211,18 +209,17 @@ export function fallenLeaves(forest: Pick<Forest, "leaves">, season: SeasonName)
   const picked: number[] = [];
   for (let i = 0; i < count && picked.length < FALLEN_MAX; i++) {
     if (SPECIES[species[i]!]!.evergreen || pickHash(i, 0x2f6b) >= rate) continue;
-    if (season === "winter" && pickHash(i, 0x51ed) < 0.5) continue;
     picked.push(i);
   }
   picked.sort((a, b) => leafHash(b) - leafHash(a));
-  const set = { count: picked.length, matrix: new Float32Array(picked.length * 16), color: new Float32Array(picked.length * 3), hash: new Float64Array(picked.length) };
+  const set = { count: picked.length, matrix: new Float32Array(picked.length * 16), color: new Float32Array(picked.length * 3), hash: new Float64Array(picked.length), share: new Float64Array(picked.length) };
   // Each species' autumn colours, as the trees draw them (Trees.tsx).
   const autumn = SPECIES.map((sp) => sp.seasonFoliage?.autumn?.map((hex) => new Color(hex))
     ?? SEASONS.autumn.foliage.map((hex) => new Color(hex).offsetHSL(...sp.foliageShift)));
   const dummy = new Object3D();
   const color = new Color();
   picked.forEach((i, n) => {
-    // Seeded by the leaf, so a cluster lies the same in autumn and winter.
+    // Seeded by the leaf, so a cluster lies in the same place every day.
     const random = mulberry32(Math.imul(i + 1, 0x9e3779b1) ^ 389);
     const size = scale[i * 3 + 1]!;
     // Just above the grove patches (0.015 m), under the roads (from 0.035 m), which hide the leaves on them.
@@ -239,9 +236,9 @@ export function fallenLeaves(forest: Pick<Forest, "leaves">, season: SeasonName)
     const own = autumn[species[i]!]!;
     // A little darker and browner than on the tree, as the native forest lays them.
     color.copy(own[tint[i]! % own.length]!).multiplyScalar(0.8).lerp(LEAF_BROWN, 0.15).multiplyScalar(0.8 + 0.3 * random());
-    if (season === "winter") color.lerp(SNOW_FLOOR, 0.7);
     color.toArray(set.color, n * 3);
     set.hash[n] = leafHash(i);
+    set.share[n] = pickHash(i, 0x51ed);
   });
   return set;
 }

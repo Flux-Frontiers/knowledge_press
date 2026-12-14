@@ -17,9 +17,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   day, from a full canopy at the September equinox to winter's bare wood at
   the December solstice, so winter no longer arrives in one step. South of the
   equator the fall comes half a year later. Fallen leaves lie under their trees
-  in their autumn colors, drifting farther the higher they fell from. In the
-  native forest the leaf-litter floor fades in as they come down. In winter
-  they show faintly under the snow. Evergreens keep their needles. Forest
+  in their autumn colors, drifting farther the higher they fell from, and thin
+  away over autumn's last three weeks, gone by the solstice. In the native
+  forest the leaf-litter floor fades in as they come down. Evergreens keep
+  their needles. Forest
   Viewer takes `--leaf-fall P` (0 to 1) for a fixed stage of the fall.
 
 - **The Cyberwing.** An Art Techno clipper, about every five minutes, crosses the sky
@@ -99,6 +100,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 
 - **Winter keeps 5% of the broadleaf leaves**, down from 10%.
+- **A grove's dot on the minimap jumps to the grove's marker** instead of
+  listing its books, in the web forest and the apps.
 - **Seven groves grow new trees, and every grove now changes with the
   seasons.** Science fiction is a ginkgo (was silver fir), natural history a
   European larch (was Douglas fir), ancient-classical a common fig and sacred

@@ -13,7 +13,7 @@ import { cinema, OWNED_SHOT } from "./cinema";
 import { fallenCount, fallenLeaves, floorLitter, leafClusterGeometry, rockGeometry, tuftGeometry } from "./forestFloor";
 import type { SeasonName } from "./seasons";
 import { sim } from "./sim";
-import { selectLeafDensity, useGame } from "./store";
+import { selectLeafDensity, selectLeavesLying, useGame } from "./store";
 
 /**
  * A camera-centred sky: no distant sphere edge when exploring the outer groves.
@@ -444,23 +444,26 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
       mesh.computeBoundingSphere();
     }
   }, [litter]);
-  // The broadleaf leaves fallen so far (forestFloor.ts fallenLeaves): rebuilt with the season, cut daily by the density.
+  // The broadleaf leaves fallen so far (forestFloor.ts fallenLeaves), as many as still lie: laid
+  // again when the season, the day's density or the share still lying changes, at most daily.
   const fallen = useMemo(() => fallenLeaves(forest, season), [forest, season]);
-  const density = useGame(selectLeafDensity);
+  const down = fallenCount(fallen.hash, useGame(selectLeafDensity));
+  const lying = useGame(selectLeavesLying);
   useLayoutEffect(() => {
     const mesh = leaves.current;
     if (!mesh || fallen.count === 0) return;
-    mesh.instanceMatrix.array.set(fallen.matrix);
-    for (let i = 0; i < fallen.count; i++) mesh.setColorAt(i, litterColor.fromArray(fallen.color, i * 3));
+    let n = 0;
+    for (let i = 0; i < down; i++) {
+      if (fallen.share[i]! >= lying) continue;
+      mesh.instanceMatrix.array.set(fallen.matrix.subarray(i * 16, i * 16 + 16), n * 16);
+      mesh.setColorAt(n, litterColor.fromArray(fallen.color, i * 3));
+      n++;
+    }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.count = fallen.count;
+    mesh.count = n;
     mesh.computeBoundingSphere();
-  }, [fallen]);
-  const lying = fallenCount(fallen.hash, density);
-  useLayoutEffect(() => {
-    if (leaves.current) leaves.current.count = lying;
-  }, [fallen, lying]);
+  }, [fallen, down, lying]);
   return <>
     {/* No grass stands above the snow. */}
     <instancedMesh ref={grass} visible={season !== "winter"} args={[tuftGeo, grassMat, litter.grass.count]} receiveShadow />
