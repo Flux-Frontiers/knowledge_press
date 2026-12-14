@@ -226,7 +226,9 @@ export function fallenLeaves(forest: Pick<Forest, "leaves">, season: SeasonName)
     const random = mulberry32(Math.imul(i + 1, 0x9e3779b1) ^ 389);
     const size = scale[i * 3 + 1]!;
     // Just above the grove patches (0.015 m), under the roads (from 0.035 m), which hide the leaves on them.
-    dummy.position.set(pos[i * 3]! + (random() - 0.5) * 0.6, 0.025, pos[i * 3 + 2]! + (random() - 0.5) * 0.6);
+    // Drifting as it falls: up to a third of its height off, most nearer, so the floor does not trace the crown.
+    const drift = (0.3 + Math.max(pos[i * 3 + 1]!, 0) / 3) * Math.sqrt(random()), way = random() * Math.PI * 2;
+    dummy.position.set(pos[i * 3]! + Math.cos(way) * drift, 0.025, pos[i * 3 + 2]! + Math.sin(way) * drift);
     // A slight tilt, its edges (about 1.9 half-lengths out) within 6 mm of level, so none dips
     // through a grove patch or rises through a road.
     const tilt = 0.003 / (1.9 * size);

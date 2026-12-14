@@ -1749,7 +1749,8 @@ public final class ForestRenderer {
             let start = laid.count
             for i in g.sprayStart..<min(g.sprayStart + g.sprayCount, autumn.count) where export.sprays[i].color.w >= 0 && hash(i, 0xF1) < share {
             let s = export.sprays[i], p = s.posScale
-            let a = hash(i, 0xF2) * 2 * .pi, r = 0.6 * hash(i, 0xF3)
+            // Drifting as it falls: up to a third of its height off, most nearer (forestFloor.ts fallenLeaves).
+            let a = hash(i, 0xF2) * 2 * .pi, r = (0.3 + max(p.y, 0) / 3) * sqrtf(hash(i, 0xF3))
             let size = min(max(export.leafSizes[Int(s.species)] / 0.15, 0.7), 2.2)
             let c = (autumn[i] * 0.8 + (brown - autumn[i] * 0.8) * 0.15) * (0.8 + 0.3 * hash(i, 0xF4))
             laid.append(GPUCard(pos: SIMD4(p.x + r * cosf(a), 0.02 + 0.006 * hash(i, 0xF5), p.z + r * sinf(a), 1),
