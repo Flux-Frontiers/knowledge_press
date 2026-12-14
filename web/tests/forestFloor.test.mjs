@@ -82,3 +82,21 @@ test("fallen leaves: cells hold every cluster once, in falling order, each insid
   }
   assert.equal(seen.size, a.count);
 });
+
+test("litter map: covers the groves, empty past the forest, hue at full scale", () => {
+  const { litterMap } = require(`${process.env.FOREST_TEST_BUILD}/forestFloor.js`);
+  const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const f = getForest();
+  const m = litterMap(f);
+  assert.ok(m.side > 100 && m.side <= 1024);
+  assert.equal(m.data.length, m.side * m.side * 4);
+  // A corner lies outside the round forest: nothing falls there.
+  assert.equal(m.data[3], 0);
+  let covered = 0;
+  for (let k = 0; k < m.side * m.side; k++) {
+    if (m.data[k * 4 + 3] === 0) continue;
+    covered++;
+    assert.equal(Math.max(m.data[k * 4], m.data[k * 4 + 1], m.data[k * 4 + 2]), 255);
+  }
+  assert.ok(covered > m.side * m.side * 0.05, `covered ${covered}`);
+});

@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BackSide, Color, DirectionalLight, DoubleSide, InstancedMesh, Matrix3, MeshStandardMaterial, Object3D, RepeatWrapping, ShaderChunk, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3 } from "three";
+import { AdditiveBlending, BackSide, Color, DataTexture, DirectionalLight, DoubleSide, InstancedMesh, Matrix3, MeshStandardMaterial, Object3D, RepeatWrapping, ShaderChunk, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3 } from "three";
 import type { Forest } from "./forest";
 import type { SkyState } from "./sky";
 import { planetPositions } from "./planets";
@@ -10,8 +10,8 @@ import { shadowCenter, shadowStale, snapToTexels, type ShadowState } from "./sha
 import { fadeShadowChunk } from "./shadowFade";
 import { host } from "./host";
 import { cinema, OWNED_SHOT } from "./cinema";
-import { FALLEN_CELL, fallenCells, fallenCount, fallenLeaves, floorLitter, leafClusterGeometry, rockGeometry, tuftGeometry } from "./forestFloor";
-import type { SeasonName } from "./seasons";
+import { FALLEN_CELL, fallenCells, fallenCount, fallenLeaves, floorLitter, leafClusterGeometry, litterMap, rockGeometry, tuftGeometry } from "./forestFloor";
+import { SEASONS, type SeasonName } from "./seasons";
 import { sim } from "./sim";
 import { selectLeafDensity, selectLeavesLying, useGame } from "./store";
 
@@ -398,6 +398,37 @@ function rockMaterial() {
 }
 
 const litterColor = new Color();
+
+/**
+ * The fallen leaves' colours over the whole floor (forestFloor.ts litterMap): a
+ * faint layer over the grove patches and under the roads, as strong as the fall
+ * has brought down and as much as still lies. Autumn only. The native floor
+ * takes the same hue in its shader (Renderer.swift litterMap).
+ */
+export function LitterTint({ forest, season, ground }: { forest: Forest; season: SeasonName; ground: Color }) {
+  const map = useMemo(() => {
+    const m = litterMap(forest);
+    const texture = new DataTexture(m.data, m.side, m.side);
+    // Rows run from -z, and the laid-down plane's v from +z.
+    texture.repeat.set(1, -1);
+    texture.offset.set(0, 1);
+    texture.needsUpdate = true;
+    return { texture, half: m.half };
+  }, [forest]);
+  useEffect(() => () => map.texture.dispose(), [map]);
+  const density = useGame(selectLeafDensity);
+  const lying = useGame(selectLeavesLying);
+  const strength = season === "autumn" ? Math.min(1, Math.max(0, (1 - density) / (1 - SEASONS.winter.density))) * lying : 0;
+  // The hue at about the floor's own light: the ground colour times the photo's mean.
+  const shade = useMemo(() => new Color().setScalar(0.55 * (0.2126 * ground.r + 0.7152 * ground.g + 0.0722 * ground.b)), [ground]);
+  if (strength <= 0) return null;
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
+      <planeGeometry args={[2 * map.half, 2 * map.half]} />
+      <meshStandardMaterial map={map.texture} color={shade} transparent opacity={0.5 * strength} depthWrite={false} roughness={1} />
+    </mesh>
+  );
+}
 
 export function ForestFloor({ forest, season }: { forest: Forest; season: SeasonName }) {
   const grass = useRef<InstancedMesh>(null);

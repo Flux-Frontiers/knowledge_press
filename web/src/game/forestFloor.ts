@@ -283,3 +283,56 @@ export function fallenCells(fallen: LitterSet): { x: number; z: number; index: n
   }
   return [...cells.values()];
 }
+
+/**
+ * The litter map (Renderer.swift litterMap): every broadleaf leaf's autumn colour
+ * where it lands, drifting as fallenLeaves lays them, a metre a texel over a
+ * square 2.1 world radii wide centred on the hub, softened over about 3 m. rgb
+ * is the mean colour scaled to its brightest channel, so only its hue counts;
+ * alpha is how many land there, full from two leaves a square metre.
+ *
+ * :param forest: The forest.
+ * :return: RGBA bytes, rows from -z to +z, each from -x to +x; the side in
+ *   texels; and the square's half-width in metres.
+ */
+export function litterMap(forest: Pick<Forest, "leaves" | "worldRadius">): { data: Uint8Array; side: number; half: number } {
+  const half = forest.worldRadius * 1.05, side = Math.min(1024, Math.ceil(2 * half)), scale = side / (2 * half);
+  let sum = new Float32Array(side * side * 4);
+  const { count, pos, tint, species } = forest.leaves;
+  const autumn = SPECIES.map((sp) => sp.seasonFoliage?.autumn?.map((hex) => new Color(hex))
+    ?? SEASONS.autumn.foliage.map((hex) => new Color(hex).offsetHSL(...sp.foliageShift)));
+  for (let i = 0; i < count; i++) {
+    if (SPECIES[species[i]!]!.evergreen) continue;
+    const drift = (0.3 + Math.max(pos[i * 3 + 1]!, 0) / 3) * Math.sqrt(pickHash(i, 0x3c1)), way = pickHash(i, 0x3c2) * Math.PI * 2;
+    const u = Math.floor((pos[i * 3]! + Math.cos(way) * drift + half) * scale);
+    const v = Math.floor((pos[i * 3 + 2]! + Math.sin(way) * drift + half) * scale);
+    if (u < 0 || u >= side || v < 0 || v >= side) continue;
+    const own = autumn[species[i]!]!, c = own[tint[i]! % own.length]!, k = (v * side + u) * 4;
+    sum[k] += c.r; sum[k + 1] += c.g; sum[k + 2] += c.b; sum[k + 3] += 1;
+  }
+  // A 3 x 3 box, twice: about 3 m of softening.
+  for (let pass = 0; pass < 2; pass++) {
+    const out = sum.slice();
+    for (let v = 1; v < side - 1; v++) {
+      for (let u = 1; u < side - 1; u++) {
+        for (let j = 0; j < 4; j++) {
+          let s = 0;
+          for (let dv = -1; dv <= 1; dv++) for (let du = -1; du <= 1; du++) s += sum[((v + dv) * side + u + du) * 4 + j]!;
+          out[(v * side + u) * 4 + j] = s / 9;
+        }
+      }
+    }
+    sum = out;
+  }
+  const data = new Uint8Array(side * side * 4);
+  for (let k = 0; k < side * side; k++) {
+    const n = sum[k * 4 + 3]!;
+    if (n <= 0) continue;
+    const r = sum[k * 4]! / n, g = sum[k * 4 + 1]! / n, b = sum[k * 4 + 2]! / n, top = Math.max(r, g, b, 1e-4);
+    data[k * 4] = Math.round(Math.min(1, r / top) * 255);
+    data[k * 4 + 1] = Math.round(Math.min(1, g / top) * 255);
+    data[k * 4 + 2] = Math.round(Math.min(1, b / top) * 255);
+    data[k * 4 + 3] = Math.round(Math.min(1, (n * scale * scale) / 2) * 255);
+  }
+  return { data, side, half };
+}

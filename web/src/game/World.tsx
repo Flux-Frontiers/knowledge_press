@@ -2,7 +2,7 @@ import { WayfarersWheel } from "./WayfarersWheel";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ComponentType } from "react";
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, type FogExp2, InstancedMesh, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TextureLoader } from "three";
-import { ForestFloor, FOG_DAY, FOG_NIGHT, Sky, Sunlight, textureAnisotropy, useGroundTexture } from "./Environment";
+import { ForestFloor, FOG_DAY, FOG_NIGHT, LitterTint, Sky, Sunlight, textureAnisotropy, useGroundTexture } from "./Environment";
 import { MeteorSky } from "./MeteorSky";
 import { DAY_OVERRIDE } from "./daylight";
 import { FOG_SCALE } from "./preferences";
@@ -165,6 +165,7 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
         </group>
       ) : null}
       {portrait ? null : <GroveGrounds forest={forest} ground={groundColor} winter={season === "winter"} />}
+      {portrait ? null : <LitterTint forest={forest} season={season} ground={groundColor} />}
       {standing}
     </>
   );
