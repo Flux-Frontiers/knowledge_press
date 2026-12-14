@@ -356,7 +356,7 @@
         /// The full show opens at the fireworks' view, wherever the reader was. A short one offers a reader
         /// elsewhere the way there, for 12 seconds.
         private func showFireworks(full: Bool) {
-            if let now = drive?.settings.now, now.sounds == .off || now.silent {
+            if let now = drive?.settings.now, now.sounds == 0 || now.silent {
                 offerSounds = true
                 endOfferWithShow()
             }
