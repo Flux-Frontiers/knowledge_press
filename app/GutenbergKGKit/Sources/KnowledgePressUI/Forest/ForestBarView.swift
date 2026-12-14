@@ -53,7 +53,7 @@
         private var buttons: some View {
             HStack(spacing: 8) {
                 button(host.clean ? "Show the buttons" : "Clean view: hide the buttons and the map", host.clean ? "eye" : "eye.slash") {
-                    (host.panel, host.grove) = (nil, nil)
+                    host.panel = nil
                     host.clean.toggle()
                     drive.takeKeys()
                 }
@@ -186,7 +186,7 @@
                 let wide = space.size.width >= Self.wide
                 VStack(alignment: .trailing, spacing: 8) {
                     // A small window has no room for it between a list and a panel.
-                    if !wide, host.panel == nil, host.grove == nil, !host.searching { tour }
+                    if !wide, host.panel == nil, !host.searching { tour }
                     Group {
                         if let stop = host.stop { ForestTimelineBar(host: host, drive: drive, at: stop) } else { ForestSearch(host: host, drive: drive) }
                     }

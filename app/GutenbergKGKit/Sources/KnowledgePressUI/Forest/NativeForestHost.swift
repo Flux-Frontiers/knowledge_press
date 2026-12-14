@@ -93,15 +93,12 @@
         @ObservationIgnored let map: ForestMap?
         /// The cart as the minimap shows it, changed only when that would look different.
         private(set) var pose = ForestMap.Stand(x: 0, z: 0, yaw: 0)
-        /// The grove whose books the minimap lists.
-        var grove: ForestMap.Grove?
 
         /// What the three-dot button has opened, where the minimap stands.
         enum Panel { case menu, awards, settings, picture }
         var panel: Panel? {
             didSet {
                 drive?.picture.open = panel == .picture
-                if panel != nil { grove = nil }
             }
         }
         /// Only the forest and two buttons show. The timeline turns it on, and after it, it is as it was.
@@ -308,7 +305,7 @@
             open = nil
             listening?.stop()
             nearby.pin(nil)
-            (query, panel, grove, browse, reading, help, clean) = ("", nil, nil, nil, nil, nil, false)
+            (query, panel, browse, reading, help, clean) = ("", nil, nil, nil, nil, false)
             starting = true
             refresh()
         }
@@ -373,7 +370,6 @@
 
         /// Back to the redwood, as H does.
         func goHome() {
-            grove = nil
             drive?.goHome()
             drive?.takeKeys()
         }
@@ -401,7 +397,7 @@
             closeTimeline()
             closeMoots()
             (browse, open) = (nil, nil)
-            (starting, reading, help, flying, grove) = (false, nil, nil, overhead, nil)
+            (starting, reading, help, flying) = (false, nil, nil, overhead)
             drive.jump(x: pose.x, z: pose.z, yaw: pose.yaw)
             at = SIMD2(pose.x, pose.z)
             refresh()
@@ -489,7 +485,7 @@
         func open(_ tab: Browse) {
             guard map != nil, !starting else { return }
             closeTimeline()
-            (panel, grove, reading, browse) = (nil, nil, nil, tab)
+            (panel, reading, browse) = (nil, nil, tab)
             // From the filter's field; Books takes them again.
             drive?.takeKeys()
         }
@@ -529,7 +525,7 @@
         /// Opens the timeline and plays it from the first year.
         func openTimeline() {
             guard hasTimeline, stop == nil, !starting else { return }
-            (query, grove, panel) = ("", nil, nil)
+            (query, panel) = ("", nil)
             (cleanBefore, clean, cleanedForShot) = (clean && !cleanedForShot, true, false)
             show(stop: 0)
             play(true)
@@ -740,7 +736,6 @@
         /// Going up to god's eye or to the Wheel puts the cards away.
         private func look(_ up: Bool) {
             (overhead, atWheel, flying) = (up, drive?.atWheel == true, flying && up)
-            if up { grove = nil }
             if up, !flying {
                 nearby.pin(nil)
                 nearby.dismiss()
@@ -847,7 +842,7 @@
             case 17: if stop == nil { openTimeline() } else { closeTimeline() }  // T
             case 46: openMoots()  // M
             case 53:  // Esc
-                if panel != nil { panel = nil } else if grove != nil { grove = nil } else if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
+                if panel != nil { panel = nil } else if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
             default: if let tab { open(tab) }
             }
         }
