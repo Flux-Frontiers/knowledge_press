@@ -11,7 +11,7 @@ import { FOG_SCALE } from "./preferences";
 const GOD_EYE_FOG = 0.1;
 import type { Exhibit } from "./exhibits";
 import { bookMatchesQuery, groveApproach, groveByGenre, type Forest } from "./forest";
-import { CURB_COLOR, curbs, disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, SPUR_W, type FlatMesh, type SolidMesh } from "./roads";
+import { CURB_COLOR, CURB_WINTER, curbs, disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, SPUR_W, type FlatMesh, type SolidMesh } from "./roads";
 import { CompassRose } from "./CompassRose";
 import { CorpusRedwood } from "./CorpusRedwood";
 import { Cart } from "./Cart";
@@ -108,7 +108,7 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
   // element it has already drawn. Anything here that follows the sky reads it from the store.
   const standing = useMemo(() => (
     <>
-      {portrait ? null : <Roads forest={forest} circuit={travelMode === "circuit"} />}
+      {portrait ? null : <Roads forest={forest} circuit={travelMode === "circuit"} winter={season === "winter"} />}
       {undergrowth && <ForestFloor forest={forest} season={season} />}
       {portrait ? null : (<>
         <LanternTrail forest={forest} selectedGrove={selectedGrove} query={query} searchPick={searchPick} />
@@ -208,7 +208,7 @@ function brickMaterial() {
  * Spokes and exhibit spurs sit lowest, the ring and its curb fillets above them, plazas on top, so each join
  * is covered by the next layer instead of z-fighting.
  */
-function Roads({ forest, circuit }: { forest: Forest; circuit: boolean }) {
+function Roads({ forest, circuit, winter }: { forest: Forest; circuit: boolean; winter: boolean }) {
   const geoms = useMemo(() => {
     const spokes: FlatMesh = { pos: [], uv: [], index: [] };
     const ring: FlatMesh = { pos: [], uv: [], index: [] };
@@ -228,6 +228,7 @@ function Roads({ forest, circuit }: { forest: Forest; circuit: boolean }) {
     const curb = new MeshStandardMaterial({ color: CURB_COLOR, roughness: 0.85, metalness: 0 });
     return { spoke, ring, curb };
   }, []);
+  useEffect(() => { materials.curb.color.set(winter ? CURB_WINTER : CURB_COLOR); }, [materials, winter]);
   useEffect(() => () => { geoms.spokes.dispose(); geoms.ring.dispose(); geoms.curbs.dispose(); }, [geoms]);
   useEffect(() => () => {
     materials.spoke.map?.dispose();

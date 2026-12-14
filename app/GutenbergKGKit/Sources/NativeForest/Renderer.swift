@@ -374,6 +374,8 @@ public final class ForestRenderer {
     private var fallenLeaves: Litter?
     /// Each grove's fallen leaves: its sphere and its run of instances, drawn when near and in view.
     private var fallenCells: [FallenCell] = []
+    /// Where the curbs are in `flats`, for their winter color.
+    private var curbFlat: Int?
     /// The fallen leaves' colors over the whole floor, a meter a texel (Renderer.litterMap): what tints
     /// the ground past the near leaves. Alpha is how many fall there. Nil with no autumn look.
     private var litterMap: MTLTexture?
@@ -828,7 +830,8 @@ public final class ForestRenderer {
         if let c = export.curbs {
             // Plain stone in its color, lit by its own normals: the tops face up, the sides out and in.
             let white = Faces.texture(device, device.makeCommandQueue()!, [255, 255, 255, 255], 1, 1)
-            flats.append(mesh(c.mesh, MeshDraw(color: SIMD4(c.color, 1), mode: 0, uvScale: 1), texture: white))
+            curbFlat = flats.count
+            flats.append(mesh(c.mesh, MeshDraw(color: SIMD4(export.season == "winter" ? c.winter : c.color, 1), mode: 0, uvScale: 1), texture: white))
         }
         func items(_ l: [ForestExport.Litter]) -> MTLBuffer {
             buffer(l.map { GPUCard(pos: SIMD4($0.pos, 1), quat: $0.quat.vector, scale: SIMD4($0.scale, 0), color: SIMD4($0.color, 1)) })
@@ -1674,6 +1677,7 @@ public final class ForestRenderer {
         }
         recolor(grass?.items, l.grass)
         recolor(rocks?.items, l.rocks)
+        if let i = curbFlat, let c = export.curbs { flats[i].draw.color = SIMD4(name == "winter" ? c.winter : c.color, 1) }
         if year == nil { recolor(cards, l.cards) } else { growRedwood() }
         for k in bark.keys { bark[k]!.draw.color = SIMD4(l.barkTint, 1) }
         let fl = floorLooks[name] ?? Self.floorLook(name, textureLoader, export.texturesDir)

@@ -169,6 +169,8 @@ export type SolidMesh = FlatMesh & { normal: number[] };
 
 /** The curbs' pale granite, light enough to stand out from brick and forest floor in any light. */
 export const CURB_COLOR = "#cdc6b8";
+/** The same granite in winter, a little darker and grayer, so it does not glare against the snow. */
+export const CURB_WINTER = "#9f9a90";
 /** Curb stone width and the height of its top, m: above every paving layer, so it reads as an edge. */
 export const CURB_W = 0.22;
 export const CURB_Y = 0.08;
