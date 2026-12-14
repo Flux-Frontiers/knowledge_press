@@ -64,3 +64,21 @@ test("fallen leaves: at most FALLEN_MAX, in falling order, flat between patches 
   // Only autumn has any: they are gone by the solstice.
   assert.equal(fallenLeaves(f, "winter").count, 0);
 });
+
+test("fallen leaves: cells hold every cluster once, in falling order, each inside its square", () => {
+  const { fallenLeaves, fallenCells, FALLEN_CELL } = require(`${process.env.FOREST_TEST_BUILD}/forestFloor.js`);
+  const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const a = fallenLeaves(getForest(), "autumn");
+  const cells = fallenCells(a);
+  const seen = new Set();
+  for (const c of cells) {
+    for (let k = 0; k < c.index.length; k++) {
+      const i = c.index[k];
+      if (k > 0) assert.ok(i > c.index[k - 1], "falling order");
+      assert.ok(!seen.has(i));
+      seen.add(i);
+      assert.ok(Math.abs(a.matrix[i * 16 + 12] - c.x) <= FALLEN_CELL / 2 && Math.abs(a.matrix[i * 16 + 14] - c.z) <= FALLEN_CELL / 2);
+    }
+  }
+  assert.equal(seen.size, a.count);
+});

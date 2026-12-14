@@ -260,3 +260,26 @@ export function fallenCount(hash: Float64Array, density: number): number {
   }
   return lo;
 }
+
+/** The side of a square of the floor whose fallen leaves draw as one batch, m. */
+export const FALLEN_CELL = 40;
+
+/**
+ * fallenLeaves' clusters by the FALLEN_CELL square they lie in, each square's
+ * in falling order, so the ones down at a density are those under fallenCount.
+ *
+ * :param fallen: fallenLeaves' clusters.
+ * :return: Each square's center and its clusters' indices into `fallen`.
+ */
+export function fallenCells(fallen: LitterSet): { x: number; z: number; index: number[] }[] {
+  const cells = new Map<string, { x: number; z: number; index: number[] }>();
+  for (let i = 0; i < fallen.count; i++) {
+    // The matrix's translation: its last column.
+    const cx = Math.floor(fallen.matrix[i * 16 + 12]! / FALLEN_CELL), cz = Math.floor(fallen.matrix[i * 16 + 14]! / FALLEN_CELL);
+    const key = `${cx},${cz}`;
+    let cell = cells.get(key);
+    if (!cell) cells.set(key, cell = { x: (cx + 0.5) * FALLEN_CELL, z: (cz + 0.5) * FALLEN_CELL, index: [] });
+    cell.index.push(i);
+  }
+  return [...cells.values()];
+}

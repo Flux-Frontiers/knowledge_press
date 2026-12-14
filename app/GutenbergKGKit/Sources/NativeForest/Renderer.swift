@@ -372,7 +372,26 @@ public final class ForestRenderer {
     private var rocks: Litter?
     private var fallenLeaves: Litter?
     /// Each grove's fallen leaves: its sphere and its run of instances, drawn when near and in view.
-    private var fallenGroves: [(center: SIMD3<Float>, radius: Float, start: Int, count: Int)] = []
+    private var fallenCells: [FallenCell] = []
+    /// A 20 m square of the floor's fallen leaves: its center, and its run of instances in fall order
+    /// (keep, highest first), so the ones down at a density are the run's first `down(at:)`.
+    struct FallenCell {
+        static let size: Float = 20
+        let center: SIMD3<Float>
+        let start: Int
+        /// The run's keep values, falling.
+        let keeps: [Float]
+
+        /// How many of the run lie at this density: those whose keep is at or past it.
+        func down(at density: Float) -> Int {
+            var lo = 0, hi = keeps.count
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if keeps[mid] >= density { lo = mid + 1 } else { hi = mid }
+            }
+            return lo
+        }
+    }
     private var cards: MTLBuffer?
     private var cardCount = 0
     /// The box round the needle cards, as the rays meet them; with none, a far point.
@@ -821,7 +840,7 @@ public final class ForestRenderer {
         if let autumn = export.look("autumn") {
             let (cluster, shade, laid, runs) = Self.fallenLeaves(export, autumn: autumn.sprays)
             if !laid.isEmpty {
-                fallenGroves = runs
+                fallenCells = runs
                 fallenLeaves = Litter(mesh: mesh(cluster, MeshDraw(color: SIMD4(1, 1, 1, 1), mode: 1, uvScale: 1)),
                                       shade: buffer(shade), items: buffer(laid), count: laid.count)
             }
@@ -1703,10 +1722,8 @@ public final class ForestRenderer {
     /// own share, which the end of autumn thins away. They lie at 2 cm: over the grove patches, under the roads
     /// and curbs, which hide the ones that land there.
     ///
-    /// :returns: The cluster mesh, its per-vertex shade, the instances, and each
-    ///     grove's sphere and run of instances.
-    static func fallenLeaves(_ export: ForestExport, autumn: [SIMD3<Float>])
-        -> (MeshArrays, [Float], [GPUCard], [(center: SIMD3<Float>, radius: Float, start: Int, count: Int)]) {
+    /// :returns: The cluster mesh, its per-vertex shade, the instances, and their 20 m cells.
+    static func fallenLeaves(_ export: ForestExport, autumn: [SIMD3<Float>]) -> (MeshArrays, [Float], [GPUCard], [FallenCell]) {
         func hash(_ i: Int, _ salt: UInt32) -> Float {
             var h = UInt32(truncatingIfNeeded: i) &* 0x9E37_79B1 ^ salt
             h = (h ^ (h >> 15)) &* 0x2C1B_3C6D
@@ -1733,21 +1750,28 @@ public final class ForestRenderer {
         }
         let broad = export.sprays.indices.filter { export.sprays[$0].color.w >= 0 }.count
         let share = min(1, 250_000 / Float(max(broad, 1)))
-        var laid: [GPUCard] = [], runs: [(center: SIMD3<Float>, radius: Float, start: Int, count: Int)] = []
+        var cells: [SIMD2<Int32>: [GPUCard]] = [:]
         let brown = ForestExport.hexColor("#5a3d22")
         for g in export.groves {
-            let start = laid.count
             for i in g.sprayStart..<min(g.sprayStart + g.sprayCount, autumn.count) where export.sprays[i].color.w >= 0 && hash(i, 0xF1) < share {
             let s = export.sprays[i], p = s.posScale
             // Drifting as it falls: up to a third of its height off, most nearer (forestFloor.ts fallenLeaves).
             let a = hash(i, 0xF2) * 2 * .pi, r = (0.3 + max(p.y, 0) / 3) * sqrtf(hash(i, 0xF3))
             let size = min(max(export.leafSizes[Int(s.species)] / 0.15, 0.7), 2.2)
             let c = (autumn[i] * 0.8 + (brown - autumn[i] * 0.8) * 0.15) * (0.8 + 0.3 * hash(i, 0xF4))
-            laid.append(GPUCard(pos: SIMD4(p.x + r * cosf(a), 0.02 + 0.006 * hash(i, 0xF5), p.z + r * sinf(a), 1),
-                                quat: simd_quatf(angle: hash(i, 0xF6) * 2 * .pi, axis: SIMD3(0, 1, 0)).vector,
-                                scale: SIMD4(size, size, size, s.color.w), color: SIMD4(c, hash(i, 0xF7))))
+            let x = p.x + r * cosf(a), z = p.z + r * sinf(a)
+            cells[SIMD2(Int32(floorf(x / FallenCell.size)), Int32(floorf(z / FallenCell.size))), default: []].append(
+                GPUCard(pos: SIMD4(x, 0.02 + 0.006 * hash(i, 0xF5), z, 1),
+                        quat: simd_quatf(angle: hash(i, 0xF6) * 2 * .pi, axis: SIMD3(0, 1, 0)).vector,
+                        scale: SIMD4(size, size, size, s.color.w), color: SIMD4(c, hash(i, 0xF7))))
             }
-            if laid.count > start { runs.append((g.center, g.radius, start, laid.count - start)) }
+        }
+        var laid: [GPUCard] = [], runs: [FallenCell] = []
+        for (key, cards) in cells.sorted(by: { ($0.key.x, $0.key.y) < ($1.key.x, $1.key.y) }) {
+            let sorted = cards.sorted { $0.scale.w > $1.scale.w }
+            let center = SIMD3((Float(key.x) + 0.5) * FallenCell.size, 0, (Float(key.y) + 0.5) * FallenCell.size)
+            runs.append(FallenCell(center: center, start: laid.count, keeps: sorted.map(\.scale.w)))
+            laid += sorted
         }
         return (MeshArrays(pos: pos, normal: normal, index: index), shade, laid, runs)
     }
@@ -2125,10 +2149,12 @@ public final class ForestRenderer {
         if let rocks, undergrowth { drawLitter(enc, rocks, kind: 0, &f) }
         // What the fall has brought down, thinning to none by the solstice.
         if let fallenLeaves, undergrowth, season == "autumn", leafDensity < 1, leavesLying > 0 {
-            // A 20 cm leaf is about a pixel at 70 m.
-            let eye = camera.position
-            for g in fallenGroves where FlyCamera.sphereVisible(planes, g.center, g.radius) && simd_distance(eye, g.center) < g.radius + 70 {
-                drawLitter(enc, fallenLeaves, kind: 2, fall: SIMD2(leafDensity, leavesLying), range: g.start..<(g.start + g.count), &f)
+            // Only near the cart: past 25 m they are lost in the floor's own litter photo. Only the ones
+            // already down are sent.
+            let eye = camera.position, reach = FallenCell.size * 0.71 + 25
+            for c in fallenCells where simd_distance(eye, c.center) < reach && FlyCamera.sphereVisible(planes, c.center, FallenCell.size * 0.71) {
+                let n = c.down(at: leafDensity)
+                if n > 0 { drawLitter(enc, fallenLeaves, kind: 2, fall: SIMD2(leafDensity, leavesLying), range: c.start..<(c.start + n), &f) }
             }
         }
         enc.setRenderPipelineState(pipes.exhibitPipeline)

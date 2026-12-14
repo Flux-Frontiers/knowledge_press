@@ -10,7 +10,7 @@ import { shadowCenter, shadowStale, snapToTexels, type ShadowState } from "./sha
 import { fadeShadowChunk } from "./shadowFade";
 import { host } from "./host";
 import { cinema, OWNED_SHOT } from "./cinema";
-import { fallenCount, fallenLeaves, floorLitter, leafClusterGeometry, rockGeometry, tuftGeometry } from "./forestFloor";
+import { FALLEN_CELL, fallenCells, fallenCount, fallenLeaves, floorLitter, leafClusterGeometry, rockGeometry, tuftGeometry } from "./forestFloor";
 import type { SeasonName } from "./seasons";
 import { sim } from "./sim";
 import { selectLeafDensity, selectLeavesLying, useGame } from "./store";
@@ -402,7 +402,6 @@ const litterColor = new Color();
 export function ForestFloor({ forest, season }: { forest: Forest; season: SeasonName }) {
   const grass = useRef<InstancedMesh>(null);
   const rocks = useRef<InstancedMesh>(null);
-  const leaves = useRef<InstancedMesh>(null);
   const rockGeo = useMemo(() => rockGeometry(3.7), []);
   const tuftGeo = useMemo(() => tuftGeometry(), []);
   const rockMat = useMemo(() => rockMaterial(), []);
@@ -444,30 +443,45 @@ export function ForestFloor({ forest, season }: { forest: Forest; season: Season
       mesh.computeBoundingSphere();
     }
   }, [litter]);
-  // The broadleaf leaves fallen so far (forestFloor.ts fallenLeaves), as many as still lie: laid
-  // again when the season, the day's density or the share still lying changes, at most daily.
+  // The broadleaf leaves fallen so far (forestFloor.ts fallenLeaves), as many as still lie, in
+  // FALLEN_CELL squares drawn only near the camera: laid again when the season, the day's density
+  // or the share still lying changes, at most daily. A phone draws half of them.
   const fallen = useMemo(() => fallenLeaves(forest, season), [forest, season]);
+  const cells = useMemo(() => fallenCells(fallen), [fallen]);
+  const meshes = useRef<(InstancedMesh | null)[]>([]);
   const down = fallenCount(fallen.hash, useGame(selectLeafDensity));
-  const lying = useGame(selectLeavesLying);
+  const lying = useGame(selectLeavesLying) * (COARSE_POINTER ? 0.5 : 1);
   useLayoutEffect(() => {
-    const mesh = leaves.current;
-    if (!mesh || fallen.count === 0) return;
-    let n = 0;
-    for (let i = 0; i < down; i++) {
-      if (fallen.share[i]! >= lying) continue;
-      mesh.instanceMatrix.array.set(fallen.matrix.subarray(i * 16, i * 16 + 16), n * 16);
-      mesh.setColorAt(n, litterColor.fromArray(fallen.color, i * 3));
-      n++;
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.count = n;
-    mesh.computeBoundingSphere();
-  }, [fallen, down, lying]);
+    cells.forEach((cell, c) => {
+      const mesh = meshes.current[c];
+      if (!mesh) return;
+      let n = 0;
+      for (const i of cell.index) {
+        if (i >= down || fallen.share[i]! >= lying) continue;
+        mesh.instanceMatrix.array.set(fallen.matrix.subarray(i * 16, i * 16 + 16), n * 16);
+        mesh.setColorAt(n, litterColor.fromArray(fallen.color, i * 3));
+        n++;
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.count = n;
+      mesh.computeBoundingSphere();
+    });
+  }, [fallen, cells, down, lying]);
+  // Past 25 m from its square's edge a cluster is lost in the ground; the frustum culls the rest.
+  useFrame(({ camera }) => {
+    const reach = FALLEN_CELL * 0.71 + 25;
+    cells.forEach((cell, c) => {
+      const mesh = meshes.current[c];
+      if (mesh) mesh.visible = mesh.count > 0 && Math.hypot(camera.position.x - cell.x, camera.position.z - cell.z) < reach;
+    });
+  });
   return <>
     {/* No grass stands above the snow. */}
     <instancedMesh ref={grass} visible={season !== "winter"} args={[tuftGeo, grassMat, litter.grass.count]} receiveShadow />
     <instancedMesh ref={rocks} args={[rockGeo, rockMat, litter.rocks.count]} receiveShadow castShadow />
-    {fallen.count > 0 && <instancedMesh ref={leaves} args={[leafGeo, leafMat, fallen.count]} receiveShadow />}
+    {cells.map((cell, c) => (
+      <instancedMesh key={`${cell.x},${cell.z}`} ref={(m) => { meshes.current[c] = m; }} args={[leafGeo, leafMat, cell.index.length]} receiveShadow />
+    ))}
   </>;
 }
