@@ -30,7 +30,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   over the forest, high enough to clear the trees and the redwood. One flight in
   four lands on the Landing Field, leaves a crate of books at the foot of the
   ramp, turns and flies off. The crate stays for about a minute. When the
-  visitor event has the Landing Field, it only passes over. The flights follow
+  visitor event has the Landing Field, and over the holidays (December 25
+  through January 2), when the New Year's fireworks start there, it only
+  passes over. The flights follow
   the clock, so the web forest, the Mac and a filmed shot show the same ones.
   `?flyover=T` starts the web forest's flights at T seconds; the first flight is at 512 s and the first landing at 1010 s.
 - **The Book Courier and the Mooring Mast.** A new exhibit, the Mooring
