@@ -57,7 +57,8 @@ through another tree.
 The groves stand on two circular brick **ring roads**, the smaller groves
 outside the inner ring and the larger ones outside the outer. Up to six
 straight **spokes** run from the hub out through both rings. Where a spoke
-meets a ring there is a small paved plaza.
+meets a ring there is a small paved plaza. Stone curbs line every road, and
+wherever two roads meet, or a road meets a plaza, the corners are rounded.
 
 Each grove has a **stop** on its ring, a paved disc with the grove's mark
 painted on it: a round seal in the grove's color with a glyph for the genre,
@@ -97,10 +98,11 @@ plaque to read it at reading size; it does not open on its own.
 
 ## Flights
 
-The **Cyberwing**, an Art Techno clipper, crosses the sky about every five
-minutes, high enough to clear the trees and the redwood. One flight in four
-lands on the Landing Field, leaves a crate of books at the foot of its ramp,
-and flies off; the crate stays for about a minute. Over the holidays,
+The **Cyberwing**, an Art Techno clipper 25 m long, crosses the sky about
+every five minutes, and you hear it come and go (see
+[Sounds](sky.md#sounds)). It flies high enough to clear the trees and the
+redwood. One flight in four lands on the Landing Field, leaves a crate of
+books at the foot of its ramp, and flies off; the crate stays for about a minute. Over the holidays,
 December 25 through January 2, it only passes over, since the fireworks have
 the field. The **Book Courier**, an airship, crosses high over the redwood
 now and then. Catch a crate for the **Courier** achievement; see

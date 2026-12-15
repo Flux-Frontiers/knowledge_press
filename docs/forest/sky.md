@@ -178,6 +178,12 @@ Recorded sounds of the outdoors follow the sky and the season.
 Wind runs under all of it. It is silent while **Wind and gentle cart
 motion** is off.
 
+The [Cyberwing](the-forest.md#flights) has its own sound: an engine whine
+over a low thrum, louder and higher as it comes near and lower as it goes. On
+a landing the engines spool down to an idle, and a chime marks the crate
+being set down. It is synthesized, not recorded, and follows the same
+settings.
+
 The sounds stop while a voice speaks, and while the forest is hidden or in
 **Silent mode**. **Forest sounds**, under **Environment** in
 [settings](settings.md#environment), sets the volume or turns them off. The
