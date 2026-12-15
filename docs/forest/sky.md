@@ -154,7 +154,7 @@ Through autumn the broadleaf trees drop their leaves day by day, from a full
 canopy at the September equinox to bare wood at the December solstice. The
 fallen leaves lie under their trees in their autumn colors, and the floor
 takes those colors under each grove, red under the maples and gold under the
-ginkgos. They thin away over autumn's last three weeks. South of the equator
+ginkgos. They lie there until the solstice, when winter clears them. South of the equator
 the fall comes half a year later.
 
 The redwood is evergreen: it keeps every needle all year, in a dark green

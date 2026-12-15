@@ -206,19 +206,24 @@ test("a spur's corners at its ring are rounded, on its own side only", () => {
   }
 });
 
-test("a spur meets its plaza on rounded corners, both sides, and nowhere else round the plaza", () => {
+test("a road meets a plaza on rounded corners, both sides, and nowhere else round the plaza", () => {
   const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
-  const { onSpurEnd, SPUR_W, SPUR_FILLET_R } = require(`${process.env.FOREST_TEST_BUILD}/roads.js`);
+  const { onSpurEnd, SPUR_FILLET_R } = require(`${process.env.FOREST_TEST_BUILD}/roads.js`);
   const forest = getForest();
-  assert.equal(forest.spurEnds.length, forest.exhibits.length);
+  // Each exhibit's spur, each spoke at the hub, and the ring both ways through each stop.
+  const stops = forest.plazas.length - 1 - forest.exhibits.length;
+  assert.equal(forest.spurEnds.length, forest.exhibits.length + forest.roadLines.filter((l) => l.kind === "spoke").length + 2 * stops);
   for (const e of forest.spurEnds) {
     const at = (u, v) => [e.x + Math.cos(e.a) * u - Math.sin(e.a) * v, e.z + Math.sin(e.a) * u + Math.cos(e.a) * v];
-    // Just outside the rim, just beside the spur: in the corner.
-    const u = Math.sqrt(e.r * e.r - (SPUR_W / 2) ** 2) + 0.15;
-    for (const s of [-1, 1]) assert.ok(onSpurEnd(...at(u, s * (SPUR_W / 2 + 0.1)), e), `corner beside ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`);
-    // On the spur itself, round the far side of the plaza, and well out past the curve: not.
+    const hs = e.width / 2, u = Math.sqrt(e.r * e.r - hs * hs) + 0.15;
+    // Just outside the rim, just beside the road (a ring's edge bends in by u * u / 2R): in the corner.
+    for (const s of [-1, 1]) {
+      const bend = e.ring ? (u * u) / (2 * e.ring) * -Math.sign(s * (-Math.sin(e.a) * e.x + Math.cos(e.a) * e.z)) : 0;
+      assert.ok(onSpurEnd(...at(u, s * (hs + 0.1 + bend)), e), `corner beside ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`);
+    }
+    // On the road itself, round the far side of the plaza, and well out past the curve: not.
     assert.ok(!onSpurEnd(...at(u, 0), e));
-    assert.ok(!onSpurEnd(...at(-(e.r + 0.5), SPUR_W), e));
-    assert.ok(!onSpurEnd(...at(e.r + SPUR_FILLET_R + 2, SPUR_W / 2 + 0.5), e));
+    assert.ok(!onSpurEnd(...at(-(e.r + 0.5), hs + 0.5), e));
+    assert.ok(!onSpurEnd(...at(e.r + SPUR_FILLET_R + 2, hs + 0.5), e));
   }
 });

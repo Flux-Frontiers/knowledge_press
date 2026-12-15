@@ -33,9 +33,9 @@ enum LeafFall {
     /// The share of the broadleaf leaves still up: slow at first, fastest in early November.
     static func density(_ p: Float) -> Float { 1 - (1 - bare) * p * p * (3 - 2 * p) }
 
-    /// The share of the fallen leaves still on the ground: all of them until the last three weeks of
-    /// autumn, then fewer each day, none at the solstice.
-    static func lying(_ p: Float) -> Float { min(max((1 - p) / 0.25, 0), 1) }
+    /// The share of the fallen leaves still on the ground: all of them through autumn, none at the
+    /// solstice, when winter clears them.
+    static func lying(_ p: Float) -> Float { p < 1 ? 1 : 0 }
 
     /// The share of the fall that lies on the ground at this density, 0 to 1.
     static func fallen(_ density: Float) -> Float { min(max((1 - density) / (1 - bare), 0), 1) }
