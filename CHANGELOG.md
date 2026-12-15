@@ -30,6 +30,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   set down 13.5 m from the pad's center, clear of the wing. The airship
   crosses 40 m over the redwood instead of 35 m, to stay above it. In the web
   and native forests.
+- **Leaf litter lasts all autumn.** The fallen leaves no longer thin away
+  over autumn's last three weeks. Every fallen leaf lies on the ground until
+  the December solstice, and winter clears them all at once, as before. In
+  the web and native forests.
 
 ### Fixed
 
@@ -38,6 +42,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   exhibit's spur meets its ring road and its plaza, the square corners are now
   rounded on a 3 m curve, curbed all the way round. In the web and native
   forests.
+- **Rounded corners at every plaza.** Where the ring road runs through a
+  grove stop and where each spoke reaches the hub, the square corners are now
+  rounded on 3 m curves, as a spur's are. On the ring the curves follow its
+  bend, so they meet its curb smoothly. The rounded paving now reaches a little
+  under the roads it joins, so no hairline of snow shows between them in
+  winter. In the web and native forests.
 
 ## [2.1.0] - 2026-12-14
 

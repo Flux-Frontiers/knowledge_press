@@ -154,7 +154,7 @@ Through autumn the broadleaf trees drop their leaves day by day, from a full
 canopy at the September equinox to bare wood at the December solstice. The
 fallen leaves lie under their trees in their autumn colors, and the floor
 takes those colors under each grove, red under the maples and gold under the
-ginkgos. They thin away over autumn's last three weeks. South of the equator
+ginkgos. They lie there until the solstice, when winter clears them. South of the equator
 the fall comes half a year later.
 
 The redwood is evergreen: it keeps every needle all year, in a dark green
@@ -177,6 +177,12 @@ Recorded sounds of the outdoors follow the sky and the season.
 
 Wind runs under all of it. It is silent while **Wind and gentle cart
 motion** is off.
+
+The [Cyberwing](the-forest.md#flights) has its own sound: an engine whine
+over a low thrum, louder and higher as it comes near and lower as it goes. On
+a landing the engines spool down to an idle, and a chime marks the crate
+being set down. It is synthesized, not recorded, and follows the same
+settings.
 
 The sounds stop while a voice speaks, and while the forest is hidden or in
 **Silent mode**. **Forest sounds**, under **Environment** in

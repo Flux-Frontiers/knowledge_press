@@ -51,8 +51,8 @@
         @Test func litterGoneBySolstice() {
             #expect(LeafFall.lying(0.5) == 1)
             #expect(LeafFall.lying(0.75) == 1)
+            #expect(LeafFall.lying(89.0 / 90) == 1)
             #expect(LeafFall.lying(1) == 0)
-            #expect(LeafFall.lying(0.875) == 0.5)
         }
 
         @Test func fallenShare() {

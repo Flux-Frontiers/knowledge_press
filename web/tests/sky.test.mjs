@@ -178,13 +178,12 @@ test("twilight: the sun just below the horizon, stars out, the sky still lit", (
   }
 });
 
-test("leaf fall: the fallen leaves thin over autumn's last three weeks, none by the solstice", () => {
+test("leaf fall: the fallen leaves all lie through autumn, none from the solstice", () => {
   const { leavesLying } = require(`${process.env.FOREST_TEST_BUILD}/seasons.js`);
   assert.equal(leavesLying("autumn", new Date("2026-11-01T12:00:00Z"), NYC), 1);
-  const mid = leavesLying("autumn", new Date("2026-12-10T12:00:00Z"), NYC);
-  assert.ok(mid > 0 && mid < 1, `Dec 10: ${mid}`);
-  // The last day before the solstice: one step of 90 left, a twenty-second of them.
-  assert.ok(leavesLying("autumn", new Date("2026-12-21T12:00:00Z"), NYC) < 0.05);
+  assert.equal(leavesLying("autumn", new Date("2026-12-10T12:00:00Z"), NYC), 1);
+  // The last day before the solstice: every leaf still down.
+  assert.equal(leavesLying("autumn", new Date("2026-12-21T12:00:00Z"), NYC), 1);
   assert.equal(leavesLying("autumn", new Date("2026-12-22T12:00:00Z"), NYC), 0);
   assert.equal(leavesLying("winter", new Date("2026-11-01T12:00:00Z"), NYC), 0);
   assert.equal(leavesLying("autumn", new Date("2026-07-04T12:00:00Z"), NYC), 1);
