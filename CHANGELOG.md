@@ -31,6 +31,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   crosses 40 m over the redwood instead of 35 m, to stay above it. In the web
   and native forests.
 
+### Fixed
+
+- **Clean curbs.** On the native forest, curbs seen at a low angle no longer
+  show dark triangles: a stone's far side was painting over its top. Where an
+  exhibit's spur meets its ring road and its plaza, the square corners are now
+  rounded on a 3 m curve, curbed all the way round. In the web and native
+  forests.
+
 ## [2.1.0] - 2026-12-14
 
 ### Added

@@ -11,7 +11,7 @@ import { FOG_SCALE } from "./preferences";
 const GOD_EYE_FOG = 0.1;
 import type { Exhibit } from "./exhibits";
 import { bookMatchesQuery, groveApproach, groveByGenre, type Forest } from "./forest";
-import { CURB_COLOR, CURB_WINTER, curbs, disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, SPUR_W, type FlatMesh, type SolidMesh } from "./roads";
+import { CURB_COLOR, CURB_WINTER, curbs, disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, spurEndFillets, SPUR_W, type FlatMesh, type SolidMesh } from "./roads";
 import { CompassRose } from "./CompassRose";
 import { CorpusRedwood } from "./CorpusRedwood";
 import { Cart } from "./Cart";
@@ -220,6 +220,8 @@ function Roads({ forest, circuit, winter }: { forest: Forest; circuit: boolean; 
     // Curbs rounded where a spoke meets a ring, at the ring's level: they touch neither road's strip.
     for (const j of forest.junctions) fillets(j, RING_Y, ring);
     for (const p of forest.plazas) disc(p.x, p.z, p.r, PLAZA_Y, ring);
+    // And where each spur meets its plaza, at the plaza's level.
+    for (const e of forest.spurEnds) spurEndFillets(e, PLAZA_Y, ring);
     return { spokes: flatGeometry(spokes), ring: flatGeometry(ring), curbs: solidGeometry(curbs(forest)) };
   }, [forest]);
   const materials = useMemo(() => {

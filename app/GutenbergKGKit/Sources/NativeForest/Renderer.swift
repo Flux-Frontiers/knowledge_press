@@ -2189,7 +2189,13 @@ public final class ForestRenderer {
         enc.setRenderPipelineState(pipes.meshPipeline)
         drawMesh(enc, ground, &f)
         enc.setRenderPipelineState(pipes.blendPipeline)
-        for m in flats { drawMesh(enc, m, &f) }
+        for (i, m) in flats.enumerated() {
+            // The flats draw in order with no depth test. The curbs are solid, so a stone's far side,
+            // seen from behind, would paint over its top: only the sides that face the camera draw.
+            enc.setCullMode(i == curbFlat ? .back : .none)
+            drawMesh(enc, m, &f)
+        }
+        enc.setCullMode(.none)
         for r in rings { drawMesh(enc, r.genre == trailGrove ? r.picked : r.plain, &f) }
         if let speaker { drawMesh(enc, speaker, &f) }
         if sky.lamps > 0.01 {

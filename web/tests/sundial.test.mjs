@@ -167,7 +167,9 @@ test("no discs at the junctions: curb fillets keep the tour's rounded turns on t
   assert.ok(f.plazas.every((p) => (p.x === 0 && p.z === 0) || isStop(p) || isExhibit(p)), "a plaza that is not the hub, a stop or an exhibit");
   const spokes = f.roadLines.filter((l) => l.kind === "spoke").length;
   const rings = f.roadLines.filter((l) => l.kind === "ring").length;
-  assert.equal(f.junctions.length, spokes * rings);
+  // One where each spoke meets each ring, and one where each exhibit's spur leaves its ring.
+  assert.equal(f.junctions.length, spokes * rings + f.exhibits.length);
+  assert.equal(f.junctions.filter((j) => j.side).length, f.exhibits.length);
   // Near a junction, both sides of the cart (1.05 m either side of the route) are on a road or a fillet.
   const paved = (x, z) => f.roads.some((r) => segDist(x, z, r.ax, r.az, r.bx, r.bz) <= (r.kind === "ring" ? RING_W : SPOKE_W) / 2)
     || f.junctions.some((j) => onFillet(x, z, j)) || f.plazas.some((p) => Math.hypot(x - p.x, z - p.z) < p.r);
