@@ -3,7 +3,7 @@ import { growCorpusTree, type CorpusTree } from "./corpusTree";
 import { EXHIBITS, placeExhibits, type Exhibit } from "./exhibits";
 import { GROW_VERSION, cellKey3, emitBark, emitLeaves, growTree, type BarkBuffers, type GrownTree } from "./growTree";
 import { sunflower, wheelLayout } from "./math";
-import type { Junction } from "./roads";
+import { SPUR_FILLET_R, SPUR_W, type Junction, type SpurEnd } from "./roads";
 import { groveNarration } from "./narration";
 import { SPECIES, speciesFor } from "./species";
 import { bookShown } from "./timeline";
@@ -142,6 +142,8 @@ export type Forest = {
   plazas: { x: number; z: number; r: number }[];
   /** Where each spoke crosses each ring; their curbs are rounded (roads.ts). */
   junctions: Junction[];
+  /** Where each exhibit's spur meets its plaza, for the rounded corners there. */
+  spurEnds: SpurEnd[];
   /** One stop per grove, on its tier's ring, in the order the tour loop reaches them. */
   circuit: Waypoint[];
   /** Each grove's signpost: beside its stop, off the road on the grove's side, facing the road. */
@@ -598,8 +600,17 @@ export function buildForest(leafMultiplier: number): Forest {
     ...circuit.map((wp) => ({ x: wp.x, z: wp.z, r: STOP_R })),
     ...exhibits.map((e) => ({ x: e.x, z: e.z, r: e.plazaR })),
   ];
-  const junctions: Junction[] = wheel.spokes.flatMap((a) => wheel.rings.map((R, t) => (
+  const crossings: Junction[] = wheel.spokes.flatMap((a) => wheel.rings.map((R, t) => (
     { x: R * Math.cos(a), z: R * Math.sin(a), a, ring: R, through: t < wheel.rings.length - 1 })));
+  // Each spur leaves its ring square, its corners rounded as a spoke's are.
+  const junctions: Junction[] = [...crossings, ...exhibits.map((e): Junction => {
+    const [px, pz] = e.spur[0]!, [ex, ez] = e.spur[1]!, R = Math.hypot(px, pz);
+    return { x: px, z: pz, a: Math.atan2(pz, px), ring: R, through: false, side: Math.hypot(ex, ez) > R ? 1 : -1, width: SPUR_W, radius: SPUR_FILLET_R };
+  })];
+  // And meets its plaza on rounded corners too.
+  const spurEnds: SpurEnd[] = exhibits.map((e) => ({
+    x: e.x, z: e.z, r: e.plazaR, a: Math.atan2(e.spur[0]![1] - e.z, e.spur[0]![0] - e.x), width: SPUR_W,
+  }));
   // Each signpost stands just off its stop's plaza, clear of every road and
   // trunk, as near the grove's bearing as it can, facing back to the stop.
   const signs = circuit.map((wp) => {
@@ -611,7 +622,7 @@ export function buildForest(leafMultiplier: number): Forest {
         const a = toward + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 18);
         const x = wp.x + Math.cos(a) * d, z = wp.z + Math.sin(a) * d;
         if (roads.every((r) => segDistance(x, z, r) >= SIGN_ROAD_CLEAR)
-          && junctions.every((j) => Math.hypot(x - j.x, z - j.z) >= SIGN_JUNCTION_CLEAR)
+          && crossings.every((j) => Math.hypot(x - j.x, z - j.z) >= SIGN_JUNCTION_CLEAR)
           && trees.every((t) => Math.hypot(x - t.x, z - t.z) - t.trunkRadius >= SIGN_TRUNK_CLEAR)) {
           best = { x, z };
           break;
@@ -658,6 +669,7 @@ export function buildForest(leafMultiplier: number): Forest {
     roadLines,
     plazas,
     junctions,
+    spurEnds,
     circuit,
     signs,
     ringPath,

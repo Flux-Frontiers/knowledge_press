@@ -188,3 +188,37 @@ test("curbs line the paving's edges and open where roads join", () => {
     assert.ok(Math.hypot(m.pos[a * 3] - x, m.pos[a * 3 + 2] - z) > 0.6, "a curb across a spoke's mouth");
   }
 });
+
+test("a spur's corners at its ring are rounded, on its own side only", () => {
+  const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const { onFillet, RING_W, SPUR_W, FILLET_R } = require(`${process.env.FOREST_TEST_BUILD}/roads.js`);
+  const forest = getForest();
+  for (const j of forest.junctions.filter((q) => q.side)) {
+    // Just inside the corner's curve: on the fillet on the spur's side, off it on the other.
+    const u = RING_W / 2 + 0.2, v = SPUR_W / 2 + 0.2;
+    const at = (uu, vv) => { const r = j.ring + uu, t = j.a + vv / r; return [r * Math.cos(t), r * Math.sin(t)]; };
+    for (const sv of [-1, 1]) {
+      assert.ok(onFillet(...at(j.side * u, sv * v), j), `spur corner at ${j.x.toFixed(1)}, ${j.z.toFixed(1)}`);
+      assert.ok(!onFillet(...at(-j.side * u, sv * v), j));
+    }
+    // Past the curve's far end, back on the forest floor.
+    assert.ok(!onFillet(...at(j.side * (RING_W / 2 + FILLET_R + 0.5), v), j));
+  }
+});
+
+test("a spur meets its plaza on rounded corners, both sides, and nowhere else round the plaza", () => {
+  const { getForest } = require(`${process.env.FOREST_TEST_BUILD}/forest.js`);
+  const { onSpurEnd, SPUR_W, SPUR_FILLET_R } = require(`${process.env.FOREST_TEST_BUILD}/roads.js`);
+  const forest = getForest();
+  assert.equal(forest.spurEnds.length, forest.exhibits.length);
+  for (const e of forest.spurEnds) {
+    const at = (u, v) => [e.x + Math.cos(e.a) * u - Math.sin(e.a) * v, e.z + Math.sin(e.a) * u + Math.cos(e.a) * v];
+    // Just outside the rim, just beside the spur: in the corner.
+    const u = Math.sqrt(e.r * e.r - (SPUR_W / 2) ** 2) + 0.15;
+    for (const s of [-1, 1]) assert.ok(onSpurEnd(...at(u, s * (SPUR_W / 2 + 0.1)), e), `corner beside ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`);
+    // On the spur itself, round the far side of the plaza, and well out past the curve: not.
+    assert.ok(!onSpurEnd(...at(u, 0), e));
+    assert.ok(!onSpurEnd(...at(-(e.r + 0.5), SPUR_W), e));
+    assert.ok(!onSpurEnd(...at(e.r + SPUR_FILLET_R + 2, SPUR_W / 2 + 0.5), e));
+  }
+});

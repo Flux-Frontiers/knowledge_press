@@ -78,9 +78,10 @@ function lineDistance(x: number, z: number, line: RoadLine): number {
  * The top of whatever is under (x, z): the paving's height, or 0 on the forest floor.
  * The cart rides on it, so its wheels sit on the bricks instead of in them.
  */
-export function surfaceY(forest: Pick<Forest, "roadLines" | "plazas" | "junctions">, x: number, z: number): number {
+export function surfaceY(forest: Pick<Forest, "roadLines" | "plazas" | "junctions" | "spurEnds">, x: number, z: number): number {
   if (Math.hypot(x, z) < ROSE_R) return ROSE_Y;
   if (forest.plazas.some((p) => Math.hypot(x - p.x, z - p.z) < p.r)) return PLAZA_Y;
+  if (forest.spurEnds.some((e) => onSpurEnd(x, z, e))) return PLAZA_Y;
   let y = 0;
   for (const line of forest.roadLines) {
     const w = line.kind === "ring" ? RING_W : line.kind === "spoke" ? SPOKE_W : SPUR_W;
@@ -93,9 +94,14 @@ export function surfaceY(forest: Pick<Forest, "roadLines" | "plazas" | "junction
 /**
  * Where a spoke crosses a ring: the crossing point, the spoke's bearing `a`
  * and the ring's radius. `through` when the spoke runs on past the ring;
- * at the outer ring it ends there, a T.
+ * at the outer ring it ends there, a T. A spur leaving a ring square is one
+ * too: `side` says which way it goes (1 out from the hub, -1 in), `width`
+ * is its own, narrower than a spoke's, and `radius` its corners' curbs.
  */
-export type Junction = { x: number; z: number; a: number; ring: number; through: boolean };
+export type Junction = { x: number; z: number; a: number; ring: number; through: boolean; side?: 1 | -1; width?: number; radius?: number };
+
+/** Half the width of the road that crosses a junction's ring. */
+const legHalf = (j: Junction) => (j.width ?? SPOKE_W) / 2;
 
 /**
  * A point given in a junction's frame: `u` out from the ring's centreline
@@ -109,8 +115,9 @@ function junctionPoint(j: Junction, u: number, v: number): [number, number] {
   return [r * Math.cos(t), r * Math.sin(t)];
 }
 
-/** The corners a junction's curbs round: four at a crossing, the two inside ones at a T. */
+/** The corners a junction's curbs round: four at a crossing, the two inside ones at a T, a spur's two on its side. */
 function corners(j: Junction): [number, number][] {
+  if (j.side) return [[j.side, -1], [j.side, 1]];
   const out: [number, number][] = [[-1, -1], [-1, 1]];
   if (j.through) out.push([1, -1], [1, 1]);
   return out;
@@ -122,7 +129,7 @@ function corners(j: Junction): [number, number][] {
  * the brick and the roads read as one road bending.
  */
 export function fillets(j: Junction, y: number, out: FlatMesh, steps = 8) {
-  const hr = RING_W / 2, hs = SPOKE_W / 2, f = FILLET_R;
+  const hr = RING_W / 2, hs = legHalf(j), f = j.radius ?? FILLET_R;
   for (const [su, sv] of corners(j)) {
     // Fan from the corner over the arc, centred (hr + f, hs + f) out in this quadrant.
     const pts: [number, number][] = [junctionPoint(j, su * hr, sv * hs)];
@@ -143,14 +150,81 @@ export function fillets(j: Junction, y: number, out: FlatMesh, steps = 8) {
 
 /** Whether (x, z) is on one of a junction's curb fillets. */
 export function onFillet(x: number, z: number, j: Junction): boolean {
-  const hr = RING_W / 2, hs = SPOKE_W / 2, f = FILLET_R;
+  const hr = RING_W / 2, hs = legHalf(j), f = j.radius ?? FILLET_R;
   const r = Math.hypot(x, z);
   const u = r - j.ring;
   const v = Math.atan2(Math.sin(Math.atan2(z, x) - j.a), Math.cos(Math.atan2(z, x) - j.a)) * r;
-  if (!j.through && u > 0) return false;
+  if (j.side ? u * j.side < 0 : !j.through && u > 0) return false;
   const au = Math.abs(u), av = Math.abs(v);
   if (au < hr || av < hs || au > hr + f || av > hs + f) return false;
   return Math.hypot(au - (hr + f), av - (hs + f)) >= f;
+}
+
+/**
+ * Where a spur meets its exhibit's plaza: the plaza's centre and radius, the
+ * bearing from the centre up the spur, and the spur's width.
+ */
+export type SpurEnd = { x: number; z: number; r: number; a: number; width: number };
+/** The curb radius where a spur meets a ring or its plaza, m. */
+export const SPUR_FILLET_R = 3;
+
+/**
+ * One corner of a spur's end, on side s (-1 or 1), in the plaza's frame (u up
+ * the spur from the plaza's centre, v across it): the curve's centre, where it
+ * leaves the spur's edge and where it meets the plaza's rim, the edge's own
+ * meeting with the rim, and a way back to world x, z.
+ */
+function spurEndCorner(e: SpurEnd, s: number) {
+  const hs = e.width / 2, f = SPUR_FILLET_R, k = e.r / (e.r + f);
+  const cu = Math.sqrt((e.r + f) ** 2 - (hs + f) ** 2), cv = s * (hs + f);
+  const c = Math.cos(e.a), n = Math.sin(e.a);
+  return {
+    centre: [cu, cv] as const,
+    edge: [cu, s * hs] as const,
+    rim: [cu * k, cv * k] as const,
+    foot: [Math.sqrt(e.r * e.r - hs * hs), s * hs] as const,
+    world: (u: number, v: number): [number, number] => [e.x + c * u - n * v, e.z + n * u + c * v],
+  };
+}
+
+/** The points along a spur end corner's curve, from the spur's edge to the plaza's rim, at radius `at` about its centre. */
+function spurEndArc(e: SpurEnd, s: number, at: number, steps: number): [number, number][] {
+  const q = spurEndCorner(e, s);
+  const t0 = Math.atan2(q.edge[1] - q.centre[1], q.edge[0] - q.centre[0]);
+  const t1 = Math.atan2(q.rim[1] - q.centre[1], q.rim[0] - q.centre[0]);
+  const d = Math.atan2(Math.sin(t1 - t0), Math.cos(t1 - t0));
+  return Array.from({ length: steps + 1 }, (_, k) => {
+    const t = t0 + (d * k) / steps;
+    return q.world(q.centre[0] + Math.cos(t) * at, q.centre[1] + Math.sin(t) * at);
+  });
+}
+
+/** Pave the corners where a spur meets its plaza, each rounded by SPUR_FILLET_R, as a junction's are. */
+export function spurEndFillets(e: SpurEnd, y: number, out: FlatMesh, steps = 10) {
+  for (const s of [-1, 1]) {
+    // Fan from where the spur's edge meets the rim, over the curve.
+    const q = spurEndCorner(e, s);
+    const pts = [q.world(...q.foot), ...spurEndArc(e, s, SPUR_FILLET_R, steps)];
+    const first = out.pos.length / 3;
+    for (const [x, z] of pts) vertex(out, x, y, z);
+    for (let k = 1; k < pts.length - 1; k++) {
+      const [x0, z0] = pts[0]!, [x1, z1] = pts[k]!, [x2, z2] = pts[k + 1]!;
+      const up = (z1 - z0) * (x2 - x0) - (x1 - x0) * (z2 - z0) > 0;
+      out.index.push(first, first + (up ? k : k + 1), first + (up ? k + 1 : k));
+    }
+  }
+}
+
+/** Whether (x, z) is on one of a spur end's rounded corners. */
+export function onSpurEnd(x: number, z: number, e: SpurEnd): boolean {
+  const dx = x - e.x, dz = z - e.z, c = Math.cos(e.a), n = Math.sin(e.a);
+  const u = dx * c + dz * n, v = -dx * n + dz * c;
+  const hs = e.width / 2, f = SPUR_FILLET_R, av = Math.abs(v);
+  if (u <= 0 || av < hs || av > hs + f || Math.hypot(u, v) < e.r) return false;
+  const q = spurEndCorner(e, v < 0 ? -1 : 1);
+  // Between the spur's edge and the line from the plaza's centre through the curve's, off the curve's disc.
+  if (u > q.centre[0] || Math.atan2(av, u) > Math.atan2(Math.abs(q.centre[1]), q.centre[0])) return false;
+  return Math.hypot(u - q.centre[0], v - q.centre[1]) >= f;
 }
 
 /** A paved disc: the hub, a stop, an exhibit's plaza. */
@@ -224,7 +298,7 @@ function lineEdges(line: RoadLine, width: number): Edge[] {
 
 /** The rounded edges of a junction's fillets, curbed on the forest side, toward each arc's centre. */
 function filletEdges(j: Junction, steps = 16): Edge[] {
-  const hr = RING_W / 2, hs = SPOKE_W / 2, f = FILLET_R;
+  const hr = RING_W / 2, hs = legHalf(j), f = j.radius ?? FILLET_R;
   return corners(j).map(([su, sv]) => {
     const e: Edge = { inner: [], outer: [], lift: 0.003 };
     for (let k = 0; k <= steps; k++) {
@@ -252,7 +326,7 @@ function circleEdge(x: number, z: number, r: number): Edge {
  * Whether (x, z) is paved, as surfaceY(...) > 0, with the road segments sorted into a grid
  * first: the curbs ask it tens of thousands of times.
  */
-function pavedTest(forest: Pick<Forest, "roadLines" | "plazas" | "junctions">): (x: number, z: number) => boolean {
+function pavedTest(forest: Pick<Forest, "roadLines" | "plazas" | "junctions" | "spurEnds">): (x: number, z: number) => boolean {
   const CELL = 4;
   const grid = new Map<string, { ax: number; az: number; bx: number; bz: number; h: number }[]>();
   for (const line of forest.roadLines) {
@@ -276,7 +350,7 @@ function pavedTest(forest: Pick<Forest, "roadLines" | "plazas" | "junctions">): 
       const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / len2)) : 0;
       if (Math.hypot(x - s.ax - t * dx, z - s.az - t * dz) < s.h) return true;
     }
-    return forest.junctions.some((j) => onFillet(x, z, j));
+    return forest.junctions.some((j) => onFillet(x, z, j)) || forest.spurEnds.some((e) => onSpurEnd(x, z, e));
   };
 }
 
@@ -286,13 +360,17 @@ function pavedTest(forest: Pick<Forest, "roadLines" | "plazas" | "junctions">): 
  * A piece is left out where paving lies just beyond it, so the curbs open where roads join.
  * Each piece has a flat top at CURB_Y and a face down to the ground on either side.
  */
-export function curbs(forest: Pick<Forest, "roadLines" | "plazas" | "junctions">): SolidMesh {
+export function curbs(forest: Pick<Forest, "roadLines" | "plazas" | "junctions" | "spurEnds">): SolidMesh {
   const out: SolidMesh = { pos: [], uv: [], index: [], normal: [] };
   const edges: Edge[] = [];
   for (const line of forest.roadLines) {
     edges.push(...lineEdges(line, line.kind === "ring" ? RING_W : line.kind === "spoke" ? SPOKE_W : SPUR_W));
   }
   for (const j of forest.junctions) edges.push(...filletEdges(j));
+  // A spur end's curves, curbed on the forest side, toward each curve's centre; they meet road and rim curbs at both ends.
+  for (const e of forest.spurEnds) {
+    for (const s of [-1, 1]) edges.push({ inner: spurEndArc(e, s, SPUR_FILLET_R, 16), outer: spurEndArc(e, s, SPUR_FILLET_R - CURB_W, 16), lift: 0.003 });
+  }
   for (const p of forest.plazas) edges.push(circleEdge(p.x, p.z, p.r));
   const on = pavedTest(forest);
   const paved = (p: [number, number], q: [number, number]) => {
