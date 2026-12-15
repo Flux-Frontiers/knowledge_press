@@ -51,6 +51,25 @@
             #expect(Flyover.flight(in: 4, world)?.landing == nil)
         }
 
+        /// The engines' spool, the sound and the cues against the game's (web/tests/flyoverScript.test.mjs).
+        @Test func theEnginesSoundAsTheGames() throws {
+            let l = try #require(Flyover.flight(in: 4, padded))
+            for (u, e) in [(Float(0), Float(1)), (20, 0.8612244897959184), (25, 0.3), (30, 0.3), (37, 0.48148148148148145), (41, 1)] {
+                #expect(abs(try #require(Flyover.engine(l.start + u, padded)) - e) < 1e-4)
+            }
+            #expect(Flyover.engine(l.start - 1, padded) == nil)
+            let f = try #require(Flyover.flight(in: 2, world))
+            let a = try #require(Flyover.sound(f.start + 5, world, ear: SIMD3(0, 1.6, 0)))
+            #expect(abs(a.level - 0.07662104098533615) < 1e-4 && abs(a.rate - 1.1404524495284736) < 1e-3 && abs(a.cutoff - 1074.6578073900212) < 0.5)
+            let idle = try #require(Flyover.sound(l.start + 30, padded, ear: SIMD3(130, 1.6, 40)))
+            #expect(abs(idle.rate - 0.72) < 1e-4 && abs(idle.level - 0.3547850284090992) < 1e-4)
+            let down = l.start + 25
+            #expect(Flyover.cue(from: down - 0.01, to: down + 0.01, padded).map { $0.kind == .touchdown && $0.at == SIMD3(120, 0.35, 40) } == true)
+            #expect(Flyover.cue(from: down + 1.99, to: down + 2.01, padded).map { $0.kind == .crate && $0.at == SIMD3(128, 0.555, 46) } == true)
+            #expect(Flyover.cue(from: down + 0.01, to: down + 0.02, padded) == nil)
+            #expect(Flyover.cue(from: down - 0.01, to: down + 1, padded) == nil)
+        }
+
         @Test func theNosePointsAlongTheLine() throws {
             let f = try #require(Flyover.flight(in: 2, world))
             let m = try #require(Flyover.matrix(f.start + 13, world))

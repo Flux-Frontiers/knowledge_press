@@ -11,6 +11,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **The Cyberwing has a sound.** Its engines whine over a low thrum and a
+  rush of air, louder and brighter as it comes near. The pitch rises as it
+  approaches and falls as it goes. On a landing the engines spool down to an
+  idle on the pad, a soft thump marks the touchdown, and a clunk and a
+  two-note chime mark the crate being set down. The engines spool up again
+  for lift-off. It is synthesized, with no recordings, and follows the forest's
+  sound settings, silent mode and a speaking voice, as the birds do. In the web
+  and native forests.
+
 ### Changed
 
 - **A bigger Cyberwing.** The clipper is now 25 m long with a 20 m wingspan,

@@ -7,13 +7,14 @@ import { BOOKS } from "./catalog";
 import { UFO_CAM } from "./cinema";
 import { activeEvent } from "./events";
 import type { Forest } from "./forest";
-import { AIRSHIP_LENGTH, airshipAt, airshipCrateAt, airshipPassAt, crateAt, flyoverAt, type FlyoverWorld, LENGTH } from "./flyoverScript";
+import { AIRSHIP_LENGTH, airshipAt, airshipCrateAt, airshipPassAt, crateAt, flyoverAt, flyoverCue, flyoverSound, type FlyoverWorld, LENGTH } from "./flyoverScript";
 import { mooringMast } from "./MooringField";
 import { LIGHTS, lightsUp } from "./newYearDrop";
 import { sim } from "./sim";
 import { lamps } from "./sky";
 import { useGame } from "./store";
 import { PAD_TOP, PAVE_Y, WEDGE } from "./visitorScript";
+import { setWing, wingCue } from "./wingSound";
 
 /**
  * The Cyberwing: an Art Techno clipper, drawn in Nano Banana and modeled in
@@ -266,11 +267,18 @@ export function Flyover({ forest }: { forest: Forest }) {
     st.catchDelivery(slug);
     window.setTimeout(() => { if (!useGame.getState().readingSlug) useGame.getState().openReader(slug); }, OPEN_AFTER);
   };
-  useFrame((_, dt) => {
+  // The engines go quiet when the forest goes.
+  useEffect(() => () => setWing(null), []);
+  useFrame((state, dt) => {
     const g = group.current;
     if (!g) return;
     const s = useGame.getState();
+    const was = clock.current;
     if (!s.paused) clock.current += Math.min(dt, 0.1);
+    const ear = state.camera.position;
+    setWing(s.paused ? null : flyoverSound(clock.current, world, [ear.x, ear.y, ear.z]));
+    const cue = flyoverCue(was, clock.current, world);
+    if (cue) wingCue(cue.kind, Math.hypot(cue.at[0] - ear.x, cue.at[1] - ear.y, cue.at[2] - ear.z));
     for (const [which, c, b] of boxes()) {
       if (!c) continue;
       const box = b && !caught.current.has(`${which}:${b.flight}`) ? b : null;

@@ -160,6 +160,55 @@ enum Flyover {
         return nil
     }
 
+    /// The engines' power on the pad, of full; meters at which their sound is half what it is close
+    /// by; and the speed of sound, m/s.
+    static let idle: Float = 0.3, heardAt: Float = 30, soundSpeed: Float = 343
+
+    /// The engines' power at t, 0 to 1: full in the air, spooling down to idle as a landing comes
+    /// down on the pad and up again as it lifts; nil when no craft is in the sky (flyoverScript.ts engineAt).
+    static func engine(_ t: Float, _ w: FlyoverWorld) -> Float? {
+        guard let f = flight(at: t, w) else { return nil }
+        guard f.landing != nil else { return 1 }
+        var v = t - f.start - approach
+        if v < 0 { return 1 }
+        if v < descend { return 1 - (1 - idle) * smooth(v / descend) }
+        v -= descend
+        if v < dwell { return idle }
+        v -= dwell
+        return v < lift ? idle + (1 - idle) * smooth(v / lift) : 1
+    }
+
+    /// The craft as heard from `ear` at t: loudness 0 to 1 before the forest's volume, the rate to
+    /// play its loop at (the spool times the Doppler shift), and a low-pass cutoff in Hz; nil when
+    /// none is in the sky (flyoverScript.ts flyoverSound). The ear is held still across the
+    /// Doppler's two samples, so a jump of the camera cannot chirp.
+    static func sound(_ t: Float, _ w: FlyoverWorld, ear: SIMD3<Float>) -> (level: Float, rate: Float, cutoff: Float)? {
+        guard let p = pose(t, w), let power = engine(t, w) else { return nil }
+        let h: Float = 0.05, d = simd_distance(p.pos, ear)
+        let a = pose(t - h, w).map { simd_distance($0.pos, ear) }, b = pose(t + h, w).map { simd_distance($0.pos, ear) }
+        let receding: Float = if let a, let b { (b - a) / (2 * h) } else if let b { (b - d) / h } else if let a { (d - a) / h } else { 0 }
+        let near = heardAt / (heardAt + d)
+        return ((0.25 + 0.75 * power) * near, soundSpeed / (soundSpeed + receding) * (0.6 + 0.4 * power),
+                (500 + 7500 * near) * (0.5 + 0.5 * power))
+    }
+
+    enum Cue { case touchdown, crate }
+
+    /// A landing's moment that sounds between two readings of the clock, and where: the touchdown on
+    /// the pad, or the crate set down. Only a small step crosses one, so a clock started or set
+    /// mid-landing stays quiet (flyoverScript.ts flyoverCue).
+    static func cue(from t0: Float, to t1: Float, _ w: FlyoverWorld) -> (kind: Cue, at: SIMD3<Float>)? {
+        guard let pad = w.pad, t1 > t0, t1 - t0 <= 0.5 else { return nil }
+        let k = Int((t1 / slot).rounded(.down))
+        for s in [k, k - 1] {
+            guard let f = flight(in: s, w), f.landing != nil else { continue }
+            let down = f.start + approach + descend
+            if t0 < down, down <= t1 { return (.touchdown, SIMD3(pad.x, pad.top, pad.z)) }
+            if t0 < down + 2, down + 2 <= t1 { return (.crate, pad.crate) }
+        }
+        return nil
+    }
+
     /// A frame placed at pos, turned about y (three.js rotation.y), and scaled.
     static func frame(_ pos: SIMD3<Float>, _ yaw: Float, _ scale: Float = 1) -> simd_float4x4 {
         var m = simd_float4x4(simd_quatf(angle: yaw, axis: SIMD3(0, 1, 0)))
