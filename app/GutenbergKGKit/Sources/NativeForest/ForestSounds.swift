@@ -93,6 +93,7 @@ final class ForestSounds {
     private let queue = DispatchQueue(label: "forest sounds", qos: .userInitiated)
     private var scene = Scene()
     private var humming: Float = 0
+    private var winging: (level: Float, rate: Float, cutoff: Float)?
     private var player: Player?
     private var timer: DispatchSourceTimer?
 
@@ -115,6 +116,7 @@ final class ForestSounds {
                 guard let self, let player = self.player else { return }
                 player.step(self.scene, dt: 0.05)
                 player.hum(self.humming, dt: 0.05)
+                player.wing(self.winging, dt: 0.05)
                 if self.scene.volume == 0, player.silent { self.stop() }
             }
             t.resume()
@@ -172,6 +174,78 @@ final class ForestSounds {
         return out.enumerated().map { 0.18 * Float(2).squareRoot() * $1 * (0.75 + 0.25 * sine[$0 * 55 % n]) }
     }()
 
+    /// Sets the Cyberwing's engines as heard now (Flyover.sound), or nil to let them go (wingSound.ts).
+    func wing(_ sound: (level: Float, rate: Float, cutoff: Float)?) { queue.async { [weak self] in self?.winging = sound } }
+
+    /// A landing's cue, as loud as its distance allows.
+    ///
+    /// :param away: Meters from the listener to where it happens.
+    func cue(_ kind: Flyover.Cue, away: Float) {
+        let near = Flyover.heardAt / (Flyover.heardAt + away)
+        queue.async { [weak self] in
+            // Twice the game's gains: its sounds' master plays at twice the setting (ambience.ts).
+            switch kind {
+            case .touchdown: self?.player?.play(Self.thump, volume: 1.0 * near)
+            case .crate: self?.player?.play(Self.chime, volume: 0.7 * near)
+            }
+        }
+    }
+
+    /// Ten seconds of the Cyberwing's engines, which loop (wingSound.ts): a turbine's whine at
+    /// 740 Hz and a twin 0.4 Hz off it, two harmonics, a 92 Hz thrum, and a rush of low-passed noise.
+    static let wing: [Float] = {
+        let rate = 44100, n = 10 * rate
+        let sine = (0..<n).map { sinf(2 * .pi * Float($0) / Float(n)) }
+        // Turns in the ten seconds, and gains.
+        let partials: [(turns: Int, gain: Float)] = [(7400, 0.25), (7404, 0.25), (14800, 0.15), (22200, 0.08), (920, 0.3), (1840, 0.15)]
+        var out = [Float](repeating: 0, count: n)
+        for p in partials {
+            var at = 0
+            for i in 0..<n {
+                out[i] += sine[at] * p.gain
+                at += p.turns
+                if at >= n { at -= n }
+            }
+        }
+        // Round the loop twice, so the filters' state meets itself at the seam.
+        let noise = (0..<n).map { _ in Float.random(in: -1...1) }
+        var a: Float = 0, b: Float = 0
+        for pass in 0..<2 {
+            for i in 0..<n {
+                a += (noise[i] - a) * 0.12
+                b += (a - b) * 0.12
+                if pass == 1 { out[i] += 1.8 * b }
+            }
+        }
+        let peak = out.reduce(0) { max($0, abs($1)) }
+        return out.map { $0 / peak * Float(2).squareRoot() }
+    }()
+
+    /// The touchdown: a low thump sliding down, and a puff of air.
+    static let thump: [Float] = {
+        var low: Float = 0
+        return (0..<44100).map { i in
+            let t = Float(i) / 44100
+            low += (.random(in: -1...1) - low) * 0.05
+            return (sinf(2 * .pi * (40 * t + 0.6 * (1 - expf(-6 * t)))) * 0.7 + low * 2) * expf(-7 * t) * min(1, t * 200) * Float(2).squareRoot()
+        }
+    }()
+
+    /// The crate set down: a clunk, then two notes a fifth apart, C6 and G6.
+    static let chime: [Float] = {
+        var low: Float = 0
+        return (0..<Int(1.8 * 44100)).map { i in
+            let t = Float(i) / 44100
+            low += (.random(in: -1...1) - low) * 0.2
+            var v = (sinf(2 * .pi * 120 * t) * 0.6 + low) * expf(-25 * t)
+            for (at, f) in [(Float(0.25), Float(1046.5)), (0.4, 1568)] where t > at {
+                let u = t - at
+                v += (sinf(2 * .pi * f * u) + 0.3 * sinf(4 * .pi * f * u)) * 0.25 * expf(-3 * u) * min(1, u * 400)
+            }
+            return v * min(1, (1.8 - t) * 10) * Float(2).squareRoot()
+        }
+    }()
+
     static let sigh: [Float] = {
         let n = Int(1.4 * 44100)
         var low: Float = 0, band: Float = 0
@@ -204,6 +278,9 @@ final class ForestSounds {
         private var gains: [Bed: Float] = [:]
         private var volume: Float = 0
         private var drone: (node: AVAudioPlayerNode, level: Float)?
+        /// The Cyberwing's engines: the loop, a varispeed for the spool and the Doppler (a player
+        /// node's own rate does nothing into a plain mixer), and a low-pass.
+        private var engines: (node: AVAudioPlayerNode, speed: AVAudioUnitVarispeed, low: AVAudioUnitEQ, level: Float)?
 
         /// :param offline: Renders by hand in this format, for tests, not to the Mac's output.
         init(dir: URL, offline: AVAudioFormat? = nil) throws {
@@ -294,6 +371,37 @@ final class ForestSounds {
             if want <= 0.001, drone!.level < 0.001 {
                 engine.detach(drone!.node)
                 drone = nil
+            }
+        }
+
+        /// Brings the Cyberwing's engines toward the craft as heard now, and lets them go at nil.
+        func wing(_ want: (level: Float, rate: Float, cutoff: Float)?, dt: Double) {
+            guard want != nil || engines != nil, engine.isRunning else { return }
+            if engines == nil {
+                let node = AVAudioPlayerNode(), speed = AVAudioUnitVarispeed(), low = AVAudioUnitEQ(numberOfBands: 1)
+                low.bands[0].filterType = .lowPass
+                low.bands[0].bypass = false
+                for n in [node, speed, low] as [AVAudioNode] { engine.attach(n) }
+                engine.connect(node, to: speed, format: format)
+                engine.connect(speed, to: low, format: format)
+                engine.connect(low, to: master, format: format)
+                node.volume = 0
+                let x = ForestSounds.wing, from = Int.random(in: 0..<x.count)
+                node.scheduleBuffer(buffer(Array(x[from...] + x[..<from])), at: nil, options: .loops)
+                node.play()
+                engines = (node, speed, low, 0)
+            }
+            let k = Float(1 - exp(-dt / 0.25))
+            // Twice the game's 0.3: its sounds' master plays at twice the setting (ambience.ts).
+            engines!.level += (0.6 * min(1, want?.level ?? 0) - engines!.level) * k
+            engines!.node.volume = engines!.level
+            if let want {
+                engines!.speed.rate += (min(4, max(0.25, want.rate)) - engines!.speed.rate) * Float(1 - exp(-dt / 0.1))
+                engines!.low.bands[0].frequency += (want.cutoff - engines!.low.bands[0].frequency) * k
+            }
+            if want == nil, engines!.level < 0.001 {
+                for n in [engines!.node, engines!.speed, engines!.low] as [AVAudioNode] { engine.detach(n) }
+                engines = nil
             }
         }
 

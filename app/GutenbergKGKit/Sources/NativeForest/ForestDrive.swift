@@ -916,7 +916,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
         if renderer.celebrating { lastInput = now }
         if renderer.wind { renderer.windTime += dt }
-        renderer.flyoverClock = (renderer.flyoverClock ?? 0) + dt
+        let flown = renderer.flyoverClock ?? 0
+        renderer.flyoverClock = flown + dt
+        // The Cyberwing's engines and a landing's cues (wingSound.ts), heard from the camera.
+        if let w = renderer.flyoverWorld, let t = renderer.flyoverClock {
+            sounds.wing(Flyover.sound(t, w, ear: camera.position))
+            if let c = Flyover.cue(from: flown, to: t, w) { sounds.cue(c.kind, away: simd_distance(c.at, camera.position)) }
+        }
         slowDown(now)
 
         let size = view.drawableSize

@@ -217,3 +217,34 @@ test("the airship's first crossing is the one ForestFlyoverTests.swift checks", 
   [542.1477943654841, 103.4, -169.5457164673143].forEach((v, i) => assert.ok(Math.abs(f.from[i] - v) < 1e-6));
   [-546.0408600268829, 103.4, 156.55465527692283].forEach((v, i) => assert.ok(Math.abs(f.to[i] - v) < 1e-6));
 });
+
+const { engineAt, flyoverSound, flyoverCue } = require(`${process.env.FOREST_TEST_BUILD}/flyoverScript.js`);
+
+test("the engines spool down on the pad and up again to lift, as ForestFlyoverTests.swift checks", () => {
+  const l = flightIn(LANDS_IN, PADDED);
+  const want = [[0, 1], [20, 0.8612244897959184], [25, 0.3], [30, 0.3], [37, 0.48148148148148145], [41, 1]];
+  for (const [u, e] of want) assert.ok(Math.abs(engineAt(l.start + u, PADDED) - e) < 1e-9, `${u}: ${engineAt(l.start + u, PADDED)}`);
+  assert.equal(engineAt(l.start - 1, PADDED), null);
+  assert.equal(engineAt(flightIn(FIRST, WORLD).start + 13, WORLD), 1);
+});
+
+test("a pass rises in pitch coming and falls going, loudest overhead", () => {
+  const f = flightIn(FIRST, WORLD), ear = [0, 1.6, 0];
+  const [a, b, c] = [5, 13, 20].map((u) => flyoverSound(f.start + u, WORLD, ear));
+  assert.ok(a.rate > 1.1 && Math.abs(b.rate - 1) < 1e-6 && c.rate < 0.9, `${a.rate} ${b.rate} ${c.rate}`);
+  assert.ok(b.level > a.level && b.level > c.level && b.cutoff > a.cutoff);
+  assert.ok(Math.abs(a.level - 0.07662104098533615) < 1e-9 && Math.abs(a.rate - 1.1404524495284736) < 1e-9 && Math.abs(a.cutoff - 1074.6578073900212) < 1e-6);
+  assert.equal(flyoverSound(f.start - 1, WORLD, ear), null);
+  // On the pad, idling: no Doppler, the spool's low rate.
+  const l = flightIn(LANDS_IN, PADDED), idle = flyoverSound(l.start + 30, PADDED, [130, 1.6, 40]);
+  assert.ok(Math.abs(idle.rate - 0.72) < 1e-9 && Math.abs(idle.level - 0.3547850284090992) < 1e-9);
+});
+
+test("a landing's touchdown and crate sound once each, and only on a small step of the clock", () => {
+  const down = flightIn(LANDS_IN, PADDED).start + 25;
+  assert.deepEqual(flyoverCue(down - 0.01, down + 0.01, PADDED), { kind: "touchdown", at: [120, 0.35, 40] });
+  assert.deepEqual(flyoverCue(down + 1.99, down + 2.01, PADDED), { kind: "crate", at: [128, 0.555, 46] });
+  assert.equal(flyoverCue(down + 0.01, down + 0.02, PADDED), null);
+  assert.equal(flyoverCue(down - 0.01, down + 1, PADDED), null);
+  assert.equal(flyoverCue(down - 0.01, down + 0.01, WORLD), null);
+});
