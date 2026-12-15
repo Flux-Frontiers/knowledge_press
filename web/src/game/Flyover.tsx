@@ -38,8 +38,8 @@ const AIRSHIP_URL = "models/airship.glb";
 
 /** The crate: 1.4 m long, 1 m wide and high. */
 const CRATE = [1.4, 1.0, 1.0] as const;
-/** From the pad's center to the crate's, along the ramp: just past its foot. */
-const CRATE_DIST = WEDGE.to + 1.3;
+/** From the pad's center to the crate's, along the ramp: past its foot and clear of the landed craft. */
+const CRATE_DIST = Math.max(WEDGE.to + 1.3, LENGTH / 2 + 1);
 
 /**
  * What the flights clear in this forest, and the landing field's pad, which

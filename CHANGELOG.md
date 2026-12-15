@@ -11,6 +11,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A bigger Cyberwing.** The clipper is now 25 m long with a 20 m wingspan,
+  up from 14 m, so it reads as a craft next to the grove signposts. On the
+  landing pad its nose and wings reach past the pad's edge, and its crate is
+  set down 13.5 m from the pad's center, clear of the wing. The airship
+  crosses 40 m over the redwood instead of 35 m, to stay above it. In the web
+  and native forests.
+
 ## [2.1.0] - 2026-12-14
 
 ### Added

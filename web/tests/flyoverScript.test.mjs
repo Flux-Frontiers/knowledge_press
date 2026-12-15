@@ -189,7 +189,7 @@ test("the airship's numbers ForestFlyoverTests.swift checks", () => {
   const p = airshipAt(100, MASTED), q = airshipAt(260, MASTED);
   [133.59006390198286, 40.54, 50.54277777153736].forEach((v, i) => assert.ok(Math.abs(p.pos[i] - v) < 1e-9));
   assert.ok(Math.abs(p.yaw - -3.801384243135731) < 1e-9);
-  [-271.3991548614961, 98.4, -117.37876310125098].forEach((v, i) => assert.ok(Math.abs(q.pos[i] - v) < 1e-9));
+  [-271.3991548614961, 103.4, -117.37876310125098].forEach((v, i) => assert.ok(Math.abs(q.pos[i] - v) < 1e-9));
   assert.ok(Math.abs(q.yaw - 2.7333908849042796) < 1e-9);
 });
 
@@ -214,6 +214,6 @@ test("the airship's first crossing is the one ForestFlyoverTests.swift checks", 
   const f = airshipPassIn(k, WORLD);
   assert.equal(k, 1);
   assert.ok(Math.abs(f.start - 718.6111603304744) < 1e-9 && Math.abs(f.yaw - -2.8504362123381974) < 1e-9);
-  [542.1477943654841, 98.4, -169.5457164673143].forEach((v, i) => assert.ok(Math.abs(f.from[i] - v) < 1e-6));
-  [-546.0408600268829, 98.4, 156.55465527692283].forEach((v, i) => assert.ok(Math.abs(f.to[i] - v) < 1e-6));
+  [542.1477943654841, 103.4, -169.5457164673143].forEach((v, i) => assert.ok(Math.abs(f.from[i] - v) < 1e-6));
+  [-546.0408600268829, 103.4, 156.55465527692283].forEach((v, i) => assert.ok(Math.abs(f.to[i] - v) < 1e-6));
 });

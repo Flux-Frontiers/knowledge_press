@@ -13,10 +13,10 @@
 export const SLOT = 180;
 /** Seconds from one horizon to the other. */
 export const DURATION = 26;
-/** Nose to tail, meters: short enough to stand on the 15 m pad. */
-export const LENGTH = 14;
+/** Nose to tail, meters: an airliner-sized clipper, its nose and wings out over the 15 m pad's edge. */
+export const LENGTH = 25;
 /** Half the wingspan, meters: the model is 0.80 as wide as it is long. */
-export const HALF_SPAN = 5.6;
+export const HALF_SPAN = 0.4 * LENGTH;
 /** Half its height, meters: the model is 0.246 as tall as it is long, and flat underneath. */
 export const HALF_HEIGHT = 0.123 * LENGTH;
 /** The share of slots with a flight in them. */
@@ -323,7 +323,7 @@ export const AIRSHIP_SLOT = 600;
 const AIRSHIP_ODDS = 0.7;
 export const AIRSHIP_PASS = 150;
 /** Its height over the redwood's top: above the Cyberwing's highest crossing, hull and all. */
-const AIRSHIP_ABOVE = 35;
+const AIRSHIP_ABOVE = 40;
 
 /**
  * The airship's crossing in a slot, outside its event, or null when the slot is empty: a slow

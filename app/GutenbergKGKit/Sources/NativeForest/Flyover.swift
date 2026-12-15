@@ -44,8 +44,8 @@ struct FlyoverMast {
 enum Flyover {
     static let slot: Float = 180
     static let duration: Float = 26
-    static let length: Float = 14
-    static let halfSpan: Float = 5.6
+    static let length: Float = 25
+    static let halfSpan: Float = 0.4 * length
     static let halfHeight: Float = 0.123 * length
     static let odds = 0.6
     static let landingOdds = 0.25
@@ -246,7 +246,7 @@ enum Airship {
         pose(t, w).map { Flyover.frame($0.pos, $0.yaw) }
     }
 
-    static let passSlot: Float = 600, passOdds = 0.7, passTime: Float = 150, passAbove: Float = 35
+    static let passSlot: Float = 600, passOdds = 0.7, passTime: Float = 150, passAbove: Float = 40
 
     /// Its crossing in a slot outside its event, or nil when the slot is empty (flyoverScript.ts airshipPassIn).
     static func pass(in slot: Int, _ w: FlyoverWorld) -> Flyover.Flight? {
