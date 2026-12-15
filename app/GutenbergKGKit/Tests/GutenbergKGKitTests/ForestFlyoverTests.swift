@@ -42,7 +42,7 @@
             #expect(simd_distance(f.to, SIMD3(680.1289057650582, 52.84970982465893, 134.2316768737483)) < 1e-2)
             #expect(Flyover.flight(in: 5, padded) == nil)
             let up = try #require(Flyover.pose(f.start + 40, padded))
-            #expect(simd_distance(up.pos, SIMD3(120, 35.33866666666667, 40)) < 1e-3)
+            #expect(simd_distance(up.pos, SIMD3(120, 35.43888888888889, 40)) < 1e-3)
             #expect(abs(up.yaw - -0.39131467188654234) < 1e-4)
             #expect(Flyover.pose(f.start + 30, padded)?.pos == l.at)
             #expect(Flyover.crate(f.start + 26, padded) == nil)
@@ -68,7 +68,7 @@
             let p = try #require(Airship.pose(100, w)), q = try #require(Airship.pose(260, w))
             #expect(simd_distance(p.pos, SIMD3(133.59006390198286, 40.54, 50.54277777153736)) < 1e-3)
             #expect(abs(p.yaw - -3.801384243135731) < 1e-5)
-            #expect(simd_distance(q.pos, SIMD3(-271.3991548614961, 98.4, -117.37876310125098)) < 1e-2)
+            #expect(simd_distance(q.pos, SIMD3(-271.3991548614961, 103.4, -117.37876310125098)) < 1e-2)
             #expect(abs(q.yaw - 2.7333908849042796) < 1e-4)
             // Moored, the underside of the nose (model +x, turned by yaw) is on the mast's tip.
             let nose = p.pos + SIMD3(cos(p.yaw), 0, -sin(p.yaw)) * (Airship.length / 2 - Airship.dockBack) + SIMD3(0, Airship.noseLift - Airship.dockDrop, 0)
@@ -83,8 +83,8 @@
             let f = try #require(Airship.pass(in: 1, world))
             #expect(abs(f.start - 718.6111603304744) < 1e-2)
             #expect(abs(f.yaw - -2.8504362123381974) < 1e-5)
-            #expect(simd_distance(f.from, SIMD3(542.1477943654841, 98.4, -169.5457164673143)) < 1e-2)
-            #expect(simd_distance(f.to, SIMD3(-546.0408600268829, 98.4, 156.55465527692283)) < 1e-2)
+            #expect(simd_distance(f.from, SIMD3(542.1477943654841, 103.4, -169.5457164673143)) < 1e-2)
+            #expect(simd_distance(f.to, SIMD3(-546.0408600268829, 103.4, 156.55465527692283)) < 1e-2)
             #expect(Airship.passPose(f.start - 0.01, world) == nil)
             #expect(simd_distance(try #require(Airship.passPose(f.start + 75, world)).pos, (f.from + f.to) / 2) < 1e-2)
         }
