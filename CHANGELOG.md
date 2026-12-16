@@ -61,6 +61,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   of snow now looks 5 m around instead of 100 m, and at every level snow lies
   smoother over the litter beneath it.
 
+- **White snow in the web forest.** The web forest's winter ground was
+  green-gray, because its floor photo kept its own colors under the snow's
+  gray. It now takes only the photo's light and dark, with a quarter of its
+  bumps, as the Metal forest does. iPhone and the browser.
+
 ## [2.1.0] - 2026-12-14
 
 ### Added

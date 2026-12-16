@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
 // The forest patches three's own shaders by exact text (onBeforeCompile in Trees.tsx,
-// Uplights.tsx and Environment.tsx). These are the lines it replaces and the names its
+// Uplights.tsx, Environment.tsx and World.tsx). These are the lines it replaces and the names its
 // GLSL uses, by the shader each patched material compiles: `physical` for
 // MeshStandardMaterial and `depth` for MeshDepthMaterial (three's WebGLPrograms.js
 // shaderIDs). A three upgrade that moves one fails here, not on screen.
@@ -12,6 +12,7 @@ const ANCHORS = {
   "#include <project_vertex>": ["physical.vertexShader", "depth.vertexShader"],
   "#include <emissivemap_fragment>": ["physical.fragmentShader"],
   "#include <fog_fragment>": ["physical.fragmentShader"],
+  "#include <map_fragment>": ["physical.fragmentShader"],
 };
 
 const count = (text, part) => text.split(part).length - 1;
@@ -30,6 +31,8 @@ test("the names the patches' GLSL uses are still three's", async () => {
   const { ShaderChunk, ShaderLib } = await import("three");
   assert.ok(ShaderChunk.begin_vertex.includes("vec3 transformed"), "begin_vertex no longer declares `transformed`");
   assert.ok(ShaderChunk.project_vertex.includes("vec4 mvPosition"), "project_vertex no longer declares `mvPosition`");
+  // The snow's map_fragment (World.tsx snowOverPhoto) samples the map at this uv.
+  assert.ok(ShaderChunk.map_fragment.includes("texture2D( map, vMapUv )"), "map_fragment no longer samples `map` at `vMapUv`");
   for (const name of ["vec4 diffuseColor", "vec3 totalEmissiveRadiance"]) {
     assert.ok(ShaderLib.physical.fragmentShader.includes(name), `the physical fragment shader no longer declares \`${name}\``);
   }
