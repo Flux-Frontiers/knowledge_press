@@ -34,6 +34,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   over autumn's last three weeks. Every fallen leaf lies on the ground until
   the December solstice, and winter clears them all at once, as before. In
   the web and native forests.
+- **The Wayfarer's Wheel is an exhibit.** It is first in the Exhibits list in
+  Browse, and picking it flies down onto its table. The C key and the camera
+  button no longer stop there: they step through four views, from god's eye
+  back to the cart. In the web and native forests.
+- **Trees light when you stop by them.** At night the nearest book tree lights
+  only once the cart has almost stopped, from 20 m and fully within 10 m.
+  Before, tree after tree lit from 32 m as the cart drove the ring. In the web
+  and native forests.
 
 ### Fixed
 
@@ -48,6 +56,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   bend, so they meet its curb smoothly. The rounded paving now reaches a little
   under the roads it joins, so no hairline of snow shows between them in
   winter. In the web and native forests.
+- **No more speckled snow.** In the Metal forest, single dark pixels no longer
+  sparkle over the snow at dawn and dusk. At the Best level, the sky shading
+  of snow now looks 5 m around instead of 100 m, and at every level snow lies
+  smoother over the litter beneath it.
 
 ## [2.1.0] - 2026-12-14
 

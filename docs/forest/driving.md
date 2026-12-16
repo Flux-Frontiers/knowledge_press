@@ -30,7 +30,7 @@ driving.
 
 ## Cameras
 
-++c++ steps through five cameras, in this order. **Camera** in settings picks one directly.
+++c++ steps through four cameras, in this order.
 
 | Camera | View |
 | --- | --- |
@@ -38,7 +38,11 @@ driving.
 | Behind the cart | The default. Follows a few meters behind, at head height. |
 | High view | Behind and above, looking down at the cart and the road ahead. |
 | God's eye | The whole forest from above the hub, with each grove's name over it. |
-| The Wayfarer's Wheel | Down on the Wheel's table on the hub plaza. Driving, or setting off on the guided tour, goes back to the cart's view. |
+
+The view down on the [Wayfarer's Wheel](reading.md#the-wayfarers-wheel) is
+not in the round: choose it from the **Exhibits** list in **Browse**
+(++x++). Driving, ++c++, or setting off on the guided tour goes back to the
+cart's view.
 
 ### Zoom, pan and fly from god's eye
 

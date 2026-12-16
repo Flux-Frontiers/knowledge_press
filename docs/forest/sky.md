@@ -14,9 +14,9 @@ phone, **Time of day** in the three-dot menu) to step through them.
 At night the stars come out, the lantern lights the road, and lamps light the
 exhibits from their feet. The redwood is floodlit to its top, trunk and
 crown, brightest at the root flare, and shows through the night fog from
-across the forest. The book tree nearest the cart fades on in warm light as
-you ride up to it, from about 32 m and fully lit within 16 m, and fades off
-as you leave. Each visit starts on Live; a mode you pick lasts until you
+across the forest. When you stop by a book tree, it fades on in warm light,
+from about 20 m and fully lit within 10 m, and it fades off as you drive on.
+Trees you only roll past stay dark. Each visit starts on Live; a mode you pick lasts until you
 reload.
 
 ### Where the sky is placed
