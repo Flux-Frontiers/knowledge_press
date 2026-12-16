@@ -108,12 +108,15 @@ export function leafLabels(desktop: boolean): Record<LeafDetail, string> {
     : { low: "Low · 1 in 10 chunks", medium: "Medium · 1 in 4", high: "High · 1 in 2", ultra: "Ultra · every chunk" };
 }
 
-/** The camera views' names, in the order the C key and the bar's button step through them. */
+/**
+ * The camera views' names, in the order the C key and the bar's button step through them. The
+ * Wheel's view is not in the round: the Exhibits list goes to it, and C goes on from it to behind the cart.
+ */
 export const CAMERA_NAME = { cart: "In the cart", follow: "Behind the cart", high: "High view", god: "God's eye", wheel: "The Wayfarer's Wheel" } as const;
 
 /** The view after this one. */
 export function nextCamera(camera: Preferences["camera"]): Preferences["camera"] {
-  return ({ cart: "follow", follow: "high", high: "god", god: "wheel", wheel: "cart" } as const)[camera];
+  return ({ cart: "follow", follow: "high", high: "god", god: "cart", wheel: "follow" } as const)[camera];
 }
 
 export function readPreferences(value?: Partial<Preferences>): Preferences {

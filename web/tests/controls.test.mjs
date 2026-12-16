@@ -134,12 +134,14 @@ test("input reset clears held keyboard, touch axes, look and interaction edges",
   input.resetInput();
 });
 
-test("the camera steps through all five views and comes back", () => {
+test("the camera steps through four views and comes back, leaving the Wheel's view to the Exhibits list", () => {
   const { nextCamera, CAMERA_NAME } = require(`${process.env.FOREST_TEST_BUILD}/preferences.js`);
   const seen = ["cart"];
-  for (let i = 0; i < 5; i++) seen.push(nextCamera(seen.at(-1)));
-  assert.deepEqual(seen, ["cart", "follow", "high", "god", "wheel", "cart"]);
+  for (let i = 0; i < 4; i++) seen.push(nextCamera(seen.at(-1)));
+  assert.deepEqual(seen, ["cart", "follow", "high", "god", "cart"]);
   for (const view of seen) assert.ok(CAMERA_NAME[view]);
+  // From the Wheel's view, C goes on behind the cart.
+  assert.equal(nextCamera("wheel"), "follow");
 });
 
 test("shadows start off, undergrowth and wind start on, and a saved choice is kept", () => {

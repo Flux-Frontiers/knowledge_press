@@ -204,7 +204,8 @@ grove. Each stud lights in its grove's colour as the tour stops there. A
 whole ride turns the little redwood at the centre to gold, and every ride
 after that makes it taller, up to 12. The rim shows your Wayfarer level. The
 studs stay lit until the next ride sets off. Tap the table to read its
-plaque.
+plaque. It is first in the **Exhibits** list in **Browse** (++x++), which
+shows it from above.
 
 Achievements are saved in this browser with the press; see
 [Where your progress lives](getting-started.md#where-your-progress-lives).

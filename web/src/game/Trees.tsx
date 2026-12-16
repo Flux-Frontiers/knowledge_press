@@ -33,9 +33,14 @@ const treeLight = {
   amount: { value: 0 },
   color: { value: new Color("#ffe2c0") },
 };
-/** The rider lights the nearest tree within this many metres of its trunk, fully within TREE_LIGHT_FULL. */
-const TREE_LIGHT_REACH = 32;
-const TREE_LIGHT_FULL = 16;
+/**
+ * The rider lights the nearest tree within this many metres of its trunk, fully within
+ * TREE_LIGHT_FULL, once the cart is down to TREE_LIGHT_STILL metres a second: a tree lights when
+ * the rider stops by it, not as the cart rolls past along the ring.
+ */
+const TREE_LIGHT_REACH = 20;
+const TREE_LIGHT_FULL = 10;
+const TREE_LIGHT_STILL = 1.5;
 /** The lit tree's glow at full: a fraction of its own colour added, so it reads in the dark without washing out. */
 const TREE_LIGHT_STRENGTH = 0.5;
 /** How fast the lamps fade, in full swings per second. */
@@ -271,7 +276,7 @@ export function Trees({
       if (s.portrait !== null) {
         want = s.portrait.tree;
         near = 1;
-      } else if (night > 0) {
+      } else if (night > 0 && Math.abs(sim.speed) <= TREE_LIGHT_STILL) {
         let best = Infinity;
         for (const t of treesNear(forest, sim.x, sim.z, TREE_LIGHT_REACH)) {
           if (!bookShown(t.book, s.timelineYear)) continue;

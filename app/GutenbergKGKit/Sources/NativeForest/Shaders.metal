@@ -435,7 +435,9 @@ kernel void addSky(uint3 id [[thread_position_in_grid]],
 /// meters, from f.ao.x cosine-weighted rays. The rays turn by a per-pixel dither
 /// (interleaved gradient noise) that also turns each frame, so the temporal upscaler averages
 /// a few rays a pixel into many. With f.ao.x under 0, from the sky grid (SkyGrid.swift) instead.
-static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, TRACE_PARAMS) {
+///
+/// :param reach: The share of f.ao.y the rays go.
+static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, TRACE_PARAMS, float reach = 1.0) {
     if (f.ao.x < 0.0) return mix(1.0, skyGrid(world, n, f, skyVol), f.ao.z);
     uint count = uint(f.ao.x);
     if (useMaps || count == 0 || simd_is_helper_thread()) return 1.0;
@@ -451,9 +453,9 @@ static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, TR
         float rad = sqrt(u);
         float3 dir = t * (rad * cos(phi)) + b * (rad * sin(phi)) + n * sqrt(max(0.0, 1.0 - u));
         // The ground is not in the ray scene: a ray heading down meets it at y = 0.
-        if (dir.y < 0.0 && origin.y > 0.0 && origin.y / -dir.y < f.ao.y) continue;
+        if (dir.y < 0.0 && origin.y > 0.0 && origin.y / -dir.y < f.ao.y * reach) continue;
         if (dir.y < 0.0 && origin.y <= 0.0) continue;
-        if (!occluded(ray(origin, dir, 0.0, f.ao.y), f, TRACE)) open++;
+        if (!occluded(ray(origin, dir, 0.0, f.ao.y * reach), f, TRACE)) open++;
     }
     return mix(1.0, float(open) / float(count), f.ao.z);
 }
@@ -1026,6 +1028,9 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
         float run = 2.0 * texel * d.uvScale;
         n = normalize(float3(-hx * 0.005 / run, 1.0, -hz * 0.005 / run));
         }
+        // Snow lies smooth over the litter: a quarter of its bumps. Under a low sun at dawn and dusk
+        // the litter's full bumps turn single pixels from the light, and they crawl as the cart moves.
+        if (d.pad1 == 1) n = normalize(mix(float3(0.0, 1.0, 0.0), n, 0.25));
     }
     if (d.mode == 4) {
         // The game's brick (World.tsx brickMaterial): planar uvs on flat ground, so the tangent
@@ -1035,7 +1040,12 @@ fragment FragOut meshFragment(MeshOut in [[stage_in]],
         float3 m = normalMap.sample(smp, uv).xyz * 2.0 - 1.0;
         n = normalize(float3(m.x, m.z, m.y));
     }
-    float open = skyOpen(in.world, n, in.position.xy, f, TRACE);
+    // On snow the one ray a pixel reaches a twentieth as far (5 m): out in the open a ray that
+    // finds a far grove darkens a lone pixel, and on pale snow under a low sun those pixels sparkle.
+    // What stands close, a trunk or a curb, still shades it. Bare ground keeps the full reach, or
+    // the shade under the trees turns pale.
+    bool snow = (d.mode == 3 || d.mode == 5) && d.pad1 == 1;
+    float open = skyOpen(in.world, n, in.position.xy, f, TRACE, snow ? 0.05 : 1.0);
     // Nothing stands near them to throw light back, and their dark paint would read as black.
     if (d.mode == 0 && d.pad0 == 3) open *= 2.5;
     float sun = sunVisible(in.world, n, false, in.position.xy, f, TRACE);
