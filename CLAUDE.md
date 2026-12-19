@@ -48,7 +48,8 @@ stale forest.
 ## Ask first
 
 - Anything that uploads to Apple (`ios-upload`, `mac-upload`, notarizing).
-- Headless browser checks: they take focus. Prefer a dev build Eric can try.
+- Headless browser checks: they take focus. Prefer a dev build the user
+  can try.
 
 ## Code graphs
 
