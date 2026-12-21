@@ -24,6 +24,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **Pictures are rewritten by the answer model.** With Worker answers, the
+  model chosen in the Model picker now also turns the answer into the picture
+  prompt. Before, the rewrite always used the worker's default model.
+
 - **A bigger Cyberwing.** The clipper is now 25 m long with a 20 m wingspan,
   up from 14 m, so it reads as a craft next to the grove signposts. On the
   landing pad its nose and wings reach past the pad's edge, and its crate is
