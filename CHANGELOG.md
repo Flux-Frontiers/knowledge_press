@@ -24,6 +24,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **Searching the web forest no longer stutters.** Each letter typed in the
+  search box rewrote every leaf and every bark color in the forest. The
+  shaders now read one small mark per tree instead, so a letter holds the page
+  for about 4 ms, down from 26 ms at Medium leaves and 76 ms at
+  Ultra on an M4 Pro. The forest looks the same. Web forest only.
+
 - **vite 8.3.7** (was 8.3.4) for a critical advisory against 8.3.0-8.3.6:
   anyone on the network could run code on a Mac with the dev server open to
   it, as `npm run dev` did until now. The floor in `web/package.json` is now
