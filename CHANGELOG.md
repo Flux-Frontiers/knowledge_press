@@ -30,6 +30,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   for about 4 ms, down from 26 ms at Medium leaves and 76 ms at
   Ultra on an M4 Pro. The forest looks the same. Web forest only.
 
+- **Leaves facing the sun are green, not nearly white.** Around midday the
+  leaves take less of the direct sun, in the web and native forests, and
+  summer's two palest greens are deeper. Moonlight, lamps and a low sun light
+  them as before.
+
 - **vite 8.3.7** (was 8.3.4) for a critical advisory against 8.3.0-8.3.6:
   anyone on the network could run code on a Mac with the dev server open to
   it, as `npm run dev` did until now. The floor in `web/package.json` is now

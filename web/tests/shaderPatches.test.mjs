@@ -12,6 +12,7 @@ const ANCHORS = {
   "#include <color_fragment>": ["physical.fragmentShader"],
   "#include <project_vertex>": ["physical.vertexShader", "depth.vertexShader"],
   "#include <emissivemap_fragment>": ["physical.fragmentShader"],
+  "#include <lights_fragment_begin>": ["physical.fragmentShader"],
   "#include <fog_fragment>": ["physical.fragmentShader"],
   "#include <map_fragment>": ["physical.fragmentShader"],
 };
@@ -36,6 +37,8 @@ test("the names the patches' GLSL uses are still three's", async () => {
   assert.ok(ShaderChunk.color_vertex.includes("vColor.rgb *= instanceColor.rgb"), "color_vertex no longer puts the instance color in `vColor`");
   const vertex = ShaderLib.physical.vertexShader;
   assert.ok(vertex.indexOf("#include <color_vertex>") < vertex.indexOf("#include <begin_vertex>"), "color_vertex no longer comes before begin_vertex");
+  // The leaves take less of a high sun by scaling `directLight` after this line (Trees.tsx LEAF_SUN).
+  assert.equal(count(ShaderChunk.lights_fragment_begin, "getDirectionalLightInfo( directionalLight, directLight );"), 1, "lights_fragment_begin no longer reads the sun on that line");
   // The snow's map_fragment (World.tsx snowOverPhoto) samples the map at this uv.
   assert.ok(ShaderChunk.map_fragment.includes("texture2D( map, vMapUv )"), "map_fragment no longer samples `map` at `vMapUv`");
   for (const name of ["vec4 diffuseColor", "vec3 totalEmissiveRadiance"]) {
