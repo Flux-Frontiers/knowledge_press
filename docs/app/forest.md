@@ -48,7 +48,7 @@ Press **?** in the forest for the full list.
 | **Shift** | Go faster |
 | **Space** | Brake |
 | **Arrows or drag** | Look around |
-| **C** | Next view: behind the cart, seat, high, god's eye, the Wayfarer's Wheel |
+| **C** | Next view: behind the cart, seat, high, god's eye |
 | **H** | Go home to the redwood |
 | **E** | Press the book, or read the plaque |
 | **R** | Open the book |
