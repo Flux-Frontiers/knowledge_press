@@ -29,7 +29,8 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints. Click **Start driving**.
+Open the URL Vite prints. Click **Start driving**. `npm run dev:lan` also
+answers other devices on your network, to try the forest on a phone or iPad.
 
 To read books in the forest (**Open the book** on a tree's card), run
 `make web-books` from the repository root first. It writes each book's text to
