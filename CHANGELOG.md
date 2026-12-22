@@ -24,6 +24,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **Searching the web forest no longer stutters.** Each letter typed in the
+  search box rewrote every leaf and every bark color in the forest. The
+  shaders now read one small mark per tree instead, so a letter holds the page
+  for about 4 ms, down from 26 ms at Medium leaves and 76 ms at
+  Ultra on an M4 Pro. The forest looks the same. Web forest only.
+
 - **Pictures are rewritten by the answer model.** With Worker answers, the
   model chosen in the Model picker now also turns the answer into the picture
   prompt. Before, the rewrite always used the worker's default model.

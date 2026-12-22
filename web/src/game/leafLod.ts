@@ -22,6 +22,23 @@ export function leafOrder(leafStart: number, leafCount: number): Uint32Array {
 }
 
 /**
+ * How many of a grove's slots, from the first, hold leaves the season keeps.
+ *
+ * :param order: The grove's leafOrder.
+ * :param density: The share of its leaves the season shows.
+ */
+export function keptLeaves(order: Uint32Array, leafStart: number, density: number): number {
+  if (density >= 0.999) return order.length;
+  let lo = 0, hi = order.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (leafHash(leafStart + order[mid]!) < density) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
  * The fraction of a grove's leaves drawn at an edge distance in metres: all of
  * them within `full`, then falling as 1 / distance, as a leaf's size on screen
  * does, down to `floor`. Cuts the shadow pass too, where far groves cost most.
