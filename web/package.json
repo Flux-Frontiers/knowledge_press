@@ -4,7 +4,8 @@
   "version": "2.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host --port 5173",
+    "dev": "vite --port 5173",
+    "dev:lan": "vite --host --port 5173",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host --port 5173",
     "test": "node scripts/test.mjs",

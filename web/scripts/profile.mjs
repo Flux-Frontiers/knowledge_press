@@ -7,7 +7,7 @@
 //   npm i --no-save playwright && npx playwright install chromium
 //   node scripts/profile.mjs [label]
 //
-// Env: FOREST_URL (default http://127.0.0.1:5173); CASES, a JSON list of
+// Env: FOREST_URL (default http://localhost:5173); CASES, a JSON list of
 // { camera, leaves, shadows, nolod?, day?, zoomIn? }; BREAKDOWN=1 to list triangles by
 // kind of mesh; OUT for results-<label>.jsonl and a screenshot per case
 // (default ../screenshots/profile, which git ignores).
@@ -16,7 +16,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
-const base = process.env.FOREST_URL ?? "http://127.0.0.1:5173";
+const base = process.env.FOREST_URL ?? "http://localhost:5173";
 const out = resolve(process.env.OUT ?? "../screenshots/profile");
 mkdirSync(out, { recursive: true });
 const label = process.argv[2] ?? "run";

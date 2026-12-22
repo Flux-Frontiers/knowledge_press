@@ -26,9 +26,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **vite 8.3.7** (was 8.3.4) for a critical advisory against 8.3.0-8.3.6:
   anyone on the network could run code on a Mac with the dev server open to
-  it, and `npm run dev` opens it. The floor in `web/package.json` is now
+  it, as `npm run dev` did until now. The floor in `web/package.json` is now
   `^8.3.7`. Its bundler moves with it (rolldown 1.2.19, postcss 8.5.35).
   Run `npm ci` in `web/` in every checkout. The built forest is not affected.
+- **The web dev server answers this computer only.** `npm run dev` and
+  `make web-dev` no longer listen on the network. To try the forest on a phone
+  or iPad, use `npm run dev:lan` or `make web-dev-lan`.
 
 - **Pictures are rewritten by the answer model.** With Worker answers, the
   model chosen in the Model picker now also turns the answer into the picture
