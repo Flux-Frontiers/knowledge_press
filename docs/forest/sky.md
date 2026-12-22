@@ -14,9 +14,9 @@ phone, **Time of day** in the three-dot menu) to step through them.
 At night the stars come out, the lantern lights the road, and lamps light the
 exhibits from their feet. The redwood is floodlit to its top, trunk and
 crown, brightest at the root flare, and shows through the night fog from
-across the forest. The book tree nearest the cart fades on in warm light as
-you ride up to it, from about 32 m and fully lit within 16 m, and fades off
-as you leave. Each visit starts on Live; a mode you pick lasts until you
+across the forest. When you stop by a book tree, it fades on in warm light,
+from about 20 m and fully lit within 10 m, and it fades off as you drive on.
+Trees you only roll past stay dark. Each visit starts on Live; a mode you pick lasts until you
 reload.
 
 ### Where the sky is placed
@@ -154,7 +154,7 @@ Through autumn the broadleaf trees drop their leaves day by day, from a full
 canopy at the September equinox to bare wood at the December solstice. The
 fallen leaves lie under their trees in their autumn colors, and the floor
 takes those colors under each grove, red under the maples and gold under the
-ginkgos. They thin away over autumn's last three weeks. South of the equator
+ginkgos. They lie there until the solstice, when winter clears them. South of the equator
 the fall comes half a year later.
 
 The redwood is evergreen: it keeps every needle all year, in a dark green
@@ -177,6 +177,12 @@ Recorded sounds of the outdoors follow the sky and the season.
 
 Wind runs under all of it. It is silent while **Wind and gentle cart
 motion** is off.
+
+The [Cyberwing](the-forest.md#flights) has its own sound: an engine whine
+over a low thrum, louder and higher as it comes near and lower as it goes. On
+a landing the engines spool down to an idle, and a chime marks the crate
+being set down. It is synthesized, not recorded, and follows the same
+settings.
 
 The sounds stop while a voice speaks, and while the forest is hidden or in
 **Silent mode**. **Forest sounds**, under **Environment** in

@@ -56,14 +56,16 @@ struct DiaryBrowseTests {
 
     @Test func entryCountsMatchWhatThePipelineChunked() throws {
         let diaries = try openDiaries()
-        // Distinct-timestamp counts, verified against the pack directly when
-        // this feature was built — a regression here means the entry grouping
-        // broke, not that the corpus changed under the test.
+        // Distinct-timestamp counts, checked against gutenberg_kg's
+        // entries.audit.tsv for the library built 2026-12-22, less three days of
+        // Evelyn's with under ten characters ("A fast."). They change when
+        // that library's diaries do; otherwise a failure means the entry
+        // grouping broke.
         let expected: [String: Int] = [
-            "evelyn-volume-1": 874,
-            "evelyn-volume-2": 1_427,
-            "johnson": 88,
-            "pepys-complete": 3_358,
+            "evelyn-volume-1": 882,
+            "evelyn-volume-2": 1_432,
+            "johnson": 89,
+            "pepys-complete": 3_411,
         ]
         for (kgName, count) in expected {
             #expect(try diaries.diaryEntries(kgName: kgName).count == count, "\(kgName)")
@@ -117,7 +119,7 @@ struct DiaryBrowseTests {
         let browser = try openBrowser()
         let start = ContinuousClock.now
         let whole = try await browser.wholeBook(genre: "diaries", book: "The Diary of Samuel Pepys — Complete")
-        #expect(whole.count == 3358)
+        #expect(whole.count == 3411)
         #expect(start.duration(to: .now) < .seconds(5))
     }
 
@@ -132,13 +134,13 @@ struct DiaryBrowseTests {
         let browser = try openBrowser()
         let entries = try await browser.chapters(
             genre: "diaries", book: "The Diary of Samuel Pepys — Complete")
-        #expect(entries.count == 3_358)
+        #expect(entries.count == 3_411)
 
         let content = try await browser.chapter(
             genre: "diaries", book: "The Diary of Samuel Pepys — Complete", sectionId: entries[0].id)
         #expect(!content.text.isEmpty)
         #expect(content.index == 0)
-        #expect(content.total == 3_358)
+        #expect(content.total == 3_411)
     }
 
     @Test func browserRejectsAnUnknownDiary() async throws {

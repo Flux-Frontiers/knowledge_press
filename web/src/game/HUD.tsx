@@ -653,6 +653,14 @@ function SoundsOffer() {
   );
 }
 
+/** Down onto the Wayfarer's Wheel's table, as an exhibit; driving off goes back to the cart. */
+function visitWheel() {
+  const g = useGame.getState();
+  g.selectGrove(null);
+  useGame.setState({ atlasOpen: false });
+  g.setPreferences({ camera: "wheel" });
+}
+
 function jumpToExhibit(e: Exhibit) {
   useGame.getState().selectGrove(null);
   useGame.getState().requestJump(exhibitApproach(e), e.label);
@@ -817,6 +825,17 @@ function ExhibitsTab({ forest }: { forest: Forest }) {
   return (<>
     <p className="mt-2 text-sm text-muted">Jump to an exhibit. The cart stays yours; steer to hop off.</p>
     <ul className="mt-3 min-h-0 flex-1 space-y-1 overflow-auto">
+      <li>
+        <button type="button" onClick={visitWheel}
+          className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left hover:bg-bg">
+          <span className="size-2.5 shrink-0 rotate-45 bg-[#c9a24a]" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium leading-snug">The Wayfarer&rsquo;s Wheel</span>
+            <span className="block text-xs text-muted">Exhibit · the view down on its table</span>
+          </span>
+          <span className="text-xs text-primary">View</span>
+        </button>
+      </li>
       {forest.exhibits.filter((e) => bookShown(e, timelineYear)).map((e) => (
         <li key={e.id}>
           <button type="button" onClick={() => jumpToExhibit(e)}

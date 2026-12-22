@@ -347,6 +347,17 @@
             drive?.takeKeys()
         }
 
+        /// Down onto the Wayfarer's Wheel's table, from the Exhibits list (HUD.tsx visitWheel).
+        func visitWheel() {
+            guard let drive else { return }
+            closeTimeline()
+            closeMoots()
+            (browse, open, reading) = (nil, nil, nil)
+            nearby.pin(nil)
+            drive.visitWheel()
+            drive.takeKeys()
+        }
+
         /// Puts the cart at a place on the minimap.
         func jump(to stand: ForestMap.Stand) {
             nearby.pin(nil)

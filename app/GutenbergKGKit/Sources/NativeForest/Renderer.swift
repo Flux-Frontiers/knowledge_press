@@ -1091,15 +1091,18 @@ public final class ForestRenderer {
     private var litTree: (tree: Int?, amount: Float) = (nil, 0)
 
     /// Lights the tree nearest the rider at night, as Trees.tsx's frame loop does: fully within
-    /// 16 m of its trunk, not at all past 32. A new tree waits for the old one's lamps to go out.
+    /// 10 m of its trunk, not at all past 20, and only once the cart is down to 1.5 m a second, so a
+    /// tree lights when the rider stops by it, not as the cart rolls past. A new tree waits for the
+    /// old one's lamps to go out.
     ///
     /// :param rider: The rider's x and z; the camera stands in for the cart.
+    /// :param speed: The cart's speed, m/s.
     /// :param dt: Seconds since the last call; infinity skips the fade.
-    public func lightTree(near rider: SIMD2<Float>, dt: Float) {
+    public func lightTree(near rider: SIMD2<Float>, speed: Float = 0, dt: Float) {
         func distance(_ i: Int) -> Float { simd_distance(SIMD2(export.trees[i].x, export.trees[i].y), rider) }
-        let reach: Float = 32, full: Float = 16
+        let reach: Float = 20, full: Float = 10
         var want: Int?, best = Float.infinity
-        if sky.lamps > 0 {
+        if sky.lamps > 0, abs(speed) <= 1.5 {
             for i in export.trees.indices where distance(i) < min(best, reach) && (year == nil || stands(export.growth[i].book.year)) { want = i; best = distance(i) }
             // Keep the lit tree unless another is clearly nearer, so walking between two does not flicker.
             if let cur = litTree.tree, cur != want, distance(cur) < min(reach, best + 2) { want = cur; best = distance(cur) }
@@ -2189,7 +2192,13 @@ public final class ForestRenderer {
         enc.setRenderPipelineState(pipes.meshPipeline)
         drawMesh(enc, ground, &f)
         enc.setRenderPipelineState(pipes.blendPipeline)
-        for m in flats { drawMesh(enc, m, &f) }
+        for (i, m) in flats.enumerated() {
+            // The flats draw in order with no depth test. The curbs are solid, so a stone's far side,
+            // seen from behind, would paint over its top: only the sides that face the camera draw.
+            enc.setCullMode(i == curbFlat ? .back : .none)
+            drawMesh(enc, m, &f)
+        }
+        enc.setCullMode(.none)
         for r in rings { drawMesh(enc, r.genre == trailGrove ? r.picked : r.plain, &f) }
         if let speaker { drawMesh(enc, speaker, &f) }
         if sky.lamps > 0.01 {

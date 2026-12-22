@@ -611,14 +611,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         jump(x: home.x, z: home.z, yaw: home.yaw)
     }
 
-    /// The next view: behind, seat, high, god's eye, the Wheel; in the timeline, round the redwood or god's eye.
+    /// The next view: behind, seat, high, god's eye, and back behind; in the timeline, round the redwood or god's eye.
     public func nextView() {
         let all = Cart.View.allCases, i = all.firstIndex(of: cartView)!
         if inTimeline {
             if god == nil { rise() } else { (god, names.isHidden) = (nil, true); cut() }
-        } else if god != nil {
-            visitWheel()
-        } else if atWheel {
+        } else if god != nil || atWheel {
             land()
         } else if i + 1 < all.count {
             cartView = all[i + 1]
@@ -738,10 +736,14 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         onOverhead?(true)
     }
 
-    /// From god's eye down to the Wayfarer's Wheel; without one, to the cart.
-    private func visitWheel() {
-        guard let eye = god, renderer.wheelTable != nil else { return land() }
-        (god, dive, atWheel) = (nil, GodsEye.Dive(from: eye, camera), true)
+    /// Down onto the Wayfarer's Wheel's table, from god's eye or the cart, as the Exhibits list
+    /// asks; driving off goes back to the cart. Not in the C key's round.
+    public func visitWheel() {
+        guard let table = renderer.wheelTable, !atWheel else { return }
+        endTimeline()
+        let from = god.map { GodsEye.Dive(from: $0, camera) }
+            ?? GodsEye.Dive(from: camera, look: table, arc: 0.3)
+        (god, dive, atWheel) = (nil, from, true)
         names.isHidden = true
         onOverhead?(true)
         wake()
@@ -885,7 +887,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         if cameHome { onRide?(.home) }
         cameHome = renderer.tour?.done == true
         if let c = renderer.cart {
-            renderer.lightTree(near: SIMD2(c.x, c.z), dt: dt)
+            renderer.lightTree(near: SIMD2(c.x, c.z), speed: c.speed, dt: dt)
             if !circling, now - poseAt > 0.08 {
                 poseAt = now
                 onPose?(c.x, c.z, c.yaw, c.speed)
@@ -916,7 +918,13 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         }
         if renderer.celebrating { lastInput = now }
         if renderer.wind { renderer.windTime += dt }
-        renderer.flyoverClock = (renderer.flyoverClock ?? 0) + dt
+        let flown = renderer.flyoverClock ?? 0
+        renderer.flyoverClock = flown + dt
+        // The Cyberwing's engines and a landing's cues (wingSound.ts), heard from the camera.
+        if let w = renderer.flyoverWorld, let t = renderer.flyoverClock {
+            sounds.wing(Flyover.sound(t, w, ear: camera.position))
+            if let c = Flyover.cue(from: flown, to: t, w) { sounds.cue(c.kind, away: simd_distance(c.at, camera.position)) }
+        }
         slowDown(now)
 
         let size = view.drawableSize

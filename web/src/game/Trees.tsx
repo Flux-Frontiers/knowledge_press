@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, RGBADepthPacking, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector4, type WebGLProgramParametersWithUniforms } from "three";
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RedFormat, RepeatWrapping, RGBADepthPacking, ShaderChunk, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector4, type WebGLProgramParametersWithUniforms } from "three";
 import { MAC_APP, textureAnisotropy } from "./Environment";
 import { selectLeafDensity, useGame } from "./store";
 import type { Forest } from "./forest";
 import { bookMatchesQuery, treesNear } from "./forest";
-import { godLeafBlend, leafFraction, leafHash, leafOrder } from "./leafLod";
+import { godLeafBlend, keptLeaves, leafFraction, leafOrder } from "./leafLod";
 import { SEASONS, type SeasonName } from "./seasons";
 import { treeExtent } from "./portrait";
 import { sim } from "./sim";
 import { leafOutline, SPECIES, type LeafShape, type Species } from "./species";
 import { bookShown, TIMELINE_OFF } from "./timeline";
+import { DIM_BARK, MARK_DIM, MARK_FOUND, TREE_MARK_GLSL, writeMarks } from "./treeMarks";
 import { lamps } from "./sky";
 
 const dummy = new Object3D();
@@ -21,6 +22,9 @@ const white = new Color("#ffffff");
 const timelineYear = { value: TIMELINE_OFF };
 /** The year an undated book's vertices carry: before any timeline stop, so it always stands. */
 const UNDATED = -1e6;
+
+/** Each tree's mark from the search or a portrait (treeMarks.ts), one texel a tree, shared by every tree shader. */
+const treeMarks: { value: DataTexture | null } = { value: null };
 
 /**
  * The tree lit at night as the rider comes near it (Trees' frame loop): its trunk's x and z,
@@ -33,9 +37,14 @@ const treeLight = {
   amount: { value: 0 },
   color: { value: new Color("#ffe2c0") },
 };
-/** The rider lights the nearest tree within this many metres of its trunk, fully within TREE_LIGHT_FULL. */
-const TREE_LIGHT_REACH = 32;
-const TREE_LIGHT_FULL = 16;
+/**
+ * The rider lights the nearest tree within this many metres of its trunk, fully within
+ * TREE_LIGHT_FULL, once the cart is down to TREE_LIGHT_STILL metres a second: a tree lights when
+ * the rider stops by it, not as the cart rolls past along the ring.
+ */
+const TREE_LIGHT_REACH = 20;
+const TREE_LIGHT_FULL = 10;
+const TREE_LIGHT_STILL = 1.5;
 /** The lit tree's glow at full: a fraction of its own colour added, so it reads in the dark without washing out. */
 const TREE_LIGHT_STRENGTH = 0.5;
 /** How fast the lamps fade, in full swings per second. */
@@ -60,13 +69,19 @@ function addTreeLight(shader: WebGLProgramParametersWithUniforms, world: string)
       totalEmissiveRadiance += treeLightColor * treeLightAmount * ${TREE_LIGHT_STRENGTH.toFixed(3)} * treeLightAcross * treeLightUp * diffuseColor.rgb;`);
 }
 
-/** Collapses the vertices of trees whose year has not come (bark, and its shadow); the bark also takes the tree light. */
+/** Collapses the vertices of trees whose year has not come (bark, and its shadow); the bark also darkens where a search passes its tree over, and takes the tree light. */
 function gateByYear(material: MeshStandardMaterial | MeshDepthMaterial, key: string, lit = false) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.timelineYear = timelineYear;
     shader.vertexShader = "attribute float bookYear; uniform float timelineYear;\n" + shader.vertexShader.replace(
       "#include <begin_vertex>", "#include <begin_vertex>\n          transformed *= step(bookYear, timelineYear);");
-    if (lit) addTreeLight(shader, "(modelMatrix * vec4(transformed, 1.0)).xyz");
+    if (!lit) return;
+    shader.uniforms.treeMarks = treeMarks;
+    shader.vertexShader = `${TREE_MARK_GLSL}varying float vTreeShade;\n` + shader.vertexShader.replace(
+      "#include <begin_vertex>", `#include <begin_vertex>\n          vTreeShade = treeMark() == ${MARK_DIM} ? ${DIM_BARK.toFixed(3)} : 1.0;`);
+    shader.fragmentShader = "varying float vTreeShade;\n" + shader.fragmentShader.replace(
+      "#include <color_fragment>", "#include <color_fragment>\n          diffuseColor.rgb *= vTreeShade;");
+    addTreeLight(shader, "(modelMatrix * vec4(transformed, 1.0)).xyz");
   };
   material.customProgramCacheKey = () => key;
 }
@@ -85,10 +100,9 @@ function barkMaterial(species: Species) {
     map: load("color", true),
     normalMap: load("normal"),
     roughness: 0.92,
-    vertexColors: true,
     metalness: 0,
   });
-  gateByYear(material, "forest-bark-year-v2", true);
+  gateByYear(material, "forest-bark-year-v3", true);
   return material;
 }
 
@@ -104,17 +118,25 @@ function leafGeometry(leaf: LeafShape) {
   return g;
 }
 
-function keepLeaf(i: number, density: number): boolean {
-  if (density >= 0.999) return true;
-  return leafHash(i) < density;
-}
-
 /** Groves nearer than this, metres from the camera to the grove's edge, draw every leaf; the Mac app never thins. */
 const LEAF_FULL = MAC_APP ? Infinity : 60;
 /** The fewest leaves a far grove keeps, as a fraction of its own. */
 const LEAF_FLOOR = 0.15;
 /** About where the crowns are, metres: god's-eye thinning reads the camera's height above them. */
 const CROWN_HEIGHT = 12;
+/**
+ * The share of high sun the leaves take: all of it, and the tone curve washes the palest ones
+ * nearly white. Moonlight and a low sun are left whole, as are the lamps and the shade.
+ * The Metal forest keeps 0.75 (Shaders.metal leafSun): its fuller crowns shade themselves.
+ * `?leafsun=1` draws them in full sun, to compare.
+ */
+const LEAF_SUN = (() => {
+  const value = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("leafsun");
+  const share = value ? Number(value) : 0.55;
+  return Number.isFinite(share) ? Math.min(1, Math.max(0, share)) : 0.55;
+})();
+/** three's line that reads the sun or moon, in lights_fragment_begin. */
+const SUN_LINE = "getDirectionalLightInfo( directionalLight, directLight );";
 /** `?nolod` draws god's eye with every leaf, as before godLeafBlend, to compare. */
 const GOD_LOD = typeof window === "undefined" || !new URLSearchParams(window.location.search).has("nolod");
 
@@ -136,6 +158,8 @@ export function Trees({
   // `leafScale`: three uploads a material's uniforms only when the material changes between draws.
   const materials = useMemo(() => forest.chunks.map(() => {
     const leafScale = { value: 1 };
+    // The season keeps the leaves in the slots below this (leafLod.ts keptLeaves).
+    const leafKept = { value: 0 };
     const leaf = new MeshStandardMaterial({ roughness: 0.8, side: DoubleSide });
     const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide });
     for (const material of [leaf, depth]) {
@@ -143,13 +167,26 @@ export function Trees({
         shader.uniforms.windTime = wind;
         shader.uniforms.windStrength = windStrength;
         shader.uniforms.leafScale = leafScale;
+        shader.uniforms.leafKept = leafKept;
+        shader.uniforms.treeMarks = treeMarks;
         shader.uniforms.timelineYear = timelineYear;
-        shader.vertexShader = "uniform float windTime; uniform float windStrength; uniform float leafScale;\n"
-          + "attribute float bookYear; uniform float timelineYear;\n" + shader.vertexShader;
+        shader.vertexShader = "uniform float windTime; uniform float windStrength; uniform float leafScale; uniform float leafKept;\n"
+          + "attribute float bookYear; uniform float timelineYear;\n" + TREE_MARK_GLSL + shader.vertexShader;
+        // A found tree's leaves are brighter. The depth shader has no color to brighten.
+        const found = material === leaf ? `if (mark == ${MARK_FOUND}) vColor.rgb = foundLeaf(vColor.rgb);` : "";
         // God's eye draws fewer leaves, each enlarged about its stalk (leafLod.ts godLeafBlend).
-        shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n          float shown = step(bookYear, timelineYear);\n          transformed *= leafScale * shown;");
+        shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+          int mark = treeMark();
+          float shown = step(bookYear, timelineYear) * leafShare(mark, float(gl_InstanceID) < leafKept);
+          transformed *= leafScale * shown;
+          ${found}`);
         // Leaves replace project_vertex below, so the tree light's world position is set here, from the instance.
         if (material === leaf) addTreeLight(shader, "(modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz");
+        if (material === leaf) {
+          // The light's color carries its intensity: the moon's is at most 0.55 and the noon sun's 2.4 (sky.ts).
+          shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_begin>", ShaderChunk.lights_fragment_begin.replace(SUN_LINE,
+            `${SUN_LINE}\n            directLight.color *= mix(1.0, ${LEAF_SUN.toFixed(3)}, smoothstep(0.55, 2.4, directLight.color.r));`));
+        }
         // Three's project_vertex, with the wind added in world space after the
         // instance matrix: in leaf space a flap along the face normal would be
         // scaled down by the blade's thin z.
@@ -174,9 +211,9 @@ export function Trees({
           gl_Position = projectionMatrix * mvPosition;
         `);
       };
-      material.customProgramCacheKey = () => (material === leaf ? "forest-leaf-wind-lit-v6" : "forest-leaf-wind-v5");
+      material.customProgramCacheKey = () => (material === leaf ? "forest-leaf-wind-lit-v8" : "forest-leaf-wind-v6");
     }
-    return { leaf, depth, leafScale };
+    return { leaf, depth, leafScale, leafKept };
   }), [forest, wind, windStrength]);
   useEffect(() => () => materials.forEach((m) => { m.leaf.dispose(); m.depth.dispose(); }), [materials]);
 
@@ -188,19 +225,25 @@ export function Trees({
   // Broadleaf density: autumn's thins day by day toward winter's (seasons.ts leafDensity).
   const broadleaf = useGame(selectLeafDensity);
 
-  // Each vertex and leaf carries its book's year, for the timeline's shader gate.
+  const marks = useMemo(() => new DataTexture(new Uint8Array(forest.trees.length), forest.trees.length, 1, RedFormat), [forest]);
+  useEffect(() => () => marks.dispose(), [marks]);
+
+  // Each vertex and leaf carries its book's year, for the timeline's shader gate, and its tree, for the marks.
   const treeYears = useMemo(() => forest.trees.map((t) => t.book.year ?? UNDATED), [forest]);
   const bark = useMemo(() => forest.chunks.map(({ bark: b }, ci) => {
     const g = new BufferGeometry();
     const years = new Float32Array(b.count);
+    const trees = new Float32Array(b.count);
     forest.trees.forEach((t, ti) => {
-      if (t.chunk === ci) years.fill(treeYears[ti]!, t.woodStart, t.woodStart + t.woodCount);
+      if (t.chunk !== ci) return;
+      years.fill(treeYears[ti]!, t.woodStart, t.woodStart + t.woodCount);
+      trees.fill(ti, t.woodStart, t.woodStart + t.woodCount);
     });
+    g.setAttribute("treeIndex", new BufferAttribute(trees, 1));
     g.setAttribute("bookYear", new BufferAttribute(years, 1));
     g.setAttribute("position", new BufferAttribute(b.pos, 3));
     g.setAttribute("normal", new BufferAttribute(b.normal, 3));
     g.setAttribute("uv", new BufferAttribute(b.uv, 2));
-    g.setAttribute("color", new BufferAttribute(new Float32Array(b.count * 3), 3));
     g.setIndex(new BufferAttribute(b.index, 1));
     g.computeBoundingSphere();
     return g;
@@ -218,7 +261,7 @@ export function Trees({
       if (a >= tree.woodStart && a < end) kept.push(a, index[i + 1]!, index[i + 2]!);
     }
     const g = new BufferGeometry();
-    for (const name of ["position", "normal", "uv", "color", "bookYear"]) g.setAttribute(name, source.getAttribute(name));
+    for (const name of ["position", "normal", "uv", "bookYear", "treeIndex"]) g.setAttribute(name, source.getAttribute(name));
     g.setIndex(kept);
     g.computeBoundingSphere();
     return g;
@@ -230,7 +273,7 @@ export function Trees({
   const leafRefs = useRef<(InstancedMesh | null)[]>([]);
   const chunkRefs = useRef<(Group | null)[]>([]);
   const orders = useMemo(() => forest.chunks.map((c) => leafOrder(c.leafStart, c.leafCount)), [forest]);
-  // Per grove, its species' leaf shape plus each instance slot's year, in the slot order the layout effect writes.
+  // Per grove, its species' leaf shape plus each instance slot's year and tree, in the slot order the layout effect writes.
   const groveLeafGeoms = useMemo(() => forest.chunks.map((c, ci) => {
     const base = leafGeoms[c.species]!;
     const g = new BufferGeometry();
@@ -238,13 +281,18 @@ export function Trees({
     g.setIndex(base.getIndex());
     const years = new Float32Array(Math.max(1, c.leafCount));
     const order = orders[ci]!;
-    for (let n = 0; n < c.leafCount; n++) years[n] = treeYears[forest.leaves.treeIndex[c.leafStart + order[n]!]!]!;
+    const trees = new Float32Array(years.length);
+    for (let n = 0; n < c.leafCount; n++) {
+      trees[n] = forest.leaves.treeIndex[c.leafStart + order[n]!]!;
+      years[n] = treeYears[trees[n]!]!;
+    }
     g.setAttribute("bookYear", new InstancedBufferAttribute(years, 1));
+    g.setAttribute("treeIndex", new InstancedBufferAttribute(trees, 1));
     return g;
   }), [forest, leafGeoms, orders, treeYears]);
   useEffect(() => () => groveLeafGeoms.forEach((g) => g.dispose()), [groveLeafGeoms]);
   useEffect(() => () => barkDepth.dispose(), [barkDepth]);
-  // Per grove, the slots up to the last leaf with any size; the frame loop cuts the count below it by distance.
+  // Per grove, the slots that may show a leaf; the frame loop cuts the count below it by distance.
   const kept = useRef<number[]>([]);
   useEffect(() => () => bark.forEach((g) => g.dispose()), [bark]);
   useEffect(() => () => leafGeoms.forEach((g) => g.dispose()), [leafGeoms]);
@@ -271,7 +319,7 @@ export function Trees({
       if (s.portrait !== null) {
         want = s.portrait.tree;
         near = 1;
-      } else if (night > 0) {
+      } else if (night > 0 && Math.abs(sim.speed) <= TREE_LIGHT_STILL) {
         let best = Infinity;
         for (const t of treesNear(forest, sim.x, sim.z, TREE_LIGHT_REACH)) {
           if (!bookShown(t.book, s.timelineYear)) continue;
@@ -341,20 +389,39 @@ export function Trees({
 
   useLayoutEffect(() => {
     // The season's wood colour tints the photo bark rather than replacing it.
-    const colors = bark.map((g) => g.getAttribute("color") as BufferAttribute);
-    const tint = new Color(palette.wood).lerp(white, 0.55);
-    for (let ti = 0; ti < forest.trees.length; ti++) {
-      const tree = forest.trees[ti]!;
-      const attr = colors[tree.chunk]!;
-      color.copy(tint);
-      if (match && !match.has(ti)) color.multiplyScalar(0.45);
-      for (let k = 0; k < tree.woodCount; k++) attr.setXYZ(tree.woodStart + k, color.r, color.g, color.b);
-    }
-    for (const attr of colors) attr.needsUpdate = true;
-  }, [forest, bark, palette.wood, match]);
+    for (const m of barkMats) m.color.set(palette.wood).lerp(white, 0.55);
+  }, [barkMats, palette.wood]);
 
   useLayoutEffect(() => {
-    const { pos, scale, quat, tint, treeIndex } = forest.leaves;
+    writeMarks(marks.image.data as Uint8Array, match, only !== null);
+    marks.needsUpdate = true;
+    treeMarks.value = marks;
+  }, [marks, match, only]);
+
+  // Where every leaf hangs, at full size: the shader hides and shrinks them by season and mark.
+  useLayoutEffect(() => {
+    const { pos, scale, quat } = forest.leaves;
+    forest.chunks.forEach((chunk, ci) => {
+      const mesh = leafRefs.current[ci];
+      if (!mesh) return;
+      const order = orders[ci]!;
+      for (let n = 0; n < chunk.leafCount; n++) {
+        const i = chunk.leafStart + order[n]!;
+        dummy.position.set(pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!);
+        dummy.scale.set(scale[i * 3]!, scale[i * 3 + 1]!, scale[i * 3 + 2]!);
+        dummy.quaternion.set(quat[i * 4]!, quat[i * 4 + 1]!, quat[i * 4 + 2]!, quat[i * 4 + 3]!);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(n, dummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.count = chunk.leafCount;
+      // Bounds from the real instances, so frustum culling can skip this grove.
+      mesh.computeBoundingSphere();
+    });
+  }, [forest, orders]);
+
+  useLayoutEffect(() => {
+    const { tint } = forest.leaves;
     forest.chunks.forEach((chunk, ci) => {
       const mesh = leafRefs.current[ci];
       if (!mesh) return;
@@ -370,33 +437,22 @@ export function Trees({
         : own
           ? own.map((hex) => new Color(hex))
           : palette.foliage.map((hex) => new Color(hex).offsetHSL(dh, ds, dl));
-      const density = species.evergreen ? 1 : broadleaf;
       const order = orders[ci]!;
-      let last = -1;
-      for (let n = 0; n < chunk.leafCount; n++) {
-        const i = chunk.leafStart + order[n]!;
-        const treeI = treeIndex[i]!;
-        const dim = match && !match.has(treeI);
-        const visible = keepLeaf(i, density) && !dim;
-        dummy.position.set(pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!);
-        const s = visible ? 1 : match && dim && only === null ? 0.15 : 0;
-        if (s > 0) last = n;
-        dummy.scale.set(scale[i * 3]! * s, scale[i * 3 + 1]! * s, scale[i * 3 + 2]! * s);
-        dummy.quaternion.set(quat[i * 4]!, quat[i * 4 + 1]!, quat[i * 4 + 2]!, quat[i * 4 + 3]!);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(n, dummy.matrix);
-        color.copy(foliage[tint[i]! % foliage.length]!);
-        if (match && match.has(treeI)) color.offsetHSL(0, 0.05, 0.08);
-        mesh.setColorAt(n, color);
-      }
-      mesh.instanceMatrix.needsUpdate = true;
+      for (let n = 0; n < chunk.leafCount; n++) mesh.setColorAt(n, foliage[tint[chunk.leafStart + order[n]!]! % foliage.length]!);
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      kept.current[ci] = last + 1;
-      mesh.count = chunk.leafCount;
-      // Bounds from the real instances, so frustum culling can skip this grove.
-      mesh.computeBoundingSphere();
     });
-  }, [forest, palette, broadleaf, match, only, orders]);
+  }, [forest, palette, orders]);
+
+  useLayoutEffect(() => {
+    // A grove with a tree the search passes over draws every slot: that tree shows all its leaves, small.
+    const dimmed = new Set<number>();
+    if (match && only === null) forest.trees.forEach((t, i) => { if (!match.has(i)) dimmed.add(t.chunk); });
+    forest.chunks.forEach((chunk, ci) => {
+      const slots = keptLeaves(orders[ci]!, chunk.leafStart, SPECIES[chunk.species]!.evergreen ? 1 : broadleaf);
+      materials[ci]!.leafKept.value = slots;
+      kept.current[ci] = dimmed.has(ci) ? chunk.leafCount : slots;
+    });
+  }, [forest, materials, broadleaf, match, only, orders]);
 
   useLayoutEffect(() => {
     const mesh = ringRef.current;

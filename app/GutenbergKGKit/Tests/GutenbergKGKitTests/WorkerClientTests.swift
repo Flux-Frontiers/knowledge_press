@@ -146,4 +146,17 @@ private func sentInput() throws -> [String: Any] {
         let prompt = try await makeClient().rewrite("original prose")
         #expect(prompt == "original prose")
     }
+
+    @Test func rewriteSendsBackendAndModel() async throws {
+        StubURLProtocol.responseStatus = 200
+        StubURLProtocol.responseBody = Data(#"{"output": {"prompt": "a scene", "error": null}}"#.utf8)
+
+        let prompt = try await makeClient().rewrite(
+            "prose", backend: "omlx", model: "Qwen3.8-27B-4bit")
+        let input = try sentInput()
+        #expect(prompt == "a scene")
+        #expect(input["op"] as? String == "rewrite")
+        #expect(input["backend"] as? String == "omlx")
+        #expect(input["model"] as? String == "Qwen3.8-27B-4bit")
+    }
 }

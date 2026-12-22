@@ -170,6 +170,11 @@ function call(l: Live, kind: keyof typeof CALLS) {
   src.start();
 }
 
+/** The sounds' context and master, under the volume setting and a voice, once they have started; else null. */
+export function soundsOut(): { ctx: AudioContext; master: GainNode } | null {
+  return live && { ctx: live.ctx, master: live.master };
+}
+
 let boom: AudioBuffer | null = null;
 
 /** A far shell's bang: a low thud and its rumble, and a crack that small speakers can play (ForestSounds.swift). */

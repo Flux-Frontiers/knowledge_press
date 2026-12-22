@@ -1340,7 +1340,9 @@ public final class AppModel {
             }
             do {
                 let started = ContinuousClock.now
-                let prompt = try await client.rewrite(rawPrompt, backend: backend)
+                // The model that writes worker answers also rewrites for pictures,
+                // so one picker choice covers both; empty means the worker's default.
+                let prompt = try await client.rewrite(rawPrompt, backend: backend, model: model)
                 let imageBackend = Self.resolveImageBackend(
                     choice: imageBackendChoice, textBackend: backend,
                     localAvailable: imageBackends.contains { $0.key == Self.imageLocal })

@@ -18,9 +18,9 @@ decides; see [The forest](the-forest.md#a-genre-is-a-species).
 
 ![The Diary of Samuel Pepys as a tree: a tall single trunk with its leaves in coils up its length](../assets/trees/the_diary_of_samuel_pepys_complete.jpg)
 
-Samuel Pepys · Diaries · silver birch · 18,517 chunks
+Samuel Pepys · Diaries · silver birch · 24,379 chunks
 
-The largest book in the corpus by far, with nearly twice the chunks of the
+The largest book in the corpus by far, with more than twice the chunks of the
 next. It grows as a diary does: one limb per calendar year, spiraling up a
 single trunk, with each day's entries hung along its year. That makes a tall
 column with coils of leaves, not a wide crown.

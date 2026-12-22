@@ -25,10 +25,10 @@
                     "Drive",
                     [
                         ("Left thumb", "Drag on the left half: forward, back, steer"), ("Right thumb", "Drag to look around"),
-                        ("Camera button", "Next view: behind, seat, high, god's eye, the Wheel"), ("House button", "Home to the redwood"),
+                        ("Camera button", "Next view: behind, seat, high, god's eye"), ("House button", "Home to the redwood"),
                     ]
                 ),
-                ("God's eye", [("Drag", "Move over the forest"), ("Pinch", "Zoom"), ("Camera button", "On to the Wheel, then down to the cart")]),
+                ("God's eye", [("Drag", "Move over the forest"), ("Pinch", "Zoom"), ("Camera button", "Down to the cart")]),
                 ("Timeline", [("Menu", "Grow the forest by date, or stop"), ("Camera button", "Round the redwood, or god's eye")]),
                 ("Moots", [("Menu", "Two books talking"), ("Its buttons", "Pause or play, next, close")]),
                 ("Browse", [("Browse button", "Groves, exhibits, every book, your press")]),
@@ -55,7 +55,7 @@
                 "Drive",
                 [
                     ("W S", "Forward, back"), ("A D", "Steer"), ("Shift", "Faster"), ("Space", "Brake"),
-                    ("Arrows or drag", "Look around"), ("C", "Next view: behind, seat, high, god's eye, the Wheel"), ("H", "Home to the redwood"),
+                    ("Arrows or drag", "Look around"), ("C", "Next view: behind, seat, high, god's eye"), ("H", "Home to the redwood"),
                 ]
             ),
             ("God's eye", [("Drag", "Move over the forest"), ("Scroll or pinch", "Zoom"), ("W A S D", "Back down to the cart")]),

@@ -78,6 +78,22 @@
             Text("Jump to an exhibit.").font(.callout).foregroundStyle(.secondary)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    // The Wheel is seen from above, not driven to: its row flies down onto the table.
+                    Button { host.visitWheel() } label: {
+                        HStack(spacing: 12) {
+                            Rectangle().fill(Color(hex: "#c9a24a")).frame(width: 9, height: 9).rotationEffect(.degrees(45)).frame(width: 16)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text("The Wayfarer\u{2019}s Wheel")
+                                Text("Exhibit \u{b7} the view down on its table").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .focusable(false)
+                    .accessibilityHint("Shows the Wheel from above")
                     ForEach(map.exhibits, id: \.id) { e in
                         StandRow(host: host, label: e.label, under: "Exhibit", stand: e.stand) {
                             Rectangle().fill(Color(hex: "#c9a24a")).frame(width: 9, height: 9).rotationEffect(.degrees(45))

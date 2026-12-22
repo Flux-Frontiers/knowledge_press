@@ -64,8 +64,8 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
 /**
  * Trunk height, metres: a power law, 6 m at 52 chunks (the smallest book) and
- * 30 m at 18,517 (the largest), so heights spread wider than a log would.
- * Capped at 30 m (diaries too).
+ * 30 m at about 18,500, so heights spread wider than a log would. Capped at
+ * 30 m (Pepys, the largest at 24,379, is at the cap).
  */
 const trunkHeightFor = (nChunks: number) => Math.min(6 * (Math.max(1, nChunks) / 52) ** 0.274, 30);
 

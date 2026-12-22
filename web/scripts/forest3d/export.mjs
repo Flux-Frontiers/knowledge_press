@@ -65,7 +65,7 @@ const { glyphFor, MARK_INK, MARK_PAPER, MARK_BAND_R } = game("genreMarks");
 const { SEASONS } = game("seasons");
 const { leafHash } = game("leafLod");
 const { growSpray, meanLeafArea, realLeafSize, sprayLeafSize, sprayOutline, needleMesh, sprayLift, sprayVariant, SPRAY_CLEARANCE, SPRAY_HABITS } = game("twigSpray");
-const { ribbon, fillets, disc, curbs, CURB_COLOR, CURB_WINTER, RING_W, ROSE_Y, SPOKE_W, SPUR_W } = game("roads");
+const { ribbon, fillets, disc, spurEndFillets, curbs, CURB_COLOR, CURB_WINTER, RING_W, ROSE_Y, SPOKE_W, SPUR_W } = game("roads");
 const { drawCompassRose, ROSE_R } = game("compassRoseArt");
 const { DAY_OVERRIDE } = game("daylight");
 const { treeExtent } = game("portrait");
@@ -454,6 +454,7 @@ for (const line of forest.roadLines) {
 }
 for (const j of forest.junctions) fillets(j, 0.045, ring);
 for (const p of forest.plazas) disc(p.x, p.z, p.r, 0.055, ring);
+for (const e of forest.spurEnds) spurEndFillets(e, 0.055, ring);
 const roads = ["road_spokes", "road_ring"].filter((n, i) => dumpFlat(n, [spokes, ring][i]));
 // Pale stone curbs along the paving's edges (World.tsx Roads), with their own normals: their sides face out.
 const curbMesh = curbs(forest);

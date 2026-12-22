@@ -11,7 +11,7 @@ import { FOG_SCALE } from "./preferences";
 const GOD_EYE_FOG = 0.1;
 import type { Exhibit } from "./exhibits";
 import { bookMatchesQuery, groveApproach, groveByGenre, type Forest } from "./forest";
-import { CURB_COLOR, CURB_WINTER, curbs, disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, SPUR_W, type FlatMesh, type SolidMesh } from "./roads";
+import { CURB_COLOR, CURB_WINTER, curbs, disc, fillets, PLAZA_Y, ribbon, RING_W, RING_Y, SPOKE_W, SPOKE_Y, spurEndFillets, SPUR_W, type FlatMesh, type SolidMesh } from "./roads";
 import { CompassRose } from "./CompassRose";
 import { CorpusRedwood } from "./CorpusRedwood";
 import { Cart } from "./Cart";
@@ -155,7 +155,11 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <circleGeometry args={[forest.worldRadius + 30, 64]} />
-        <meshStandardMaterial color={season === "winter" ? "#c8d1ce" : groundColor} map={groundTexture} bumpMap={groundTexture} bumpScale={0.09} roughness={0.96} metalness={0} />
+        {season === "winter" ? (
+          <meshStandardMaterial key="snow" color="#c8d1ce" map={groundTexture} bumpMap={groundTexture} bumpScale={0.09 * SNOW_BUMPS} roughness={0.96} metalness={0} onBeforeCompile={snowOverPhoto} customProgramCacheKey={() => "snow"} />
+        ) : (
+          <meshStandardMaterial key="floor" color={groundColor} map={groundTexture} bumpMap={groundTexture} bumpScale={0.09} roughness={0.96} metalness={0} />
+        )}
       </mesh>
 
       {/* The gallery's scale figure: the cart parked side-on beside the trunk. */}
@@ -168,6 +172,26 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
       {portrait ? null : <LitterTint forest={forest} season={season} ground={groundColor} />}
       {standing}
     </>
+  );
+}
+
+/** Snow lies smooth over the litter: a quarter of the floor's bumps (Shaders.metal meshFragment). */
+const SNOW_BUMPS = 0.25;
+
+/**
+ * Snow over the floor photo, as the native forest draws it (Shaders.metal meshFragment, pad1):
+ * only the photo's light and dark, about its mean (its last mip), at a third of the contrast.
+ * Its own colors would turn the snow's gray green.
+ */
+function snowOverPhoto(shader: { fragmentShader: string }) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <map_fragment>",
+    `#ifdef USE_MAP
+      vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+      float mean = dot(textureLod(map, vMapUv, 16.0).rgb, luma);
+      float shade = min(dot(texture2D(map, vMapUv).rgb, luma) / max(mean, 1e-3), 2.0);
+      diffuseColor.rgb *= mix(1.0, shade, 0.33);
+    #endif`,
   );
 }
 
@@ -220,6 +244,8 @@ function Roads({ forest, circuit, winter }: { forest: Forest; circuit: boolean; 
     // Curbs rounded where a spoke meets a ring, at the ring's level: they touch neither road's strip.
     for (const j of forest.junctions) fillets(j, RING_Y, ring);
     for (const p of forest.plazas) disc(p.x, p.z, p.r, PLAZA_Y, ring);
+    // And where each spur meets its plaza, at the plaza's level.
+    for (const e of forest.spurEnds) spurEndFillets(e, PLAZA_Y, ring);
     return { spokes: flatGeometry(spokes), ring: flatGeometry(ring), curbs: solidGeometry(curbs(forest)) };
   }, [forest]);
   const materials = useMemo(() => {

@@ -13,10 +13,10 @@
 export const SLOT = 180;
 /** Seconds from one horizon to the other. */
 export const DURATION = 26;
-/** Nose to tail, meters: short enough to stand on the 15 m pad. */
-export const LENGTH = 14;
+/** Nose to tail, meters: an airliner-sized clipper, its nose and wings out over the 15 m pad's edge. */
+export const LENGTH = 25;
 /** Half the wingspan, meters: the model is 0.80 as wide as it is long. */
-export const HALF_SPAN = 5.6;
+export const HALF_SPAN = 0.4 * LENGTH;
 /** Half its height, meters: the model is 0.246 as tall as it is long, and flat underneath. */
 export const HALF_HEIGHT = 0.123 * LENGTH;
 /** The share of slots with a flight in them. */
@@ -220,6 +220,80 @@ export function crateAt(t: number, world: FlyoverWorld): { pos: [number, number,
   return null;
 }
 
+/** The engines' power on the pad, of full. */
+const IDLE = 0.3;
+/** Meters at which the engines' sound is half what it is close by. */
+const HEARD_AT = 30;
+/** The speed of sound, m/s. */
+const SOUND_SPEED = 343;
+
+/**
+ * The engines' power at t, 0 to 1: full in the air, spooling down to idle as a landing comes down
+ * on the pad, and up again as it lifts; null when no craft is in the sky.
+ *
+ * :param t: Seconds on the flights' clock.
+ * :param world: What the flights must clear.
+ */
+export function engineAt(t: number, world: FlyoverWorld): number | null {
+  const f = flightAt(t, world);
+  if (!f) return null;
+  if (!f.landing) return 1;
+  let v = t - f.start - LEG.approach;
+  if (v < 0) return 1;
+  if (v < LEG.descend) return 1 - (1 - IDLE) * smooth(v / LEG.descend);
+  v -= LEG.descend;
+  if (v < LEG.dwell) return IDLE;
+  v -= LEG.dwell;
+  return v < LEG.lift ? IDLE + (1 - IDLE) * smooth(v / LEG.lift) : 1;
+}
+
+/**
+ * The Cyberwing as heard from `ear` at t: its loudness (0 to 1, before the forest's volume), the
+ * rate to play its loop at (the engines' spool times the Doppler shift), and a low-pass cutoff in
+ * Hz (far off, the air takes the highs); null when no craft is in the sky.
+ *
+ * :param t: Seconds on the flights' clock.
+ * :param world: What the flights must clear.
+ * :param ear: The listener, held still across the Doppler's two samples so a jump of the camera cannot chirp.
+ */
+export function flyoverSound(t: number, world: FlyoverWorld, ear: [number, number, number]): { level: number; rate: number; cutoff: number } | null {
+  const p = flyoverAt(t, world), power = engineAt(t, world);
+  if (!p || power === null) return null;
+  const away = (q: { pos: [number, number, number] } | null) => q && Math.hypot(q.pos[0] - ear[0], q.pos[1] - ear[1], q.pos[2] - ear[2]);
+  const h = 0.05, d = away(p)!, a = away(flyoverAt(t - h, world)), b = away(flyoverAt(t + h, world));
+  // Meters a second away from the ear, from whichever samples are in the flight.
+  const receding = a !== null && b !== null ? (b - a) / (2 * h) : b !== null ? (b - d) / h : a !== null ? (d - a) / h : 0;
+  const near = HEARD_AT / (HEARD_AT + d);
+  return {
+    level: (0.25 + 0.75 * power) * near,
+    rate: (SOUND_SPEED / (SOUND_SPEED + receding)) * (0.6 + 0.4 * power),
+    cutoff: (500 + 7500 * near) * (0.5 + 0.5 * power),
+  };
+}
+
+/**
+ * A landing's moment that sounds between two readings of the clock, and where: the touchdown on
+ * the pad, or the crate set down at the ramp's foot. Only a small step crosses one, so a clock
+ * started or set mid-landing stays quiet.
+ *
+ * :param t0: The clock's last reading.
+ * :param t1: Its reading now.
+ * :param world: What the flights must clear.
+ */
+export function flyoverCue(t0: number, t1: number, world: FlyoverWorld): { kind: "touchdown" | "crate"; at: [number, number, number] } | null {
+  const pad = world.pad;
+  if (!pad || !(t1 > t0) || t1 - t0 > 0.5) return null;
+  const k = Math.floor(t1 / SLOT);
+  for (const slot of [k, k - 1]) {
+    const f = flightIn(slot, world);
+    if (!f?.landing) continue;
+    const down = f.start + LEG.approach + LEG.descend;
+    if (t0 < down && down <= t1) return { kind: "touchdown", at: [pad.x, pad.top, pad.z] };
+    if (t0 < down + CRATE_AFTER && down + CRATE_AFTER <= t1) return { kind: "crate", at: pad.crate };
+  }
+  return null;
+}
+
 /**
  * The Book Courier, an Art Techno airship, on the same clock. Most days it now
  * and then crosses the forest slowly, high above everything (airshipPassAt).
@@ -323,7 +397,7 @@ export const AIRSHIP_SLOT = 600;
 const AIRSHIP_ODDS = 0.7;
 export const AIRSHIP_PASS = 150;
 /** Its height over the redwood's top: above the Cyberwing's highest crossing, hull and all. */
-const AIRSHIP_ABOVE = 35;
+const AIRSHIP_ABOVE = 40;
 
 /**
  * The airship's crossing in a slot, outside its event, or null when the slot is empty: a slow
