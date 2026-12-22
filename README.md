@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](https://github.com/Flux-Frontiers/knowledge_press/releases)
+[![Version](https://img.shields.io/badge/version-2.2.0-blue.svg)](https://github.com/Flux-Frontiers/knowledge_press/releases)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.22969736-blue.svg)](https://doi.org/10.5281/zenodo.22969736)
 [![License: Elastic-2.0](https://img.shields.io/badge/License-Elastic%202.0%20%7C%20app%20proprietary-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-iOS%2026%20%7C%20macOS%2026%20%7C%20web-lightgrey.svg)](app/RUNBOOK.md)
@@ -42,26 +42,20 @@ public-domain books and four diaries in 20 genres.
 The app is free. On-device answers need Apple Intelligence turned on. Without
 it you can still search, read the passages, and browse and read the books.
 
-## What's new in 2.1.0
+## What's new in 2.2.0
 
-- **Leaf fall.** Through autumn the broadleaf trees lose their leaves day by
-  day, and the fallen leaves color the floor under each grove until the
-  winter solstice. Seven groves grow new trees, among them a ginkgo, a larch,
-  a fig and a copper beech, and every grove changes with the seasons.
-- **The Metal forest on iPad.** An iPad with 8 GB of memory or more draws the
-  forest with Metal, as the Mac does, driven by touch or an attached keyboard.
-- **Flights over the forest.** The Cyberwing crosses the sky about every five
-  minutes and now and then lands at the Landing Field with a crate of books.
-  The Book Courier airship passes over the redwood, and the Mooring Mast
-  stands at the forest's edge. Catching a crate starts **Courier**, the eighth
-  achievement.
-- **Sounds that follow the ear.** Forest sounds is a 0 to 100% slider in
-  every forest, and its low end is now truly quiet. When a holiday show
-  starts with the sounds off or Silent mode on, a button offers its sounds
-  for that show.
-- **Also:** an Exhibits tab in Browse (X on a keyboard), stone curbs on
-  every road, clouds that hide the stars, and brighter bark in the Metal
-  forest.
+- **The library has its missing text back.** Short lines, most of them in the
+  plays and the diaries, had been left out, and so had the diaries' footnotes.
+  60 diary entries are back on their own dates.
+- **A bigger Cyberwing, with a sound.** The clipper is 25 m long, and you hear
+  its engines come and go and spool down when it lands.
+- **Search without the stutter.** Typing in the web forest's search no longer
+  holds up the page.
+- **Truer color.** Leaves in the midday sun stay green, the web forest's snow
+  is white, and the Metal forest's snow no longer sparkles at dawn and dusk.
+- **Also:** fallen leaves stay until the solstice, a book tree lights at night
+  when you stop by it, road corners are rounded, and the Wayfarer's Wheel is
+  in the Exhibits list.
 
 [CHANGELOG.md](CHANGELOG.md) lists every change.
 
@@ -286,13 +280,13 @@ number.
 
 If you use The Knowledge Press in your research or project, please cite it:
 
-> Suchanek, E. G. (2026). *The Knowledge Press: Reading a GutenbergKG Corpus* (Version 2.1.0) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.22969736
+> Suchanek, E. G. (2026). *The Knowledge Press: Reading a GutenbergKG Corpus* (Version 2.2.0) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.22969736
 
 ```bibtex
 @software{suchanek_knowledgepress,
   author    = {Suchanek, Eric G.},
   title     = {The {Knowledge Press}: Reading a {GutenbergKG} Corpus},
-  version   = {2.1.0},
+  version   = {2.2.0},
   year      = {2026},
   publisher = {Flux-Frontiers},
   doi       = {10.5281/zenodo.22969736},

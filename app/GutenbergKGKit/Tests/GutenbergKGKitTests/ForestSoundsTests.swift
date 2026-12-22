@@ -70,12 +70,13 @@
         @Test func wingPitchFollowsItsRate() throws {
             let none = FileManager.default.temporaryDirectory.appendingPathComponent("no-sounds-\(UUID())")
             let out = try #require(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2))
-            /// The whine's strength at f Hz (Goertzel), the craft held at a rate for 2 s, then heard for 0.5.
+            /// The whine's strength at f Hz (Goertzel), the craft held at a rate for 2 s, then heard
+            /// for 2.5: the whine and its twin, 0.4 Hz apart, cancel once in that time.
             func strength(rate: Float, at f: Float) throws -> Float {
                 let player = try ForestSounds.Player(dir: none, offline: out)
                 let buffer = try #require(AVAudioPCMBuffer(pcmFormat: out, frameCapacity: 2205))
                 var x: [Float] = []
-                for i in 0..<50 {
+                for i in 0..<90 {
                     player.step(ForestSounds.Scene(volume: 1), dt: 0.05)
                     player.wing((1, rate, 20000), dt: 0.05)
                     #expect(try player.engine.renderOffline(2205, to: buffer) == .success)
