@@ -69,8 +69,9 @@ The worker's address is set in [Settings](settings.md#live-moots). In the app
 it is the address in the app's Settings, under **Worker**, and the worker must
 also allow the origin `kp-forest://forest` in `GUTENKG_CORS_ORIGINS`.
 
-From a phone or iPad on your network, open the dev server as
-`http://<your-mac>.local:5173` (see [Book text](../BOOK_TEXT.md)) and set the
+From a phone or iPad on your network, open the dev server, started with
+`make web-dev-lan`, as `http://<your-mac>.local:5173` (see
+[Book text](../BOOK_TEXT.md)) and set the
 worker's address to `http://<your-mac>.local:8000`. The worker must listen on
 the network and allow that forest as an origin: `WORKER_BIND=0.0.0.0` and
 `GUTENKG_CORS_ORIGINS=http://localhost:5173,http://<your-mac>.local:5173,https://flux-frontiers.github.io`
