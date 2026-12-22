@@ -49,10 +49,11 @@
 #
 # The web forest (web/):
 #   make web-install   -- npm install (targets that need it run it themselves)
-#   make web-dev       -- Vite dev server on port 5173
+#   make web-dev       -- Vite dev server on port 5173, for this computer only
+#   make web-dev-lan   -- the same, open to your network, to try on a phone or iPad
 #   make web-test      -- the node test suite
 #   make web-build     -- typecheck and production build
-#   make web-preview   -- production build, served on the LAN like web-dev
+#   make web-preview   -- production build, served on the LAN like web-dev-lan
 #   make web-kill      -- stop every running Vite dev or preview server
 #   make web-books     -- write each book's text into web/public/books (gutenberg_kg)
 #   make web-books-publish -- upload that text for the Pages build, then redeploy
@@ -120,7 +121,7 @@ define unstage_forest
 	@echo "$(1) emptied."
 endef
 
-.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-test viewer-run viewer-install viewer-install-check viewer-dmg viewer-sign viewer-sign-check cinema forest-picture-check
+.PHONY: icons store-shots ios-devices ios-generate ios-check ios-install-corpus ios-verify-corpus ios-launch ios-deploy ios-sim-build ios-sim-boot ios-sim-install-corpus ios-sim-launch ios-sim ios-sim-screenshot ios-deploy-all ios-push-all ios-sim-kill ios-stage-corpus ios-unstage-corpus ios-stage-forest ios-unstage-forest ios-archive ios-upload ios-build mac-generate mac-check mac-stage-corpus mac-unstage-corpus mac-stage-forest mac-unstage-forest mac-stage-native mac-unstage-native mac-dev mac-dev-run mac-archive mac-upload web-install web-dev web-dev-lan web-test web-build web-preview web-kill web-books web-books-publish forest-export viewer-build viewer-test viewer-run viewer-install viewer-install-check viewer-dmg viewer-sign viewer-sign-check cinema forest-picture-check
 
 # ---------------------------------------------------------------------------
 # The web forest (web/)
@@ -158,6 +159,9 @@ $(FLOOR_PHOTOS):
 
 web-dev: $(WEB_DEPS)
 	cd web && npm run dev
+
+web-dev-lan: $(WEB_DEPS)
+	cd web && npm run dev:lan
 
 web-test: $(WEB_DEPS)
 	cd web && npm test
