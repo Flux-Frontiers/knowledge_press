@@ -502,6 +502,13 @@ static float3 light(float3 albedo, float3 n, float3 world, constant Frame &f, fl
     return albedo * (direct + through + ambient);
 }
 
+/// The share of a high sun the trees' leaves take: all of it, and the tone curve washes the palest
+/// ones out. The web forest keeps 0.55 (Trees.tsx LEAF_SUN); the sprays here shade each other, so
+/// 0.75 matches it by eye. Moonlight (at most 0.55) and a low sun are left whole.
+static float leafSun(constant Frame &f) {
+    return mix(1.0, 0.75, smoothstep(0.55, 2.4, f.sunColor.r));
+}
+
 // --- sprays ----------------------------------------------------------------
 
 struct LeafOut {
@@ -577,7 +584,7 @@ fragment FragOut leafFragment(LeafOut in [[stage_in]],
     // Hardly any of an evergreen's dense crown sees the sky: light scatters in between the needles,
     // or it would be black at night.
     sky = mix(sky, 1.0, 0.6 * in.needle);
-    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(rayFrom, n, true, in.position.xy, f, TRACE), sky);
+    float3 lit = light(in.color, n, in.world, f, 0.45, sunVisible(rayFrom, n, true, in.position.xy, f, TRACE) * leafSun(f), sky);
     lit += treeLight(in.color, in.world, f);
     return out(finish(lit, in.world, in.position.xy, f, fogVol), in.world, in.prev, f);
 }

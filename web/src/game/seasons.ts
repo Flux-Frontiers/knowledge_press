@@ -37,7 +37,7 @@ export const SEASONS: Record<SeasonName, Season> = {
   summer: {
     name: "summer",
     label: "Summer",
-    foliage: ["#90EE90", "#5FBF5F", "#77DD77", "#3E9B4F"],
+    foliage: ["#6CC24A", "#5FBF5F", "#58B04C", "#3E9B4F"],
     evergreen: ["#2F5A34", "#3A6A3C", "#2A5030", "#46753F"],
     density: 1,
     wood: "#6B4A2E",

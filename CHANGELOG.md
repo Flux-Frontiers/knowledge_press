@@ -30,6 +30,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   for about 4 ms, down from 26 ms at Medium leaves and 76 ms at
   Ultra on an M4 Pro. The forest looks the same. Web forest only.
 
+- **Leaves facing the sun are green, not nearly white.** Around midday the
+  leaves take less of the direct sun, in the web and native forests, and
+  summer's two palest greens are deeper. Moonlight, lamps and a low sun light
+  them as before.
+
 - **Pictures are rewritten by the answer model.** With Worker answers, the
   model chosen in the Model picker now also turns the answer into the picture
   prompt. Before, the rewrite always used the worker's default model.

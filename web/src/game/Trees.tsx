@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RedFormat, RepeatWrapping, RGBADepthPacking, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector4, type WebGLProgramParametersWithUniforms } from "three";
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RedFormat, RepeatWrapping, RGBADepthPacking, ShaderChunk, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector4, type WebGLProgramParametersWithUniforms } from "three";
 import { MAC_APP, textureAnisotropy } from "./Environment";
 import { selectLeafDensity, useGame } from "./store";
 import type { Forest } from "./forest";
@@ -124,6 +124,19 @@ const LEAF_FULL = MAC_APP ? Infinity : 60;
 const LEAF_FLOOR = 0.15;
 /** About where the crowns are, metres: god's-eye thinning reads the camera's height above them. */
 const CROWN_HEIGHT = 12;
+/**
+ * The share of high sun the leaves take: all of it, and the tone curve washes the palest ones
+ * nearly white. Moonlight and a low sun are left whole, as are the lamps and the shade.
+ * The Metal forest keeps 0.75 (Shaders.metal leafSun): its fuller crowns shade themselves.
+ * `?leafsun=1` draws them in full sun, to compare.
+ */
+const LEAF_SUN = (() => {
+  const value = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("leafsun");
+  const share = value ? Number(value) : 0.55;
+  return Number.isFinite(share) ? Math.min(1, Math.max(0, share)) : 0.55;
+})();
+/** three's line that reads the sun or moon, in lights_fragment_begin. */
+const SUN_LINE = "getDirectionalLightInfo( directionalLight, directLight );";
 /** `?nolod` draws god's eye with every leaf, as before godLeafBlend, to compare. */
 const GOD_LOD = typeof window === "undefined" || !new URLSearchParams(window.location.search).has("nolod");
 
@@ -169,6 +182,11 @@ export function Trees({
           ${found}`);
         // Leaves replace project_vertex below, so the tree light's world position is set here, from the instance.
         if (material === leaf) addTreeLight(shader, "(modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz");
+        if (material === leaf) {
+          // The light's color carries its intensity: the moon's is at most 0.55 and the noon sun's 2.4 (sky.ts).
+          shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_begin>", ShaderChunk.lights_fragment_begin.replace(SUN_LINE,
+            `${SUN_LINE}\n            directLight.color *= mix(1.0, ${LEAF_SUN.toFixed(3)}, smoothstep(0.55, 2.4, directLight.color.r));`));
+        }
         // Three's project_vertex, with the wind added in world space after the
         // instance matrix: in leaf space a flap along the face normal would be
         // scaled down by the blade's thin z.
@@ -193,7 +211,7 @@ export function Trees({
           gl_Position = projectionMatrix * mvPosition;
         `);
       };
-      material.customProgramCacheKey = () => (material === leaf ? "forest-leaf-wind-lit-v7" : "forest-leaf-wind-v6");
+      material.customProgramCacheKey = () => (material === leaf ? "forest-leaf-wind-lit-v8" : "forest-leaf-wind-v6");
     }
     return { leaf, depth, leafScale, leafKept };
   }), [forest, wind, windStrength]);
