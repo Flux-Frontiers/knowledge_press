@@ -24,6 +24,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **vite 8.3.7** (was 8.3.4) for a critical advisory against 8.3.0-8.3.6:
+  anyone on the network could run code on a Mac with the dev server open to
+  it, and `npm run dev` opens it. The floor in `web/package.json` is now
+  `^8.3.7`. Its bundler moves with it (rolldown 1.2.19, postcss 8.5.35).
+  Run `npm ci` in `web/` in every checkout. The built forest is not affected.
+
 - **Pictures are rewritten by the answer model.** With Worker answers, the
   model chosen in the Model picker now also turns the answer into the picture
   prompt. Before, the rewrite always used the worker's default model.
