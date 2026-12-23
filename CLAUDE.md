@@ -53,6 +53,6 @@ stale forest.
 
 ## Code graphs
 
-`.tscodekg` indexes `web/` and `.swiftkg` indexes the Swift code; both
-are committed. Query them with the `tscodekg` and `swiftkg` CLIs before
-falling back to `rg`.
+`.tscodekg` indexes `web/` and `.swiftkg` indexes the Swift code. Git tracks
+only their snapshots; the index files are local, so a fresh worktree has none.
+Query them with the `tscodekg` and `swiftkg` CLIs before falling back to `rg`.

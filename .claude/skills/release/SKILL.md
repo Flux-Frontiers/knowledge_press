@@ -49,10 +49,6 @@ entries:
 git log --oneline --no-merges "$(git describe --tags --abbrev=0)"..HEAD
 ```
 
-The first release (v1.23.0) has no earlier tag here: the history came over from
-gutenberg_kg without its tags, and entries before 1.23.0 live in gutenberg_kg's
-changelog.
-
 ## Step 1: Decide the version
 
 ```bash
@@ -191,13 +187,8 @@ yet.
 
 ## Step 9: Zenodo
 
-Run the generic `/release` Step 9 audit. Two things specific to this repo:
+Run the generic `/release` Step 9 audit. One thing is specific to this repo:
 
 - **Licence.** The root licence is Elastic-2.0, which has no Zenodo vocabulary
   id, so Zenodo re-guesses the licence on every release. Fix each new record
   with `kgrag_priv/scripts/fix-zenodo-license.sh <record_id>`.
-- **First archive only.** Once the first record exists, take the **concept**
-  DOI from the API (not the record page) and add it in four places: a
-  shields.io DOI badge in the README, the APA line's link, `doi = {...}` in the
-  README BibTeX, and `doi:` in `CITATION.cff`. After that the concept DOI never
-  changes and later releases need no DOI edits.
