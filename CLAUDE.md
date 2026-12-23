@@ -21,8 +21,8 @@ device details and App Store business out of it.
 - Branch from `develop` and open PRs with `--base develop`. `main` moves
   only on release. Never push `main` onto `develop`.
 - When merging `develop` into `main`, do not delete `develop`.
-- After a release, `release` is reset to `main` at the tag
-  (`git push origin main:release`).
+- After a release, fast-forward `release` to `main` at the tag
+  (`git push origin origin/main:release`). Never force it.
 - Several sessions share the main checkout. Do your work in your own
   worktree, and never switch or commit to the branch the main checkout has.
 
