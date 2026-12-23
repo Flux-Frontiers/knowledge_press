@@ -142,7 +142,7 @@ public struct ContextBudgeter: Sendable {
         /// The hit's node id — carried through so a cited passage can be
         /// traced back to its card.
         public let id: String
-        /// `genre · author · title`, the bracketed header from
+        /// `genre · author · title · date`, the bracketed header from
         /// `synthesize_rag`'s context block.
         public let header: String
         /// Passage text, trimmed at a word boundary.
@@ -248,17 +248,34 @@ public struct ContextBudgeter: Sendable {
         (text.count + 3) / 4
     }
 
-    /// `genre · author · title`, skipping the parts a hit does not carry.
+    /// `genre · author · title · date`, skipping the parts a hit does not
+    /// carry. Only diary passages have a date.
     ///
     /// Mirrors `synthesize_rag`: genre falls back to `kg_kind`, title falls
     /// back to `name`.
     public static func header(for hit: Hit) -> String {
         let genre = hit.genre ?? hit.kgKind
         let title = hit.title ?? hit.name
-        return [genre, hit.author, title]
+        return [genre, hit.author, title, hit.timestamp.map(passageDate)]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
+    }
+
+    /// `23 April 1661` for `1661-04-23T00:00`, as `_passage_date` in
+    /// kg_utils writes it. In English whatever the reader's locale, since the
+    /// prompt is English, which is why this is not `formatDiaryDate`.
+    ///
+    /// :param timestamp: The hit's timestamp.
+    /// :returns: The date, or the value unchanged if it is not ISO.
+    private static func passageDate(_ timestamp: String) -> String {
+        let months = [
+            "January", "February", "March", "April", "May", "June", "July",
+            "August", "September", "October", "November", "December",
+        ]
+        let parts = timestamp.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, months.indices.contains(parts[1] - 1) else { return timestamp }
+        return "\(parts[2]) \(months[parts[1] - 1]) \(parts[0])"
     }
 
     /// Truncate at the last word boundary inside `limit`, like chat.py's

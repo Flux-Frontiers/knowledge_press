@@ -19,7 +19,8 @@ private func hit(
     author: String? = "Immanuel Kant",
     title: String? = "Groundwork of the Metaphysics of Morals",
     kgKind: String = "KGKind.doc",
-    name: String = "chunk"
+    name: String = "chunk",
+    timestamp: String? = nil
 ) -> Hit {
     // Fixture JSON in the worker's shape, like ModelDecodingTests — the same
     // contract, so these tests break if the schema moves.
@@ -35,7 +36,7 @@ private func hit(
         {"kg_name": "gutenberg-all", \(field("kg_kind", kgKind)), \(field("node_id", id)),
          \(field("name", name)), "kind": "chunk", "score": \(score),
          \(field("summary", summary)), "source_path": null, \(field("content", content)),
-         "timestamp": null, \(field("genre", genre)), \(field("title", title)),
+         \(field("timestamp", timestamp)), \(field("genre", genre)), \(field("title", title)),
          \(field("author", author))}
         """
     return try! JSONDecoder().decode(Hit.self, from: Data(json.utf8))
@@ -189,6 +190,35 @@ private let lorem = String(repeating: "conformity to universal law ", count: 200
             kgKind: "KGKind.diary", name: "September 2nd 1666")
 
         #expect(ContextBudgeter.header(for: h) == "KGKind.diary · September 2nd 1666")
+    }
+
+    @Test func headerEndsWithTheDateOfADatedPassage() {
+        // The worker's `_passage_date`: "23 April 1661", whatever the locale.
+        let pepys = hit(
+            id: "n", content: lorem, genre: "diaries", author: "Samuel Pepys",
+            title: "The Diary", timestamp: "1661-04-23T00:00")
+        #expect(ContextBudgeter.header(for: pepys)
+            == "diaries · Samuel Pepys · The Diary · 23 April 1661")
+
+        // Not an ISO date: shown unchanged.
+        for odd in ["circa 1661", "1661-13-01"] {
+            let h = hit(
+                id: "n", content: lorem, genre: "diaries", author: nil,
+                title: "The Diary", timestamp: odd)
+            #expect(ContextBudgeter.header(for: h) == "diaries · The Diary · \(odd)")
+        }
+    }
+
+    @Test func packedPassagesCarryTheirDateIntoThePrompt() {
+        let evelyn = hit(
+            id: "n", content: "Was the coronation of his Majesty Charles II.",
+            genre: "diaries", author: "John Evelyn", title: "The Diary",
+            timestamp: "1661-04-23T00:00")
+        let packed = ContextBudgeter(budget: .onDevice).pack(
+            [evelyn], question: "When was the coronation?")
+        let prompt = SynthesisPrompt.ragUserPrompt(
+            question: "When was the coronation?", passages: packed.passages)
+        #expect(prompt.contains("[diaries · John Evelyn · The Diary · 23 April 1661]"))
     }
 
     @Test func workerBudgetMatchesSynthMaxK() {

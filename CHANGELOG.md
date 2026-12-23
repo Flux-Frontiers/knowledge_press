@@ -11,6 +11,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **On-device answers know a diary passage's date.** The model was given each
+  passage's genre, author and title but not its date, so it could say that no
+  date was given for the coronation of Charles II with the entry for 23 April
+  1661 in front of it. The date is now in the passage's label, as it already
+  is in answers from a worker. This covers Private Cloud Compute too.
+
 ## [2.2.0] - 2026-12-22
 
 ### Added
