@@ -71,7 +71,7 @@ after any `app/` change, before installing anything.
 
 ```bash
 make ios-devices                      # names, UDIDs, availability
-make ios-build                        # signed Debug build, forest staged
+make ios-build                        # signed Debug build, web forest staged
 xcrun devicectl device install app --device <UDID> \
   app/ios/build/Build/Products/Debug-iphoneos/KnowledgePress.app
 xcrun devicectl device process launch --device <UDID> \
@@ -81,8 +81,9 @@ xcrun devicectl device process launch --device <UDID> \
 - **Address devices by UDID**, not by name: two devices have shared a name.
   The current test iPads are in memory (`ipad-devices`); confirm with
   `make ios-devices`.
-- `ios-build` restages `app/ios/Forest` from `web/` every time, so a web
-  change reaches the device with no extra step. It does not install.
+- `ios-build` restages the web forest (`app/ios/Forest`) from `web/` every
+  time, so a web change reaches the device with no extra step. It does not
+  stage the Metal forest (see "Build and test" in CLAUDE.md) or install.
 - **`devicectl` drops Wi-Fi connections.** "Connection reset by peer" or
   "Connection was invalidated" usually clears on a plain retry of the same
   command. Check `make ios-devices` shows the device `available` first.
@@ -161,8 +162,8 @@ needed to symbolicate crashes from that build), then
 
 ## 7. Shell traps here
 
-- The shell is bash 3.2: no heredoc inside `$(...)`. Pass commit and PR
-  bodies on stdin (`git commit -F - <<'EOF'`, `gh pr create --body-file -`).
+- Pass commit and PR bodies on stdin (`git commit -F - <<'EOF'`,
+  `gh pr create --body-file -`).
 - Use `rg`, not `grep`.
 - Keep build logs in the session scratchpad, not the repo, and grep them for
   `BUILD SUCCEEDED` / `error:` instead of printing them.
