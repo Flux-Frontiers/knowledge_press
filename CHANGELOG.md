@@ -11,6 +11,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Four diary questions on the empty chat.** They replace "descriptions of
+  the Great Fire of London": the on-device model answers a question that
+  names the diarist, and lists dates for a bare topic.
+
 ### Fixed
 
 - **On-device answers know a diary passage's date.** The model was given each
@@ -34,6 +40,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   order the model recited them one date at a time, and often copied a
   passage's label into the answer. Its instructions now ask for a direct
   answer first, details gathered by subject, and no labels.
+- **A worker answer no longer fails on a model the server has dropped.** The
+  model list was read only when the engine or provider was picked, so after a
+  worker restart or a renamed model the app could send a name that no longer
+  exists. The list is now read again before each worker answer.
 - **A long diary day reads in order.** Part 10 of a day came before part 2.
 - **On-device answers read diary passages in date order.** In search order
   the model answered from the first day it read: asked for the coronation of
