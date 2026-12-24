@@ -310,6 +310,13 @@ private let lorem = String(repeating: "conformity to universal law ", count: 200
         #expect(SynthesisPrompt.guideInstructions.contains("A reader has searched the library"))
         #expect(!SynthesisPrompt.guideInstructions.contains("  "))
     }
+
+    @Test func guideInstructionsAskForAnAnswerNotARecital() {
+        let text = SynthesisPrompt.guideInstructions
+        #expect(text.contains("BEGIN with one or two sentences that answer the reader directly"))
+        #expect(text.contains("Do NOT go through the passages one at a time"))
+        #expect(text.contains("NEVER copy a label into your answer"))
+    }
 }
 
 @Suite struct SynthesisFailureTests {
