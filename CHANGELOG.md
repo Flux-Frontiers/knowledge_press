@@ -26,6 +26,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   A diarist never writes their own name, so "Pepys" matched the editor's
   notes. With one diarist named, only that diary is searched.
 - **A long diary day reads in order.** Part 10 of a day came before part 2.
+- **On-device answers read diary passages in date order.** In search order
+  the model answered from the first day it read: asked for the coronation of
+  Charles II, it began with an anniversary in 1663. Books keep their places.
 
 ## [2.2.0] - 2026-12-22
 
