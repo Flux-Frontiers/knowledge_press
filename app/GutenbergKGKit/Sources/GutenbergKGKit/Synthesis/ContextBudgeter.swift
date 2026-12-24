@@ -46,13 +46,11 @@ public struct ContextBudgeter: Sendable {
         /// *Groundwork* passages, kept 2, and refilled with five diary entries
         /// scoring 0.15 lower. Fewer passages, none of them false.
         ///
-        /// Keyed by title, not `sourcePath`, because a diary is one file per
-        /// entry: `entry_0828_chunk_0.md`, `entry_2756_chunk_0.md`. Keyed by
-        /// path the cap never bound on a diary at all -- books were held to
-        /// two per work while Pepys sent three -- which handed back at the
-        /// budgeter what the cross-pack merge had just taken away. Titles
-        /// still separate the two Divine Comedy translations, so books are
-        /// unchanged.
+        /// Keyed by title, and for a diary by title and day. Held to two per
+        /// diary, a question about Pepys reached the model with two passages
+        /// of 250 characters, most of the window empty, and the day that
+        /// answered it cut (2026-12-23). Titles still separate the two Divine
+        /// Comedy translations.
         public var maxPassagesPerSource: Int
 
         public init(
@@ -198,7 +196,8 @@ public struct ContextBudgeter: Sendable {
                 continue
             }
 
-            let source = hit.title ?? hit.sourcePath ?? hit.name
+            // A diary's unit is the day: two days are two sources, not one.
+            let source = (hit.title ?? hit.sourcePath ?? hit.name) + (hit.timestamp ?? "")
             guard (perSource[source] ?? 0) < budget.maxPassagesPerSource else {
                 dropped += 1
                 cappedOut += 1

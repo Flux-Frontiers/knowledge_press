@@ -18,6 +18,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   date was given for the coronation of Charles II with the entry for 23 April
   1661 in front of it. The date is now in the passage's label, as it already
   is in answers from a worker. This covers Private Cloud Compute too.
+- **On-device answers read more of a diary.** At most two passages from one
+  diary reached the model, so a question about Pepys was answered from about
+  500 characters. The limit is now two passages per day.
+- **A question that names a diarist searches that diary without the name.**
+  A diarist never writes their own name, so "Pepys" matched the editor's
+  notes. With one diarist named, only that diary is searched.
+- **A long diary day reads in order.** Part 10 of a day came before part 2.
 
 ## [2.2.0] - 2026-12-22
 

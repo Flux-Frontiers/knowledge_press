@@ -88,8 +88,8 @@ private let lorem = String(repeating: "conformity to universal law ", count: 200
     }
 
     @Test func thePerSourceCapCountsADiaryAsOneWork() {
-        // A diary is one file per entry, so keyed by path every Pepys day was
-        // its own source and the cap never bound. Keyed by title it does.
+        // A diary is one file per entry, so keyed by path every passage was
+        // its own source and the cap never bound. Undated, it counts by title.
         let json = { (id: String, path: String) -> Hit in
             try! JSONDecoder().decode(
                 Hit.self,
@@ -110,6 +110,21 @@ private let lorem = String(repeating: "conformity to universal law ", count: 200
         let budget = ContextBudgeter.Budget(maxPassages: 10, maxPassagesPerSource: 2)
         let packed = ContextBudgeter(budget: budget).pack(hits, question: "fire?")
         #expect(packed.passages.map(\.id) == ["p1", "p2"])
+    }
+
+    @Test func thePerSourceCapCountsEachDiaryDayAsASource() {
+        let day = { (id: String, date: String) in
+            hit(
+                id: id, content: lorem, author: "Samuel Pepys",
+                title: "The Diary of Samuel Pepys", timestamp: "\(date)T00:00")
+        }
+        let hits = [
+            day("a1", "1666-09-02"), day("a2", "1666-09-02"), day("a3", "1666-09-02"),
+            day("b1", "1666-09-04"), day("c1", "1667-06-14"),
+        ]
+        let budget = ContextBudgeter.Budget(maxPassages: 10, maxPassagesPerSource: 2)
+        let packed = ContextBudgeter(budget: budget).pack(hits, question: "fire?")
+        #expect(packed.passages.map(\.id) == ["a1", "a2", "b1", "c1"])
     }
 
     @Test func thePerSourceCapKeepsTranslationsApart() {
