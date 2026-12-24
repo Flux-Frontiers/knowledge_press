@@ -25,6 +25,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **A question that names a diarist searches that diary without the name.**
   A diarist never writes their own name, so "Pepys" matched the editor's
   notes. With one diarist named, only that diary is searched.
+- **A question that names a diarist is answered from the diary.** In the
+  whole library, books took three to six of the ten passages sent for a
+  question about Pepys or Evelyn. Now only the diary is searched, unless it
+  has nothing. Boswell also wrote a book in the library, so a question
+  about him still searches the books.
 - **A long diary day reads in order.** Part 10 of a day came before part 2.
 - **On-device answers read diary passages in date order.** In search order
   the model answered from the first day it read: asked for the coronation of

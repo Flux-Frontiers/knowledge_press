@@ -38,27 +38,38 @@ public struct LocalRetrieval: RetrievalEngine {
         var rescued: Set<String> = []
         var phraseMatched: Set<String> = []
 
-        for pack in packs.packs {
-            guard Self.pack(pack, matches: request.corpus) else { continue }
-            let search = { (query: [Float], text: String, scope: PassageScope?) in
-                try self.search(
-                    pack: pack,
-                    query: query,
-                    text: text,
-                    k: request.k,
-                    oversample: oversample,
-                    scope: scope,
-                    minScore: request.minScore,
-                    semanticFloor: request.semanticFloor)
+        // In the whole library, a question that names one diarist is about
+        // that diary: a pack with nothing by that writer is left out, or its
+        // passages take the places the diary's would have had. When the diary
+        // has nothing, every pack is searched as before.
+        let diarist = ["all", ""].contains(request.corpus) ? DiaryQuery(request.query).author : nil
+
+        for only in diarist == nil ? [nil] : [diarist, nil] {
+            perPack = []
+            for pack in packs.packs {
+                guard Self.pack(pack, matches: request.corpus) else { continue }
+                if let only, try !pack.isDiaries && !pack.holds(author: only) { continue }
+                let search = { (query: [Float], text: String, scope: PassageScope?) in
+                    try self.search(
+                        pack: pack,
+                        query: query,
+                        text: text,
+                        k: request.k,
+                        oversample: oversample,
+                        scope: scope,
+                        minScore: request.minScore,
+                        semanticFloor: request.semanticFloor)
+                }
+                let found =
+                    try pack.isDiaries
+                    ? searchDiaries(request.query, scope: scope, search: search)
+                        ?? search(query, request.query, scope)
+                    : search(query, request.query, scope)
+                perPack.append(found.hits)
+                rescued.formUnion(found.lexicallyRescued)
+                phraseMatched.formUnion(found.phraseMatched)
             }
-            let found =
-                try pack.isDiaries
-                ? searchDiaries(request.query, scope: scope, search: search)
-                    ?? search(query, request.query, scope)
-                : search(query, request.query, scope)
-            perPack.append(found.hits)
-            rescued.formUnion(found.lexicallyRescued)
-            phraseMatched.formUnion(found.phraseMatched)
+            if perPack.contains(where: { !$0.isEmpty }) { break }
         }
         let packsSearched = perPack.count
 
