@@ -20,7 +20,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   is in answers from a worker. This covers Private Cloud Compute too.
 - **On-device answers read more of a diary.** At most two passages from one
   diary reached the model, so a question about Pepys was answered from about
-  500 characters. The limit is now two passages per day.
+  500 characters. A diary day may now send four passages; a book still
+  sends two.
 - **A question that names a diarist searches that diary without the name.**
   A diarist never writes their own name, so "Pepys" matched the editor's
   notes. With one diarist named, only that diary is searched.

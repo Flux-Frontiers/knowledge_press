@@ -46,12 +46,17 @@ public struct ContextBudgeter: Sendable {
         /// *Groundwork* passages, kept 2, and refilled with five diary entries
         /// scoring 0.15 lower. Fewer passages, none of them false.
         ///
-        /// Keyed by title, and for a diary by title and day. Held to two per
-        /// diary, a question about Pepys reached the model with two passages
-        /// of 250 characters, most of the window empty, and the day that
-        /// answered it cut (2026-12-23). Titles still separate the two Divine
-        /// Comedy translations.
+        /// Keyed by title. A diary is counted by day instead, under
+        /// ``maxPassagesPerDiaryDay``: held to two per diary, a question about
+        /// Pepys reached the model with two passages of 250 characters, most
+        /// of the window empty, and the day that answered it cut (2026-12-23).
+        /// Titles still separate the two Divine Comedy translations.
         public var maxPassagesPerSource: Int
+
+        /// How many passages one diary day may send. A diary passage is about
+        /// 250 characters and the day is what answers the question, so a day
+        /// sends more than a book does.
+        public static let maxPassagesPerDiaryDay = 4
 
         public init(
             contextWindow: Int = 4096,
@@ -198,7 +203,8 @@ public struct ContextBudgeter: Sendable {
 
             // A diary's unit is the day: two days are two sources, not one.
             let source = (hit.title ?? hit.sourcePath ?? hit.name) + (hit.timestamp ?? "")
-            guard (perSource[source] ?? 0) < budget.maxPassagesPerSource else {
+            let most = hit.timestamp == nil ? budget.maxPassagesPerSource : Budget.maxPassagesPerDiaryDay
+            guard (perSource[source] ?? 0) < most else {
                 dropped += 1
                 cappedOut += 1
                 continue

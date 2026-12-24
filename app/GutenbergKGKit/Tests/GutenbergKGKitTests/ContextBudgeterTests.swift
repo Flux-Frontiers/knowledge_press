@@ -120,11 +120,12 @@ private let lorem = String(repeating: "conformity to universal law ", count: 200
         }
         let hits = [
             day("a1", "1666-09-02"), day("a2", "1666-09-02"), day("a3", "1666-09-02"),
+            day("a4", "1666-09-02"), day("a5", "1666-09-02"),
             day("b1", "1666-09-04"), day("c1", "1667-06-14"),
         ]
         let budget = ContextBudgeter.Budget(maxPassages: 10, maxPassagesPerSource: 2)
         let packed = ContextBudgeter(budget: budget).pack(hits, question: "fire?")
-        #expect(packed.passages.map(\.id) == ["a1", "a2", "b1", "c1"])
+        #expect(packed.passages.map(\.id) == ["a1", "a2", "a3", "a4", "b1", "c1"])
     }
 
     @Test func thePerSourceCapKeepsTranslationsApart() {
