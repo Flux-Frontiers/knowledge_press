@@ -405,12 +405,15 @@ public final class PassagePack: @unchecked Sendable {
         return chapters
     }
 
+    /// The order one entry's chunks were written in. `M` has no leading zeros,
+    /// so by name alone `chunk_10` comes before `chunk_2`: shorter names first.
+    private static let entryOrder = "length(file_path), file_path, char_start"
+
     /// One dated entry's text, rebuilt from the chunks it spans.
     ///
     /// A day's chunks are not necessarily one contiguous `file_path` — an
     /// entry can straddle more than one `entry_NNNN_chunk_M.md` file — so they
-    /// are ordered by `file_path` first and `char_start` second, matching the
-    /// order they were chunked in rather than a lexical accident.
+    /// are read in ``entryOrder``.
     ///
     /// :param kgName: The diary's identity in this pack.
     /// :param timestamp: An entry id from ``diaryEntries(kgName:)``.
@@ -426,7 +429,7 @@ public final class PassagePack: @unchecked Sendable {
             """
             SELECT content FROM passages
              WHERE kg_name = ? AND timestamp = ?
-             ORDER BY file_path, char_start
+             ORDER BY \(Self.entryOrder)
             """,
             bind: [kgName, timestamp]
         ) { statement in
@@ -462,7 +465,7 @@ public final class PassagePack: @unchecked Sendable {
             """
             SELECT timestamp, content FROM passages
              WHERE kg_name = ? AND timestamp IS NOT NULL
-             ORDER BY timestamp, file_path, char_start
+             ORDER BY timestamp, \(Self.entryOrder)
             """,
             bind: [kgName]
         ) { statement in
@@ -527,7 +530,8 @@ public final class PassagePack: @unchecked Sendable {
     }
 }
 
-/// The part of a pack a search is restricted to: one genre, or one book in it.
+/// The part of a pack a search is restricted to: one genre, or one book in it,
+/// and for diaries one author.
 ///
 /// A book is matched on the `book` column. Diary passages have no `book`, so a
 /// diary is matched on its title, which is how its `diaries/<title>` key names
@@ -535,6 +539,7 @@ public final class PassagePack: @unchecked Sendable {
 public struct PassageScope: Sendable, Equatable {
     public let genre: String
     public let book: String?
+    var author: String? = nil
 
     public init(genre: String, book: String? = nil) {
         self.genre = genre
@@ -546,14 +551,17 @@ public struct PassageScope: Sendable, Equatable {
     /// :param table: The passages table's alias in the query, or nil.
     func condition(table: String?) -> String {
         let column = { (name: String) in table.map { "\($0).\(name)" } ?? name }
-        guard book != nil else { return "\(column("genre")) = ?" }
-        return "\(column("genre")) = ? AND (\(column("book")) = ?"
-            + " OR (\(column("book")) IS NULL AND \(column("title")) = ?))"
+        var sql = "\(column("genre")) = ?"
+        if book != nil {
+            sql += " AND (\(column("book")) = ?"
+                + " OR (\(column("book")) IS NULL AND \(column("title")) = ?))"
+        }
+        if author != nil { sql += " AND \(column("author")) = ?" }
+        return sql
     }
 
     var bindings: [String] {
-        guard let book else { return [genre] }
-        return [genre, book, book]
+        [genre] + (book.map { [$0, $0] } ?? []) + (author.map { [$0] } ?? [])
     }
 }
 

@@ -40,15 +40,22 @@ public struct LocalRetrieval: RetrievalEngine {
 
         for pack in packs.packs {
             guard Self.pack(pack, matches: request.corpus) else { continue }
-            let found = try search(
-                pack: pack,
-                query: query,
-                text: request.query,
-                k: request.k,
-                oversample: oversample,
-                scope: scope,
-                minScore: request.minScore,
-                semanticFloor: request.semanticFloor)
+            let search = { (query: [Float], text: String, scope: PassageScope?) in
+                try self.search(
+                    pack: pack,
+                    query: query,
+                    text: text,
+                    k: request.k,
+                    oversample: oversample,
+                    scope: scope,
+                    minScore: request.minScore,
+                    semanticFloor: request.semanticFloor)
+            }
+            let found =
+                try pack.isDiaries
+                ? searchDiaries(request.query, scope: scope, search: search)
+                    ?? search(query, request.query, scope)
+                : search(query, request.query, scope)
             perPack.append(found.hits)
             rescued.formUnion(found.lexicallyRescued)
             phraseMatched.formUnion(found.phraseMatched)
@@ -97,6 +104,29 @@ public struct LocalRetrieval: RetrievalEngine {
             kgsQueried: packsSearched,
             searchMs: Int(Date().timeIntervalSince(started) * 1000),
             phraseMatched: missedByDense ? literal : nil)
+    }
+
+    // MARK: - Diaries
+
+    /// Search only the diary of the diarist the question names, without the name.
+    ///
+    /// :param question: The reader's question, verbatim.
+    /// :param scope: The reader's own scope, which the question only narrows.
+    /// :param search: One search of the diaries pack.
+    /// :returns: The results, or nil when the question names no one diarist,
+    ///     or nothing was found in that diary.
+    private func searchDiaries(
+        _ question: String, scope: PassageScope?,
+        search: ([Float], String, PassageScope?) throws -> PackResults
+    ) throws -> PackResults? {
+        let asked = DiaryQuery(question)
+        guard let author = asked.author else { return nil }
+        var narrowed = scope ?? PassageScope(genre: "diaries")
+        narrowed.author = author
+        var found = try search(try packs.embedder.embed(asked.text), asked.text, narrowed)
+        // Without the name the words may be adjacent by accident.
+        found.phraseMatched = []
+        return found.hits.isEmpty ? nil : found
     }
 
     // MARK: - One pack
