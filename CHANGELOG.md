@@ -39,7 +39,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **On-device answers answer the question.** With dated passages in date
   order the model recited them one date at a time, and often copied a
   passage's label into the answer. Its instructions now ask for a direct
-  answer first, details gathered by subject, and no labels.
+  answer first, details gathered by subject, and no labels, and for dates
+  only when the reader asks when.
 - **A worker answer no longer fails on a model the server has dropped.** The
   model list was read only when the engine or provider was picked, so after a
   worker restart or a renamed model the app could send a name that no longer
