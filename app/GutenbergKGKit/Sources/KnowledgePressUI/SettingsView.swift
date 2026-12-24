@@ -181,9 +181,11 @@ public struct SettingsView: View {
             )
             .disabled(model.synthesisTuning.greedy)
             Toggle("Greedy decoding", isOn: $model.synthesisTuning.greedy)
-            Picker("Instructions", selection: $model.synthesisTuning.instructions) {
-                ForEach(SynthesisTuning.Instructions.allCases, id: \.self) { set in
-                    Text(set.label).tag(set)
+            if AppModel.offersInstructionsChoice {
+                Picker("Instructions", selection: $model.synthesisTuning.instructions) {
+                    ForEach(SynthesisTuning.Instructions.allCases, id: \.self) { set in
+                        Text(set.label).tag(set)
+                    }
                 }
             }
             Stepper(value: perSource, in: 0...6) {
