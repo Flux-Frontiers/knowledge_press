@@ -464,8 +464,8 @@ swift run KnowledgePress
 3. The chat's opening screen says *"Passages and answers both come from this
    device. Works in airplane mode."* If it says "passages come from the worker"
    instead, the packs did not open — back to Settings ▸ Corpus for the reason.
-4. **Ask "descriptions of the Great Fire of London".** You should get Pepys and
-   Evelyn, and an answer that streams in.
+4. **Ask "What did Pepys say about the fire?".** You should get passages from
+   Pepys's diary, and an answer that streams in.
 5. **Turn off Wi-Fi and ask again.** Nothing should change. This is the whole
    point; if it works, the feature is done.
 

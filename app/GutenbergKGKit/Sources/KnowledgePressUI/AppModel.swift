@@ -1052,10 +1052,16 @@ public final class AppModel {
     ]
 
     /// Genre-tagged starter queries shown when the chat is empty.
+    ///
+    /// The diary ones are questions that name the diarist: a bare topic there
+    /// gets a date-by-date list from the on-device model.
     static let suggestedQueries: [(corpus: String, query: String)] = [
         ("sacred-texts", "pillar of salt"),
         ("world-literature", "circles of Hell"),
-        ("diary", "descriptions of the Great Fire of London"),
+        ("diary", "What did Pepys say about the fire?"),
+        ("diary", "How did Evelyn's son Richard die?"),
+        ("diary", "What did Boswell say of Flora Macdonald?"),
+        ("diary", "What did Pepys think of the theatre?"),
         ("philosophy", "the categorical imperative and moral duty"),
         ("horror", "a monster assembled from dead body parts"),
     ]
@@ -1440,6 +1446,10 @@ public final class AppModel {
 
     /// The Phase 1 path: one worker call that retrieves and synthesizes.
     private func sendViaWorker(_ id: ChatTurn.ID, question: String, corpus: String) async {
+        // The list was read when the engine was picked. Since then the worker
+        // may have restarted or its server renamed a model, and a name the
+        // server no longer has fails the whole answer.
+        await refreshModels()
         do {
             let result = try await client.query(
                 question,

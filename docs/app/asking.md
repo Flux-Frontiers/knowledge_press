@@ -36,7 +36,7 @@ returns to the scope you last chose in the picker.
 
 ## Start from a suggestion
 
-An empty chat offers five questions. Each carries a tag naming the part of the
+An empty chat offers eight questions. Each carries a tag naming the part of the
 corpus it searches. Tapping one asks it at once and keeps that scope for the
 conversation, without changing your own scope setting.
 
@@ -44,7 +44,10 @@ conversation, without changing your own scope setting.
 | --- | --- |
 | sacred-texts | pillar of salt |
 | world-literature | circles of Hell |
-| diary | descriptions of the Great Fire of London |
+| diary | What did Pepys say about the fire? |
+| diary | How did Evelyn's son Richard die? |
+| diary | What did Boswell say of Flora Macdonald? |
+| diary | What did Pepys think of the theatre? |
 | philosophy | the categorical imperative and moral duty |
 | horror | a monster assembled from dead body parts |
 

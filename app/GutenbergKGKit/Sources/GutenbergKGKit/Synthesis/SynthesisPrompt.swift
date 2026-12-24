@@ -38,6 +38,9 @@ public enum SynthesisPrompt {
     /// at a time once they carried dates and came in date order, and copied
     /// the label into 13 of 36 answers (0 after; 12 questions, 3 runs each).
     /// An example opening sentence was tried and brought the recital back.
+    /// "Give a date only when it matters" was not enough: 6 of 36 answers
+    /// still went day by day, 2.6 dates an answer. Saying to leave dates out
+    /// unless the reader asks when gave 0 of 36 and 0.2.
     ///
     /// Deliberately does NOT ask the model to ignore off-topic passages.
     /// Tried; a 3B model cannot judge relevance and summarised every passage
@@ -64,9 +67,10 @@ public enum SynthesisPrompt {
         - The line in square brackets above each passage is a label for you. NEVER \
         copy a label into your answer. Name each author once, in your own words, \
         such as "Pepys" or "Dante".
-        - Give a date only when it matters to the answer. When the reader asks \
-        when something happened, take the date from the label of the passage that \
-        tells it.
+        - When the reader asks when something happened, give that date, taken from \
+        the label of the passage that tells it. Otherwise leave dates out: write \
+        what happened, not the day it happened. Do NOT begin a sentence with a \
+        date.
         - Answer in plain prose, two or three short paragraphs. No bullet points, \
         no headings. Quote at most one sentence at a time.
         - Be concrete: who, what, where, and what happened, as the passages tell \
