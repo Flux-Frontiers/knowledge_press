@@ -30,6 +30,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   question about Pepys or Evelyn. Now only the diary is searched, unless it
   has nothing. Boswell also wrote a book in the library, so a question
   about him still searches the books.
+- **On-device answers answer the question.** With dated passages in date
+  order the model recited them one date at a time, and often copied a
+  passage's label into the answer. Its instructions now ask for a direct
+  answer first, details gathered by subject, and no labels.
 - **A long diary day reads in order.** Part 10 of a day came before part 2.
 - **On-device answers read diary passages in date order.** In search order
   the model answered from the first day it read: asked for the coronation of
