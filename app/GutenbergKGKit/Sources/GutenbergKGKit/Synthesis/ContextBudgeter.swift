@@ -192,6 +192,8 @@ public struct ContextBudgeter: Sendable {
         // Slots the per-source cap consumed without filling. Counted against
         // `maxPassages` so the cap cannot backfill from below the window.
         var cappedOut = 0
+        // For each packed passage from a diary, where it stands in the diary.
+        var places: [(day: String, pathLength: Int, path: String, id: String)?] = []
 
         for hit in hits {
             guard let content = hit.synthesisText, !content.isEmpty else { continue }
@@ -231,7 +233,21 @@ public struct ContextBudgeter: Sendable {
             spent += cost
             perSource[source, default: 0] += 1
             packed.append(Passage(id: hit.nodeId, header: header, text: text))
+            // Parts are named chunk_9, chunk_10: shorter names first.
+            let path = hit.sourcePath ?? ""
+            places.append(hit.timestamp.map { ($0, path.count, path, hit.nodeId) })
         }
+
+        // Diary passages go to the model in the order they were written, in
+        // the places search gave a diary; books stay where they were. In
+        // search order the model answered from the first day it read: asked
+        // for the coronation with 23 April 1661 third, it began "On 29 May
+        // 1663". The first date named was the right day in 12 of 24 answers
+        // in search order and 20 of 24 in date order (2026-12-24).
+        let slots = packed.indices.filter { places[$0] != nil }
+        let written = slots.sorted { places[$0]! < places[$1]! }
+        let found = packed
+        for (slot, from) in zip(slots, written) { packed[slot] = found[from] }
 
         return Packed(
             passages: packed,

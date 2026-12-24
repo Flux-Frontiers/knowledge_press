@@ -128,6 +128,22 @@ private let lorem = String(repeating: "conformity to universal law ", count: 200
         #expect(packed.passages.map(\.id) == ["a1", "a2", "a3", "a4", "b1", "c1"])
     }
 
+    @Test func diaryPassagesAreSentInTheOrderTheyWereWritten() {
+        let day = { (id: String, date: String) in
+            hit(
+                id: id, content: lorem, author: "Samuel Pepys",
+                title: "The Diary of Samuel Pepys", timestamp: "\(date)T00:00")
+        }
+        let hits = [
+            day("anniversary", "1663-05-29"), hit(id: "kant", content: lorem),
+            day("coronation-2", "1661-04-23"), day("coronation-1", "1661-04-23"),
+            day("eve", "1661-04-22"),
+        ]
+        let packed = ContextBudgeter(budget: .init(maxPassages: 10)).pack(hits, question: "coronation?")
+        // The book keeps the second place; the diary's days run in order.
+        #expect(packed.passages.map(\.id) == ["eve", "kant", "coronation-1", "coronation-2", "anniversary"])
+    }
+
     @Test func thePerSourceCapKeepsTranslationsApart() {
         // Titles carry the translator, so this is not the case above.
         let hits = [
