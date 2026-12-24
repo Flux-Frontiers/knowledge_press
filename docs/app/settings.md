@@ -48,7 +48,7 @@ These shape how the model writes. They apply from the next answer.
 | --- | --- |
 | Temperature | How much the model varies its wording, 0 to 1. The default is 0.2: low, but not zero, because at exactly zero these models can loop and repeat a phrase. Above about 0.5, answers drift from the passages. |
 | Greedy decoding | Always takes the most likely next word, the same as temperature 0. It greys out the temperature slider. Use it to compare two other settings fairly. |
-| Instructions | **Guide**, the default, is written for the small on-device model and asks for two or three paragraphs. **Worker parity** is the wording written for the large model on a server, and gives very short answers on the on-device model. |
+| Instructions | **Guide**, the default, is written for the small on-device model and asks for two or three paragraphs. **Worker parity** is the wording written for the large model on a server, and gives very short answers on the on-device model. Only a development build offers this choice; the App Store app always uses Guide. |
 | Passages per work | How many passages from one book may appear in one answer. **Engine default** is 2 for on-device and 4 for Private Cloud. Raise it for depth in one book, lower it for variety. |
 | Permissive guardrails | On-device only. Relaxes Apple's content check on your question and the answer, which classic literature trips more than you would expect. It does not turn safety off. |
 

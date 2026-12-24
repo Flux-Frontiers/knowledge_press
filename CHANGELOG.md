@@ -19,6 +19,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **A saved "Worker parity" choice no longer spoils on-device answers.** The
+  Instructions setting is a test control, and a phone that had it on kept
+  getting day lists with copied labels after the instructions were rewritten.
+  Only a development build now offers the choice; the App Store app always
+  uses Guide, whatever was saved.
 - **On-device answers know a diary passage's date.** The model was given each
   passage's genre, author and title but not its date, so it could say that no
   date was given for the coronation of Charles II with the entry for 23 April

@@ -501,10 +501,26 @@ public final class AppModel {
 
     static let synthesisTuningKey = "synthesisTuning"
 
-    static func initialSynthesisTuning() -> SynthesisTuning {
+    /// Whether the reader may choose the instructions. Only a development
+    /// build offers the choice: "Worker parity" is for comparing the on-device
+    /// model with the worker, and gives a reader worse answers.
+    static let offersInstructionsChoice: Bool = {
+        #if DEBUG
+            return true
+        #else
+            return false
+        #endif
+    }()
+
+    /// The saved synthesis settings.
+    ///
+    /// :param keepInstructions: False to use the default instructions whatever
+    ///     was saved, as a shipped build does.
+    static func initialSynthesisTuning(keepInstructions: Bool = offersInstructionsChoice) -> SynthesisTuning {
         guard let data = defaults.data(forKey: synthesisTuningKey),
-            let tuning = try? JSONDecoder().decode(SynthesisTuning.self, from: data)
+            var tuning = try? JSONDecoder().decode(SynthesisTuning.self, from: data)
         else { return .default }
+        if !keepInstructions { tuning.instructions = SynthesisTuning.default.instructions }
         return tuning
     }
 
