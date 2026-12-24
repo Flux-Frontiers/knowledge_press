@@ -510,6 +510,15 @@ public final class PassagePack: @unchecked Sendable {
         return start
     }
 
+    /// Whether the pack holds any passage by an author.
+    ///
+    /// :param author: The author's name as the passages carry it.
+    func holds(author: String) throws -> Bool {
+        var found = false
+        try each("SELECT 1 FROM passages WHERE author = ? LIMIT 1", bind: [author]) { _ in found = true }
+        return found
+    }
+
     // MARK: - SQLite plumbing
 
     /// Run `sql` and hand each row to `body`.

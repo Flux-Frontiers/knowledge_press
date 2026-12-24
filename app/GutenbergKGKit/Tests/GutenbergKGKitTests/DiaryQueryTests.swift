@@ -63,4 +63,26 @@ struct DiaryPackTests {
         #expect(!diary.isEmpty)
         #expect(diary.allSatisfy { $0.author == "John Evelyn" })
     }
+
+    /// In the whole library, a question about Pepys is answered from his diary.
+    @Test func aNamedDiaristLeavesTheBooksOut() async throws {
+        let retrieval = LocalRetrieval(packs: try packs())
+        let question = "When did the Great Fire of London begin, and what did Pepys see of it?"
+        let found = try await retrieval.retrieve(RetrievalRequest(query: question, k: 10))
+        #expect(!found.hits.isEmpty)
+        #expect(found.hits.allSatisfy { $0.author == "Samuel Pepys" })
+
+        // The reader's own choice of the books stands.
+        let books = try await retrieval.retrieve(
+            RetrievalRequest(query: question, corpus: "gutenberg", k: 10))
+        #expect(!books.hits.isEmpty)
+        #expect(books.hits.allSatisfy { $0.timestamp == nil })
+    }
+
+    /// Boswell also wrote a book in the library, so the books stay in.
+    @Test func aDiaristWithABookKeepsTheBooks() async throws {
+        let found = try await LocalRetrieval(packs: try packs()).retrieve(
+            RetrievalRequest(query: "What did Boswell say of Johnson's fear of death?", k: 10))
+        #expect(found.hits.contains { $0.timestamp == nil })
+    }
 }
