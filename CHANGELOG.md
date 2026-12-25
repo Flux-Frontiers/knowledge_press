@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-25
+
 ### Changed
 
 - **Four diary questions on the empty chat.** They replace "descriptions of
