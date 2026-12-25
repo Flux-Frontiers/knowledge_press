@@ -35,11 +35,18 @@ commit right before the tag goes out.
 
 ## Step 0: Preconditions
 
+Releases go through `develop`: a release branch into `develop`, then `develop`
+into `main`, then the tag on `main`. Work in your own worktree, never in the
+main checkout:
+
 ```bash
-git checkout main && git pull origin main
-git status --porcelain                  # must be empty
+git fetch origin
+git worktree add --no-track -b chore/release-X.Y.Z ../kp-release-X.Y.Z origin/develop
+cd ../kp-release-X.Y.Z                  # then link node_modules (build skill, section 0)
 pre-commit run --all-files              # must pass
 ```
+
+Name the branch once Step 1 has settled the version.
 
 Confirm `## [Unreleased]` in `CHANGELOG.md` has content. If it is empty there is
 nothing to release: stop. Check that the merged work since the last release has
@@ -48,10 +55,6 @@ entries:
 ```bash
 git log --oneline --no-merges "$(git describe --tags --abbrev=0)"..HEAD
 ```
-
-The first release (v1.23.0) has no earlier tag here: the history came over from
-gutenberg_kg without its tags, and entries before 1.23.0 live in gutenberg_kg's
-changelog.
 
 ## Step 1: Decide the version
 
@@ -132,7 +135,9 @@ If a new version site ever appears (another app target, a docs page stamping
 the version), add it to `SITES` in `scripts/check_version.py` in the same
 commit.
 
-Then snapshot the code graph at this version, keyed on the release:
+**Code graph snapshot.** Do not build or save one in a worktree. Ask the user
+when and where to make it. The command keys it on the release; without the
+explicit version it would be keyed on a timestamp:
 
 ```bash
 tscodekg build --repo .
@@ -140,8 +145,7 @@ tscodekg snapshot save X.Y.Z --repo . --subject repo:knowledge_press
 ```
 
 `tscodekg` is a global uv tool. The snapshot lands in `.tscodekg/snapshots/`,
-the only part of `.tscodekg/` that git tracks. Without the explicit version it
-would be keyed on a timestamp.
+the only part of `.tscodekg/` that git tracks.
 
 ## Step 6: Commit
 
@@ -151,28 +155,47 @@ git add CHANGELOG.md release-notes.md CITATION.cff README.md \
         app/ios/project.yml app/macos/project.yml \
         app/GutenbergKGKit/Sources/KnowledgePressUI/AppVersion.swift \
         app/GutenbergKGKit/Sources/KnowledgePressUI/Resources/ReleaseNotes.md \
-        .tscodekg/snapshots/
+        .tscodekg/snapshots/            # only if a snapshot was made
 git commit -m "chore(release): vX.Y.Z release notes"
 ```
 
 End the message with the co-author trailer. If a hook rewrites a file, stage it
 and commit again.
 
-## Step 7: Push main (ASK FIRST)
+## Step 7: Merge to develop, then promote to main (ASK FIRST)
+
+`main` takes changes only by PR. First the release branch into `develop`:
 
 ```bash
-git push origin main
-gh run list --branch main --limit 5     # CI, App and Web must go green
+git push -u origin chore/release-X.Y.Z
+gh pr create --base develop --title "chore(release): vX.Y.Z release notes"
 ```
 
-The bump touches `app/` and `web/`, so App and Web both run on this push. Wait
-for them before tagging: a tag on a commit whose app no longer builds is still a
-release, and Zenodo will archive it.
+After it merges, promote `develop`:
+
+```bash
+gh pr create --base main --head develop --title "Promote develop: X.Y.Z"
+gh run list --branch main --limit 5     # after the merge: CI, App and Web must go green
+```
+
+- Everything on `develop` ships, so hold other merges to it from the first PR
+  until the promotion is merged.
+- Do not delete `develop` when the promotion merges.
+- Merging to `main` publishes the web forest.
+- Wait for the checks on `main` before tagging: a tag on a commit whose app no
+  longer builds is still a release, and Zenodo will archive it.
+
+**Urgent fix while `develop` holds unready work:** branch from `origin/main`
+instead, run Steps 1 to 6 there, and open the PR with `--base main`. After the
+tag, bring the fix and the version bump back with a PR into `develop`.
 
 ## Step 8: Tag and push the tag (ASK FIRST, always)
 
+Tag the promotion's merge commit, not the release branch:
+
 ```bash
-git tag -a vX.Y.Z -m "vX.Y.Z"
+git fetch origin
+git tag -a vX.Y.Z -m "vX.Y.Z" origin/main
 ```
 
 Show the user the check_version result and the tag, and say what the push
@@ -184,20 +207,22 @@ gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId -
 gh release view vX.Y.Z                  # notes are this version's; the zip is attached
 ```
 
-If the release job fails, fix it on `main`, then delete and re-create the tag
+If the release job fails, fix it through `develop` and promote again, then
+delete and re-create the tag on the new merge commit
 (`git tag -d vX.Y.Z && git push origin --delete vX.Y.Z`, confirm first). No
 GitHub Release exists until the job succeeds, so Zenodo has archived nothing
 yet.
 
+Once the Release is out, move the backup branch up to it (ASK FIRST):
+
+```bash
+git push origin origin/main:release     # a fast-forward to the tag; never force it
+```
+
 ## Step 9: Zenodo
 
-Run the generic `/release` Step 9 audit. Two things specific to this repo:
+Run the generic `/release` Step 9 audit. One thing is specific to this repo:
 
 - **Licence.** The root licence is Elastic-2.0, which has no Zenodo vocabulary
   id, so Zenodo re-guesses the licence on every release. Fix each new record
   with `kgrag_priv/scripts/fix-zenodo-license.sh <record_id>`.
-- **First archive only.** Once the first record exists, take the **concept**
-  DOI from the API (not the record page) and add it in four places: a
-  shields.io DOI badge in the README, the APA line's link, `doi = {...}` in the
-  README BibTeX, and `doi:` in `CITATION.cff`. After that the concept DOI never
-  changes and later releases need no DOI edits.

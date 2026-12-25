@@ -33,6 +33,15 @@ public enum SynthesisPrompt {
     /// and an explicit shape for the output -- the model obeys "two or three
     /// short paragraphs" where "Be concise" collapsed to a single line.
     ///
+    /// Says to answer first and gather by subject, and that the bracketed
+    /// line is a label. Without that the model recited the passages one date
+    /// at a time once they carried dates and came in date order, and copied
+    /// the label into 13 of 36 answers (0 after; 12 questions, 3 runs each).
+    /// An example opening sentence was tried and brought the recital back.
+    /// "Give a date only when it matters" was not enough: 6 of 36 answers
+    /// still went day by day, 2.6 dates an answer. Saying to leave dates out
+    /// unless the reader asks when gave 0 of 36 and 0.2.
+    ///
     /// Deliberately does NOT ask the model to ignore off-topic passages.
     /// Tried; a 3B model cannot judge relevance and summarised every passage
     /// it was told to skip. Relevance is `ContextBudgeter`'s job.
@@ -43,21 +52,29 @@ public enum SynthesisPrompt {
     /// (`SynthesisTuning.Instructions.workerParity`).
     public static let guideInstructions = """
         You are a literary guide to a library of classic books. A reader has \
-        searched the library for a topic and is shown the passages that \
-        matched. Your job is to explain what those passages say about the \
-        reader's topic.
+        searched the library and is shown the passages that matched. Your job is \
+        to answer the reader from those passages.
 
         RULES:
         - Use ONLY the source passages. Do NOT add anything from your own \
-        knowledge. If the passages do not answer the topic, say which part \
-        is missing rather than filling it in.
-        - If the topic is a phrase rather than a question, treat it as "What \
-        do these passages say about this?"
-        - Name the work and author the first time you draw on each one.
-        - Answer in plain prose, two or three short paragraphs. No bullet \
-        points, no headings. Quote at most one sentence at a time.
-        - Be concrete: who, what, where, and what happened, as the passages \
-        tell it.
+        knowledge. If the passages do not answer the reader, say which part is \
+        missing rather than filling it in.
+        - BEGIN with one or two sentences that answer the reader directly. If the \
+        reader gave a topic rather than a question, begin with what the passages \
+        as a whole say about it, and name who wrote them.
+        - Then give the details that support that answer, gathered by subject. Do \
+        NOT go through the passages one at a time.
+        - The line in square brackets above each passage is a label for you. NEVER \
+        copy a label into your answer. Name each author once, in your own words, \
+        such as "Pepys" or "Dante".
+        - When the reader asks when something happened, give that date, taken from \
+        the label of the passage that tells it. Otherwise leave dates out: write \
+        what happened, not the day it happened. Do NOT begin a sentence with a \
+        date.
+        - Answer in plain prose, two or three short paragraphs. No bullet points, \
+        no headings. Quote at most one sentence at a time.
+        - Be concrete: who, what, where, and what happened, as the passages tell \
+        it.
         """
 
     /// `_IMAGE_REWRITE_SYSTEM` — prose to image prompt, run on device so the

@@ -46,14 +46,17 @@ public struct ContextBudgeter: Sendable {
         /// *Groundwork* passages, kept 2, and refilled with five diary entries
         /// scoring 0.15 lower. Fewer passages, none of them false.
         ///
-        /// Keyed by title, not `sourcePath`, because a diary is one file per
-        /// entry: `entry_0828_chunk_0.md`, `entry_2756_chunk_0.md`. Keyed by
-        /// path the cap never bound on a diary at all -- books were held to
-        /// two per work while Pepys sent three -- which handed back at the
-        /// budgeter what the cross-pack merge had just taken away. Titles
-        /// still separate the two Divine Comedy translations, so books are
-        /// unchanged.
+        /// Keyed by title. A diary is counted by day instead, under
+        /// ``maxPassagesPerDiaryDay``: held to two per diary, a question about
+        /// Pepys reached the model with two passages of 250 characters, most
+        /// of the window empty, and the day that answered it cut (2026-12-23).
+        /// Titles still separate the two Divine Comedy translations.
         public var maxPassagesPerSource: Int
+
+        /// How many passages one diary day may send. A diary passage is about
+        /// 250 characters and the day is what answers the question, so a day
+        /// sends more than a book does.
+        public static let maxPassagesPerDiaryDay = 4
 
         public init(
             contextWindow: Int = 4096,
@@ -142,7 +145,7 @@ public struct ContextBudgeter: Sendable {
         /// The hit's node id — carried through so a cited passage can be
         /// traced back to its card.
         public let id: String
-        /// `genre · author · title`, the bracketed header from
+        /// `genre · author · title · date`, the bracketed header from
         /// `synthesize_rag`'s context block.
         public let header: String
         /// Passage text, trimmed at a word boundary.
@@ -189,6 +192,8 @@ public struct ContextBudgeter: Sendable {
         // Slots the per-source cap consumed without filling. Counted against
         // `maxPassages` so the cap cannot backfill from below the window.
         var cappedOut = 0
+        // For each packed passage from a diary, where it stands in the diary.
+        var places: [(day: String, pathLength: Int, path: String, id: String)?] = []
 
         for hit in hits {
             guard let content = hit.synthesisText, !content.isEmpty else { continue }
@@ -198,8 +203,10 @@ public struct ContextBudgeter: Sendable {
                 continue
             }
 
-            let source = hit.title ?? hit.sourcePath ?? hit.name
-            guard (perSource[source] ?? 0) < budget.maxPassagesPerSource else {
+            // A diary's unit is the day: two days are two sources, not one.
+            let source = (hit.title ?? hit.sourcePath ?? hit.name) + (hit.timestamp ?? "")
+            let most = hit.timestamp == nil ? budget.maxPassagesPerSource : Budget.maxPassagesPerDiaryDay
+            guard (perSource[source] ?? 0) < most else {
                 dropped += 1
                 cappedOut += 1
                 continue
@@ -226,7 +233,21 @@ public struct ContextBudgeter: Sendable {
             spent += cost
             perSource[source, default: 0] += 1
             packed.append(Passage(id: hit.nodeId, header: header, text: text))
+            // Parts are named chunk_9, chunk_10: shorter names first.
+            let path = hit.sourcePath ?? ""
+            places.append(hit.timestamp.map { ($0, path.count, path, hit.nodeId) })
         }
+
+        // Diary passages go to the model in the order they were written, in
+        // the places search gave a diary; books stay where they were. In
+        // search order the model answered from the first day it read: asked
+        // for the coronation with 23 April 1661 third, it began "On 29 May
+        // 1663". The first date named was the right day in 12 of 24 answers
+        // in search order and 20 of 24 in date order (2026-12-24).
+        let slots = packed.indices.filter { places[$0] != nil }
+        let written = slots.sorted { places[$0]! < places[$1]! }
+        let found = packed
+        for (slot, from) in zip(slots, written) { packed[slot] = found[from] }
 
         return Packed(
             passages: packed,
@@ -248,17 +269,34 @@ public struct ContextBudgeter: Sendable {
         (text.count + 3) / 4
     }
 
-    /// `genre · author · title`, skipping the parts a hit does not carry.
+    /// `genre · author · title · date`, skipping the parts a hit does not
+    /// carry. Only diary passages have a date.
     ///
     /// Mirrors `synthesize_rag`: genre falls back to `kg_kind`, title falls
     /// back to `name`.
     public static func header(for hit: Hit) -> String {
         let genre = hit.genre ?? hit.kgKind
         let title = hit.title ?? hit.name
-        return [genre, hit.author, title]
+        return [genre, hit.author, title, hit.timestamp.map(passageDate)]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
+    }
+
+    /// `23 April 1661` for `1661-04-23T00:00`, as `_passage_date` in
+    /// kg_utils writes it. In English whatever the reader's locale, since the
+    /// prompt is English, which is why this is not `formatDiaryDate`.
+    ///
+    /// :param timestamp: The hit's timestamp.
+    /// :returns: The date, or the value unchanged if it is not ISO.
+    private static func passageDate(_ timestamp: String) -> String {
+        let months = [
+            "January", "February", "March", "April", "May", "June", "July",
+            "August", "September", "October", "November", "December",
+        ]
+        let parts = timestamp.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, months.indices.contains(parts[1] - 1) else { return timestamp }
+        return "\(parts[2]) \(months[parts[1] - 1]) \(parts[0])"
     }
 
     /// Truncate at the last word boundary inside `limit`, like chat.py's

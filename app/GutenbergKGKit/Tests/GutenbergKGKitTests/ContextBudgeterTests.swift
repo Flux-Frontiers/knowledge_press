@@ -19,7 +19,8 @@ private func hit(
     author: String? = "Immanuel Kant",
     title: String? = "Groundwork of the Metaphysics of Morals",
     kgKind: String = "KGKind.doc",
-    name: String = "chunk"
+    name: String = "chunk",
+    timestamp: String? = nil
 ) -> Hit {
     // Fixture JSON in the worker's shape, like ModelDecodingTests — the same
     // contract, so these tests break if the schema moves.
@@ -35,7 +36,7 @@ private func hit(
         {"kg_name": "gutenberg-all", \(field("kg_kind", kgKind)), \(field("node_id", id)),
          \(field("name", name)), "kind": "chunk", "score": \(score),
          \(field("summary", summary)), "source_path": null, \(field("content", content)),
-         "timestamp": null, \(field("genre", genre)), \(field("title", title)),
+         \(field("timestamp", timestamp)), \(field("genre", genre)), \(field("title", title)),
          \(field("author", author))}
         """
     return try! JSONDecoder().decode(Hit.self, from: Data(json.utf8))
@@ -87,8 +88,8 @@ private let lorem = String(repeating: "conformity to universal law ", count: 200
     }
 
     @Test func thePerSourceCapCountsADiaryAsOneWork() {
-        // A diary is one file per entry, so keyed by path every Pepys day was
-        // its own source and the cap never bound. Keyed by title it does.
+        // A diary is one file per entry, so keyed by path every passage was
+        // its own source and the cap never bound. Undated, it counts by title.
         let json = { (id: String, path: String) -> Hit in
             try! JSONDecoder().decode(
                 Hit.self,
@@ -109,6 +110,38 @@ private let lorem = String(repeating: "conformity to universal law ", count: 200
         let budget = ContextBudgeter.Budget(maxPassages: 10, maxPassagesPerSource: 2)
         let packed = ContextBudgeter(budget: budget).pack(hits, question: "fire?")
         #expect(packed.passages.map(\.id) == ["p1", "p2"])
+    }
+
+    @Test func thePerSourceCapCountsEachDiaryDayAsASource() {
+        let day = { (id: String, date: String) in
+            hit(
+                id: id, content: lorem, author: "Samuel Pepys",
+                title: "The Diary of Samuel Pepys", timestamp: "\(date)T00:00")
+        }
+        let hits = [
+            day("a1", "1666-09-02"), day("a2", "1666-09-02"), day("a3", "1666-09-02"),
+            day("a4", "1666-09-02"), day("a5", "1666-09-02"),
+            day("b1", "1666-09-04"), day("c1", "1667-06-14"),
+        ]
+        let budget = ContextBudgeter.Budget(maxPassages: 10, maxPassagesPerSource: 2)
+        let packed = ContextBudgeter(budget: budget).pack(hits, question: "fire?")
+        #expect(packed.passages.map(\.id) == ["a1", "a2", "a3", "a4", "b1", "c1"])
+    }
+
+    @Test func diaryPassagesAreSentInTheOrderTheyWereWritten() {
+        let day = { (id: String, date: String) in
+            hit(
+                id: id, content: lorem, author: "Samuel Pepys",
+                title: "The Diary of Samuel Pepys", timestamp: "\(date)T00:00")
+        }
+        let hits = [
+            day("anniversary", "1663-05-29"), hit(id: "kant", content: lorem),
+            day("coronation-2", "1661-04-23"), day("coronation-1", "1661-04-23"),
+            day("eve", "1661-04-22"),
+        ]
+        let packed = ContextBudgeter(budget: .init(maxPassages: 10)).pack(hits, question: "coronation?")
+        // The book keeps the second place; the diary's days run in order.
+        #expect(packed.passages.map(\.id) == ["eve", "kant", "coronation-1", "coronation-2", "anniversary"])
     }
 
     @Test func thePerSourceCapKeepsTranslationsApart() {
@@ -191,6 +224,35 @@ private let lorem = String(repeating: "conformity to universal law ", count: 200
         #expect(ContextBudgeter.header(for: h) == "KGKind.diary · September 2nd 1666")
     }
 
+    @Test func headerEndsWithTheDateOfADatedPassage() {
+        // The worker's `_passage_date`: "23 April 1661", whatever the locale.
+        let pepys = hit(
+            id: "n", content: lorem, genre: "diaries", author: "Samuel Pepys",
+            title: "The Diary", timestamp: "1661-04-23T00:00")
+        #expect(ContextBudgeter.header(for: pepys)
+            == "diaries · Samuel Pepys · The Diary · 23 April 1661")
+
+        // Not an ISO date: shown unchanged.
+        for odd in ["circa 1661", "1661-13-01"] {
+            let h = hit(
+                id: "n", content: lorem, genre: "diaries", author: nil,
+                title: "The Diary", timestamp: odd)
+            #expect(ContextBudgeter.header(for: h) == "diaries · The Diary · \(odd)")
+        }
+    }
+
+    @Test func packedPassagesCarryTheirDateIntoThePrompt() {
+        let evelyn = hit(
+            id: "n", content: "Was the coronation of his Majesty Charles II.",
+            genre: "diaries", author: "John Evelyn", title: "The Diary",
+            timestamp: "1661-04-23T00:00")
+        let packed = ContextBudgeter(budget: .onDevice).pack(
+            [evelyn], question: "When was the coronation?")
+        let prompt = SynthesisPrompt.ragUserPrompt(
+            question: "When was the coronation?", passages: packed.passages)
+        #expect(prompt.contains("[diaries · John Evelyn · The Diary · 23 April 1661]"))
+    }
+
     @Test func workerBudgetMatchesSynthMaxK() {
         // SYNTH_MAX_K = 12 in serve/handler.py.
         #expect(ContextBudgeter.Budget.worker.maxPassages == 12)
@@ -247,6 +309,15 @@ private let lorem = String(repeating: "conformity to universal law ", count: 200
         // a missing one welds two words together and the model reads a typo.
         #expect(SynthesisPrompt.guideInstructions.contains("A reader has searched the library"))
         #expect(!SynthesisPrompt.guideInstructions.contains("  "))
+    }
+
+    @Test func guideInstructionsAskForAnAnswerNotARecital() {
+        let text = SynthesisPrompt.guideInstructions
+        #expect(text.contains("BEGIN with one or two sentences that answer the reader directly"))
+        #expect(text.contains("Do NOT go through the passages one at a time"))
+        #expect(text.contains("NEVER copy a label into your answer"))
+        #expect(text.contains("Otherwise leave dates out"))
+        #expect(text.contains("Do NOT begin a sentence with a date"))
     }
 }
 

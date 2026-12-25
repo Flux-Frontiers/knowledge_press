@@ -154,7 +154,7 @@ public enum HelpContent {
             HelpSection(
                 heading: "Instructions",
                 paragraphs: [
-                    "Which set of directions the model is given before it sees your question.",
+                    "Which set of directions the model is given before it sees your question. Only a development build offers this choice; the App Store app always uses Guide.",
                     "**Guide** is the default, written for the small models this app uses. It asks for two or three paragraphs of plain prose and tells the model to draw only on the passages.",
                     "**Worker parity** is the original wording, written for the much larger model on the server. It is kept because it is useful for comparison -- but on the on-device model it produces very short answers. Asking a small model to \"be concise\" reliably gets you one sentence, even when the passages contain a whole story.",
                 ]),
