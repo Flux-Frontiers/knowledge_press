@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1230" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<title>Knowledge Press architecture</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#44546a"/></marker></defs>
+<rect width="1800" height="1230" fill="#ffffff"/>
+<text x="40" y="48" font-size="28" font-weight="700" fill="#1f2937" text-anchor="start">Knowledge Press architecture</text>
+<text x="40" y="74" font-size="14" font-weight="400" fill="#475569" text-anchor="start">iPhone, iPad and Mac app, plus the web forest. Arrows point from the caller to what it uses. Derived from the SwiftKG graph and checked against source.</text>
+<rect x="40" y="205" width="1500" height="190" rx="12" fill="#eef5fa" stroke="#1d5f8a" stroke-width="1.5"/>
+<text x="310" y="230" font-size="16" fill="#1d5f8a"><tspan font-weight="700">KnowledgePressUI</tspan><tspan font-size="13" dx="10">Swift package target: shared SwiftUI and app state</tspan></text>
+<rect x="40" y="450" width="1090" height="410" rx="12" fill="#eff7f1" stroke="#2f6f4f" stroke-width="1.5"/>
+<text x="56" y="475" font-size="16" fill="#2f6f4f"><tspan font-weight="700">GutenbergKGKit</tspan><tspan font-size="13" dx="10">search, answers, books; no UI</tspan></text>
+<rect x="1170" y="450" width="590" height="410" rx="12" fill="#fbf4e9" stroke="#9a5b13" stroke-width="1.5"/>
+<text x="1335" y="475" font-size="16" fill="#9a5b13"><tspan font-weight="700">NativeForest</tspan><tspan font-size="13" dx="10">Metal forest; uses no other target</tspan></text>
+<rect x="60" y="105" width="320" height="65" rx="7" fill="#fff" stroke="#1d5f8a" stroke-width="1.5"/>
+<text x="220.0" y="134.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">iPhone and iPad app</text>
+<text x="220.0" y="152.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">app/ios</text>
+<rect x="420" y="105" width="320" height="65" rx="7" fill="#fff" stroke="#1d5f8a" stroke-width="1.5"/>
+<text x="580.0" y="134.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">Mac app</text>
+<text x="580.0" y="152.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">app/macos + KnowledgePress target</text>
+<rect x="1570" y="105" width="190" height="65" rx="7" fill="#fff" stroke="#9a5b13" stroke-width="1.5"/>
+<text x="1665.0" y="134.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">Developer shells</text>
+<text x="1665.0" y="152.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">ForestViewer, ForestPad</text>
+<rect x="60" y="275" width="230" height="100" rx="7" fill="#fff" stroke="#1d5f8a" stroke-width="1.5"/>
+<text x="175.0" y="313.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">SwiftUI views</text>
+<text x="175.0" y="331.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">Chat, Browse, Forest,</text>
+<text x="175.0" y="348.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">Settings, book reader</text>
+<rect x="360" y="275" width="290" height="100" rx="7" fill="#fff" stroke="#1d5f8a" stroke-width="3.5"/>
+<text x="505.0" y="313.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">AppModel</text>
+<text x="505.0" y="331.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">app state; picks the answer engine</text>
+<text x="505.0" y="348.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">and where passages come from</text>
+<rect x="710" y="275" width="180" height="100" rx="7" fill="#fff" stroke="#1d5f8a" stroke-width="1.5"/>
+<text x="800.0" y="321.5" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">ConversationStore</text>
+<text x="800.0" y="339.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">saved chats on disk</text>
+<rect x="930" y="275" width="200" height="100" rx="7" fill="#fff" stroke="#1d5f8a" stroke-width="1.5"/>
+<text x="1030.0" y="321.5" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">ForestHost</text>
+<text x="1030.0" y="339.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">web forest in WKWebView</text>
+<rect x="1220" y="275" width="300" height="100" rx="7" fill="#fff" stroke="#1d5f8a" stroke-width="3.5"/>
+<text x="1370.0" y="313.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">NativeForestHost</text>
+<text x="1370.0" y="331.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">Metal forest tab: cards, reader,</text>
+<text x="1370.0" y="348.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">awards, moots (LiveMoot)</text>
+<rect x="140" y="500" width="280" height="65" rx="7" fill="#fff" stroke="#2f6f4f" stroke-width="1.5"/>
+<text x="280.0" y="529.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">QueryOrchestrator</text>
+<text x="280.0" y="547.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">search, then answer, as one stream</text>
+<rect x="600" y="500" width="190" height="65" rx="7" fill="#fff" stroke="#2f6f4f" stroke-width="1.5"/>
+<text x="695.0" y="529.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">CorpusBrowser</text>
+<text x="695.0" y="547.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">protocol; LocalBrowser</text>
+<rect x="930" y="500" width="180" height="65" rx="7" fill="#fff" stroke="#2f6f4f" stroke-width="1.5"/>
+<text x="1020.0" y="529.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">ForestServer</text>
+<text x="1020.0" y="547.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">forest files + book text</text>
+<rect x="60" y="620" width="220" height="80" rx="7" fill="#fff" stroke="#2f6f4f" stroke-width="1.5"/>
+<text x="170.0" y="648.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">SynthesisBackend</text>
+<text x="170.0" y="666.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">OnDeviceSynthesis</text>
+<text x="170.0" y="683.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">PrivateCloudSynthesis</text>
+<rect x="310" y="620" width="250" height="80" rx="7" fill="#fff" stroke="#2f6f4f" stroke-width="1.5"/>
+<text x="435.0" y="648.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">RetrievalEngine</text>
+<text x="435.0" y="666.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">LocalRetrieval (vectors + BM25)</text>
+<text x="435.0" y="683.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">WorkerRetrieval</text>
+<rect x="930" y="620" width="150" height="80" rx="7" fill="#fff" stroke="#2f6f4f" stroke-width="1.5"/>
+<text x="1005.0" y="648.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">Forest models</text>
+<text x="1005.0" y="666.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">trees, map, awards,</text>
+<text x="1005.0" y="683.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">progress, moots</text>
+<rect x="300" y="765" width="380" height="75" rx="7" fill="#fff" stroke="#2f6f4f" stroke-width="1.5"/>
+<text x="490.0" y="790.5" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">CorpusPacks</text>
+<text x="490.0" y="808.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">BGEEmbedder, VectorIndex,</text>
+<text x="490.0" y="825.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">PassagePack (FTS5), CatalogPack</text>
+<rect x="750" y="765" width="210" height="75" rx="7" fill="#fff" stroke="#2f6f4f" stroke-width="1.5"/>
+<text x="855.0" y="799.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">WorkerClient</text>
+<text x="855.0" y="817.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">one HTTP endpoint: /runsync</text>
+<rect x="1200" y="500" width="250" height="65" rx="7" fill="#fff" stroke="#9a5b13" stroke-width="1.5"/>
+<text x="1325.0" y="529.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">ForestDrive</text>
+<text x="1325.0" y="547.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">frame loop, camera, input, tour</text>
+<rect x="1200" y="620" width="250" height="80" rx="7" fill="#fff" stroke="#9a5b13" stroke-width="3.5"/>
+<text x="1325.0" y="656.5" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">ForestRenderer</text>
+<text x="1325.0" y="674.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">Renderer.swift + Shaders.metal</text>
+<rect x="1530" y="620" width="210" height="80" rx="7" fill="#fff" stroke="#9a5b13" stroke-width="1.5"/>
+<text x="1635.0" y="648.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">ForestExport</text>
+<text x="1635.0" y="666.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">ForestData.swift:</text>
+<text x="1635.0" y="683.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">loads the forest files</text>
+<rect x="1200" y="765" width="440" height="75" rx="7" fill="#fff" stroke="#9a5b13" stroke-width="1.5"/>
+<text x="1420.0" y="790.5" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">World features</text>
+<text x="1420.0" y="808.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">sky, weather, leaf fall, exhibits, signs,</text>
+<text x="1420.0" y="825.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">visitor, flyover, fireworks, sounds</text>
+<rect x="60" y="925" width="220" height="80" rx="7" fill="#fcf1f3" stroke="#9b2c3f" stroke-width="1.5"/>
+<text x="170.0" y="953.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">Apple models</text>
+<text x="170.0" y="971.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">Foundation Models on device,</text>
+<text x="170.0" y="988.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">or Private Cloud Compute</text>
+<rect x="300" y="925" width="380" height="80" rx="7" fill="#f5f1fa" stroke="#6b4a9c" stroke-width="1.5"/>
+<text x="490.0" y="953.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">Installed corpus</text>
+<text x="490.0" y="971.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">books and diaries (SQLite packs), vectors,</text>
+<text x="490.0" y="988.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">Core ML embedder, manifest.json</text>
+<rect x="750" y="925" width="210" height="80" rx="7" fill="#fcf1f3" stroke="#9b2c3f" stroke-width="1.5"/>
+<text x="855.0" y="953.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">Worker (external)</text>
+<text x="855.0" y="971.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">corpus search, LLM answers,</text>
+<text x="855.0" y="988.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">images, live moots</text>
+<rect x="1000" y="925" width="240" height="80" rx="7" fill="#f5f1fa" stroke="#6b4a9c" stroke-width="1.5"/>
+<text x="1120.0" y="961.5" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">Forest/ folder</text>
+<text x="1120.0" y="979.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">web build in the app bundle</text>
+<rect x="1500" y="925" width="240" height="80" rx="7" fill="#f5f1fa" stroke="#6b4a9c" stroke-width="1.5"/>
+<text x="1620.0" y="961.5" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">NativeForest/ folder</text>
+<text x="1620.0" y="979.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">Metal export in the bundle</text>
+<rect x="300" y="1085" width="380" height="65" rx="7" fill="#f4f5f7" stroke="#64748b" stroke-width="1.5"/>
+<text x="490.0" y="1114.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">GutenbergKG (separate repo)</text>
+<text x="490.0" y="1132.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">gutenkg export-swift</text>
+<rect x="700" y="1085" width="260" height="65" rx="7" fill="#fff" stroke="#1d5f8a" stroke-width="1.5"/>
+<text x="830.0" y="1114.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">Browser</text>
+<text x="830.0" y="1132.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">Knowledge Press Forest site</text>
+<rect x="1000" y="1085" width="740" height="65" rx="7" fill="#f4f5f7" stroke="#64748b" stroke-width="1.5"/>
+<text x="1370.0" y="1114.0" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">web/ -- the forest in TypeScript and Vite</text>
+<text x="1370.0" y="1132.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">source of the web forest and of the data the Metal forest draws</text>
+<polyline points="175,170 175,275" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="580,170 580,187 235,187 235,275" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="290,325 360,325" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="650,325 710,325" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="505,275 505,252 1030,252 1030,275" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="505,252 1370,252 1370,275" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="1220,325 1130,325" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<polyline points="390,375 390,500" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="615,375 615,500" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="640,375 640,415 870,415 870,765" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<polyline points="1030,375 1030,500" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="930,532 790,532" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="210,565 210,620" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="390,565 390,620" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="430,700 430,765" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="640,565 640,765" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="775,565 775,765" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<polyline points="560,660 830,660 830,765" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<polyline points="1240,375 1240,425 1150,425 1150,805 960,805" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<polyline points="1150,660 1080,660" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="170,700 170,925" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="490,840 490,925" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="855,840 855,925" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<polyline points="1097,565 1097,925" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="1320,375 1320,500" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="1320,565 1320,620" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="1450,660 1530,660" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="1320,700 1320,765" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="1690,700 1690,925" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="1665,170 1665,450" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="490,1085 490,1005" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="1120,1085 1120,1005" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="1620,1085 1620,1005" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<polyline points="1000,1117 960,1117" fill="none" stroke="#44546a" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="1050" y="244" font-size="12.5" font-weight="400" fill="#334155" text-anchor="start">tried first: Macs, and iPads with 8 GB or more</text>
+<text x="1175" y="315" font-size="12.5" font-weight="400" fill="#334155" text-anchor="middle">fallback</text>
+<text x="382" y="425" font-size="12.5" font-weight="400" fill="#334155" text-anchor="end">on-device, cloud, passages</text>
+<text x="607" y="440" font-size="12.5" font-weight="400" fill="#334155" text-anchor="end">books</text>
+<text x="660" y="408" font-size="12.5" font-weight="400" fill="#334155" text-anchor="start">worker answers, images</text>
+<text x="655" y="652" font-size="12.5" font-weight="400" fill="#334155" text-anchor="start">without packs</text>
+<text x="985" y="797" font-size="12.5" font-weight="400" fill="#334155" text-anchor="start">live moots</text>
+<text x="863" y="890" font-size="12.5" font-weight="400" fill="#334155" text-anchor="start">network</text>
+<text x="498" y="1050" font-size="12.5" font-weight="400" fill="#334155" text-anchor="start">exports</text>
+<text x="1128" y="1050" font-size="12.5" font-weight="400" fill="#334155" text-anchor="start">vite build</text>
+<text x="1628" y="1050" font-size="12.5" font-weight="400" fill="#334155" text-anchor="start">forest3d export</text>
+<path d="M40 1192H85" stroke="#44546a" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="95" y="1197" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start">uses, or is built into</text>
+<path d="M260 1192H305" stroke="#44546a" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#a)"/>
+<text x="315" y="1197" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start">network path or fallback</text>
+<rect x="505" y="1181" width="34" height="20" rx="4" fill="#fff" stroke="#44546a" stroke-width="3.5"/>
+<text x="549" y="1197" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start">most connected files in the graph</text>
+<rect x="790" y="1181" width="34" height="20" rx="4" fill="#f5f1fa" stroke="#6b4a9c" stroke-width="1.5"/>
+<text x="834" y="1197" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start">data in the app bundle</text>
+<rect x="985" y="1181" width="34" height="20" rx="4" fill="#fcf1f3" stroke="#9b2c3f" stroke-width="1.5"/>
+<text x="1029" y="1197" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start">service or system model</text>
+<rect x="1190" y="1181" width="34" height="20" rx="4" fill="#f4f5f7" stroke="#64748b" stroke-width="1.5"/>
+<text x="1234" y="1197" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start">build input</text>
+</svg>
