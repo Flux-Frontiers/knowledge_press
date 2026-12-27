@@ -77,5 +77,6 @@ nav:
       - What leaves your device: app/privacy.md
       - Troubleshooting: app/troubleshooting.md
   - Reference:
+      - Architecture overview: ARCHITECTURE_OVERVIEW.md
       - Inside the app: APP_INTERNALS.md
       - Book text: BOOK_TEXT.md
