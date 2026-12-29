@@ -159,8 +159,8 @@ Various · Sacred texts · London plane · 6,696 chunks
 
 The London plane lifts a tall, egg-shaped crown of rising limbs on a long
 clean trunk, and *The Bible* is among the largest trees on this page. The
-sacred texts grove also holds *The Quran* (2,649 chunks) and the *Tao Te
-Ching* (142), one of the smallest trees in the forest.
+sacred texts grove also holds the *Tao Te Ching* (142 chunks), one of the
+smallest trees in the forest.
 
 [Open in the forest](https://flux-frontiers.github.io/knowledge_press/?tree=the_bible)
 
