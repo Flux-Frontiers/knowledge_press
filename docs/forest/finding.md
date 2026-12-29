@@ -1,6 +1,6 @@
 # Finding books
 
-There are 264 trees in the forest: 260 books and four diaries. These are the
+There are 265 trees in the forest: 261 books and four diaries. These are the
 ways to reach one.
 
 ## Light the groves with a query

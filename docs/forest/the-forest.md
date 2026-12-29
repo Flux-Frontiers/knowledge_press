@@ -110,7 +110,7 @@ now and then. Catch a crate for the **Courier** achievement; see
 
 ## The corpus
 
-The forest is a snapshot of the corpus at build time. It holds 260 books and
+The forest is a snapshot of the corpus at build time. It holds 261 books and
 four diaries in 20 genres. Which books they are, and how they were ingested, is
 documented on the GutenbergKG site under
 [Books in the corpus](https://flux-frontiers.github.io/gutenberg_kg/CORPUS/).

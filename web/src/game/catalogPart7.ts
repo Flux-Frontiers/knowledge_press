@@ -2,6 +2,19 @@ import type { Book } from "./catalogTypes";
 
 export const BOOKS_PART7: Book[] = [
   {
+    slug: "travels_in_the_interior_districts_of_africa_performed_under_",
+    title: "Travels in the interior districts of Africa: performed under the direction and patronage of the African Association, in the years 1795, 1796, and 1797",
+    book: "Travels in the interior districts of Africa: performed under the direction and patronage of the African Association, in the years 1795, 1796, and 1797",
+    author: "Mungo Park",
+    genre: "travel",
+    genreLabel: "Travel",
+    chunks: 1995,
+    excerpt: "In this pursuit I had wandered a little from my people, and being uncertain whether they were before or behind me, I hastened to a rising ground to look about me. As I was proceeding towards this eminence, two Negro horsemen, armed with muskets, came galloping from among the…",
+    tags: ["travel"],
+    year: 1799,
+    voice: { gender: "male", accent: "en-GB" },
+  },
+  {
     slug: "two_years_before_the_mast",
     title: "Two Years Before the Mast",
     book: "Two Years Before the Mast",
