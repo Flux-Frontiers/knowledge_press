@@ -273,6 +273,11 @@ const MIN_TRUNK_GAP = 7.5;
 /** Clear air kept between neighbouring trees' wood (crown shyness). */
 const CROWN_GAP = 0.6;
 const WOOD_CELL = 2;
+/** A grove's farthest trunk counts as at least this far out. */
+const MIN_GROVE_OUTER = 14;
+/** Groves held wider than their trees need: sacred texts keeps the size it had
+ * with seven books, so the wheel, the exhibits and the drone's path stay put. */
+const HELD_GROVE_OUTER: Record<string, number> = { "sacred-texts": 16.876081691910848 };
 
 /**
  * Place a grove's trees as close to its heart as their wood allows: largest
@@ -421,8 +426,8 @@ export function buildForest(leafMultiplier: number): Forest {
   const grownBy = genres.map((g) => byGenre.get(g)!.map((book) =>
     growTree({ slug: book.slug, genre: book.genre, nChunks: book.chunks, leafScale: leafMultiplier, periods: book.periods })));
   const layouts = grownBy.map((g) => shyLayout(g, bookInner));
-  const groveRadius = (outer: number) => Math.max(14, outer) + 6;
-  const wheel = wheelLayout(layouts.map((l) => groveRadius(l.outer)), {
+  const outers = layouts.map((l, gi) => Math.max(HELD_GROVE_OUTER[genres[gi]!] ?? MIN_GROVE_OUTER, l.outer));
+  const wheel = wheelLayout(outers.map((outer) => outer + 6), {
     hub: HUB_CLEAR, setback: GROVE_SETBACK, gap: GROVE_GAP, lane: SPOKE_LANE, spokes: MAX_SPOKES,
   });
   // Turn the wheel so a spoke runs out behind home: the drive starts on the road.
@@ -444,7 +449,7 @@ export function buildForest(leafMultiplier: number): Forest {
   genres.forEach((genre, gi) => {
     const books = byGenre.get(genre)!;
     const c = groveCenters[gi]!;
-    const bookOuter = Math.max(14, layouts[gi]!.outer);
+    const bookOuter = outers[gi]!;
     const spots = layouts[gi]!.pts;
     const color = GENRE_PALETTE[gi % GENRE_PALETTE.length]!;
     groves.push({

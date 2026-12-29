@@ -78,7 +78,7 @@ function loadSave(): SaveBlob {
       ...defaults,
       ...parsed,
       version: SAVE_VERSION,
-      library: Array.isArray(parsed.library) ? parsed.library : [],
+      library: strings(parsed.library).filter((slug) => bookBySlug(slug)), // a book can leave the forest
       grovesVisited: Array.isArray(parsed.grovesVisited) ? parsed.grovesVisited : [],
       plaques: Array.isArray(parsed.plaques) ? parsed.plaques.filter((p): p is string => typeof p === "string") : [],
       quests: Array.isArray(parsed.quests) ? parsed.quests.filter((q): q is string => typeof q === "string") : [],
