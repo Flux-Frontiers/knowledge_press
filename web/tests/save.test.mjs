@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 test("existing collections survive preference changes and library jumps close the panel", () => {
-  let save = JSON.stringify({ version: 1, library: ["hamlet"], grovesVisited: ["shakespeare"], season: "winter", timeOfDay: "night" });
+  let save = JSON.stringify({ version: 1, library: ["hamlet", "a_book_no_longer_here"], grovesVisited: ["shakespeare"], season: "winter", timeOfDay: "night" });
   globalThis.window = { localStorage: { getItem: () => save, setItem: (_, value) => { save = value; } } };
   const { useGame } = require(`${process.env.FOREST_TEST_BUILD}/store.js`);
   assert.deepEqual(useGame.getState().library, ["hamlet"]);

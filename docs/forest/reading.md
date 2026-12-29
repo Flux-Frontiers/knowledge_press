@@ -118,7 +118,7 @@ generated first; see [Book text](../BOOK_TEXT.md).
 The press is the list of books you have read. ++l++, or the **Press** tab under
 **Browse** in the top bar, opens it. The Browse button shows how many books
 the press holds. The tab shows your achievements; the count at its top, such as
-**12 collected of 265**, opens the list of books. Each one opens, or jumps to
+**12 collected of 264**, opens the list of books. Each one opens, or jumps to
 its tree.
 
 A book stays in the press until you empty it: **Empty the press**, under the
