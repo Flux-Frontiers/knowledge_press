@@ -28,8 +28,11 @@ export const UFO_CAM = typeof window !== "undefined" && new URLSearchParams(wind
 /** `?flyin` flies the drone's fly-in to the corpus redwood (FlyIn.tsx, droneScript.ts). */
 export const FLY_IN = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("flyin");
 
+/** `?drones` plays the drone show over the landing field (DroneShow.tsx, swarmScript.ts). */
+export const DRONES = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("drones");
+
 /** A shot that owns the camera outright, over any camera mode or flight (Player.tsx). */
-export const OWNED_SHOT = UFO_CAM || FLY_IN;
+export const OWNED_SHOT = UFO_CAM || FLY_IN || DRONES;
 
 /**
  * Reload into a shot, or out of one with null. The app's web view has no address bar, so
@@ -40,7 +43,7 @@ export const OWNED_SHOT = UFO_CAM || FLY_IN;
  */
 export function goToShot(shot: "flyin" | "ufocam" | null, time: string) {
   const p = new URLSearchParams(window.location.search);
-  for (const k of ["flyin", "ufocam", "time", "tree"]) p.delete(k);
+  for (const k of ["flyin", "ufocam", "drones", "time", "tree"]) p.delete(k);
   if (shot) {
     p.set(shot, "");
     if (time !== "live" && time !== "day") p.set("time", time);

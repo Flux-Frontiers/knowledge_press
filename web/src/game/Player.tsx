@@ -433,7 +433,7 @@ export function Player({ forest, playing }: { forest: Forest; playing: boolean }
         lookAt.set(p.x + Math.sin(yaw) * Math.cos(up), p.y + Math.sin(up), p.z + Math.cos(yaw) * Math.cos(up));
       }
     }
-    // `?ufocam` and `?flyin` (cinema.ts) own the camera outright, over any mode or flight.
+    // `?ufocam`, `?flyin` and `?drones` (cinema.ts) own the camera outright, over any mode or flight.
     if (OWNED_SHOT && playing && cinema.weight > 0.999) {
       state.camera.position.set(...cinema.cam);
       lookAt.set(...cinema.look);

@@ -11,6 +11,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **A drone show over the landing field.** About a thousand lights gather into
+  the Spirit of Gutenberg, then an open book, and the Flame of Knowledge rises
+  from its pages. It has its own score, made in code, which follows the
+  forest's sound settings. Add `?drones` to the web forest's address to see
+  it. Web forest only.
+
 ## [2.3.0] - 2026-12-29
 
 ### Added

@@ -1,6 +1,6 @@
 import { Bell, BellOff, BookOpen, Leaf, Camera, Check, ChevronLeft, ChevronRight, Clapperboard, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, Map as MapIcon, MapPin, MessagesSquare, Moon, MoonStar, Pause, Play, Settings2, Search, Sun, SunMedium, Sunrise, Sunset, Square, X, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { goToShot, OWNED_SHOT } from "./cinema";
+import { DRONES, goToShot, OWNED_SHOT } from "./cinema";
 import { COARSE_POINTER } from "./Environment";
 import { useCorpusTree } from "./CorpusRedwood";
 import { exhibitApproach, fireworksView, type Exhibit } from "./exhibits";
@@ -632,13 +632,14 @@ function FireworksOffer({ forest }: { forest: Forest }) {
   );
 }
 
-/** A show started with the sounds off: until it is over (FireworksSky.tsx), the sounds for it, quietly. */
+/** A show started with the sounds off: until it is over (FireworksSky.tsx, DroneShow.tsx), the sounds for it, quietly. */
 function SoundsOffer() {
   const offered = useGame((s) => s.soundsOffer);
   const clean = useGame((s) => s.cleanView);
   const playing = useGame((s) => s.playing);
   const silent = useGame((s) => s.preferences.silent);
-  if (!offered || clean || !playing) return null;
+  if (!offered || (clean && !DRONES) || !playing) return null;
+  const what = DRONES ? "Hear the show" : "Hear the fireworks";
   return (
     <button
       type="button"
@@ -648,7 +649,7 @@ function SoundsOffer() {
       }}
       className="pointer-events-auto absolute top-34 left-1/2 min-h-11 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-4 text-sm"
     >
-      {silent ? "Silent mode is on. Hear the fireworks" : "Sounds are off. Hear the fireworks"}
+      {silent ? "Silent mode is on. " : "Sounds are off. "}{what}
     </button>
   );
 }
