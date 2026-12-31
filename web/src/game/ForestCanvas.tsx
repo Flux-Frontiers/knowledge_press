@@ -12,7 +12,8 @@ import { setScreenshotCapture } from "./screenshot";
 import { Trees } from "./Trees";
 import { World } from "./World";
 import { YearSign } from "./YearSign";
-import { FLY_IN } from "./cinema";
+import { DRONES, FLY_IN } from "./cinema";
+import { DroneShow } from "./DroneShow";
 import { FlyIn } from "./FlyIn";
 import { useGame } from "./store";
 import { bookShown } from "./timeline";
@@ -70,6 +71,7 @@ export function ForestCanvas({ forest, onDrawn }: {
       <YearSign forest={forest} />
       <ForestLights forest={forest} />
       {FLY_IN ? <FlyIn forest={forest} /> : null}
+      {DRONES ? <DroneShow forest={forest} /> : null}
       <StartPace on={!playing} />
     </Canvas>
   );
