@@ -4,11 +4,12 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Po
 import { cinema } from "./cinema";
 import { CUE, droneShow, showCamera } from "./swarmScript";
 import type { Forest } from "./forest";
+import { showSound } from "./showSound";
 import { useGame } from "./store";
 
 /**
  * `?drones`: the drone show over the landing field (swarmScript.ts), round and round
- * from when the rider presses Start. At night unless `&time=dawn|dusk|twilight`, in clear
+ * from when the rider presses Start, with its own sound (showScore.ts). At night unless `&time=dawn|dusk|twilight`, in clear
  * air. `&at=<seconds>` holds the show still there, for a picture.
  */
 export function DroneShow({ forest }: { forest: Forest }) {
@@ -22,6 +23,12 @@ export function DroneShow({ forest }: { forest: Forest }) {
   }, []);
   const clock = useRef(0);
   const cleaned = useRef(false);
+  const sound = useRef<ReturnType<typeof showSound> | null>(null);
+  useEffect(() => {
+    if (held !== null) return;
+    sound.current = showSound();
+    return () => { sound.current?.end(); useGame.setState({ soundsForShow: false, soundsOffer: false }); };
+  }, [held]);
   useEffect(() => () => { points.geometry.dispose(); points.material.dispose(); cinema.weight = 0; }, [points]);
   useEffect(() => {
     const time = new URLSearchParams(window.location.search).get("time");
@@ -38,7 +45,12 @@ export function DroneShow({ forest }: { forest: Forest }) {
     if (!s.playing) { clock.current = 0; cleaned.current = false; }
     else if (!s.paused) clock.current = (clock.current + Math.min(delta, 0.1)) % CUE.end;
     // Clean view once as the show starts; the eye button brings the buttons back.
-    if (s.playing && !cleaned.current) { cleaned.current = true; useGame.setState({ cleanView: true }); }
+    if (s.playing && !cleaned.current) {
+      cleaned.current = true;
+      // With the sounds off or silent mode on, the HUD offers them for the show.
+      useGame.setState({ cleanView: true, soundsOffer: held === null && (s.preferences.sounds === 0 || s.preferences.silent) });
+    }
+    sound.current?.at(s.playing && !s.paused ? clock.current : null);
     const t = held ?? clock.current;
     const { position, color } = points.geometry.attributes as { position: BufferAttribute; color: BufferAttribute };
     show.at(t, position.array as Float32Array, color.array as Float32Array);

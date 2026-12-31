@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, type PerspectiveCamera, Points, ShaderMaterial, Vector3 } from "three";
 import { bang } from "./ambience";
-import { cinema, gaze } from "./cinema";
+import { cinema, DRONES, gaze } from "./cinema";
 import { bangs, batteries, dropLead, greatBangs, greatGaze, greatShell, greatStill, newYearShow, salute, SHELLS, showVolleys, volley, type Show } from "./fireworks";
 import { fireworksView } from "./exhibits";
 import type { Forest } from "./forest";
@@ -146,9 +146,9 @@ export function FireworksSky({ forest }: { forest: Forest }) {
       }
     }
     yearShow.t = s.full ? now - s.start : null;
-    // The show is over: the sounds lent for it go back off, and the offer of them goes.
+    // The show is over (the drones' never is): the sounds lent for it go back off, and the offer of them goes.
     const lit = lightingStart.current !== null && lighting.t! < LIGHTING.salute + 5;
-    if ((game.soundsForShow || game.soundsOffer) && !s.left.length && !group.children.length && !lit) useGame.setState({ soundsForShow: false, soundsOffer: false });
+    if (!DRONES && (game.soundsForShow || game.soundsOffer) && !s.left.length && !group.children.length && !lit) useGame.setState({ soundsForShow: false, soundsOffer: false });
     const next = s.left[0];
     if (!next || now - s.start < next.at) return;
     s.left.shift();

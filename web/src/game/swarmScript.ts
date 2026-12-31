@@ -114,6 +114,8 @@ export const BOOK = { wide: 17, tall: 25, middle: 46, lean: 0.12 };
 const LEAVES = 3;
 /** Seconds a leaf takes to turn, and between one's start and the next's. */
 const TURN = { takes: 4.2, every: 3.5 };
+/** Seconds into the show at which each leaf starts to turn. */
+export const LEAF_STARTS = Array.from({ length: LEAVES }, (_, k) => CUE.read + k * TURN.every);
 /** How far the cover shows past the pages, as a share of them. */
 const BOARD = 0.07;
 
@@ -179,7 +181,7 @@ function bookMarks(count: number): Mark[] {
 }
 
 /** How far a leaf (1 to LEAVES) has turned, 0 to 1. */
-const turnedBy = (leaf: number, t: number) => clamp01((t - CUE.read - (leaf - 1) * TURN.every) / TURN.takes);
+const turnedBy = (leaf: number, t: number) => clamp01((t - LEAF_STARTS[leaf - 1]!) / TURN.takes);
 
 /** Where one of the book's lights is, upright and facing +x, about the book's middle. */
 function inBook(m: Mark, t: number): Vec3 {
