@@ -72,6 +72,7 @@ A rank for how much of the forest you have pressed. Starting over shipped as
 | Real star field: the 5,080 naked-eye stars of the Yale Bright Star Catalogue, placed by precession, sidereal time and latitude | `starCatalog.ts`, `stars.ts`, `sky.ts`, `scripts/build-stars.mjs` |
 | Meteors: sporadics and ten annual showers at real rates, from their radiants (`?meteors=` pins one) | `meteors.ts`, `MeteorSky.tsx`, `sky.ts` |
 | Fireworks from the mortars round the forest for a quest done, and New Year's Eve's shows (`?newyear=` plays one) | `fireworks.ts`, `FireworksSky.tsx`, `Mortars.tsx`, `ambience.ts` |
+| Drone show over the landing field, with its own score: Gutenberg, an open book, then the Flame of Knowledge (`?drones` plays it) | `swarmScript.ts`, `DroneShow.tsx`, `droneFigures.ts`, `showScore.ts`, `showSound.ts`, `scripts/sample-figure.mjs` |
 | Random weather: morning fog that builds and burns off, mist to pea soup, gray sky, dimmed sun and stars (setting, off by default; `?weather=` pins it) | `weather.ts`, `World.tsx`, `Environment.tsx`, `PauseOverlay.tsx` |
 | Season and clock set themselves from the date and place each visit; **Use my location** for true sunrise and sunset | `seasons.ts`, `location.ts`, `ForestApp.tsx`, `NightSky.tsx` |
 | Start screen over the live forest, the camera circling the redwood; **Exit** in the bar goes back to it | `StartScreen.tsx`, `ForestApp.tsx` |
