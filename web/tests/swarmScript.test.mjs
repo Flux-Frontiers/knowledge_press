@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 globalThis.window ??= { localStorage: { getItem: () => null, setItem() {} } };
-const { BOOK, CUE, FLAME, droneShow, figure, pairUp, showCamera } = require(`${process.env.FOREST_TEST_BUILD}/swarmScript.js`);
+const { BOOK, CUE, FLAME, STATUE, droneShow, figure, pairUp, showCamera } = require(`${process.env.FOREST_TEST_BUILD}/swarmScript.js`);
 
 const show = droneShow();
 function frame(t) {
@@ -13,7 +13,7 @@ function frame(t) {
 }
 
 test("a figure is one unit tall on the ground, its points evenly spread", () => {
-  const p = figure("flame");
+  const p = figure("flame").map((q) => q.at);
   assert.equal(p.length, 1000);
   const y = p.map((v) => v[1]);
   assert.ok(Math.abs(Math.min(...y)) < 0.001 && Math.abs(Math.max(...y) - 1) < 0.001);
@@ -22,7 +22,7 @@ test("a figure is one unit tall on the ground, its points evenly spread", () => 
 });
 
 test("pairing uses every point once and flies much less than a random one", () => {
-  const to = figure("flame"), from = to.map((_, i) => [Math.sin(i * 12.9), (i * 0.618) % 1, Math.cos(i * 78.2)]);
+  const to = figure("flame").map((q) => q.at), from = to.map((_, i) => [Math.sin(i * 12.9), (i * 0.618) % 1, Math.cos(i * 78.2)]);
   const pairs = pairUp(from, to);
   assert.equal(new Set(pairs).size, to.length);
   const flown = (pick) => from.reduce((s, a, i) => { const b = to[pick(i)]; return s + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }, 0);
@@ -44,6 +44,18 @@ test("the drones start dark on the pad, burn as the flame, and end dark", () => 
     assert.ok(after.lit(i) < 0.01);
     assert.ok(y > FLAME.foot - 0.01 && y < FLAME.foot + FLAME.tall + 0.01);
   }
+});
+
+test("Gutenberg stands with the type held highest and brightest", () => {
+  assert.ok(figure("gutenberg").length >= show.count);
+  const f = frame(CUE.gather - 0.5), type = [], rest = [];
+  for (let i = 0; i < show.count; i++) {
+    const h = (f.places[i * 3 + 1] - STATUE.foot) / STATUE.tall;
+    assert.ok(h > -0.01 && h < 1.01);
+    (h > STATUE.type ? type : rest).push(f.lit(i));
+  }
+  const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+  assert.ok(type.length > 40 && mean(type) > 1.5 * mean(rest), `${type.length} in the type`);
 });
 
 test("the book's three leaves turn from right to left, and one page of print shows a side", () => {

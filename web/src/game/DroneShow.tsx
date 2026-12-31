@@ -55,7 +55,7 @@ export function DroneShow({ forest }: { forest: Forest }) {
   return <primitive object={points} position={[field.x, 0, field.z]} rotation={[0, face, 0]} />;
 }
 
-/** The drones as one point cloud: a small bright core in a soft glow. */
+/** The drones as one point cloud: a small bright core in a faint glow. */
 function dronePoints(count: number): Points<BufferGeometry, ShaderMaterial> {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage));
@@ -67,13 +67,13 @@ function dronePoints(count: number): Points<BufferGeometry, ShaderMaterial> {
       void main() {
         vColor = color;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp(900.0 / gl_Position.w, 9.0, 26.0) * scale;
+        gl_PointSize = clamp(730.0 / gl_Position.w, 7.0, 19.0) * scale;
       }`,
     fragmentShader: `varying vec3 vColor;
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
-        float core = smoothstep(0.32, 0.12, d), glow = pow(max(0.0, 1.0 - d), 3.0);
-        gl_FragColor = vec4(vColor * (core * 1.3 + glow * 0.5) + vec3(core * 0.05) * max(vColor.r, vColor.g), 1.0);
+        float core = smoothstep(0.42, 0.16, d), glow = pow(max(0.0, 1.0 - d), 3.0);
+        gl_FragColor = vec4(vColor * (core * 1.1 + glow * 0.26) + vec3(core * 0.03) * max(vColor.r, vColor.g), 1.0);
         #include <colorspace_fragment>
       }`,
   });

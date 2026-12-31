@@ -4,7 +4,8 @@ import { PAD_R, PAD_TOP } from "./visitorScript";
 
 /**
  * The drone show (`?drones`): a thousand or so lit drones wake on the landing field,
- * rise into a loose cloud, and gather into an open book. Its leaves turn, the last
+ * rise into a loose cloud, and gather into Gutenberg, holding up a piece of type. The type
+ * flares, and out of it comes an open book. Its leaves turn, the last
  * pages catch fire, and out of them rises the Flame of Knowledge, which burns over
  * the field, signed with its sculptor's initials, and then falls as embers. Then it plays again.
  *
@@ -16,7 +17,9 @@ import { PAD_R, PAD_TOP } from "./visitorScript";
 type Vec3 = [number, number, number];
 
 /** Seconds into the show at which each part begins. */
-export const CUE = { wake: 0.5, lift: 3.5, gather: 12.5, read: 20.5, ignite: 33, kindle: 35, burn: 43, sign: 46.5, fall: 59, unsign: 67, end: 70 };
+export const CUE = { wake: 0.5, lift: 3.5, muster: 12, stand: 20, gather: 28, read: 36, ignite: 48.5, kindle: 50.5, burn: 58.5, sign: 62, fall: 74.5, unsign: 82.5, end: 85.5 };
+/** Gutenberg's height and how high his feet are, m. The type he holds up is above `type`, a share of his height. */
+export const STATUE = { tall: 45, foot: 23, type: 0.9 };
 /** The flame's height and how high its foot hangs, m. */
 export const FLAME = { tall: 36, foot: 33 };
 /** "GBS '64" under the flame, for George B. Suchanek, 1964: its letters' height, how high they hang, m, and seconds from one letter to the next. */
@@ -39,6 +42,9 @@ const HOT: Vec3 = [1, 0.74, 0.22];
 const BLUE: Vec3 = [0.03, 0.12, 1];
 /** The book's print and its cover. */
 const PRINT: Vec3 = [0.85, 0.4, 0.13];
+/** Gutenberg, in shade and in light. */
+const BRONZE: Vec3 = [0.7, 0.13, 0.015];
+const GILT: Vec3 = [1, 0.5, 0.07];
 const LEATHER: Vec3 = [0.75, 0.03, 0.02];
 const INK: Vec3 = [1, 0.42, 0.06];
 const EMBER: Vec3 = [0.8, 0.05, 0.004];
@@ -49,11 +55,15 @@ const ease = (u: number) => { const v = clamp01(u); return v * v * v * (v * (v *
 /** A steady 0..1 for a drone, different for each `salt`. */
 const chance = (i: number, salt: number) => { const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-/** A figure's points, one unit tall, foot at the origin. */
-export function figure(name: keyof typeof FIGURES): Vec3[] {
+/** A figure's points, one unit tall, foot at the origin and facing +x, each with how brightly it is lit, 0 to 1. */
+export function figure(name: keyof typeof FIGURES): { at: Vec3; shade: number }[] {
   const bytes = Uint8Array.from(atob(FIGURES[name]), (c) => c.charCodeAt(0));
   const v = new DataView(bytes.buffer);
-  return Array.from({ length: bytes.length / 6 }, (_, i) => [0, 2, 4].map((k) => v.getInt16(i * 6 + k, true) / 32767) as Vec3);
+  return Array.from({ length: bytes.length / 8 }, (_, i) => {
+    const [x, y, z, shade] = [0, 2, 4, 6].map((k) => v.getInt16(i * 8 + k, true) / 32767) as [number, number, number, number];
+    // The models face +z.
+    return { at: turned([x, y, z], Math.PI / 2), shade };
+  });
 }
 
 /**
@@ -203,10 +213,10 @@ export type DroneShow = {
 };
 
 export function droneShow(): DroneShow {
-  // The model faces +z; the audience is at +x.
-  const flame = figure("flame").map((p) => turned(p, Math.PI / 2));
+  const flame = figure("flame").map((p) => p.at);
   const sign = signSpots();
   const count = flame.length + sign.length;
+  const statue = figure("gutenberg").slice(0, count);
   const pad = padGrid(count);
   const loose = Array.from({ length: count }, (_, i): Vec3 => {
     // Evenly through a flattened ball.
@@ -223,9 +233,15 @@ export function droneShow(): DroneShow {
 
   // Each crossing is paired as the two formations stand in the middle of it.
   const cloud = pairUp(pad, loose).map((j) => loose[j]!);
-  const toBook = (CUE.gather + CUE.read) / 2, toFlame = (CUE.kindle + CUE.burn) / 2;
+  const standing = ([x, h, z]: Vec3, t: number): Vec3 => turned([x * STATUE.tall, STATUE.foot + h * STATUE.tall, z * STATUE.tall], 0.16 * Math.sin((t - CUE.stand) * 0.5) - bearing(t));
+  const toStatue = (CUE.muster + CUE.stand) / 2, toBook = (CUE.gather + CUE.read) / 2, toFlame = (CUE.kindle + CUE.burn) / 2;
   const allMarks = bookMarks(count);
-  const marks = pairUp(cloud.map((p) => turned(p, CLOUD.turn * toBook)), allMarks.map((m) => hung(inBook(m, toBook), toBook))).map((j) => allMarks[j]!);
+  const body = pairUp(cloud.map((p) => turned(p, CLOUD.turn * toStatue)), statue.map((p) => standing(p.at, toStatue))).map((j) => statue[j]!);
+  // The type he holds up: how far each drone is from it, as a share of his height.
+  const held = statue.filter((p) => p.at[1] > STATUE.type).map((p) => p.at);
+  const type = [0, 1, 2].map((k) => held.reduce((sum, p) => sum + p[k]!, 0) / held.length) as Vec3;
+  const off = body.map((p) => Math.hypot(p.at[0] - type[0], p.at[1] - type[1], p.at[2] - type[2]));
+  const marks = pairUp(body.map((p) => standing(p.at, toBook)), allMarks.map((m) => hung(inBook(m, toBook), toBook))).map((j) => allMarks[j]!);
   const last = [...flame.map(([x, y, z]): Vec3 => [x * FLAME.tall, FLAME.foot + y * FLAME.tall, z * FLAME.tall]), ...sign.map((s) => s.at)];
   const role = pairUp(marks.map((m) => hung(inBook(m, toFlame), toFlame)), last.map((p) => turned(p, -bearing(toFlame))));
   const signs = role.map((j) => sign[j - flame.length] ?? null);
@@ -250,9 +266,10 @@ export function droneShow(): DroneShow {
     for (let i = 0; i < count; i++) {
       const home = pad[i]!, m = marks[i]!, out = Math.hypot(home[0], home[2]) / PAD_R;
       const h = mine[i]![1];
-      // The middle of the pad goes up first, the book is bound from its spine, and the flame is lit from its foot.
+      // The middle of the pad goes up first, the book comes out of the type first, and the flame is lit from its foot.
       const up = ease((t - CUE.lift - 2.6 * out - 0.5 * chance(i, 5)) / 6);
-      const bound = ease((t - CUE.gather - 1.6 * m.out - 0.6 * chance(i, 12)) / 4.6);
+      const bound = ease((t - CUE.gather - 1.9 * off[i]! - 0.6 * chance(i, 12)) / 4.6);
+      const stood = ease((t - CUE.muster - 1.8 * body[i]!.at[1] - 0.6 * chance(i, 15)) / 4.6);
       const over = ease((t - CUE.kindle - 3.2 * h - 0.6 * chance(i, 6)) / 4.2);
       const signing = signs[i];
       const fallen = signing ? 0 : Math.max(0, t - CUE.fall - 2.8 * (1 - h) - 0.8 * chance(i, 7));
@@ -263,6 +280,7 @@ export function droneShow(): DroneShow {
         // Straight up off the pad, and out as it climbs.
         p = [home[0] + (c[0] - home[0]) * up * up, home[1] + (c[1] - home[1]) * up, home[2] + (c[2] - home[2]) * up * up];
       }
+      if (stood > 0) p = turned(mix(p, standing(body[i]!.at, t), stood), SWEEP * Math.sin(Math.PI * stood) * (1 - stood));
       if (bound > 0) p = turned(mix(p, hung(inBook(m, t), t), bound), SWEEP * Math.sin(Math.PI * bound) * (1 - bound));
       // They sweep round on the way in.
       if (over > 0) p = turned(mix(p, inFlame(i, t), over), SWEEP * Math.sin(Math.PI * over) * (1 - over));
@@ -277,8 +295,17 @@ export function droneShow(): DroneShow {
       const flash = lit > 0 ? Math.exp(-4 * lit) : 0;
       let level = lit > 0 ? 0.45 + 0.4 * up + 0.1 * Math.sin(t * 2 + chance(i, 9) * 6.28) + flash : 0;
       let color: Vec3 = JADE;
+      if (stood > 0) {
+        const { shade } = body[i]!, d = off[i]!;
+        // Light runs down through him from the type, and the type flares as the book comes out of it.
+        const since = t - CUE.stand - 0.5, wave = since > 0 ? Math.exp(-(((since * 0.42) % 1.35 - d) ** 2) / 0.005) : 0;
+        const inType = body[i]!.at[1] > STATUE.type;
+        const flare = Math.exp(-(((t - CUE.gather) / 0.9) ** 2));
+        color = mix(JADE, inType ? HOT : mix(BRONZE, GILT, clamp01(shade * 1.25 - 0.2 + wave)), stood);
+        level += ((inType ? 0.7 + 0.8 * flare : 0.1 + 0.7 * shade + 0.4 * wave) - level) * stood;
+      }
       if (bound > 0) {
-        color = mix(JADE, m.part === "cover" ? LEATHER : m.part === "edge" ? YELLOW : PRINT, bound);
+        color = mix(color, m.part === "cover" ? LEATHER : m.part === "edge" ? YELLOW : PRINT, bound);
         // The print goes off under a leaf, and a leaf's own edge while it lies on the page.
         const p = m.part === "edge" && m.sheet > 0 ? turnedBy(m.sheet, t) : 0;
         const bright = m.part === "print" ? 0.8 * shown(m.sheet, t) : m.part === "edge" && m.sheet > 0 ? Math.min(1, 5 * Math.sin(Math.PI * p)) : 0.85;
