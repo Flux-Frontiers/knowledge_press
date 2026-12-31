@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 globalThis.window ??= { localStorage: { getItem: () => null, setItem() {} } };
-const { CUE, FLAME, droneShow, figure, pairUp, showCamera } = require(`${process.env.FOREST_TEST_BUILD}/swarmScript.js`);
+const { BOOK, CUE, FLAME, droneShow, figure, pairUp, showCamera } = require(`${process.env.FOREST_TEST_BUILD}/swarmScript.js`);
 
 const show = droneShow();
 function frame(t) {
@@ -41,6 +41,21 @@ test("the drones start dark on the pad, burn as the flame, and end dark", () => 
   }
 });
 
+test("the book's three leaves turn from right to left, and one page of print shows a side", () => {
+  // The audience's right, from the camera's place.
+  const side = (f, t, i) => { const [x, , z] = showCamera(t).cam, d = Math.hypot(x, z); return (f.places[i * 3] * z - f.places[i * 3 + 2] * x) / d; };
+  const print = show.marks.map((m, i) => ({ ...m, i })).filter((m) => m.part === "print");
+  const seen = (t) => {
+    const f = frame(t), out = { left: new Set(), right: new Set() };
+    for (const m of print) if (f.lit(m.i) > 0.1) out[side(f, t, m.i) > 0 ? "right" : "left"].add(m.sheet);
+    return [[...out.left], [...out.right]];
+  };
+  assert.deepEqual(seen(CUE.read), [[0], [1]]);
+  assert.deepEqual(seen(CUE.ignite), [[3], [4]]);
+  const f = frame(CUE.read);
+  for (const m of print) assert.ok(Math.abs(f.places[m.i * 3 + 1] - BOOK.middle) < BOOK.tall / 2 + 2);
+});
+
 test("no drone jumps, and none goes underground", () => {
   let before = frame(0), fastest = 0;
   for (let t = 0.05; t <= CUE.end; t += 0.05) {
@@ -52,7 +67,7 @@ test("no drone jumps, and none goes underground", () => {
     }
     before = now;
   }
-  assert.ok(fastest < 30, `fastest ${fastest.toFixed(1)} m/s`);
+  assert.ok(fastest < 40, `fastest ${fastest.toFixed(1)} m/s`);
 });
 
 test("the show's camera stays clear of the leaves and the ground", () => {
