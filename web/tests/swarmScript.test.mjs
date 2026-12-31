@@ -30,13 +30,18 @@ test("pairing uses every point once and flies much less than a random one", () =
 });
 
 test("the drones start dark on the pad, burn as the flame, and end dark", () => {
-  const first = frame(0), last = frame(CUE.end), burning = frame((CUE.burn + CUE.fall) / 2);
+  const first = frame(0), last = frame(CUE.end), burning = frame((CUE.burn + CUE.fall) / 2), after = frame(CUE.unsign);
   for (let i = 0; i < show.count; i++) {
     assert.equal(first.lit(i), 0);
     assert.ok(Math.hypot(first.places[i * 3], first.places[i * 3 + 2]) < 7.5 && first.places[i * 3 + 1] < 1);
     assert.ok(last.lit(i) < 0.01, `drone ${i} still lit ${last.lit(i)}`);
     assert.ok(burning.lit(i) > 0.1);
     const y = burning.places[i * 3 + 1];
+    if (show.letters[i] !== null) {
+      assert.ok(y < FLAME.foot - 2 && after.lit(i) > 0.5, "the initials hang under the flame and outlast it");
+      continue;
+    }
+    assert.ok(after.lit(i) < 0.01);
     assert.ok(y > FLAME.foot - 0.01 && y < FLAME.foot + FLAME.tall + 0.01);
   }
 });
@@ -54,6 +59,17 @@ test("the book's three leaves turn from right to left, and one page of print sho
   assert.deepEqual(seen(CUE.ignite), [[3], [4]]);
   const f = frame(CUE.read);
   for (const m of print) assert.ok(Math.abs(f.places[m.i * 3 + 1] - BOOK.middle) < BOOK.tall / 2 + 2);
+});
+
+test("the initials are written left to right, once the flame burns", () => {
+  const [x, , z] = showCamera(CUE.fall).cam, d = Math.hypot(x, z), f = frame(CUE.fall);
+  const middle = [0, 1, 2, 3, 4, 5].map((letter) => {
+    const own = show.letters.flatMap((l, i) => (l === letter ? [(f.places[i * 3] * z - f.places[i * 3 + 2] * x) / d] : []));
+    return own.reduce((a, b) => a + b, 0) / own.length;
+  });
+  assert.deepEqual(middle, [...middle].sort((a, b) => a - b));
+  const before = frame(CUE.sign);
+  show.letters.forEach((l, i) => { if (l !== null) assert.ok(before.lit(i) < 0.01); });
 });
 
 test("no drone jumps, and none goes underground", () => {
