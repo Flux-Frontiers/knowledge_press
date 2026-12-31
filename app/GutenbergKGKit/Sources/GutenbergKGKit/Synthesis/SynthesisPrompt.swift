@@ -77,7 +77,8 @@ public enum SynthesisPrompt {
         it.
         """
 
-    /// `_IMAGE_REWRITE_SYSTEM` — prose to image prompt, run on device so the
+    /// `IMAGE_REWRITE_SYSTEM` in `gutenberg_kg.synthesis_prompts` (kg_utils'
+    /// text plus a rule) — prose to image prompt, run on device so the
     /// "🎨 Render response" path needs one fewer server round-trip.
     public static let imageRewriteInstructions = """
         You are an expert art director. Given a passage of historical \
@@ -97,7 +98,14 @@ public enum SynthesisPrompt {
         stone or salt, is fully clothed in period dress. Never ask for \
         names, titles or lettering to appear on ships, signs or anything \
         else. Keep it under 120 words. Output ONLY the prompt, nothing \
-        else.
+        else. ONE RULE OVERRIDES ALL THE OTHERS: never depict Muhammad, \
+        the Prophet of Islam. Older books spell him Mahomet, Mohammed or \
+        Mahound. If the passage names him, speaks of the Prophet, or has \
+        him speaking or suffering, as in Dante's Hell, leave that figure \
+        out entirely: do not describe a man in his place, not unnamed, \
+        distant, veiled, hidden or seen from behind, and do not mention \
+        that anyone is missing. Describe only the place, the buildings, \
+        the landscape and the objects, with nobody in the scene.
         """
 
     /// The user turn: the context block, then the question.
