@@ -17,7 +17,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   show** sends up 1,127 lit drones that form Gutenberg, an open book whose
   leaves turn, and the Flame of Knowledge, signed GBS '64, with a score made
   in the app. It plays once, in the web forest and in Metal, and puts the sky
-  back afterward. `knowledgepress://drones` opens it on an iPhone or iPad, and
+  back afterward. With Reduce Motion on, the camera holds still.
+  `knowledgepress://drones` opens it on an iPhone or iPad, and
   `?drones` loops it in a browser.
 
 ## [2.3.0] - 2026-12-29

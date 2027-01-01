@@ -58,6 +58,7 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
     }
     var camera = o.camera(export)
     if let t = o.drones {
+        renderer.droneStill = o.still
         guard let shot = renderer.droneCamera(t) else { fail("--drones: no landing field in this export; make it again") }
         renderer.droneTime = t
         if o.eye == nil { camera = shot }

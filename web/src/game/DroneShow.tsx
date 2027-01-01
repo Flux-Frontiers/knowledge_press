@@ -11,7 +11,7 @@ import { useGame } from "./store";
  * The drone show over the landing field (swarmScript.ts), with its own sound (showScore.ts):
  * once, while the store's `drones` is set, or with `?drones` round and round from when the
  * rider presses Start. `?drones` is at night unless `&time=dawn|dusk|twilight`, in clear
- * air. `&at=<seconds>` holds the show still there, for a picture.
+ * air. `&at=<seconds>` holds the show still there, for a picture. With motion off the camera holds still.
  */
 export function DroneShow({ forest }: { forest: Forest }) {
   const gl = useThree((s) => s.gl);
@@ -59,11 +59,11 @@ export function DroneShow({ forest }: { forest: Forest }) {
     sound.current?.at(s.playing && !s.paused ? clock.current : null);
     const t = held ?? clock.current;
     const { position, color } = points.geometry.attributes as { position: BufferAttribute; color: BufferAttribute };
-    show.at(t, position.array as Float32Array, color.array as Float32Array);
+    show.at(t, position.array as Float32Array, color.array as Float32Array, !s.preferences.motion);
     position.needsUpdate = true;
     color.needsUpdate = true;
     points.material.uniforms.scale!.value = gl.getPixelRatio() * Math.max(0.5, size.height / 900);
-    const { cam, look } = showCamera(t), c = Math.cos(face), n = Math.sin(face);
+    const { cam, look } = showCamera(t, !s.preferences.motion), c = Math.cos(face), n = Math.sin(face);
     const world = ([x, y, z]: [number, number, number]): [number, number, number] => [field.x + x * c + z * n, y, field.z + z * c - x * n];
     cinema.cam = world(cam);
     cinema.look = world(look);

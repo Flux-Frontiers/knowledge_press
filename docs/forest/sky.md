@@ -145,6 +145,8 @@ the Flame of Knowledge, signed with its sculptor's initials, to music of their
 own. It lasts about a minute and a half. Drive off, or press ++esc++, to leave
 it early.
 
+With Reduce Motion on, the camera holds still and the drones still fly.
+
 The show clears the fog and the weather while it plays, and puts them back
 afterward. If the forest sounds are off or Silent mode is on, a button offers
 the show's sounds.

@@ -16,17 +16,18 @@ const CAST = new URL("Sources/NativeForest/DroneCast.bin", KIT), FRAMES = new UR
 
 const show = droneShow(), cast = show.cast();
 
-/** A few drones, over the whole show: every part's start and middle, and the leaves as they turn. */
+/** A few drones, over the whole show: every part's start and middle, and the leaves as they turn; then a few for the camera that holds still. */
 function frames() {
   const cues = Object.values(CUE), every = 23;
   const times = [0, ...cues.flatMap((t, i) => [t, (t + (cues[i + 1] ?? CUE.end)) / 2]), 38.2, 41.7, 45.3, 47, 53, 56, 64.3, 76.5, 79].sort((a, b) => a - b);
   const round = (v) => Math.round(v * 1e5) / 1e5;
-  return { count: show.count, end: CUE.end, every, frames: times.map((t) => {
+  const held = [0, 8, 24, 42, 60, 70, 80];
+  return { count: show.count, end: CUE.end, every, frames: [...times.map((t) => [t, false]), ...held.map((t) => [t, true])].map(([t, still]) => {
     const places = new Float32Array(show.count * 3), colors = new Float32Array(show.count * 3);
-    show.at(t, places, colors);
+    show.at(t, places, colors, still);
     const some = (x) => Array.from(x).filter((_, i) => Math.floor(i / 3) % every === 0).map(round);
-    const { cam, look } = showCamera(t);
-    return { t, cam: cam.map(round), look: look.map(round), places: some(places), colors: some(colors) };
+    const { cam, look } = showCamera(t, still);
+    return { t, still, cam: cam.map(round), look: look.map(round), places: some(places), colors: some(colors) };
   }) };
 }
 

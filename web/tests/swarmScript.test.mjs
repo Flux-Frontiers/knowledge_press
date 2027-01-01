@@ -114,3 +114,23 @@ test("the show's camera stays clear of the leaves and the ground", () => {
   }
   assert.ok(Math.sqrt(nearest) > 1.5, `nearest leaf ${Math.sqrt(nearest).toFixed(1)} m`);
 });
+
+test("the camera that holds still has every lit drone in view, and the formations face it", () => {
+  const { cam, look } = showCamera(0, true), ahead = look.map((v, k) => v - cam[k]), far = Math.hypot(...ahead);
+  const f = ahead.map((v) => v / far), flat = Math.hypot(f[0], f[2]), right = [-f[2] / flat, 0, f[0] / flat];
+  const up = [right[1] * f[2] - right[2] * f[1], right[2] * f[0] - right[0] * f[2], right[0] * f[1] - right[1] * f[0]];
+  const places = new Float32Array(show.count * 3), colors = new Float32Array(show.count * 3), half = Math.tan((29 * Math.PI) / 180);
+  for (let t = 0; t <= CUE.end; t += 0.5) {
+    assert.deepEqual(showCamera(t, true), { cam, look });
+    show.at(t, places, colors, true);
+    for (let i = 0; i < show.count; i++) {
+      if (Math.max(...colors.subarray(i * 3, i * 3 + 3)) < 0.05) continue;
+      const d = [0, 1, 2].map((k) => places[i * 3 + k] - cam[k]), dot = (v) => d[0] * v[0] + d[1] * v[1] + d[2] * v[2];
+      assert.ok(Math.abs(dot(up)) < half * dot(f), `drone ${i} out of view at ${t}`);
+    }
+  }
+  // The open book is as wide as it can look: its covers reach both ways across the view.
+  show.at(CUE.read + 1, places, colors, true);
+  const across = Array.from({ length: show.count }, (_, i) => places[i * 3] * right[0] + places[i * 3 + 2] * right[2]);
+  assert.ok(Math.max(...across) - Math.min(...across) > 1.9 * BOOK.wide);
+});

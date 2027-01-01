@@ -439,10 +439,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// The drone show is on.
     public var dronesOn: Bool { renderer.droneTime != nil }
 
-    /// Plays the drone show over the landing field, once, at night in clear air, from its own camera.
+    /// Plays the drone show over the landing field, once, at night in clear air, from its own camera,
+    /// which holds still with Reduce Motion on.
     ///
     /// :returns: Whether it plays: not while an event has the field.
     public func startDrones() -> Bool {
+        if !dronesOn { renderer.droneStill = reduceMotion }
         guard !dronesOn, !renderer.landingFieldTaken, let shot = renderer.droneCamera(0) else { return false }
         beforeDrones = settings.now
         if renderer.sky.daylight >= 0.2 { settings.now.time = SkyTime.night.rawValue }

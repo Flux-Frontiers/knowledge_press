@@ -94,10 +94,18 @@ struct DroneShow {
     }
 
     /// The camera's bearing about the pad, radians.
-    private static func bearing(_ t: Float) -> Float { -0.95 * ease((t - Cue.lift) / 13) - 0.006 * max(0, t - Cue.lift) }
+    private static func bearing(_ t: Float, _ still: Bool = false) -> Float {
+        still ? bearing(Cue.stand) : -0.95 * ease((t - Cue.lift) / 13) - 0.006 * max(0, t - Cue.lift)
+    }
 
     /// Where the camera watches from, and what it looks at.
-    static func shot(_ t: Float) -> (cam: SIMD3<Float>, look: SIMD3<Float>) {
+    ///
+    /// :param still: With Reduce Motion on, it holds still, back where the pad and every formation are in view.
+    static func shot(_ t: Float, still: Bool = false) -> (cam: SIMD3<Float>, look: SIMD3<Float>) {
+        if still {
+            let a = bearing(t, true)
+            return (SIMD3(70 * cosf(a), 25.2, 70 * sinf(a)), SIMD3(0, 32, 0))
+        }
         let back = ease((t - Cue.lift - 0.5) / 9), near = ease((t - Cue.gather) / 8) * (1 - ease((t - Cue.kindle) / 8))
         let a = bearing(t), r = 15 + 49 * back - 16 * near
         return (SIMD3(r * cosf(a), 3.2 + 22 * back + 5 * near, r * sinf(a)), SIMD3(0, 0.6 + 43 * back - 12 * ease((t - Cue.fall) / 7), 0))
@@ -108,12 +116,12 @@ struct DroneShow {
         return turned(d.cloud, 0.16 * t) + SIMD3(0.9 * sinf(t * 0.7 + a), 1.1 * sinf(t * 0.55 + a * 2), 0.9 * cosf(t * 0.6 + a))
     }
 
-    private static func inStatue(_ d: Drone, _ t: Float) -> SIMD3<Float> {
-        turned(d.body * statue.tall + SIMD3(0, statue.foot, 0), 0.16 * sinf((t - Cue.stand) * 0.5) - bearing(t))
+    private static func inStatue(_ d: Drone, _ t: Float, _ still: Bool) -> SIMD3<Float> {
+        turned(d.body * statue.tall + SIMD3(0, statue.foot, 0), 0.16 * sinf((t - Cue.stand) * 0.5) - bearing(t, still))
     }
 
     /// The book hangs facing the camera, rocking a little.
-    private static func inBook(_ d: Drone, _ t: Float) -> SIMD3<Float> {
+    private static func inBook(_ d: Drone, _ t: Float, _ still: Bool) -> SIMD3<Float> {
         // The outer edge leads, so a leaf bends as it goes over.
         let lead: Float = 0.13, p = (1...leaves).contains(d.sheet) ? turnedBy(d.sheet, t) : 0
         let u = clamp(p * (1 + lead) - lead * (1 - d.out)), a = .pi * u * u * (3 - 2 * u)
@@ -122,19 +130,21 @@ struct DroneShow {
             : 2.8 * sinf(.pi * powf(min(1, d.out), 0.55)) + (d.sheet > 0 ? 0.12 * Float(leaves - d.sheet) * cosf(a) : 0)
         let across = d.side * d.out * book.wide * cosf(a), up = (0.5 - d.down) * book.tall
         let toward = swell * cosf(a) * cosf(a) + d.out * book.wide * sinf(a), c = cosf(book.lean), s = sinf(book.lean)
-        let hung = turned(SIMD3(toward * c - up * s, up * c + toward * s, -across), 0.1 * sinf((t - Cue.read) * 0.45) - bearing(t))
+        let hung = turned(SIMD3(toward * c - up * s, up * c + toward * s, -across), 0.1 * sinf((t - Cue.read) * 0.45) - bearing(t, still))
         return hung + SIMD3(0, book.middle + 0.5 * sinf(t * 0.8), 0)
     }
 
     /// In the flame, which turns slowly and sways more toward the tip, or in the initials.
-    private static func inFlame(_ d: Drone, _ t: Float) -> SIMD3<Float> {
-        if d.letter != nil { return turned(d.sign, -bearing(t)) }
-        let p = turned(d.flame, 0.3 * sinf((t - Cue.burn) * 0.4) - bearing(t)), h = p.y, sway = 1.3 * h * h
+    private static func inFlame(_ d: Drone, _ t: Float, _ still: Bool) -> SIMD3<Float> {
+        if d.letter != nil { return turned(d.sign, -bearing(t, still)) }
+        let p = turned(d.flame, 0.3 * sinf((t - Cue.burn) * 0.4) - bearing(t, still)), h = p.y, sway = 1.3 * h * h
         return p * flame.tall + SIMD3(sway * sinf(t * 1.3 - h * 3.5), flame.foot, sway * sinf(t * 1.7 - h * 4 + 1))
     }
 
     /// Where a drone is, and its linear color, black when dark, at a time into the show.
-    func light(_ i: Int, at t: Float) -> (at: SIMD3<Float>, color: SIMD3<Float>) {
+    ///
+    /// :param still: The formations face the camera that holds still.
+    func light(_ i: Int, at t: Float, still: Bool = false) -> (at: SIMD3<Float>, color: SIMD3<Float>) {
         typealias S = DroneShow
         let d = drones[i], r = d.chance, out = hypotf(d.home.x, d.home.z) / S.padR, h = d.flame.y
         // The middle of the pad goes up first, the book comes out of the type first, and the flame is lit from its foot.
@@ -149,9 +159,9 @@ struct DroneShow {
         if up > 0 { p += (S.inCloud(d, t) - p) * SIMD3(up * up, up, up * up) }
         // They sweep round on the way in.
         func cross(to: SIMD3<Float>, _ u: Float) { p = S.turned(S.mix(p, to, u), 0.9 * sinf(.pi * u) * (1 - u)) }
-        if stood > 0 { cross(to: S.inStatue(d, t), stood) }
-        if bound > 0 { cross(to: S.inBook(d, t), bound) }
-        if over > 0 { cross(to: S.inFlame(d, t), over) }
+        if stood > 0 { cross(to: S.inStatue(d, t, still), stood) }
+        if bound > 0 { cross(to: S.inBook(d, t, still), bound) }
+        if over > 0 { cross(to: S.inFlame(d, t, still), over) }
         if fallen > 0 {
             let a = r[8] * 6.28, drop = 5 * (fallen - 1 + expf(-fallen)), drift = 1.2 * fallen * fallen / (1 + fallen)
             p = SIMD3(p.x + drift * cosf(a), max(S.padTop, p.y - drop), p.z + drift * sinf(a))

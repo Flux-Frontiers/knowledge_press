@@ -569,6 +569,8 @@ public final class ForestRenderer {
     private var fireworks: [Fireworks] = []
     /// Seconds into the drone show; nil when it is not on.
     public var droneTime: Float?
+    /// Its camera holds still, for Reduce Motion.
+    public var droneStill = false
     /// The show, once it has been on; its lights as last drawn, and a buffer of them for each ring slot.
     private lazy var droneShow = try? DroneShow()
     private var droneLights: [DroneShow.Light] = []
@@ -2364,7 +2366,7 @@ public final class ForestRenderer {
     /// The drone show's camera at a time into it, or nil with no landing field in the export.
     public func droneCamera(_ t: Float) -> FlyCamera? {
         guard let rig = visitorRig else { return nil }
-        let shot = DroneShow.shot(t)
+        let shot = DroneShow.shot(t, still: droneStill)
         return FlyCamera(eye: rig.world(shot.cam), target: rig.world(shot.look), fov: DroneShow.fov)
     }
 
@@ -2372,7 +2374,7 @@ public final class ForestRenderer {
         guard let t = droneTime, let rig = visitorRig, let show = droneShow else { return droneLights = [] }
         let before = droneLights
         droneLights = (0..<show.count).map { i in
-            let l = show.light(i, at: t), at = rig.frame * SIMD4(l.at, 1)
+            let l = show.light(i, at: t, still: droneStill), at = rig.frame * SIMD4(l.at, 1)
             return DroneShow.Light(at: at, was: before.isEmpty ? at : before[i].at, color: SIMD4(l.color, 0))
         }
         droneBuffers[slot].contents().copyMemory(from: droneLights, byteCount: droneLights.count * MemoryLayout<DroneShow.Light>.stride)
