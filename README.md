@@ -17,7 +17,7 @@
 This repository is the source of The Knowledge Press, an app on the App Store
 for iPhone, iPad and Mac, and of Knowledge Press Forest, the same library as a
 forest you drive through in a browser. Both read a
-[GutenbergKG](https://github.com/Flux-Frontiers/gutenberg_kg) corpus: 261
+[GutenbergKG](https://github.com/Flux-Frontiers/gutenberg_kg) corpus: 262
 public-domain books and four diaries in 20 genres.
 
 *Author: Eric G. Suchanek, PhD -- Flux-Frontiers, Liberty TWP, OH*

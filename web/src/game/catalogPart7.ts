@@ -92,4 +92,17 @@ export const BOOKS_PART7: Book[] = [
     year: 1308,
     voice: { gender: "male", accent: null },
   },
+  {
+    slug: "the_myths_of_the_north_american_indians",
+    title: "The Myths of the North American Indians",
+    book: "The Myths of the North American Indians",
+    author: "Lewis Spence",
+    genre: "world-literature",
+    genreLabel: "World Literature",
+    chunks: 1671,
+    excerpt: "Among the Plains Indians polygamy was common, and the essential feature of the ceremony was the presentation of gifts to the bride's father. In some tribes the husband had absolute power, and separation and divorce were common. But other Plains people were free from the…",
+    tags: ["world-literature"],
+    year: 1914,
+    voice: { gender: "male", accent: "en-GB" },
+  },
 ];

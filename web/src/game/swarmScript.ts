@@ -377,11 +377,13 @@ export function showCamera(t: number, still = false): { cam: Vec3; look: Vec3 } 
     const a = bearing(t, still);
     return { cam: [70 * Math.cos(a), 25.2, 70 * Math.sin(a)], look: [0, 32, 0] };
   }
+  // It rises faster than it backs away, to clear world literature's nearest crown.
+  const up = ease((t - CUE.lift - 0.5) / 7);
   const back = ease((t - CUE.lift - 0.5) / 9), near = ease((t - CUE.gather) / 8) * (1 - ease((t - CUE.kindle) / 8)), fall = ease((t - CUE.fall) / 7);
   const a = bearing(t);
   const r = 15 + 49 * back - 16 * near;
   return {
-    cam: [r * Math.cos(a), 3.2 + 22 * back + 5 * near, r * Math.sin(a)],
+    cam: [r * Math.cos(a), 3.2 + 22 * up + 5 * near, r * Math.sin(a)],
     look: [0, 0.6 + 43 * back - 12 * fall, 0],
   };
 }

@@ -277,8 +277,12 @@ const WOOD_CELL = 2;
 const MIN_GROVE_OUTER = 14;
 /** Groves held at a fixed size, whatever their trees need, so the wheel, the
  * exhibits and the drone's path stay put. Sacred texts' farthest trunk stands
- * 0.6 m past this, inside the 6 m margin every grove has. */
-const HELD_GROVE_OUTER: Record<string, number> = { "sacred-texts": 16.876081691910848 };
+ * 0.6 m past this and world literature's 2.3 m, inside the 6 m margin every
+ * grove has. */
+const HELD_GROVE_OUTER: Record<string, number> = {
+  "sacred-texts": 16.876081691910848,
+  "world-literature": MIN_GROVE_OUTER,
+};
 
 /**
  * Place a grove's trees as close to its heart as their wood allows: largest
