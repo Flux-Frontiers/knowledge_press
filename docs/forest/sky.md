@@ -109,7 +109,7 @@ lit every night through January 2.
 
 The lighting ends with a shell from every battery of mortars round the forest at
 once, and the book trees light from the forest's edge in. From December 25
-through January 2 the forest opens in winter everywhere, and all 265 book trees
+through January 2 the forest opens in winter everywhere, and all 266 book trees
 are lit after dark, in their grove's color and gold. Pick another season and
 their lights go off.
 

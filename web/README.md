@@ -2,7 +2,7 @@
 
 # Knowledge Press Forest
 
-Web port of the GutenbergKG forest: 261 public-domain books and four diaries
+Web port of the GutenbergKG forest: 262 public-domain books and four diaries
 grown as trees (space colonization + pipe model + genre tropism), each genre a tree species,
 laid out as a hub-and-spoke wheel of genre groves around a redwood for the
 whole corpus. You drive a lantern cart through them, and can play moots:
@@ -135,7 +135,7 @@ gutenkg export-web-catalog
 ```
 
 Each grove draws as one textured bark mesh for its species and one instanced
-leaf mesh, and groves lost in the fog are hidden, so 265 crowns stay
+leaf mesh, and groves lost in the fog are hidden, so 266 crowns stay
 interactive. Attractors, nodes, and leaves are capped for the browser;
 raise the caps in `growTree.ts` if you want denser Hamlet-scale skeletons.
 
@@ -143,7 +143,7 @@ raise the caps in `growTree.ts` if you want denser Hamlet-scale skeletons.
 
 ```
 catalog.ts, catalogPart1-6.ts, catalogTypes.ts
-               265 trees: genre, chunks, excerpt, tags, corpus folder, diary periods
+               266 trees: genre, chunks, excerpt, tags, corpus folder, diary periods
 growTree.ts    space colonization + pipe-model radii + leaf points; diary year limbs
 twigSpray.ts   twig sprays: a branchlet of real leaves per passage leaf, as instanced prototypes
 species.ts     genre -> tree species: habit, bark, leaf outline, foliage shift

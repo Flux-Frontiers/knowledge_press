@@ -92,4 +92,17 @@ export const BOOKS_PART7: Book[] = [
     year: 1308,
     voice: { gender: "male", accent: null },
   },
+  {
+    slug: "the_myths_of_the_north_american_indians",
+    title: "The Myths of the North American Indians",
+    book: "The Myths of the North American Indians",
+    author: "Lewis Spence",
+    genre: "world-literature",
+    genreLabel: "World Literature",
+    chunks: 1671,
+    excerpt: "Glooskap, having conquered the Kewawkqu', a race of giants and magicians, and the Medecolin, who were cunning sorcerers, and Pamola, a wicked spirit of the night, besides hosts of fiends, goblins, cannibals, and witches, felt himself great indeed, and boasted to a certain…",
+    tags: ["world-literature"],
+    year: 1914,
+    voice: { gender: "male", accent: "en-GB" },
+  },
 ];

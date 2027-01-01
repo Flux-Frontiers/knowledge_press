@@ -106,9 +106,11 @@ struct DroneShow {
             let a = bearing(t, true)
             return (SIMD3(70 * cosf(a), 25.2, 70 * sinf(a)), SIMD3(0, 32, 0))
         }
+        // It rises faster than it backs away, to clear world literature's nearest crown.
+        let up = ease((t - Cue.lift - 0.5) / 7)
         let back = ease((t - Cue.lift - 0.5) / 9), near = ease((t - Cue.gather) / 8) * (1 - ease((t - Cue.kindle) / 8))
         let a = bearing(t), r = 15 + 49 * back - 16 * near
-        return (SIMD3(r * cosf(a), 3.2 + 22 * back + 5 * near, r * sinf(a)), SIMD3(0, 0.6 + 43 * back - 12 * ease((t - Cue.fall) / 7), 0))
+        return (SIMD3(r * cosf(a), 3.2 + 22 * up + 5 * near, r * sinf(a)), SIMD3(0, 0.6 + 43 * back - 12 * ease((t - Cue.fall) / 7), 0))
     }
 
     private static func inCloud(_ d: Drone, _ t: Float) -> SIMD3<Float> {

@@ -1,6 +1,6 @@
 # Getting started
 
-The Knowledge Press app searches a library of 261 public-domain books and
+The Knowledge Press app searches a library of 262 public-domain books and
 four diaries on your iPhone, iPad or Mac and writes an answer to your
 question from the passages it finds. Everything it needs is inside the app:
 the books, the search index, and the language model. It works in airplane

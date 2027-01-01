@@ -247,7 +247,7 @@ poetry run gutenkg export-swift --no-vectors --no-golden --out /tmp/packs-dry
 ### What you should see
 
 ```
-core.pack  ← 265 books (261 plus four diaries)
+core.pack  ← 266 books (262 plus four diaries)
 gutenberg.pack
   gutenberg: ~428,000 passages
   building the FTS5 index over clean passage text…

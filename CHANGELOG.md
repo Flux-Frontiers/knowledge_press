@@ -20,6 +20,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   back afterward. With Reduce Motion on, the camera holds still.
   `knowledgepress://drones` opens it on an iPhone or iPad, and
   `?drones` loops it in a browser.
+- **The Myths of the North American Indians**, by Lewis Spence, in world
+  literature, with a note that it is a 1914 retelling. The forest has 266
+  trees. Its grove keeps its size, so nothing else moves, and the drone show's
+  camera climbs a little sooner to clear the trees.
 
 ## [2.3.0] - 2026-12-29
 
