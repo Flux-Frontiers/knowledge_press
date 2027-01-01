@@ -28,7 +28,7 @@ export const UFO_CAM = typeof window !== "undefined" && new URLSearchParams(wind
 /** `?flyin` flies the drone's fly-in to the corpus redwood (FlyIn.tsx, droneScript.ts). */
 export const FLY_IN = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("flyin");
 
-/** `?drones` plays the drone show over the landing field (DroneShow.tsx, swarmScript.ts). */
+/** `?drones` plays the drone show over the landing field round and round (DroneShow.tsx, swarmScript.ts); the store's `drones`, once. */
 export const DRONES = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("drones");
 
 /** A shot that owns the camera outright, over any camera mode or flight (Player.tsx). */

@@ -511,10 +511,10 @@ public final class ForestRenderer {
     /// The airship event is on: the airship moors at the mooring mast instead of crossing (Flyover.swift Airship).
     public var airshipEvent = false
     /// What the Cyberwing's flights clear; with no pad while an event has the landing field, or over the
-    /// holidays, when the New Year's fireworks start there.
+    /// holidays, when the New Year's fireworks start there, or under the drone show.
     var flyoverWorld: FlyoverWorld? {
         guard var w = exhibits.lazy.compactMap(\.flyover).first else { return nil }
-        if landingFieldTaken || visitor != nil || forestLit { w.pad = nil }
+        if landingFieldTaken || visitor != nil || forestLit || droneTime != nil { w.pad = nil }
         return w
     }
     /// Whether this export has the Cyberwing (exports from before it do not).
@@ -567,6 +567,16 @@ public final class ForestRenderer {
     public var rider: SIMD2<Float>?
     private var meteors = MeteorSky()
     private var fireworks: [Fireworks] = []
+    /// Seconds into the drone show; nil when it is not on.
+    public var droneTime: Float?
+    /// Its camera holds still, for Reduce Motion.
+    public var droneStill = false
+    /// The show, once it has been on; its lights as last drawn, and a buffer of them for each ring slot.
+    private lazy var droneShow = try? DroneShow()
+    private var droneLights: [DroneShow.Light] = []
+    private lazy var droneBuffers = (0..<ForestRenderer.ring).compactMap { _ in
+        device.makeBuffer(length: max(droneShow?.count ?? 0, 1) * MemoryLayout<DroneShow.Light>.stride, options: .storageModeShared)
+    }
     /// The redwood's holiday lights, and the New Year's sign (YearSign.swift): the year on it, or nil for the
     /// lights and sunburst alone; seconds into its drop; the way one face looks, to the fireworks' view; and
     /// seconds into the redwood's lighting. Nil takes it all down. The timeline hides it.
@@ -2256,6 +2266,7 @@ public final class ForestRenderer {
             drawTrail(enc, rider ?? SIMD2(camera.position.x, camera.position.z), &f)
             drawForestLights(enc, &f)
             drawFireworks(enc, &f)
+            drawDrones(enc, slot: s, &f)
         }
         guard drawSprays else { return s }
         if let twigPos, let twigNormal, let twigUV, let twigIndex {
@@ -2350,6 +2361,28 @@ public final class ForestRenderer {
             enc.setVertexBytes(&time, length: 8, index: 1)
             enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: Fireworks.tail, instanceCount: volley.count)
         }
+    }
+
+    /// The drone show's camera at a time into it, or nil with no landing field in the export.
+    public func droneCamera(_ t: Float) -> FlyCamera? {
+        guard let rig = visitorRig else { return nil }
+        let shot = DroneShow.shot(t, still: droneStill)
+        return FlyCamera(eye: rig.world(shot.cam), target: rig.world(shot.look), fov: DroneShow.fov)
+    }
+
+    private func drawDrones(_ enc: MTLRenderCommandEncoder, slot: Int, _ f: inout FrameUniforms) {
+        guard let t = droneTime, let rig = visitorRig, let show = droneShow else { return droneLights = [] }
+        let before = droneLights
+        droneLights = (0..<show.count).map { i in
+            let l = show.light(i, at: t, still: droneStill), at = rig.frame * SIMD4(l.at, 1)
+            return DroneShow.Light(at: at, was: before.isEmpty ? at : before[i].at, color: SIMD4(l.color, 0))
+        }
+        droneBuffers[slot].contents().copyMemory(from: droneLights, byteCount: droneLights.count * MemoryLayout<DroneShow.Light>.stride)
+        enc.setRenderPipelineState(pipes.dronePipeline)
+        enc.setDepthStencilState(depthTest)
+        enc.setVertexBuffer(droneBuffers[slot], offset: 0, index: 0)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 1)
+        enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: droneLights.count)
     }
 
     private func shadowEncoder(_ cb: MTLCommandBuffer, _ target: MTLTexture, slice: Int = 0, clear: Bool) -> MTLRenderCommandEncoder {

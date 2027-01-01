@@ -206,13 +206,18 @@ function shown(sheet: number, t: number): number {
 
 export type DroneShow = {
   count: number;
-  /** Writes each drone's place, and its linear color (black when dark), at a time into the show. */
-  at: (t: number, places: Float32Array, colors: Float32Array) => void;
+  /** Writes each drone's place, and its linear color (black when dark), at a time into the show; `still` for the camera that holds still. */
+  at: (t: number, places: Float32Array, colors: Float32Array, still?: boolean) => void;
   /** What each drone lights in the book. */
   marks: Mark[];
   /** Which of the initials' letters each drone is in, or null for one in the flame. */
   letters: (number | null)[];
+  /** Each drone's places and parts in the formations, CAST_WIDTH numbers each, for the native app, which has no pairing of its own (tests/droneCast.test.mjs). */
+  cast: () => Float32Array;
 };
+
+/** Numbers a drone in `cast`: its place on the pad, in the cloud and in the statue; its shade there, and how far it is from the type; its part of the book (cover, edge, print), sheet, side, out and down; its place in the flame and in the initials; and its letter, -1 for none. */
+export const CAST_WIDTH = 23;
 
 export function droneShow(): DroneShow {
   const flame = figure("flame").map((p) => p.at);
@@ -227,15 +232,17 @@ export function droneShow(): DroneShow {
     return [r * Math.cos(a), (CLOUD.low + CLOUD.high) / 2 + ((CLOUD.high - CLOUD.low) / 2) * out * up, r * Math.sin(a)];
   });
 
+  /** Whether the formations face the camera that holds still. Not while they are paired, so that one cast flies both. */
+  let still = false;
   /** The book hangs facing the camera, rocking a little. */
   const hung = ([x, y, z]: Vec3, t: number): Vec3 => {
-    const [a, b, c] = turned([x, y, z], 0.1 * Math.sin((t - CUE.read) * 0.45) - bearing(t));
+    const [a, b, c] = turned([x, y, z], 0.1 * Math.sin((t - CUE.read) * 0.45) - bearing(t, still));
     return [a, BOOK.middle + b + 0.5 * Math.sin(t * 0.8), c];
   };
 
   // Each crossing is paired as the two formations stand in the middle of it.
   const cloud = pairUp(pad, loose).map((j) => loose[j]!);
-  const standing = ([x, h, z]: Vec3, t: number): Vec3 => turned([x * STATUE.tall, STATUE.foot + h * STATUE.tall, z * STATUE.tall], 0.16 * Math.sin((t - CUE.stand) * 0.5) - bearing(t));
+  const standing = ([x, h, z]: Vec3, t: number): Vec3 => turned([x * STATUE.tall, STATUE.foot + h * STATUE.tall, z * STATUE.tall], 0.16 * Math.sin((t - CUE.stand) * 0.5) - bearing(t, still));
   const toStatue = (CUE.muster + CUE.stand) / 2, toBook = (CUE.gather + CUE.read) / 2, toFlame = (CUE.kindle + CUE.burn) / 2;
   const allMarks = bookMarks(count);
   const body = pairUp(cloud.map((p) => turned(p, CLOUD.turn * toStatue)), statue.map((p) => standing(p.at, toStatue))).map((j) => statue[j]!);
@@ -258,13 +265,14 @@ export function droneShow(): DroneShow {
   /** Where it is in the flame, which turns slowly and sways more toward the tip. */
   const inFlame = (i: number, t: number): Vec3 => {
     const s = signs[i];
-    if (s) return turned(s.at, -bearing(t));
-    const [x, h, z] = turned(mine[i]!, FLAME_TURN * Math.sin((t - CUE.burn) * 0.4) - bearing(t));
+    if (s) return turned(s.at, -bearing(t, still));
+    const [x, h, z] = turned(mine[i]!, FLAME_TURN * Math.sin((t - CUE.burn) * 0.4) - bearing(t, still));
     const sway = SWAY * h * h;
     return [x * FLAME.tall + sway * Math.sin(t * 1.3 - h * 3.5), FLAME.foot + h * FLAME.tall, z * FLAME.tall + sway * Math.sin(t * 1.7 - h * 4 + 1)];
   };
 
-  const at = (t: number, places: Float32Array, colors: Float32Array) => {
+  const at = (t: number, places: Float32Array, colors: Float32Array, held = false) => {
+    still = held;
     for (let i = 0; i < count; i++) {
       const home = pad[i]!, m = marks[i]!, out = Math.hypot(home[0], home[2]) / PAD_R;
       const h = mine[i]![1];
@@ -343,7 +351,11 @@ export function droneShow(): DroneShow {
       colors[i * 3] = color[0] * level; colors[i * 3 + 1] = color[1] * level; colors[i * 3 + 2] = color[2] * level;
     }
   };
-  return { count, at, marks, letters: signs.map((s) => s?.letter ?? null) };
+  const cast = () => Float32Array.from(pad.flatMap((home, i) => {
+    const m = marks[i]!, s = signs[i];
+    return [...home, ...cloud[i]!, ...body[i]!.at, body[i]!.shade, off[i]!, ["cover", "edge", "print"].indexOf(m.part), m.sheet, m.side, m.out, m.down, ...mine[i]!, ...(s?.at ?? [0, 0, 0]), s?.letter ?? -1];
+  }));
+  return { count, at, marks, letters: signs.map((s) => s?.letter ?? null), cast };
 }
 
 function mix(a: Vec3, b: Vec3, u: number): Vec3 {
@@ -351,12 +363,20 @@ function mix(a: Vec3, b: Vec3, u: number): Vec3 {
 }
 
 /** The camera's bearing about the pad, radians: round to where the redwood stands clear of the book, then slowly on. */
-function bearing(t: number): number {
+function bearing(t: number, still = false): number {
+  if (still) return bearing(CUE.stand);
   return -0.95 * ease((t - CUE.lift) / 13) - 0.006 * Math.max(0, t - CUE.lift);
 }
 
-/** The camera: low by the pad as they wake, then back and up, closer in for the book, which hangs against the sky, and back again for the flame, sinking to its signature as it falls. */
-export function showCamera(t: number): { cam: Vec3; look: Vec3 } {
+/** The camera: low by the pad as they wake, then back and up, closer in for the book, which hangs against the sky, and back again for the flame, sinking to its signature as it falls.
+ *
+ * :param still: With Reduce Motion on, it holds still instead, back where the pad and every formation are in view.
+ */
+export function showCamera(t: number, still = false): { cam: Vec3; look: Vec3 } {
+  if (still) {
+    const a = bearing(t, still);
+    return { cam: [70 * Math.cos(a), 25.2, 70 * Math.sin(a)], look: [0, 32, 0] };
+  }
   const back = ease((t - CUE.lift - 0.5) / 9), near = ease((t - CUE.gather) / 8) * (1 - ease((t - CUE.kindle) / 8)), fall = ease((t - CUE.fall) / 7);
   const a = bearing(t);
   const r = 15 + 49 * back - 16 * near;

@@ -672,7 +672,7 @@ public final class AppModel {
             host?.findPlace = { ForestPlaceFinder.shared.find($0) }
             host?.onFailure = { [weak self, weak host] slug in
                 if let slug { self?.forest.show(tree: slug) }
-                if host?.newYearsAsked == true { self?.forest.send(.newyears) }
+                if let show = host?.askedShow { self?.forest.send(show) }
             }
             return host
         }()
@@ -735,21 +735,21 @@ public final class AppModel {
         forest.show(tree: slug)
     }
 
-    /// A link to the fireworks was opened this launch, so the splash and What's New keep out of their way.
+    /// A link to a show was opened this launch, so the splash and What's New keep out of their way.
     public private(set) var openedByLink = false
 
     /// Open a link to the app: `knowledgepress://newyears`, the App Store's New Year's event,
-    /// plays a fireworks show in the forest. Any other link only opens the app.
+    /// plays a fireworks show in the forest, and `knowledgepress://drones` the drone show. Any other link only opens the app.
     ///
     /// :param url: The link.
     public func open(_ url: URL) {
-        guard url.scheme == "knowledgepress", url.host() == "newyears" else { return }
+        guard url.scheme == "knowledgepress", let show: ForestCommand = ["newyears": .newyears, "drones": .drones][url.host()] else { return }
         openedByLink = true
         sectionRequest = SectionRequest(section: .forest)
         #if canImport(NativeForest)
-            if let nativeForest, !nativeForest.failed { return nativeForest.newYears() }
+            if let nativeForest, !nativeForest.failed { return nativeForest.play(show) }
         #endif
-        forest.send(.newyears)
+        forest.send(show)
     }
 
     /// What the app does when the forest says something.

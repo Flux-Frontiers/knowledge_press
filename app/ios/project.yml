@@ -73,7 +73,7 @@ targets:
         # number (git commit count) at build time.
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        # knowledgepress://newyears, the App Store event's link (AppModel.open).
+        # knowledgepress://newyears, the App Store event's link, and knowledgepress://drones (AppModel.open).
         CFBundleURLTypes:
           - CFBundleURLName: com.fluxfrontiers.knowledgepress
             CFBundleURLSchemes: [knowledgepress]

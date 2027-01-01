@@ -13,11 +13,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
-- **A drone show over the landing field.** About a thousand lights gather into
-  the Spirit of Gutenberg, then an open book, and the Flame of Knowledge rises
-  from its pages. It has its own score, made in code, which follows the
-  forest's sound settings. Add `?drones` to the web forest's address to see
-  it. Web forest only.
+- **The drone show.** After dark at the landing field, **Watch the drone
+  show** sends up 1,127 lit drones that form Gutenberg, an open book whose
+  leaves turn, and the Flame of Knowledge, signed GBS '64, with a score made
+  in the app. It plays once, in the web forest and in Metal, and puts the sky
+  back afterward. With Reduce Motion on, the camera holds still.
+  `knowledgepress://drones` opens it on an iPhone or iPad, and
+  `?drones` loops it in a browser.
 
 ## [2.3.0] - 2026-12-29
 

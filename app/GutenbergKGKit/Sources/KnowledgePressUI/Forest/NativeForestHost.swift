@@ -42,8 +42,8 @@
         private(set) var starting = true {
             didSet {
                 drive?.circling = starting
-                // Not over the New Year's link's show.
-                if oldValue, !starting, !newYearsAsked { findPlace { [weak self] in self?.place = $0 } }
+                // Not over a link's show.
+                if oldValue, !starting, askedShow == nil { findPlace { [weak self] in self?.place = $0 } }
             }
         }
         /// Where the sky is seen from; nil for the time zone's. South of the equator the seasons
@@ -136,6 +136,8 @@
         private(set) var courier: String?
         /// A New Year's show just started, and where to watch it from, until the offer goes.
         private(set) var fireworksView: ForestMap.Stand?
+        /// The reader is at the landing field after dark, and could watch the drone show.
+        private(set) var offerDrones = false
         /// A show is on and started with the sounds off or silent mode on: offer them for it, until it is over.
         private(set) var offerSounds = false
         /// The quest whose hint was put away.
@@ -170,8 +172,8 @@
         @ObservationIgnored private var loading = false
         /// The tree to open beside once the forest is built.
         @ObservationIgnored private var requestedTree: String?
-        /// The app's New Year's link was opened, and the forest is yet to be built.
-        @ObservationIgnored private(set) var newYearsAsked = false
+        /// The show one of the app's links asked for, while the forest is yet to be built.
+        @ObservationIgnored private(set) var askedShow: ForestCommand?
 
         /// Whether this device can draw it: any Mac, where an Intel one fails later and shows the web
         /// forest, and an iPad with 8 GB, since the forest holds about 2. The Simulator has no MetalFX.
@@ -257,6 +259,7 @@
                     guard let self else { return }
                     if on { cleanedForShot = !clean; clean = true } else if cleanedForShot { (cleanedForShot, clean) = (false, false) }
                 }
+                drive.onDronesOffer = { [weak self] in self?.offerDrones = $0 }
                 drive.onLanded = { UserDefaults.standard.set(true, forKey: Self.visitorSeen) }
                 var event = ForestStaging.on(Date())
                 #if DEBUG
@@ -282,7 +285,7 @@
                 showWheel()
                 showLoad()
                 search()
-                if newYearsAsked { newYears() } else if let requestedTree { show(tree: requestedTree) }
+                if let askedShow { play(askedShow) } else if let requestedTree { show(tree: requestedTree) }
                 onEvent(.ready)
             } catch {
                 ForestHost.log("native forest: \(error)")
@@ -326,17 +329,19 @@
             clean = false
         }
 
-        /// The app's New Year's link: straight to the landing field, with everything else closed, and a
+        /// A link to a show: straight to the landing field, with everything else closed, and the
         /// show, now or once the forest is built.
-        func newYears() {
-            newYearsAsked = true
+        ///
+        /// :param show: `newyears` or `drones`.
+        func play(_ show: ForestCommand) {
+            askedShow = show
             guard let drive else { return }
-            defer { newYearsAsked = false }
+            defer { askedShow = nil }
             guard let stand = map?.fireworksView else { return }
             listening?.stop()
             (query, panel, clean) = ("", nil, false)
             jump(to: stand)
-            drive.askNewYear()
+            if show == .drones { watchDrones() } else { drive.askNewYear() }
             drive.takeKeys()
         }
 
@@ -364,13 +369,26 @@
             go(to: stand)
         }
 
+        /// Plays the drone show, and offers its sounds if they are off.
+        func watchDrones() {
+            guard let drive, drive.startDrones() else { return }
+            offerDrones = false
+            offerShowSounds()
+            say("Drive to leave the show")
+            drive.takeKeys()
+        }
+
+        /// Offers a show's sounds to a reader who has them off.
+        private func offerShowSounds() {
+            guard let now = drive?.settings.now, now.sounds == 0 || now.silent else { return }
+            offerSounds = true
+            endOfferWithShow()
+        }
+
         /// The full show opens at the fireworks' view, wherever the reader was. A short one offers a reader
         /// elsewhere the way there, for 12 seconds.
         private func showFireworks(full: Bool) {
-            if let now = drive?.settings.now, now.sounds == 0 || now.silent {
-                offerSounds = true
-                endOfferWithShow()
-            }
+            offerShowSounds()
             guard let stand = map?.fireworksView else { return }
             if full { return jump(to: stand) }
             guard hypotf(stand.x - pose.x, stand.z - pose.z) > 8 else { return }
@@ -873,7 +891,7 @@
             case 17: if stop == nil { openTimeline() } else { closeTimeline() }  // T
             case 46: openMoots()  // M
             case 53:  // Esc
-                if panel != nil { panel = nil } else if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
+                if drive?.dronesOn == true { drive?.endDrones() } else if panel != nil { panel = nil } else if card == nil, stop != nil { closeTimeline() } else if card == nil, board != nil { dismissPlaque() } else { dismiss() }
             default: if let tab { open(tab) }
             }
         }

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 globalThis.window ??= { localStorage: { getItem: () => null, setItem() {} } };
@@ -36,4 +37,19 @@ test("each letter of the signature strikes its own note", () => {
     const at = CUE.sign + SIGN.every * letter + 0.15;
     assert.ok(tone(hz(midi), at) > 1.5 * tone(hz(midi), at - 0.47), `letter ${letter}`);
   }
+});
+
+// The native app makes the same sound (NativeForest/DroneScore.swift), and its tests must match
+// these samples, one in every 997. After a change to the score, write them again:
+//
+//   BAKE_DRONES=1 npm test
+const SAMPLES = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_drone_score.json", import.meta.url);
+
+test("the samples the native app is tested against are this score's", () => {
+  const every = 997, some = (x) => Array.from(x.filter((_, i) => i % every === 0), (v) => Math.round(v * 1e5) / 1e5);
+  const want = { length: left.length, every, left: some(left), right: some(right) };
+  if (process.env.BAKE_DRONES) writeFileSync(SAMPLES, JSON.stringify(want) + "\n");
+  const file = JSON.parse(readFileSync(SAMPLES, "utf8"));
+  assert.deepEqual([file.length, file.every, file.left.length, file.right.length], [want.length, every, want.left.length, want.right.length]);
+  for (const k of ["left", "right"]) want[k].forEach((v, i) => assert.ok(Math.abs(v - file[k][i]) < 1e-4, `${k} ${i}; run BAKE_DRONES=1 npm test`));
 });

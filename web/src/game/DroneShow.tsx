@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial } from "three";
-import { cinema } from "./cinema";
+import { cinema, DRONES } from "./cinema";
 import { CUE, droneShow, showCamera } from "./swarmScript";
 import type { Forest } from "./forest";
 import { showSound } from "./showSound";
 import { useGame } from "./store";
 
 /**
- * `?drones`: the drone show over the landing field (swarmScript.ts), round and round
- * from when the rider presses Start, with its own sound (showScore.ts). At night unless `&time=dawn|dusk|twilight`, in clear
- * air. `&at=<seconds>` holds the show still there, for a picture.
+ * The drone show over the landing field (swarmScript.ts), with its own sound (showScore.ts):
+ * once, while the store's `drones` is set, or with `?drones` round and round from when the
+ * rider presses Start. `?drones` is at night unless `&time=dawn|dusk|twilight`, in clear
+ * air. `&at=<seconds>` holds the show still there, for a picture. With motion off the camera holds still.
  */
 export function DroneShow({ forest }: { forest: Forest }) {
   const gl = useThree((s) => s.gl);
@@ -31,6 +32,7 @@ export function DroneShow({ forest }: { forest: Forest }) {
   }, [held]);
   useEffect(() => () => { points.geometry.dispose(); points.material.dispose(); cinema.weight = 0; }, [points]);
   useEffect(() => {
+    if (!DRONES) return;
     const time = new URLSearchParams(window.location.search).get("time");
     const g = useGame.getState();
     g.setTimeMode(time === "dawn" || time === "dusk" || time === "twilight" ? time : "night", true);
@@ -43,9 +45,13 @@ export function DroneShow({ forest }: { forest: Forest }) {
     if (!field) return;
     const s = useGame.getState();
     if (!s.playing) { clock.current = 0; cleaned.current = false; }
-    else if (!s.paused) clock.current = (clock.current + Math.min(delta, 0.1)) % CUE.end;
+    else if (!s.paused) clock.current += Math.min(delta, 0.1);
+    if (clock.current >= CUE.end) {
+      if (!DRONES) { s.endDrones(); return; }
+      clock.current %= CUE.end;
+    }
     // Clean view once as the show starts; the eye button brings the buttons back.
-    if (s.playing && !cleaned.current) {
+    if (DRONES && s.playing && !cleaned.current) {
       cleaned.current = true;
       // With the sounds off or silent mode on, the HUD offers them for the show.
       useGame.setState({ cleanView: true, soundsOffer: held === null && (s.preferences.sounds === 0 || s.preferences.silent) });
@@ -53,11 +59,11 @@ export function DroneShow({ forest }: { forest: Forest }) {
     sound.current?.at(s.playing && !s.paused ? clock.current : null);
     const t = held ?? clock.current;
     const { position, color } = points.geometry.attributes as { position: BufferAttribute; color: BufferAttribute };
-    show.at(t, position.array as Float32Array, color.array as Float32Array);
+    show.at(t, position.array as Float32Array, color.array as Float32Array, !s.preferences.motion);
     position.needsUpdate = true;
     color.needsUpdate = true;
     points.material.uniforms.scale!.value = gl.getPixelRatio() * Math.max(0.5, size.height / 900);
-    const { cam, look } = showCamera(t), c = Math.cos(face), n = Math.sin(face);
+    const { cam, look } = showCamera(t, !s.preferences.motion), c = Math.cos(face), n = Math.sin(face);
     const world = ([x, y, z]: [number, number, number]): [number, number, number] => [field.x + x * c + z * n, y, field.z + z * c - x * n];
     cinema.cam = world(cam);
     cinema.look = world(look);

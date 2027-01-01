@@ -33,7 +33,7 @@ let package = Package(
         // The forest drawn with Metal, for the Forest tab on a Mac and an
         // iPad. app/ForestViewer and app/ForestPad are its developer shells.
         .target(
-            name: "NativeForest", resources: [.process("Shaders.metal"), .copy("Fonts")],
+            name: "NativeForest", resources: [.process("Shaders.metal"), .copy("Fonts"), .copy("DroneCast.bin")],
             swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(name: "KnowledgePress", dependencies: ["KnowledgePressUI"]),
         .testTarget(

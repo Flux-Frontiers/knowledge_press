@@ -8,6 +8,7 @@ import { TouchControls } from "./TouchControls";
 import { installControlsTest } from "./controlsTest";
 import { searchWithTree, treeBySlug, treeFromSearch } from "./deepLink";
 import { fireworksView } from "./exhibits";
+import { activeEvent } from "./events";
 import { linkedShow, newYearShow } from "./fireworks";
 import { lightingDay } from "./newYearDrop";
 import { host } from "./host";
@@ -73,8 +74,8 @@ export function ForestApp() {
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => {
-    // For true sunrise and sunset (location.ts). Not over a New Year's show or the redwood's lighting: a later Enter asks.
-    if (playing && !useGame.getState().askedShow && !newYearShow(new Date(), null, true) && !lightingDay(new Date())) requestPlace(useGame.getState().place, useGame.getState().setPlace);
+    // For true sunrise and sunset (location.ts). Not over a New Year's show, the drones or the redwood's lighting: a later Enter asks.
+    if (playing && !useGame.getState().askedShow && !useGame.getState().drones && !newYearShow(new Date(), null, true) && !lightingDay(new Date())) requestPlace(useGame.getState().place, useGame.getState().setPlace);
   }, [playing]);
 
   useEffect(() => {
@@ -140,22 +141,25 @@ export function ForestApp() {
     st.requestJump(treeApproach(tree, f.home.x, f.home.z), tree.book.title);
   };
 
-  // The app's New Year's link (host.ts `newyears`): once the forest is drawn, straight to the landing
-  // field, with everything else closed, and a show. By day the sky goes to night for it.
-  const [newYears, setNewYears] = useState(false);
+  // The app's links to a show (host.ts `newyears`, `drones`): once the forest is drawn, straight to the landing
+  // field, with everything else closed, and the show. By day the sky goes to night for it.
+  const [asked, setAsked] = useState<"newyears" | "drones" | null>(null);
   useEffect(() => {
-    const view = forest && drawn && newYears ? fireworksView(forest.exhibits) : null;
+    const view = forest && drawn && asked ? fireworksView(forest.exhibits) : null;
     if (!forest || !view) return;
-    setNewYears(false);
+    setAsked(null);
     resume.current = null;
     const st = useGame.getState();
     if (!st.playing) resetSim(forest);
     st.exit();
-    useGame.setState({ askedShow: linkedShow(new Date()) });
     play();
-    if (st.sky.daylight >= 0.2) st.setTimeMode("night");
     st.requestJump(view);
-  }, [forest, drawn, newYears, play]);
+    if (asked === "newyears") {
+      useGame.setState({ askedShow: linkedShow(new Date()) });
+      // Read again: `exit` may have ended a drone show and put the day back.
+      if (useGame.getState().sky.daylight >= 0.2) st.setTimeMode("night");
+    } else if (activeEvent(new Date(), window.location.search) !== "visitor") st.startDrones(); // an event keeps the field
+  }, [forest, drawn, asked, play]);
 
   // Commands from an app host. Without one nothing is ever dispatched.
   const announced = useRef(false);
@@ -165,7 +169,7 @@ export function ForestApp() {
       const st = useGame.getState();
       if (command.kind === "worker") { st.setHostWorker(command.url); return; }
       if (command.kind === "quiet") { stopBook(); hush(); return; }
-      if (command.kind === "newyears") { setNewYears(true); return; }
+      if (command.kind === "newyears" || command.kind === "drones") { setAsked(command.kind); return; }
       if (command.kind !== "goto" && command.kind !== "home") return; // hostSpeech.ts hears the rest
       const slug = command.kind === "goto" ? command.slug : null;
       const tree = slug ? treeBySlug(slug, forest.trees) : undefined;
@@ -294,6 +298,7 @@ export function ForestApp() {
         else if (st.catalogOpen) st.setCatalogOpen(false);
         else if (st.atlasOpen) st.setAtlasOpen(false);
         else if (st.libraryOpen) st.toggleLibrary();
+        else if (st.drones) st.endDrones();
         else st.pause(true);
         return;
       }

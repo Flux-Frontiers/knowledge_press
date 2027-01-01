@@ -1351,6 +1351,32 @@ fragment MeteorFrag sparkFragment(MeteorOut in [[stage_in]], float2 pc [[point_c
     return { float4(lit, 0.0), in.motion };
 }
 
+/// DroneShow.swift Light.
+struct Drone {
+    float4 at;
+    float4 was;     // last frame
+    float4 color;
+};
+
+/// A drone of the show (DroneShow.tsx): shown as its own color, with no fog or tone curve.
+vertex MeteorOut droneVertex(uint vid [[vertex_id]], const device Drone *drones [[buffer(0)]], constant Frame &f [[buffer(1)]]) {
+    float4 at = float4(drones[vid].at.xyz, 1.0);
+    MeteorOut o;
+    o.position = f.viewProj * at;
+    float4 c = f.curViewProj * at, p = f.prevViewProj * float4(drones[vid].was.xyz, 1.0);
+    o.motion = c.w > 0.0 && p.w > 0.0 ? (p.xy / p.w - c.xy / c.w) * float2(0.5, -0.5) : float2(0.0);
+    o.size = clamp(730.0 / max(c.w, 0.01), 7.0, 19.0) * f.screen.y / 900.0;
+    o.color = drones[vid].color.rgb;
+    return o;
+}
+
+fragment MeteorFrag droneFragment(MeteorOut in [[stage_in]], float2 pc [[point_coord]]) {
+    // A small bright core in a faint glow.
+    float d = length(pc - 0.5) * 2.0;
+    float core = 1.0 - smoothstep(0.16, 0.42, d), glow = pow(max(0.0, 1.0 - d), 3.0);
+    return { float4(in.color * (core * 1.1 + glow * 0.26) + core * 0.03 * max(in.color.r, in.color.g), 0.0), in.motion };
+}
+
 /// One of the holiday lights on the book trees (ForestLights.tsx).
 struct ForestLight {
     float4 at;

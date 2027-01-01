@@ -49,7 +49,7 @@
         }
     }
 
-    /// The level and the quest just earned, and the way to the fireworks' view.
+    /// The level and the quest just earned, and the ways to a show.
     struct Earned: View {
         let host: NativeForestHost
 
@@ -61,9 +61,16 @@
                     }
                     .buttonStyle(.plain).focusable(false)
                 }
-                if host.offerSounds, !host.clean, !host.starting {
+                if host.offerDrones, host.fireworksView == nil, !host.clean, !host.starting {
+                    Button { host.watchDrones() } label: {
+                        Label("Watch the drone show", systemImage: "sparkles").forestPanel().contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).focusable(false)
+                }
+                let drones = host.drive?.dronesOn == true
+                if host.offerSounds, !host.clean || drones, !host.starting {
                     Button { host.soundsForShow() } label: {
-                        Label(host.drive?.settings.now.silent == true ? "Silent mode is on. Hear the fireworks" : "Sounds are off. Hear the fireworks", systemImage: "speaker.wave.2").forestPanel().contentShape(Rectangle())
+                        Label((host.drive?.settings.now.silent == true ? "Silent mode is on. " : "Sounds are off. ") + (drones ? "Hear the show" : "Hear the fireworks"), systemImage: "speaker.wave.2").forestPanel().contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).focusable(false)
                 }

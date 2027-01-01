@@ -141,6 +141,19 @@ When a show starts, **Watch from the landing field** takes you there. If the
 forest sounds are off or Silent mode is on, a button offers the show's sounds;
 they play until the show is over, and your settings stay as they are.
 
+### The drone show
+
+After dark, drive to the landing field and click **Watch the drone show**. About
+a thousand lit drones rise off the pad and form Gutenberg, an open book, and
+the Flame of Knowledge, signed with its sculptor's initials, to music of their
+own. It lasts about a minute and a half. With Reduce Motion on, the camera
+holds still. Drive off, or press ++esc++, to leave
+it early.
+
+The show clears the fog and the weather while it plays, and puts them back
+afterward. If the forest sounds are off or Silent mode is on, a button offers
+the show's sounds.
+
 ### Picture quality
 
 **Picture** has four levels: **Best**, **High**, **Balanced** and **Fast**.
