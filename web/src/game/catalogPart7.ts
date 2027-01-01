@@ -100,7 +100,7 @@ export const BOOKS_PART7: Book[] = [
     genre: "world-literature",
     genreLabel: "World Literature",
     chunks: 1671,
-    excerpt: "Among the Plains Indians polygamy was common, and the essential feature of the ceremony was the presentation of gifts to the bride's father. In some tribes the husband had absolute power, and separation and divorce were common. But other Plains people were free from the…",
+    excerpt: "Glooskap, having conquered the Kewawkqu', a race of giants and magicians, and the Medecolin, who were cunning sorcerers, and Pamola, a wicked spirit of the night, besides hosts of fiends, goblins, cannibals, and witches, felt himself great indeed, and boasted to a certain…",
     tags: ["world-literature"],
     year: 1914,
     voice: { gender: "male", accent: "en-GB" },
