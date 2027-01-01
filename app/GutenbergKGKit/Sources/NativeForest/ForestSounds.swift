@@ -94,6 +94,10 @@ final class ForestSounds {
     private var scene = Scene()
     private var humming: Float = 0
     private var winging: (level: Float, rate: Float, cutoff: Float)?
+    /// The drone show's sound, once made; whether it is being made; and where the show was when last heard from.
+    private var score: AVAudioPCMBuffer?
+    private var scoring = false
+    private var showing: (t: Double, at: Double)?
     private var player: Player?
     private var timer: DispatchSourceTimer?
 
@@ -117,11 +121,36 @@ final class ForestSounds {
                 player.step(self.scene, dt: 0.05)
                 player.hum(self.humming, dt: 0.05)
                 player.wing(self.winging, dt: 0.05)
+                if let score = self.score { player.drones(score, at: self.showTime, dt: 0.05) }
                 if self.scene.volume == 0, player.silent { self.stop() }
             }
             t.resume()
             timer = t
         }
+    }
+
+    /// Follows the drone show; call each frame it moves. It falls silent when the calls stop. The sound is
+    /// made at the first call, which takes some seconds, and joins the show when it is ready.
+    ///
+    /// :param t: Seconds into the show.
+    func drones(_ t: Float) {
+        let at = CACurrentMediaTime()
+        queue.async { [self] in
+            showing = (Double(t), at)
+            guard score == nil, !scoring else { return }
+            scoring = true
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let made = Player.buffer(DroneScore())
+                self?.queue.async { self?.score = made }
+            }
+        }
+    }
+
+    /// Seconds into the drone show now; nil while it is stopped.
+    private var showTime: Double? {
+        guard let showing else { return nil }
+        let since = CACurrentMediaTime() - showing.at
+        return since < 0.3 ? showing.t + since : nil
     }
 
     /// Fireworks heard from far off, as loud as the other sounds allow.
@@ -282,6 +311,9 @@ final class ForestSounds {
         /// node's own rate does nothing into a plain mixer), and a low-pass.
         private var engines: (node: AVAudioPlayerNode, speed: AVAudioUnitVarispeed, low: AVAudioUnitEQ, level: Float)?
 
+        /// The drone show's sound, and where in it the node began.
+        private var show: (node: AVAudioPlayerNode, from: Double, level: Float)?
+
         /// :param offline: Renders by hand in this format, for tests, not to the Mac's output.
         init(dir: URL, offline: AVAudioFormat? = nil) throws {
             self.dir = dir
@@ -403,6 +435,54 @@ final class ForestSounds {
                 for n in [engines!.node, engines!.speed, engines!.low] as [AVAudioNode] { engine.detach(n) }
                 engines = nil
             }
+        }
+
+        /// Keeps the drone show's sound in step with the show, and lets it go at nil (showSound.ts).
+        ///
+        /// :param t: Seconds into the show.
+        func drones(_ score: AVAudioPCMBuffer, at t: Double?, dt: Double) {
+            guard engine.isRunning else { return }
+            let rate = score.format.sampleRate, end = Double(score.frameLength) / rate
+            if show == nil, let t, t < end - 0.3 {
+                let node = AVAudioPlayerNode()
+                engine.attach(node)
+                // Past the sounds' master, at its level: a node cannot play louder than 1, and a show is well over the birds.
+                engine.connect(node, to: engine.mainMixerNode, format: score.format)
+                node.volume = 0
+                node.scheduleBuffer(Self.tail(score, from: Int(t * rate)))
+                node.play()
+                show = (node, t, 0)
+            }
+            guard let now = show else { return }
+            var inStep = t != nil
+            // Before the node's first sound its time is not valid, and asking by it raises an exception.
+            if let t, let last = now.node.lastRenderTime, last.isSampleTimeValid, let heard = now.node.playerTime(forNodeTime: last) {
+                inStep = abs(now.from + Double(heard.sampleTime) / heard.sampleRate - t) < 0.12
+            }
+            // The game's 2.5 into a master at twice the setting, and less with the volume well up, so it never clips.
+            let want = inStep ? min(1, 5 * volume) : 0
+            let level = want + (now.level - want) * Float(exp(-dt / 0.03))
+            now.node.volume = level
+            show!.level = level
+            // Out of step: let it fade, then start again from where the show is.
+            if !inStep, level < 0.01 {
+                engine.detach(now.node)
+                show = nil
+            }
+        }
+
+        static func buffer(_ score: DroneScore) -> AVAudioPCMBuffer {
+            let n = score.left.count, b = AVAudioPCMBuffer(pcmFormat: AVAudioFormat(standardFormatWithSampleRate: DroneScore.rate, channels: 2)!, frameCapacity: AVAudioFrameCount(n))!
+            b.frameLength = b.frameCapacity
+            for (side, x) in [score.left, score.right].enumerated() { b.floatChannelData![side].update(from: x, count: n) }
+            return b
+        }
+
+        private static func tail(_ x: AVAudioPCMBuffer, from: Int) -> AVAudioPCMBuffer {
+            let n = Int(x.frameLength) - from, b = AVAudioPCMBuffer(pcmFormat: x.format, frameCapacity: AVAudioFrameCount(n))!
+            b.frameLength = b.frameCapacity
+            for side in 0..<Int(x.format.channelCount) { b.floatChannelData![side].update(from: x.floatChannelData![side] + from, count: n) }
+            return b
         }
 
         /// A sound over whatever else plays.

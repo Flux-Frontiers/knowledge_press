@@ -123,9 +123,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     public var soundsForShow = false {
         didSet { tickSounds() }
     }
-    /// A show is on: the New Year's fireworks, or the redwood's lighting until its salute has been heard.
+    /// A show is on: the New Year's fireworks, the drones, or the redwood's lighting until its salute has been heard.
     public var showOn: Bool {
-        newYear != nil || renderer.celebrating
+        newYear != nil || renderer.celebrating || renderer.droneTime != nil
             || lighting.map { CACurrentMediaTime() - $0 < YearSign.Lighting.salute + 5 } == true
     }
     /// The shells that end it have had their moment.
@@ -449,6 +449,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         guard let t = renderer.droneTime, canCelebrate else { return }
         let to = fmodf(t + dt, DroneShow.Cue.end)
         renderer.droneTime = to
+        sounds.drones(to)
         if to < t { cut() }
         if let shot = renderer.droneCamera(to) { camera = shot }
         lastInput = now
