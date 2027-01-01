@@ -212,7 +212,12 @@ export type DroneShow = {
   marks: Mark[];
   /** Which of the initials' letters each drone is in, or null for one in the flame. */
   letters: (number | null)[];
+  /** Each drone's places and parts in the formations, CAST_WIDTH numbers each, for the native app, which has no pairing of its own (tests/droneCast.test.mjs). */
+  cast: () => Float32Array;
 };
+
+/** Numbers a drone in `cast`: its place on the pad, in the cloud and in the statue; its shade there, and how far it is from the type; its part of the book (cover, edge, print), sheet, side, out and down; its place in the flame and in the initials; and its letter, -1 for none. */
+export const CAST_WIDTH = 23;
 
 export function droneShow(): DroneShow {
   const flame = figure("flame").map((p) => p.at);
@@ -343,7 +348,11 @@ export function droneShow(): DroneShow {
       colors[i * 3] = color[0] * level; colors[i * 3 + 1] = color[1] * level; colors[i * 3 + 2] = color[2] * level;
     }
   };
-  return { count, at, marks, letters: signs.map((s) => s?.letter ?? null) };
+  const cast = () => Float32Array.from(pad.flatMap((home, i) => {
+    const m = marks[i]!, s = signs[i];
+    return [...home, ...cloud[i]!, ...body[i]!.at, body[i]!.shade, off[i]!, ["cover", "edge", "print"].indexOf(m.part), m.sheet, m.side, m.out, m.down, ...mine[i]!, ...(s?.at ?? [0, 0, 0]), s?.letter ?? -1];
+  }));
+  return { count, at, marks, letters: signs.map((s) => s?.letter ?? null), cast };
 }
 
 function mix(a: Vec3, b: Vec3, u: number): Vec3 {

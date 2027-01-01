@@ -22,6 +22,7 @@ final class ForestPipelines {
     let starPipeline: MTLRenderPipelineState
     let meteorPipeline: MTLRenderPipelineState
     let sparkPipeline: MTLRenderPipelineState
+    let dronePipeline: MTLRenderPipelineState
     let forestLightPipeline: MTLRenderPipelineState
     let cardPipeline: MTLRenderPipelineState
     let litterPipeline: MTLRenderPipelineState
@@ -112,6 +113,9 @@ final class ForestPipelines {
             d.vertexFunction = try function("sparkVertex")
             d.fragmentFunction = try function("sparkFragment")
             sparkPipeline = try device.makeRenderPipelineState(descriptor: d)
+            d.vertexFunction = try function("droneVertex")
+            d.fragmentFunction = try function("droneFragment")
+            dronePipeline = try device.makeRenderPipelineState(descriptor: d)
             d.vertexFunction = try function("forestLightVertex")
             d.fragmentFunction = try function("forestLightFragment")
             forestLightPipeline = try device.makeRenderPipelineState(descriptor: d)

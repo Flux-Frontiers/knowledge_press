@@ -404,6 +404,9 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// `-ForestNewYear full` or `short`, or the redwood's lighting with `lighting`; `lights` only puts them up.
     private func tickNewYear() {
         guard view.isShown, canCelebrate else { return }
+        #if DEBUG
+            if renderer.droneTime == nil, UserDefaults.standard.bool(forKey: "ForestDrones") { return playDrones() }
+        #endif
         var due = askedShow ?? NewYear.due(Date(), last: newYearAt, dark: renderer.sky.daylight < 0.2)
         #if DEBUG
             if newYearAt == nil, let pick = Self.tried { due = pick == "full" ? .full : pick == "short" ? .short : nil }
@@ -427,6 +430,28 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         askedShow = NewYear.linked(Date())
         if renderer.sky.daylight >= 0.2 { settings.now.time = SkyTime.night.rawValue }
         wake()
+    }
+
+    /// Plays the drone show over the landing field, round and round, at night in clear air, from its own camera.
+    /// Debug builds play it with `-ForestDrones YES`; readers have no way to it yet.
+    private func playDrones() {
+        guard renderer.droneCamera(0) != nil else { return }
+        clearTheAir()
+        settings.now.time = SkyTime.night.rawValue
+        renderer.droneTime = 0
+        cut()
+        onShot?(true)
+        wake()
+    }
+
+    /// Moves the show on while the reader can see it, and takes the view for it.
+    private func stepDrones(_ now: Double, dt: Float) {
+        guard let t = renderer.droneTime, canCelebrate else { return }
+        let to = fmodf(t + dt, DroneShow.Cue.end)
+        renderer.droneTime = to
+        if to < t { cut() }
+        if let shot = renderer.droneCamera(to) { camera = shot }
+        lastInput = now
     }
 
     /// What a debug build was asked to try.
@@ -874,6 +899,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         watchGreatShell(input, dt: dt)
         stepVisitor(input, now, dt: dt)
         look(input, dt: dt)
+        stepDrones(now, dt: dt)
         dragged = .zero
         // On the tour, steered, coasting, or the view still gliding: not idle yet.
         if touring || input.isActive || simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }
