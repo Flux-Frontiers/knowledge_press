@@ -231,7 +231,7 @@ function eventNow() {
 /**
  * The Cyberwing on its flights, there only while one is in the sky, and the crate a landing leaves;
  * while the visitor has the landing field, or over the holidays, when the New Year's fireworks
- * start there, it only passes over. And the airship: now and then it
+ * start there, or the drone show is on, it only passes over. And the airship: now and then it
  * crosses the forest high up, and in its event it moors at the mooring mast instead and brings a
  * crate of its own. A crate clicked from within CATCH_RANGE is caught: it goes, and opens a book
  * (Courier, achievements.ts).
@@ -239,7 +239,8 @@ function eventNow() {
 export function Flyover({ forest }: { forest: Forest }) {
   const event = useMemo(eventNow, []);
   const holidays = useMemo(() => LIGHTS || lightsUp(new Date()), []);
-  const world = useMemo(() => flyoverWorld(forest, event !== "visitor" && !holidays), [forest, event, holidays]);
+  const drones = useGame((s) => s.drones);
+  const world = useMemo(() => flyoverWorld(forest, event !== "visitor" && !holidays && !drones), [forest, event, holidays, drones]);
   const moors = event === "airship" && !!world.mast;
   const group = useRef<Group>(null);
   const crate = useRef<Group>(null);

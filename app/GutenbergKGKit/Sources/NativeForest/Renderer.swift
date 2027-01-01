@@ -511,10 +511,10 @@ public final class ForestRenderer {
     /// The airship event is on: the airship moors at the mooring mast instead of crossing (Flyover.swift Airship).
     public var airshipEvent = false
     /// What the Cyberwing's flights clear; with no pad while an event has the landing field, or over the
-    /// holidays, when the New Year's fireworks start there.
+    /// holidays, when the New Year's fireworks start there, or under the drone show.
     var flyoverWorld: FlyoverWorld? {
         guard var w = exhibits.lazy.compactMap(\.flyover).first else { return nil }
-        if landingFieldTaken || visitor != nil || forestLit { w.pad = nil }
+        if landingFieldTaken || visitor != nil || forestLit || droneTime != nil { w.pad = nil }
         return w
     }
     /// Whether this export has the Cyberwing (exports from before it do not).

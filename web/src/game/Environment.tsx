@@ -332,7 +332,7 @@ export function Sunlight({ light: l, shadows }: { light: SkyState["light"]; shad
     const g = useGame.getState();
     // The whole world's map stays put; the cart's follows the cart, or a shot that owns the
     // camera (Player.tsx).
-    const [cx, cz] = MAC_APP ? [0, 0] : shadowCenter(sim.x, sim.z, OWNED_SHOT && g.playing && cinema.weight > 0.999 ? cinema : null, half);
+    const [cx, cz] = MAC_APP ? [0, 0] : shadowCenter(sim.x, sim.z, (OWNED_SHOT || g.drones) && g.playing && cinema.weight > 0.999 ? cinema : null, half);
     const [tx, ty, tz] = SHADOW_SNAP ? snapToTexels(cx, cz, d, (2 * half) / size) : [cx, 0, cz];
     target.position.set(tx, ty, tz);
     light.current.position.set(tx + dir.x * back, ty + dir.y * back, tz + dir.z * back);

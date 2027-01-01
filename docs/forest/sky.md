@@ -137,6 +137,22 @@ When a show starts, **Watch from the landing field** takes you there.
 To see a show now, add `?newyear=short` or `?newyear=full` to the address.
 On an iPhone or iPad with the app, open `knowledgepress://newyears`.
 
+## The drone show
+
+After dark, drive to the landing field and choose **Watch the drone show**. About
+a thousand lit drones rise off the pad and form Gutenberg, an open book, and
+the Flame of Knowledge, signed with its sculptor's initials, to music of their
+own. It lasts about a minute and a half. Drive off, or press ++esc++, to leave
+it early.
+
+The show clears the fog and the weather while it plays, and puts them back
+afterward. If the forest sounds are off or Silent mode is on, a button offers
+the show's sounds.
+
+On an iPhone or iPad with the app, `knowledgepress://drones` takes you to the
+landing field and starts it at any hour; by day the sky goes to night for it.
+To see it round and round in a browser, add `?drones` to the address.
+
 ## Seasons
 
 Each visit starts in the season of the date where you are: astronomical

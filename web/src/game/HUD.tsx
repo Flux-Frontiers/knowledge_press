@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DRONES, goToShot, OWNED_SHOT } from "./cinema";
 import { COARSE_POINTER } from "./Environment";
 import { useCorpusTree } from "./CorpusRedwood";
+import { canCelebrate } from "./FireworksSky";
 import { exhibitApproach, fireworksView, type Exhibit } from "./exhibits";
 import { bookMatchesQuery, groveApproach, searchTrees, treeApproach, type Forest, type Grove, type TreeSite } from "./forest";
 import { GenreGlyph } from "./GenreGlyph";
@@ -546,6 +547,7 @@ export function HUD({ forest }: { forest: Forest }) {
       ) : null}
 
       <FireworksOffer forest={forest} />
+      <DronesOffer forest={forest} />
       <SoundsOffer />
       <AwardCard />
       {browsing ? <BrowsePanel forest={forest} /> : null}
@@ -632,14 +634,36 @@ function FireworksOffer({ forest }: { forest: Forest }) {
   );
 }
 
+/** At the landing field after dark, unless an event has it: the drone show (DroneShow.tsx). */
+function DronesOffer({ forest }: { forest: Forest }) {
+  const field = useMemo(() => forest.exhibits.find((e) => e.id === "landing"), [forest]);
+  const taken = useMemo(() => OWNED_SHOT || activeEvent(new Date(), window.location.search) === "visitor", []);
+  const offered = useGame((s) => !!field && !taken && !s.drones && !s.cleanView && !s.fireworksOffer && s.travelMode === "free"
+    && s.sky.daylight < 0.2 && Math.hypot(field.x - s.x, field.z - s.z) < 30 && canCelebrate(s));
+  if (!offered) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        useGame.getState().startDrones();
+        (document.activeElement as HTMLElement | null)?.blur();
+      }}
+      className="pointer-events-auto absolute top-20 left-1/2 min-h-11 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-4 text-sm"
+    >
+      Watch the drone show
+    </button>
+  );
+}
+
 /** A show started with the sounds off: until it is over (FireworksSky.tsx, DroneShow.tsx), the sounds for it, quietly. */
 function SoundsOffer() {
   const offered = useGame((s) => s.soundsOffer);
   const clean = useGame((s) => s.cleanView);
   const playing = useGame((s) => s.playing);
   const silent = useGame((s) => s.preferences.silent);
-  if (!offered || (clean && !DRONES) || !playing) return null;
-  const what = DRONES ? "Hear the show" : "Hear the fireworks";
+  const drones = useGame((s) => s.drones) || DRONES;
+  if (!offered || (clean && !drones) || !playing) return null;
+  const what = drones ? "Hear the show" : "Hear the fireworks";
   return (
     <button
       type="button"

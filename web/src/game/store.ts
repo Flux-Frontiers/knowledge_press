@@ -222,6 +222,11 @@ export type GameStore = {
   soundsForShow: boolean;
   /** A New Year's show asked for by the app's link; FireworksSky.tsx plays it and clears this. */
   askedShow: Show | null;
+  /** The drone show is on (DroneShow.tsx): at night in clear air, in clean view. Driving off ends it too (Player.tsx). */
+  drones: boolean;
+  startDrones: () => void;
+  /** Ends it, and puts back the sky and the view it changed. */
+  endDrones: () => void;
   /** Counts volleys of fireworks asked for (a quest done); FireworksSky.tsx launches one per change. */
   fireworks: number;
   launchFireworks: () => void;
@@ -389,6 +394,9 @@ const autoSeason = (place: Place | null) => (LIGHTS || lightsUp(new Date()) ? "w
 let seasonPicked = false;
 
 /** What the sky shows: the moment the mode picks, the sun and moon there, and what the HUD says of them. */
+/** What the drone show changed, to put back after it; `time` is null when it was already dark. */
+let beforeDrones: { time: Pick<GameStore, "timeMode" | "timeFrom"> | null; cleanView: boolean } & Pick<Preferences, "fog" | "weather"> | null = null;
+
 function readSky(mode: TimeMode, place: Place | null, from: GameStore["timeFrom"] = null, now = new Date()) {
   const where = place ?? timeZonePlace(now);
   const at = mode === "live" ? now : from ? new Date(from.at + now.valueOf() - from.since) : effectiveTime(mode, now, where);
@@ -460,6 +468,33 @@ export const useGame = create<GameStore>((set, get) => ({
   soundsOffer: false,
   soundsForShow: false,
   askedShow: null,
+  drones: false,
+  startDrones: () => {
+    const s = get();
+    if (s.drones) return;
+    const { timeMode, timeFrom, cleanView, preferences: { fog, weather } } = s;
+    const night = s.sky.daylight >= 0.2;
+    beforeDrones = { time: night ? { timeMode, timeFrom } : null, fog, weather, cleanView };
+    // Not saved: a page closed in the middle of it opens next time as it was.
+    set({
+      drones: true, cleanView: true, soundsOffer: s.preferences.sounds === 0 || s.preferences.silent,
+      preferences: { ...s.preferences, fog: "clear", weather: false },
+    });
+    if (night) s.setTimeMode("night");
+    s.setToast("Drive to leave the show");
+  },
+  endDrones: () => {
+    const s = get(), was = beforeDrones;
+    if (!s.drones || !was) return;
+    beforeDrones = null;
+    // What the rider changed during it stays.
+    const { fog, weather } = s.preferences;
+    set({
+      drones: false, cleanView: was.cleanView, soundsOffer: false, soundsForShow: false,
+      preferences: { ...s.preferences, fog: fog === "clear" ? was.fog : fog, weather: weather || was.weather },
+    });
+    if (was.time && s.timeMode === "night") set({ ...was.time, ...readSky(was.time.timeMode, s.place, was.time.timeFrom) });
+  },
   fireworks: 0,
   launchFireworks: () => set({ fireworks: get().fireworks + 1 }),
   markQuests: (ids) => {
@@ -538,6 +573,7 @@ export const useGame = create<GameStore>((set, get) => ({
   jump: null,
   play: () => set({ playing: true, paused: false }),
   exit: () => {
+    get().endDrones();
     resetInput();
     stopBook();
     set({
@@ -724,6 +760,7 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   requestJump: (jump, toast) => {
     resetInput();
+    get().endDrones();
     set({
       jump,
       travelMode: "free",

@@ -27,6 +27,7 @@ export function ForestCanvas({ forest, onDrawn }: {
   const query = useGame((s) => s.query);
   const playing = useGame((s) => s.playing);
   const shadows = useGame((s) => s.preferences.shadows);
+  const drones = useGame((s) => s.drones);
   const picker = useRef<((e: MouseEvent) => TreeSite | null) | null>(null);
 
   return (
@@ -71,7 +72,7 @@ export function ForestCanvas({ forest, onDrawn }: {
       <YearSign forest={forest} />
       <ForestLights forest={forest} />
       {FLY_IN ? <FlyIn forest={forest} /> : null}
-      {DRONES ? <DroneShow forest={forest} /> : null}
+      {DRONES || drones ? <DroneShow forest={forest} /> : null}
       <StartPace on={!playing} />
     </Canvas>
   );

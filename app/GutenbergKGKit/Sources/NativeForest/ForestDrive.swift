@@ -148,7 +148,12 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// has gone over to the landing's own camera.
     private var staged = false
     private var stillFor: Float = 0, shotWeight: Float = 0, shown = false, sighed = false
-    /// Told when the landing's camera takes the view, and when it gives it back.
+    /// The settings as they were before the drone show under way.
+    private var beforeDrones: ForestSettings?
+    /// Told when the reader comes to where the drone show could play, and when they leave.
+    public var onDronesOffer: ((Bool) -> Void)?
+    private var dronesOffered = false
+    /// Told when the landing's camera, or the drone show's, takes the view, and when it gives it back.
     public var onShot: ((Bool) -> Void)?
     /// Told when the landing has played to its end.
     public var onLanded: (() -> Void)?
@@ -234,6 +239,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
             MainActor.assumeIsolated {
                 self?.tickSounds()
                 self?.tickNewYear()
+                self?.tickDronesOffer()
             }
         }
         view.isPaused = true
@@ -311,6 +317,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// Puts the cart down somewhere, at rest, with the camera behind it. Ends a tour. From god's
     /// eye the camera dives down to it.
     public func jump(x: Float, z: Float, yaw: Float) {
+        endDrones()
         endTimeline()
         renderer.endTour()
         renderer.placeCart(x, z, yaw)
@@ -404,9 +411,6 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
     /// `-ForestNewYear full` or `short`, or the redwood's lighting with `lighting`; `lights` only puts them up.
     private func tickNewYear() {
         guard view.isShown, canCelebrate else { return }
-        #if DEBUG
-            if renderer.droneTime == nil, UserDefaults.standard.bool(forKey: "ForestDrones") { return playDrones() }
-        #endif
         var due = askedShow ?? NewYear.due(Date(), last: newYearAt, dark: renderer.sky.daylight < 0.2)
         #if DEBUG
             if newYearAt == nil, let pick = Self.tried { due = pick == "full" ? .full : pick == "short" ? .short : nil }
@@ -432,27 +436,60 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         wake()
     }
 
-    /// Plays the drone show over the landing field, round and round, at night in clear air, from its own camera.
-    /// Debug builds play it with `-ForestDrones YES`; readers have no way to it yet.
-    private func playDrones() {
-        guard renderer.droneCamera(0) != nil else { return }
+    /// The drone show is on.
+    public var dronesOn: Bool { renderer.droneTime != nil }
+
+    /// Plays the drone show over the landing field, once, at night in clear air, from its own camera.
+    ///
+    /// :returns: Whether it plays: not while an event has the field.
+    public func startDrones() -> Bool {
+        guard !dronesOn, !renderer.landingFieldTaken, let shot = renderer.droneCamera(0) else { return false }
+        beforeDrones = settings.now
+        if renderer.sky.daylight >= 0.2 { settings.now.time = SkyTime.night.rawValue }
         clearTheAir()
-        settings.now.time = SkyTime.night.rawValue
         renderer.droneTime = 0
+        camera = shot
         cut()
         onShot?(true)
         wake()
+        return true
     }
 
-    /// Moves the show on while the reader can see it, and takes the view for it.
-    private func stepDrones(_ now: Double, dt: Float) {
-        guard let t = renderer.droneTime, canCelebrate else { return }
-        let to = fmodf(t + dt, DroneShow.Cue.end)
+    /// Ends it, and puts back the sky and the view it changed. What the reader changed during it stays.
+    public func endDrones() {
+        guard dronesOn, let was = beforeDrones else { return }
+        renderer.droneTime = nil
+        beforeDrones = nil
+        var now = settings.now
+        if now.time == SkyTime.night.rawValue { now.time = was.time }
+        if now.fog == .off { now.fog = was.fog }
+        now.weather = now.weather || was.weather
+        settings.now = now
+        camera = ground
+        cut()
+        onShot?(false)
+        wake()
+    }
+
+    /// Moves the show on while the reader can see it, and takes the view for it. Driving off ends it.
+    private func stepDrones(_ input: CartInput, _ now: Double, dt: Float) {
+        guard let t = renderer.droneTime, !held else { return }
+        let to = t + dt
+        guard to < DroneShow.Cue.end, canCelebrate, input.throttle == 0, input.steer == 0, !input.brake else { return endDrones() }
         renderer.droneTime = to
         sounds.drones(to)
-        if to < t { cut() }
         if let shot = renderer.droneCamera(to) { camera = shot }
         lastInput = now
+    }
+
+    /// Offers the show to a reader at the landing field after dark.
+    private func tickDronesOffer() {
+        guard let cart = renderer.cart, let field = renderer.visitorRig?.world(.zero) else { return }
+        let offer = canCelebrate && !touring && !dronesOn && !renderer.landingFieldTaken && renderer.sky.daylight < 0.2
+            && hypotf(cart.x - field.x, cart.z - field.z) < 30
+        guard offer != dronesOffered else { return }
+        dronesOffered = offer
+        onDronesOffer?(offer)
     }
 
     /// What a debug build was asked to try.
@@ -690,7 +727,10 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         let aloud = now.narrate && !now.silent
         if guide.narrate != aloud { guide.narrate = aloud }
         guard let old else { return }
-        now.save(.standard)
+        var kept = now
+        // The drone show's clear air is not the reader's: an app closed in the middle of it opens next time as it was.
+        if let was = beforeDrones { (kept.fog, kept.weather) = (was.fog, was.weather) }
+        kept.save(.standard)
         if now.season != old.season { renderer.applySeason(now.season) }
         if now.time != old.time { setClock() }
         if now.season != old.season || now.fog != old.fog || now.undergrowth != old.undergrowth {
@@ -900,7 +940,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         watchGreatShell(input, dt: dt)
         stepVisitor(input, now, dt: dt)
         look(input, dt: dt)
-        stepDrones(now, dt: dt)
+        stepDrones(input, now, dt: dt)
         dragged = .zero
         // On the tour, steered, coasting, or the view still gliding: not idle yet.
         if touring || input.isActive || simd_distance(before, camera.position) > 2e-3 || abs(camera.yaw - yaw) > 2e-4 { lastInput = now }

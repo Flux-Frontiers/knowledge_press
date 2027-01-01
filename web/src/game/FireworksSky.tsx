@@ -17,7 +17,7 @@ const TAIL = 8;
 const ahead = new Vector3();
 
 /** The reader has a view of the sky from the cart. */
-function canCelebrate(s: GameStore): boolean {
+export function canCelebrate(s: GameStore): boolean {
   return s.playing && !s.paused && !s.flight && !s.portrait && s.timelineYear === null
     && s.preferences.camera !== "god" && s.preferences.camera !== "wheel"
     && !s.readingSlug && !s.plaque && !s.mootId && !s.mootsOpen && !s.catalogOpen && !s.atlasOpen && !s.libraryOpen && !s.helpOpen;
@@ -146,9 +146,9 @@ export function FireworksSky({ forest }: { forest: Forest }) {
       }
     }
     yearShow.t = s.full ? now - s.start : null;
-    // The show is over (the drones' never is): the sounds lent for it go back off, and the offer of them goes.
+    // The show is over (the drones' own ends with them): the sounds lent for it go back off, and the offer of them goes.
     const lit = lightingStart.current !== null && lighting.t! < LIGHTING.salute + 5;
-    if (!DRONES && (game.soundsForShow || game.soundsOffer) && !s.left.length && !group.children.length && !lit) useGame.setState({ soundsForShow: false, soundsOffer: false });
+    if (!DRONES && !game.drones && (game.soundsForShow || game.soundsOffer) && !s.left.length && !group.children.length && !lit) useGame.setState({ soundsForShow: false, soundsOffer: false });
     const next = s.left[0];
     if (!next || now - s.start < next.at) return;
     s.left.shift();

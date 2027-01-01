@@ -277,6 +277,8 @@ export function Player({ forest, playing }: { forest: Forest; playing: boolean }
         }
       }
       stepVehicle(forest, throttle, steer, a.boost, dt, { ...preferences, brake: a.brake || tourBrake, year: useGame.getState().timelineYear });
+      // Driving off ends the drone show.
+      if (throttle || steer || a.brake) game.endDrones();
       // A set piece's shot (cinema.ts) waits for the rider to sit still.
       cinema.idle = throttle || steer || a.brake || a.look || a.pitch || a.dragging ? 0 : cinema.idle + dt;
       // A drag turns the view with the hand, as a mouse look does: right looks right, down looks down.
@@ -433,8 +435,8 @@ export function Player({ forest, playing }: { forest: Forest; playing: boolean }
         lookAt.set(p.x + Math.sin(yaw) * Math.cos(up), p.y + Math.sin(up), p.z + Math.cos(yaw) * Math.cos(up));
       }
     }
-    // `?ufocam`, `?flyin` and `?drones` (cinema.ts) own the camera outright, over any mode or flight.
-    if (OWNED_SHOT && playing && cinema.weight > 0.999) {
+    // `?ufocam`, `?flyin` and the drone show (cinema.ts) own the camera outright, over any mode or flight.
+    if ((OWNED_SHOT || useGame.getState().drones) && playing && cinema.weight > 0.999) {
       state.camera.position.set(...cinema.cam);
       lookAt.set(...cinema.look);
       cam.near = GROUND_NEAR;
