@@ -1,6 +1,8 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, type RefObject } from "react";
 import { ACESFilmicToneMapping, PerspectiveCamera, Raycaster, Vector2 } from "three";
+import { CloudSky } from "./CloudSky";
+import { CLOUDS } from "./cloudView";
 import { COARSE_POINTER, EXPOSURE, PHONE } from "./Environment";
 import { pickTree, type Forest, type TreeSite } from "./forest";
 import { forestGodLimits, godPose, panGodView, zoomGodView } from "./godEye";
@@ -73,6 +75,7 @@ export function ForestCanvas({ forest, onDrawn }: {
       {/* After the player, so it falls round where the camera now is. */}
       <Precipitation forest={forest} />
       <Lightning />
+      {CLOUDS ? <CloudSky /> : null}
       <FireworksSky forest={forest} />
       <YearSign forest={forest} />
       <ForestLights forest={forest} />
