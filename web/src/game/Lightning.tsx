@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Group, Vector3 } from "three";
 import { createDirectedStrikes } from "../vendor/allweather/directed-strikes.js";
 import { canCelebrate } from "./FireworksSky";
-import { boltEnds, flash, glow, SOUND_SPEED, STRIKE_CHANCE, STRIKE_SLOT_MS, strikeIn, type Strike } from "./storm";
+import { boltEnds, flash, glow, softGlow, SOUND_SPEED, STRIKE_CHANCE, STRIKE_SLOT_MS, strikeIn, type Strike } from "./storm";
 import { useGame } from "./store";
 import { falling, fogMix, stormy, weather } from "./weather";
 import { thunder } from "./weatherSound";
@@ -18,8 +18,8 @@ const STILL = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-mo
 /**
  * A storm's lightning (storm.ts): the bolt, and the flash that World.tsx
  * and the sky (Environment.tsx) light up with, then the thunder when the sound
- * gets here. With Reduce Motion on, or the forest's motion off, nothing flashes
- * and the thunder still rolls.
+ * gets here. With Reduce Motion on the sky only brightens gently, with no bolt;
+ * with the forest's motion off nothing lights up. The thunder rolls either way.
  */
 export function Lightning() {
   const group = useMemo(() => new Group(), []);
@@ -62,9 +62,10 @@ export function Lightning() {
       if (s.playing && !s.paused) thunder(strike, strike.distance / SOUND_SPEED - age, right.x * c + right.z * n);
     }
     if (age > 1.5) { end(); return; }
-    const seen = canCelebrate(s) && s.preferences.motion && !STILL?.matches;
+    const lit = canCelebrate(s) && s.preferences.motion, soft = STILL?.matches === true;
+    const seen = lit && !soft;
     group.visible = seen;
-    flash.level = seen ? glow(strike, age) : 0;
+    flash.level = !lit ? 0 : soft ? softGlow(strike, age) : glow(strike, age);
     flash.dir = [c, 0.5, n];
     if (!bolt || !seen) return;
     camera.getWorldPosition(group.position);

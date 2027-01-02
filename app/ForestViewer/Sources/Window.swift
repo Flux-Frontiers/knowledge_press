@@ -234,6 +234,9 @@ final class ViewerController: NSObject, MTKViewDelegate {
         guide.follow(renderer.tour, seen: tourSeen)
         renderer.lightTree(near: renderer.rider ?? SIMD2(camera.position.x, camera.position.z), dt: dt)
         renderer.stepMeteors(dt)
+        renderer.stepFalling(dt)
+        // A pinned storm flashes as the app's does, without its thunder.
+        _ = renderer.storm.step(now: Date().timeIntervalSince1970, weather: renderer.weather, playing: true, eyeY: Double(camera.position.y))
         if renderer.wind { renderer.windTime += dt }
         renderer.flyoverClock = (renderer.flyoverClock ?? 0) + dt
         pace(view, now)

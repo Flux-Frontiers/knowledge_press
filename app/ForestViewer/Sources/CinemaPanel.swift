@@ -218,7 +218,7 @@ private struct PointSection: View {
 
 private struct ForestTab: View {
     @ObservedObject var cinema: Cinema
-    private let weathers = [("clear", "Clear"), ("scattered", "Partly cloudy"), ("clouds", "Overcast"), ("mist", "Mist"), ("fog", "Fog"), ("soup", "Dense fog")]
+    private let weathers = [("clear", "Clear"), ("scattered", "Partly cloudy"), ("clouds", "Overcast"), ("mist", "Mist"), ("fog", "Fog"), ("soup", "Dense fog"), ("rain", "Rain"), ("snow", "Snow")]
     private let lapses: [(String, SkyTime, SkyTime)] = [("Dawn to Dusk", .dawn, .dusk), ("Dusk to Night", .dusk, .night), ("Night to Day", .night, .noon), ("Dusk to Dawn", .dusk, .dawn), ("A Whole Day", .dawn, .dawn)]
     private let meteors: [(String?, String)] = [(nil, "Real rates"), ("10", "10 times as many"), ("100", "100 times as many"), ("1000", "A storm")]
 

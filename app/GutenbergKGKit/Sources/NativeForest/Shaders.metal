@@ -57,6 +57,9 @@ struct Frame {
     float4 skyGrid;     // the sky grid's low corner, and the width of a cell
     float4 weather;     // x cloud cover 0 to 1, y how far sky and fog are fog gray, z seconds the clouds have drifted
     float4 fogTint;     // fog gray for this daylight
+    float4 flash;       // the way to a lightning flash, and its level, 0 to 1 (ForestStorm.swift)
+    float4 fall;        // x rain and y snow, 0 to 1; z the drops' clock, seconds; w how bright they are
+    float4 fallWind;    // xy how far the wind has carried what falls, m (x and z); zw the wind now, m/s
 };
 
 /// The redwood's needle cards: position, rotation (x, y, z, w), scale, color.
@@ -244,6 +247,8 @@ static float3 skyAt(float3 d, constant Frame &f, texture2d<float> moonMap) {
     float3 cloudColor = f.fogTint.rgb * mix(1.1, 0.45, cloud.y);
     cloudColor = mix(cloudColor, float3(0.98, 0.55, 0.36) * mix(0.9, 0.5, cloud.y), warmth * toward * 0.8);
     col = mix(mix(col, cloudColor, cloud.x), f.fogTint.rgb, f.weather.y);
+    // Lightning in the cloud, brightest the way it struck.
+    col += float3(0.55, 0.63, 0.85) * f.flash.w * (0.3 + 0.7 * pow(max(dot(d, f.flash.xyz), 0.0), 2.0));
     float clearAir = (1.0 - cloud.x) * (1.0 - f.weather.y);
     float sun = max(dot(d, sunDir), 0.0);
     float sunUp = smoothstep(-0.05, 0.02, sunDir.y) * clearAir;
@@ -465,7 +470,9 @@ static float skyOpen(float3 world, float3 n, float2 pixel, constant Frame &f, TR
 static float3 skyAmbient(float3 n, constant Frame &f) {
     float up = n.y * 0.5 + 0.5;
     float3 night = float3(0.6, 0.75, 1.0) * f.skyLook.w * mix(0.6, 1.0, up);
-    return (mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, up) + night) * 0.35;
+    // A lightning flash lights the side that faces it (World.tsx's fill light).
+    float3 flash = float3(0.81, 0.86, 1.0) * f.flash.w * (0.25 + 0.75 * max(dot(n, f.flash.xyz), 0.0));
+    return (mix(f.groundColor.rgb * 0.6, f.skyColor.rgb, up) + night) * 0.35 + flash;
 }
 
 /// More light for a book tree's bark out of the sun, or it reads as black. By daylight alone, so a
@@ -1549,4 +1556,122 @@ vertex PresentOut presentVertex(uint vid [[vertex_id]]) {
 fragment float4 presentFragment(PresentOut in [[stage_in]], texture2d<float> frame [[texture(0)]]) {
     constexpr sampler s(filter::linear, address::clamp_to_edge);
     return float4(frame.sample(s, in.uv).rgb, 1.0);
+}
+
+// --- rain and snow (Precipitation.tsx), and the lightning bolt (Lightning.tsx) ---------
+
+struct FallOut {
+    float4 position [[position]];
+    float2 uv;
+    float alpha;
+    float snow [[flat]];
+};
+
+static float fallHash(uint n) {
+    n = (n ^ 61u) ^ (n >> 16u);
+    n *= 9u;
+    n ^= n >> 4u;
+    n *= 0x27d4eb2du;
+    n ^= n >> 15u;
+    return float(n & 0xffffffu) / 16777216.0;
+}
+
+/// Wraps a place that stands still in the world into the box of width `w` about `eye`.
+static float fallWrap(float at, float eye, float w) { return eye + (fract((at - eye) / w + 0.5) - 0.5) * w; }
+
+/// One raindrop's streak or one snowflake, out of nothing but its number: each keeps its place in
+/// the world and the box of them, 24 m high, follows the camera. Speeds come in steps and the clock
+/// wraps at 480 s, so a drop is where it was when the clock comes round.
+///
+/// :param what: x 1 for snow; y the box's half width, m; z half the width of the crowns' map, m.
+/// :param roof: The height of the crown over each square meter (Renderer.swift crownRoof).
+vertex FallOut fallVertex(uint vid [[vertex_id]], uint iid [[instance_id]], constant float4 &what [[buffer(1)]],
+                          constant Frame &f [[buffer(2)]], texture2d<float> roof [[texture(0)]]) {
+    const float2 corners[6] = { float2(-1, 0), float2(1, 0), float2(1, 1), float2(-1, 0), float2(1, 1), float2(-1, 1) };
+    bool snow = what.x > 0.5;
+    uint k = iid * 4u + (snow ? 7919u : 0u);
+    float3 h = float3(fallHash(k), fallHash(k + 1u), fallHash(k + 2u));
+    float mass = fallHash(k + 3u), R = what.y, W = 2.0 * R, H = 24.0, t = f.fall.z;
+    float3 eye = f.camPos.xyz;
+    // Rain 11 to 19 m/s, snow 0.7 to 1.65: whole turns of the box in the clock's 480 s.
+    float speed = snow ? 0.05 * (14.0 + floor(mass * 20.0)) : 0.5 * (22.0 + floor(mass * 17.0));
+    float drag = snow ? 0.77 + 0.22 * h.y : 0.49 + 0.26 * (1.0 - mass);
+    float3 p = float3(fallWrap(h.x * W + f.fallWind.x * drag, eye.x, W),
+                      fallWrap(h.y * H - speed * t, eye.y, H),
+                      fallWrap(h.z * W + f.fallWind.y * drag, eye.z, W));
+    if (snow) {
+        // A flake wanders as it falls; whole swings in the clock's 480 s.
+        float swing = 6.2831853 * (t * (24.0 + 4.0 * floor(h.x * 20.0)) / 480.0 + h.z);
+        p.x += 0.22 * sin(swing);
+        p.z += 0.22 * cos(swing * 0.5 + 2.0 * h.y);
+    }
+    float3 sight = p - eye;
+    float dist = length(sight), away = length(sight.xz);
+    // Gone at the box's edges, right at the eye, under the ground and under a crown.
+    float alpha = smoothstep(R, 0.8 * R, away) * smoothstep(0.5 * H, 0.4 * H, abs(sight.y)) * smoothstep(0.3, 1.2, dist);
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    float top = roof.sample(s, (p.xz + what.z) / (2.0 * what.z), level(0.0)).r;
+    if (p.y < 0.0 || p.y < top) alpha = 0.0;
+    float2 c = corners[vid];
+    float pixel = 2.0 * f.camUp.w * dist / f.screen.y;
+    float3 at;
+    if (snow) {
+        float size = 0.018 + 0.044 * mass, reach = max(0.5 * size, 0.9 * pixel);
+        alpha *= 0.88 * min(1.0, (0.5 * size) / reach);
+        at = p + (f.camRight.xyz * c.x + f.camUp.xyz * (2.0 * c.y - 1.0)) * reach;
+    } else {
+        float size = 0.004 + 0.007 * mass, width = max(size, dist * 0.00135);
+        float3 v = float3(f.fallWind.z * drag, -speed, f.fallWind.w * drag);
+        float3 side = normalize(cross(v, sight));
+        alpha *= 0.57 * sqrt(size / width);
+        // The streak a drop leaves in a 30th of a second.
+        at = p - v * (c.y / 30.0) + side * (c.x * 0.5 * width);
+    }
+    FallOut o;
+    o.position = alpha > 0.0 ? f.viewProj * float4(at, 1.0) : float4(0.0, 0.0, -1.0, 1.0);
+    o.uv = float2(c.x, snow ? 2.0 * c.y - 1.0 : c.y);
+    o.alpha = alpha;
+    o.snow = what.x;
+    return o;
+}
+
+fragment MeteorFrag fallFragment(FallOut in [[stage_in]], constant Frame &f [[buffer(0)]]) {
+    // A flake is a soft disc; a streak tapers to its tail.
+    float a = in.snow > 0.5 ? smoothstep(1.0, 0.25, length(in.uv)) : (1.0 - abs(in.uv.x)) * smoothstep(1.0, 0.0, in.uv.y) * 2.0;
+    float3 color = (in.snow > 0.5 ? float3(1.0) : float3(0.86, 0.9, 1.0)) * f.fall.w;
+    return { float4(color, min(1.0, in.alpha * a)), float2(0.0) };
+}
+
+/// ForestStorm.swift BoltPiece: one straight piece of a bolt, from the eye.
+struct BoltPiece {
+    float4 a;   // one end, and the piece's half width, m
+    float4 b;   // the other, and its level
+};
+
+struct BoltOut {
+    float4 position [[position]];
+    float2 uv;
+    float level [[flat]];
+};
+
+vertex BoltOut boltVertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device BoltPiece *pieces [[buffer(0)]],
+                          constant Frame &f [[buffer(2)]]) {
+    const float2 corners[6] = { float2(-1, 0), float2(1, 0), float2(1, 1), float2(-1, 0), float2(1, 1), float2(-1, 1) };
+    BoltPiece p = pieces[iid];
+    float2 c = corners[vid];
+    float3 along = p.b.xyz - p.a.xyz, mid = mix(p.a.xyz, p.b.xyz, 0.5);
+    float3 side = normalize(cross(along, mid));
+    // Wide enough for the glow round the core, and a little long so the pieces join.
+    float3 at = p.a.xyz + along * (c.y * 1.08 - 0.04) + side * (c.x * p.a.w * 5.0);
+    BoltOut o;
+    o.position = f.viewProj * float4(f.camPos.xyz + at, 1.0);
+    o.uv = c;
+    o.level = p.b.w * f.flash.w;
+    return o;
+}
+
+fragment MeteorFrag boltFragment(BoltOut in [[stage_in]]) {
+    float u = abs(in.uv.x);
+    float core = smoothstep(0.2, 0.05, u), glow = exp(-5.0 * u) * (1.0 - u);
+    return { float4(float3(0.78, 0.84, 1.0) * in.level * (4.0 * core + 0.7 * glow), 0.0), float2(0.0) };
 }

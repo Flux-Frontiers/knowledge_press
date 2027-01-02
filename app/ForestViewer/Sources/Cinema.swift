@@ -253,6 +253,7 @@ final class Cinema: NSObject, ObservableObject, MTKViewDelegate {
         if camera.position != was.position || camera.yaw != was.yaw || camera.pitch != was.pitch || playing { moved() }
         renderer.lightTree(near: SIMD2(camera.position.x, camera.position.z), dt: dt)
         renderer.stepMeteors(dt)
+        renderer.stepFalling(dt)
         renderer.windTime += dt
         // The preview shows the Cyberwing where the film will, at the playhead.
         renderer.flyoverClock = shot.flyover.map { $0 + playhead.time }

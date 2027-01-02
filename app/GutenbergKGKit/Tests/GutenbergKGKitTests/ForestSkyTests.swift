@@ -100,7 +100,9 @@
             let cases = try JSONDecoder().decode([Weather].self, from: Data(contentsOf: url))
             #expect(Set(cases.map(\.name)).isSuperset(of: ["Clear", "Partly cloudy", "Cloudy", "Overcast", "Mist", "Fog", "Dense fog"]))
             for c in cases {
-                let w = ForestWeather.at(Date(timeIntervalSince1970: c.at), morning: c.morning)
+                // This fixture is the fog and cloud alone; forest_storm.json has what falls.
+                var w = ForestWeather.at(Date(timeIntervalSince1970: c.at), morning: c.morning)
+                (w.rain, w.snow) = (0, 0)
                 #expect(abs(w.fog - c.fog) < 1e-6 && abs(w.cloud - c.cloud) < 1e-6 && abs(w.overcast - c.overcast) < 1e-6 && w.name == c.name, "\(c.at)")
             }
             var w = ForestWeather.pins["soup"]!
@@ -108,7 +110,45 @@
             #expect(w == .clear)
         }
 
-        @Test func timeZoneStandsInForThePlace() throws {
+private struct Storm: Decodable {
+            struct Fall: Decodable {
+                let at: Double, winter: Bool, rain, snow, gray, stormy: Double, name: String
+            }
+            struct Bolt: Decodable {
+                let slot: Int, at, chance: Double, seed: Int, bearing, distance, strength: Double, sheet: Bool, lean: Double
+                let glow, soft, start, end: [Double]
+            }
+            struct Sound: Decodable { let rain: Double, mix: [String: Double] }
+            let falls: [Fall], strikes: [Bolt], sounds: [Sound]
+        }
+
+        @Test func rainSnowAndLightningAreTheGames() throws {
+            let url = try #require(Bundle.module.url(forResource: "forest_storm", withExtension: "json", subdirectory: "Fixtures"))
+            let storm = try JSONDecoder().decode(Storm.self, from: Data(contentsOf: url))
+            #expect(Set(storm.falls.map(\.name)).isSuperset(of: ["Rain", "Light rain", "Snow", "Light snow", "Thunderstorm"]))
+            for c in storm.falls {
+                let w = ForestWeather.at(Date(timeIntervalSince1970: c.at), morning: 0, winter: c.winter)
+                #expect(abs(w.rain - c.rain) < 1e-6 && abs(w.snow - c.snow) < 1e-6 && abs(w.skyGray - c.gray) < 1e-6
+                    && abs(w.stormy - c.stormy) < 1e-6 && w.name == c.name, "\(c.at)")
+            }
+            for c in storm.strikes {
+                let s = Strike(slot: c.slot), e = s.ends(eyeY: 1.6)
+                #expect(abs(s.at - c.at) < 1e-4 && abs(s.roll - c.chance) < 1e-6 && s.seed == c.seed && abs(s.bearing - c.bearing) < 1e-6
+                    && abs(s.distance - c.distance) < 1e-3 && abs(s.strength - c.strength) < 1e-6 && s.sheet == c.sheet && abs(s.lean - c.lean) < 1e-6, "\(c.slot)")
+                for (age, glow) in zip([0.01, 0.05, 0.3, 1.2], c.glow) { #expect(abs(s.glow(age) - glow) < 1e-6, "\(c.slot) \(age)") }
+                for (age, soft) in zip([0.01, 0.05, 0.3, 1.2], c.soft) { #expect(abs(s.softGlow(age) - soft) < 1e-6 && soft <= 0.3, "\(c.slot) \(age)") }
+                for i in 0..<3 { #expect(abs(e.start[i] - c.start[i]) < 1e-3 && abs(e.end[i] - c.end[i]) < 1e-3, "\(c.slot)") }
+            }
+            for c in storm.sounds {
+                let mix = ForestSounds.Scene(daylight: 0.6, morning: 0.5, season: "summer", hour: 8, rain: c.rain).mix
+                for bed in ForestSounds.Bed.allCases { #expect(abs(mix[bed]! - c.mix[bed.rawValue]!) < 1e-5, "\(bed) in rain \(c.rain)") }
+            }
+            // Two flashes are never less than 5 s apart.
+            let times = (128_332_285..<128_332_485).map { Strike(slot: $0).at }
+            #expect(zip(times, times.dropFirst()).allSatisfy { $1 - $0 >= Strike.gap })
+        }
+
+                @Test func timeZoneStandsInForThePlace() throws {
             let zone = try #require(TimeZone(identifier: "America/New_York"))
             for day in ["2026-07-01", "2026-12-07"] {
                 let now = try #require(ISO8601DateFormatter().date(from: "\(day)T12:00:00Z"))

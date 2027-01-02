@@ -8,6 +8,7 @@ import type { Vec3 } from "./sky";
  * Each slot holds one strike at most, in its first part, so two flashes are
  * never less than MIN_GAP_MS apart, and each is a single pulse: well inside
  * the three flashes a second that can harm people with photosensitive epilepsy.
+ * With Reduce Motion on there is no flash or bolt, only a slow glow (softGlow).
  */
 export const STRIKE_SLOT_MS = 14000;
 export const MIN_GAP_MS = 5000;
@@ -73,6 +74,17 @@ export function glow(s: Strike, age: number): number {
   const fade = s.sheet ? 0.3 : 0.17;
   const near = 1 / (1 + (s.distance / 2200) ** 2);
   return clamp(s.strength * (s.sheet ? 0.6 : 1) * near * Math.min(1, age / 0.03) * Math.exp(-age / fade), 0, 1);
+}
+
+/**
+ * The same strike for people who have asked for no flashing: the sky brightens
+ * gently over a third of a second to under a third of the flash, and fades over a second.
+ */
+export function softGlow(s: Strike, age: number): number {
+  if (age < 0 || age > 1.5) return 0;
+  const rise = clamp(age / 0.3, 0, 1), fall = clamp((age - 0.4) / 1, 0, 1);
+  const near = 1 / (1 + (s.distance / 2200) ** 2);
+  return 0.3 * s.strength * (s.sheet ? 0.6 : 1) * near * rise * rise * (3 - 2 * rise) * (1 - fall * fall * (3 - 2 * fall));
 }
 
 /** The flash the scene draws now: its strength, 0 to 1, and the way to it. */

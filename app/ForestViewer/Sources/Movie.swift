@@ -182,6 +182,7 @@ final class Movie {
         renderer.beaconTime = Double(100 + t)
         renderer.flyoverClock = shot.flyover.map { $0 + t }
         renderer.stepMeteors(dt)
+        renderer.stepFalling(dt)
         let camera = flight.pose(t)
         // The outlines' distances are for a picture 834 pixels high at 55 degrees.
         renderer.outlineReach = Float(shot.output.height) / 834 * tanf(55 * .pi / 360) / tanf(camera.fov * .pi / 360)

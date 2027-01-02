@@ -13,6 +13,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Rain, snow and thunderstorms.** With Weather on, showers now come under
+  heavy cloud and fall as snow in winter. The sky goes gray, the crowns keep
+  the rain off the ground beneath them, and the heaviest rain brings
+  lightning and thunder: one flash at most every 5 seconds. With Dim
+  Flashing Lights on in the app, or Reduce Motion on in a browser, there is
+  no flash or bolt and the sky only brightens gently; with the forest's
+  motion off nothing lights up. The thunder rolls either way. Both forests have the same weather at the same moment. The web
+  forest also shows splashes and ripples on the paving, which Metal does not
+  yet. The web rain, snow, bolts and sounds use
+  [AllWeatherJS](https://github.com/maxliebscher/AllWeatherJS) (MIT).
+- **Clouds, in the web forest.** A new **Clouds** setting, off to begin with,
+  swaps the plain sky for drifting, lit clouds (AllWeatherJS). They cost
+  frame rate, most on a phone. The setting is hidden where the browser
+  cannot draw them.
 - **The drone show.** After dark at the landing field, **Watch the drone
   show** sends up 1,127 lit drones that form Gutenberg, an open book whose
   leaves turn, and the Flame of Knowledge, signed GBS '64, with a score made

@@ -9,7 +9,8 @@ import AVFoundation
 
 final class ForestSounds {
     enum Bed: String, CaseIterable {
-        case crickets, frogs, dawn, birds, wind
+        /// The rain has no recording: `ForestSounds.rain` makes it.
+        case crickets, frogs, dawn, birds, wind, rain
 
         /// Its level at full weight.
         var level: Float {
@@ -17,6 +18,7 @@ final class ForestSounds {
             case .crickets, .dawn: 0.25
             case .frogs, .birds: 0.125
             case .wind: 0.1
+            case .rain: 0.35
             }
         }
     }
@@ -40,6 +42,8 @@ final class ForestSounds {
         var wind = true
         /// Solar time, 0 to 24; birds go quiet around midday.
         var hour = 9.0
+        /// How hard it rains, 0 to 1.
+        var rain = 0.0
 
         /// Each bed's weight, 0 to 1.
         var mix: [Bed: Double] {
@@ -54,17 +58,29 @@ final class ForestSounds {
             let chorus = morning * smooth(0.05, 0.4, daylight)
             let lull = smooth(10, 12, hour) * (1 - smooth(14, 16, hour))
             let singing: Double = (1 - 0.6 * chorus) * (1 - 0.6 * lull) * (1 - 0.7 * evening)
+            // In rain the birds and insects go quiet, and the frogs sing on (ambience.ts inRain).
+            let wet = Self.inRain(rain)
             return [
-                .crickets: night * warm,
+                .crickets: wet.dry * night * warm,
                 .frogs: season == "spring" || season == "summer" ? night : 0,
-                .dawn: chorus * birdy,
-                .birds: day * birdy * singing,
+                .dawn: wet.dry * chorus * birdy,
+                .birds: wet.dry * day * birdy * singing,
                 .wind: !wind ? 0 : season == "winter" ? 0.3 : 0.15,
+                .rain: wet.bed,
             ]
         }
 
-        /// The call that can sound: owls at night, woodpeckers on warm days.
-        var call: Call? { daylight < 0.25 ? .owl : daylight > 0.6 && season != "winter" ? .woodpecker : nil }
+        /// What rain does to the mix: the share of the birds and insects left, and the rain's own weight.
+        static func inRain(_ rain: Double) -> (dry: Double, bed: Double) {
+            func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
+                let t = min(1, max(0, (x - a) / (b - a)))
+                return t * t * (3 - 2 * t)
+            }
+            return (1 - 0.85 * smooth(0.05, 0.5, rain), smooth(0, 1, rain).squareRoot())
+        }
+
+        /// The call that can sound: owls at night, woodpeckers on warm days; none in the rain.
+        var call: Call? { rain >= 0.1 ? nil : daylight < 0.25 ? .owl : daylight > 0.6 && season != "winter" ? .woodpecker : nil }
     }
 
     /// Solar time at a longitude, 0 to 24 hours.
@@ -173,6 +189,60 @@ final class ForestSounds {
             let crack = (mid - under) * (5 * expf(-16 * t) + expf(-3.5 * t))
             let thud = sinf(2 * .pi * (48 * t + 1.5 * (1 - expf(-18 * t)))) * expf(-9 * t) * 0.5
             return (thud + crack + lower * 5 * expf(-3.2 * t)) * min(1, t * 400) * min(1, (1.6 - t) * 10)
+        }
+    }()
+
+    /// A strike's thunder, when its sound gets here (weatherSound.ts).
+    ///
+    /// :param pan: -1 from the left to 1 from the right.
+    func thunder(_ t: StormSky.Thunder, pan: Float) {
+        queue.async { [weak self] in
+            // Made while the sound is still on its way.
+            let made = Date(), sound = Self.thunder(distance: t.distance, strength: t.strength, seed: t.seed)
+            self?.queue.asyncAfter(deadline: .now() + max(0, t.wait - Date().timeIntervalSince(made))) {
+                self?.player?.play(sound, volume: 0.6, pan: min(1, max(-1, pan)))
+            }
+        }
+    }
+
+    /// Eight seconds of thunder: a crack when it is near, then the rumble rolling in from along the
+    /// bolt, duller and softer the farther off it is.
+    static func thunder(distance: Double, strength: Double, seed: Int) -> [Float] {
+        var roll = ForestWeather.Rolls(seed, 0x7d3)
+        func rand() -> Float { Float(roll.next()) }
+        let rate: Float = 44100, far = Float(min(1, max(0, (distance - 700) / 2800)))
+        // The air takes the highs: a far strike is all rumble.
+        let dull = 0.05 - 0.038 * far, near = powf(1 - far, 2), level = Float(strength) * (1 - 0.6 * far)
+        // The rumble's swells: the bolt's parts are at different distances.
+        let swells = (0..<6).map { i in (at: 0.15 + Float(i) * (0.5 + 0.5 * rand()) * (0.7 + far), size: (0.5 + 0.5 * rand()) / (1 + 0.45 * Float(i))) }
+        var low: Float = 0, lower: Float = 0, mid: Float = 0, under: Float = 0
+        return (0..<Int(8 * rate)).map { i in
+            let t = Float(i) / rate, noise = 2 * rand() - 1
+            low += (noise - low) * dull
+            lower += (low - lower) * dull * 1.6
+            mid += (noise - mid) * 0.2
+            under += (mid - under) * 0.04
+            var swell: Float = 0
+            for s in swells where t > s.at { swell += s.size * min(1, (t - s.at) * 12) * expf(-(t - s.at) * (1.1 - 0.4 * far)) }
+            let crack = (mid - under) * near * (4 * expf(-14 * t) + 1.2 * expf(-3 * t))
+            return (crack + lower * swell * (7 + 5 * far)) * level * min(1, t * 300) * min(1, (8 - t) * 2)
+        }
+    }
+
+    /// Twelve seconds of steady rain, which loops: the hiss of the drops on the leaves over their
+    /// patter on the ground.
+    static let rain: [Float] = {
+        var hiss: Float = 0, under: Float = 0, patter: Float = 0, slow: Float = 0, drop: Float = 0
+        return (0..<12 * 44100).map { i in
+            let noise = Float.random(in: -1...1)
+            hiss += (noise - hiss) * 0.55
+            under += (hiss - under) * 0.12
+            patter += (noise - patter) * 0.06
+            slow += (patter - slow) * 0.01
+            // Now and then a big drop lands close by.
+            if Float.random(in: 0..<1) < 0.0009 { drop = .random(in: 0.3...1) }
+            drop *= 0.996
+            return (hiss - under) * 0.55 + (patter - slow) * (1.1 + 1.6 * drop)
         }
     }()
 
@@ -364,7 +434,8 @@ final class ForestSounds {
             engine.attach(node)
             engine.connect(node, to: master, format: format)
             // The mixer turns a centered mono sound down 3 dB. The game does so only to the calls.
-            if let x = samples(bed.rawValue, level: bed.level * Float(2).squareRoot()) {
+            let level = bed.level * Float(2).squareRoot()
+            if let x = bed == .rain ? ForestSounds.rain.map({ $0 * level }) : samples(bed.rawValue, level: level) {
                 // Starts anywhere in the loop, so every visit does not open on the same bird.
                 let fade = 4 * 44100, loop = ForestSounds.loop(x, fade: fade, from: .random(in: 0..<(x.count - fade)))
                 node.scheduleBuffer(buffer(loop), at: nil, options: .loops)
