@@ -3,15 +3,16 @@ import { useEffect, useRef } from "react";
 import { Color, type FogExp2, type PerspectiveCamera, Scene } from "three";
 import type { SkyWeather, WeatherSky } from "../vendor/allweather/sky.js";
 import { cloudLight, cloudQuality, cloudScale, cloudSoft } from "./cloudState";
-import { cloudView } from "./cloudView";
+import { CLOUDS_ASKED, cloudView } from "./cloudView";
 import { COARSE_POINTER } from "./Environment";
 import { flash } from "./storm";
 import { useGame } from "./store";
 import { falling, weather } from "./weather";
 import { windHeading } from "./windRotors";
 
-/** `?clouds`, or `?clouds=low|medium|high`, turns this on: a trial, to judge its look and speed. */
-const quality = () => cloudQuality(window.location.search, COARSE_POINTER ? "low" : "medium") ?? "low";
+/** Low on a phone or tablet, where medium halves the frame rate; `?clouds=low|medium|high` picks another. */
+const USUAL = COARSE_POINTER ? "low" : "medium";
+const quality = () => cloudQuality(window.location.search, USUAL) ?? USUAL;
 
 /** Above this height, m, our own sky is drawn: the views from high up look down. */
 const CEILING = 200;
@@ -24,6 +25,7 @@ const FLASH_FOG = new Color("#cfdcff");
  * stars and weather. The library draws them to a small picture each frame; our
  * sky dome shows it, with our own moon, stars and planets where it is clear.
  * The fog takes the picture's horizon color, so the far groves meet the sky.
+ * On with the Clouds setting; with `?clouds` in the address it also says how it is doing.
  */
 export function CloudSky() {
   const gl = useThree((s) => s.gl), camera = useThree((s) => s.camera);
@@ -34,7 +36,7 @@ export function CloudSky() {
     const note = document.createElement("div");
     note.style.cssText = "position:fixed;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);z-index:99;padding:2px 8px;border-radius:6px;background:#000a;color:#fff;font:11px system-ui;pointer-events:none";
     note.textContent = "Clouds: preparing";
-    document.body.append(note);
+    if (CLOUDS_ASKED) document.body.append(note);
     const start = performance.now();
     void (async () => {
       const [{ createWeatherSky }, { directTint }] = await Promise.all([

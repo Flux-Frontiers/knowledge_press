@@ -46,3 +46,10 @@ test("?cloudscale sets the moving picture's size, within what the library takes"
   assert.equal(cloudSoft("?clouds&cloudsoft=0.5"), 0.5);
   assert.equal(cloudSoft("?clouds&cloudsoft=7"), 1);
 });
+
+test("the Clouds setting is off until chosen, and a reset turns it off again", () => {
+  const { readPreferences } = require(`${process.env.FOREST_TEST_BUILD}/preferences.js`);
+  assert.equal(readPreferences().clouds, false);
+  assert.equal(readPreferences({ clouds: "yes" }).clouds, false);
+  assert.equal(readPreferences({ clouds: true }).clouds, true);
+});

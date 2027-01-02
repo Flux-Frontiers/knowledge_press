@@ -1,11 +1,30 @@
 import { Matrix3, Texture } from "three";
 import { cloudQuality } from "./cloudState";
 
-/** `?clouds` in the address: the trial sky is on. */
-export const CLOUDS = typeof window !== "undefined" && cloudQuality(window.location.search, "low") !== null;
+/** `?clouds` in the address: the cloud sky is on whatever the Clouds setting says, and says how it is doing. */
+export const CLOUDS_ASKED = typeof window !== "undefined" && cloudQuality(window.location.search, "low") !== null;
+
+let can: boolean | null = null;
 
 /**
- * The `?clouds` sky's picture, as CloudSky.tsx last drew it, for the dome, stars
+ * Whether the cloud sky can run here: it draws to a half-float picture, which
+ * needs WebGL 2 and `EXT_color_buffer_float`. Asked once, of a canvas of its own.
+ */
+export function cloudsCanRun(): boolean {
+  if (can !== null) return can;
+  if (typeof document === "undefined") return false;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    can = !!gl && gl.getExtension("EXT_color_buffer_float") !== null;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch {
+    can = false;
+  }
+  return can;
+}
+
+/**
+ * The cloud sky's picture, as CloudSky.tsx last drew it, for the dome, stars
  * and planets (Environment.tsx) to show. `mix` eases from our plain sky, 0, to
  * theirs, 1; at 0 the picture is not read.
  */

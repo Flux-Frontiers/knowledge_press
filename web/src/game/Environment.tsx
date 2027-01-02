@@ -6,7 +6,7 @@ import type { SkyState } from "./sky";
 import { planetPositions } from "./planets";
 import { starBuffers } from "./stars";
 import { flash } from "./storm";
-import { CLOUD_GLSL, CLOUDS, cloudUniforms, cloudView, showClouds } from "./cloudView";
+import { CLOUD_GLSL, cloudUniforms, cloudView, showClouds } from "./cloudView";
 import { falling, fogMix, overcast, skyGray, weather } from "./weather";
 import { shadowCenter, shadowStale, snapToTexels, type ShadowState } from "./shadowCache";
 import { fadeShadowChunk } from "./shadowFade";
@@ -32,11 +32,12 @@ export const FOG_NIGHT = new Color("#2b323a");
 export const FOG_DAY = new Color("#d3d9db");
 
 /**
- * The `?clouds` trial's additions to the sky's shaders, empty without it. The
+ * The cloud sky's additions to the sky's shaders (the Clouds setting, CloudSky.tsx);
+ * with it off `cloudMix` is 0 and they do nothing. The
  * picture has the library's own sun and a smaller full moon, so our sun is left
  * out and the sky behind our moon is taken from beside it.
  */
-const CLOUD_DOME = CLOUDS ? `
+const CLOUD_DOME = `
               float open = clearAir;
               if (cloudMix > 0.0) {
                 vec3 at = d;
@@ -47,13 +48,13 @@ const CLOUD_DOME = CLOUDS ? `
                 vec4 cloud = cloudSky(at);
                 col = mix(col, cloud.rgb, cloudMix);
                 open = mix(clearAir, openSky(cloud), cloudMix);
-              }` : "";
-const CLOUD_PARS = CLOUDS ? CLOUD_GLSL : "";
-const CLOUD_STARS = CLOUDS ? "if (cloudMix > 0.0) vLevel *= mix(1.0, openSky(cloudSky(d)), cloudMix);" : "";
-const cloudy = () => (CLOUDS ? cloudUniforms() : {});
+              }`;
+const CLOUD_PARS = CLOUD_GLSL;
+const CLOUD_STARS = "if (cloudMix > 0.0) vLevel *= mix(1.0, openSky(cloudSky(d)), cloudMix);";
+const cloudy = cloudUniforms;
 /** three calls these for every object, so never undefined. */
-const beforeStars = function (this: Points) { if (CLOUDS) showClouds(this.material); };
-const beforeDome = function (this: Mesh) { if (CLOUDS) showClouds(this.material); };
+const beforeStars = function (this: Points) { showClouds(this.material); };
+const beforeDome = function (this: Mesh) { showClouds(this.material); };
 
 export function Sky({ sky, season }: { sky: SkyState; season: SeasonName }) {
   const dome = useRef<Object3D>(null);
@@ -111,7 +112,7 @@ export function Sky({ sky, season }: { sky: SkyState; season: SeasonName }) {
     u.clearAir.value = 1 - overcast(weather);
     u.flash.value = flash.level;
     u.flashDir.value.set(...flash.dir).normalize();
-    // The trial sky hides them cloud by cloud, so there only fog dims them all.
+    // The cloud sky hides them cloud by cloud, so there only fog dims them all.
     const hidden = overcast(weather) + (fogMix(weather) - overcast(weather)) * cloudView.mix;
     // Unlike the dome, stars and planets are drawn as points, so they dim on their own uniform.
     for (const m of [starMaterial, planetMaterial]) {
@@ -174,7 +175,7 @@ export function Sky({ sky, season }: { sky: SkyState; season: SeasonName }) {
               // Lightning in the cloud, brightest the way it struck.
               col += vec3(.55, .63, .85) * flash * (.3 + .7 * pow(max(dot(d, flashDir), 0.0), 2.0));${CLOUD_DOME}
               float sun = max(dot(d, sunDir), 0.0);
-              float sunUp = smoothstep(-0.05, 0.02, sunDir.y) * clearAir${CLOUDS ? " * (1.0 - cloudMix)" : ""};
+              float sunUp = smoothstep(-0.05, 0.02, sunDir.y) * clearAir * (1.0 - cloudMix);
               col += vec3(1., .55, .28) * pow(sun, 6.) * .3 * warmth * sunUp;
               col += vec3(1., .8, .5) * pow(sun, 32.) * .28 * daylight * sunUp;
               // Mixed in, not added, so a low sun stays orange instead of clipping to white.
@@ -183,7 +184,7 @@ export function Sky({ sky, season }: { sky: SkyState; season: SeasonName }) {
               // Disc coordinates and the map lookup run for every pixel, outside the branch,
               // so the texture's mipmap derivatives stay defined.
               float md = dot(d, moonDir);
-              float moonUp = smoothstep(-0.03, 0.03, moonDir.y) * ${CLOUDS ? "open" : "clearAir"};
+              float moonUp = smoothstep(-0.03, 0.03, moonDir.y) * open;
               vec3 right = normalize(cross(moonDir, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0));
               vec3 up = cross(right, moonDir);
               vec2 p = vec2(dot(d, right), dot(d, up)) / 0.0374;

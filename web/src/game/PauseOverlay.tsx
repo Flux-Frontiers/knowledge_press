@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { cloudsCanRun } from "./cloudView";
 import { DOUBLE_LEAVES } from "./Environment";
 import { leafLabels } from "./preferences";
 import { host } from "./host";
@@ -88,6 +89,10 @@ export function PauseOverlay() {
           <span>Shadows<span className="block text-xs text-muted">Costly on tablets and phones</span></span>
           <input type="checkbox" checked={prefs.shadows} onChange={(e) => setPreferences({ shadows: e.target.checked })} />
         </label>
+        {cloudsCanRun() && <label className="flex items-center justify-between gap-4">
+          <span>Clouds<span className="block text-xs text-muted">Drifting, lit clouds. Costly on phones</span></span>
+          <input type="checkbox" checked={prefs.clouds} onChange={(e) => setPreferences({ clouds: e.target.checked })} />
+        </label>}
         <label className="flex items-center justify-between gap-4">Undergrowth
           <input type="checkbox" checked={prefs.undergrowth} onChange={(e) => setPreferences({ undergrowth: e.target.checked })} />
         </label>
