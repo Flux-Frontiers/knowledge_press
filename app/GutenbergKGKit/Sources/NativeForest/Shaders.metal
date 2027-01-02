@@ -55,7 +55,7 @@ struct Frame {
     float4x4 shadowVP[4];   // world to each shadow map (ShadowMaps.swift), nearest first
     float4 shadowTexel;     // meters a texel of each covers
     float4 skyGrid;     // the sky grid's low corner, and the width of a cell
-    float4 weather;     // x cloud cover 0 to 1, y how far sky and fog are fog gray, z seconds the clouds have drifted
+    float4 weather;     // x cloud cover 0 to 1, y how far sky and fog are fog gray, z seconds the clouds have drifted, w the part of y that is fog
     float4 fogTint;     // fog gray for this daylight
     float4 flash;       // the way to a lightning flash, and its level, 0 to 1 (ForestStorm.swift)
     float4 fall;        // x rain and y snow, 0 to 1; z the drops' clock, seconds; w how bright they are
@@ -219,7 +219,7 @@ static float cloudNoise(float2 p) {
 }
 
 /// The weather's clouds, a layer drifting east: how much of the sky is hidden this way (the game
-/// draws none), and how thick they are there.
+/// draws none), and how thick they are there. Rain spreads the thickness out, so its clouds keep their shape.
 static float2 cloudsAt(float3 d, constant Frame &f) {
     float cover = f.weather.x;
     if (cover <= 0.0 || d.y <= 0.0) return float2(cover, 0.5);
@@ -233,7 +233,8 @@ static float2 cloudsAt(float3 d, constant Frame &f) {
     float over = n - mix(0.68, 0.1, cover);
     // Toward the horizon they run together.
     float hidden = mix(cover, smoothstep(0.0, 0.16, over), smoothstep(0.0, 0.2, d.y)) * smoothstep(0.0, 0.1, cover);
-    return float2(hidden, smoothstep(0.05, 0.45, over));
+    float falls = smoothstep(0.0, 0.25, f.fall.x + f.fall.y);
+    return float2(hidden, smoothstep(mix(0.05, 0.18, falls), mix(0.45, 0.6, falls), over));
 }
 
 static float3 skyAt(float3 d, constant Frame &f, texture2d<float> moonMap) {
@@ -246,9 +247,14 @@ static float3 skyAt(float3 d, constant Frame &f, texture2d<float> moonMap) {
     float2 cloud = cloudsAt(d, f);
     float3 cloudColor = f.fogTint.rgb * mix(1.1, 0.45, cloud.y);
     cloudColor = mix(cloudColor, float3(0.98, 0.55, 0.36) * mix(0.9, 0.5, cloud.y), warmth * toward * 0.8);
-    col = mix(mix(col, cloudColor, cloud.x), f.fogTint.rgb, f.weather.y);
-    // Lightning in the cloud, brightest the way it struck.
-    col += float3(0.55, 0.63, 0.85) * f.flash.w * (0.3 + 0.7 * pow(max(dot(d, f.flash.xyz), 0.0), 2.0));
+    // Rain falls from a full, darker cloud, which runs into the gray of the fog low down.
+    float falls = smoothstep(0.0, 0.25, f.fall.x + f.fall.y);
+    cloudColor = mix(cloudColor, f.fogTint.rgb * mix(1.0, 0.35, cloud.y), falls);
+    float gray = mix(f.weather.y, f.weather.w, falls * smoothstep(0.03, 0.35, d.y));
+    col = mix(mix(col, cloudColor, max(cloud.x, falls)), f.fogTint.rgb, gray);
+    // Lightning in the cloud, brightest the way it struck and where the cloud is thin.
+    float lit = mix(1.0, mix(1.25, 0.4, cloud.y), falls * smoothstep(0.03, 0.35, d.y));
+    col += float3(0.55, 0.63, 0.85) * f.flash.w * lit * (0.3 + 0.7 * pow(max(dot(d, f.flash.xyz), 0.0), 2.0));
     float clearAir = (1.0 - cloud.x) * (1.0 - f.weather.y);
     float sun = max(dot(d, sunDir), 0.0);
     float sunUp = smoothstep(-0.05, 0.02, sunDir.y) * clearAir;
@@ -1616,14 +1622,14 @@ vertex FallOut fallVertex(uint vid [[vertex_id]], uint iid [[instance_id]], cons
     float pixel = 2.0 * f.camUp.w * dist / f.screen.y;
     float3 at;
     if (snow) {
-        float size = 0.018 + 0.044 * mass, reach = max(0.5 * size, 0.9 * pixel);
+        float size = (0.018 + 0.044 * mass) * (1.0 + 0.5 * f.fall.y), reach = max(0.5 * size, 0.9 * pixel);
         alpha *= 0.88 * min(1.0, (0.5 * size) / reach);
         at = p + (f.camRight.xyz * c.x + f.camUp.xyz * (2.0 * c.y - 1.0)) * reach;
     } else {
         float size = 0.004 + 0.007 * mass, width = max(size, dist * 0.00135);
         float3 v = float3(f.fallWind.z * drag, -speed, f.fallWind.w * drag);
         float3 side = normalize(cross(v, sight));
-        alpha *= 0.57 * sqrt(size / width);
+        alpha *= (0.57 + 0.33 * f.fall.x) * sqrt(size / width);
         // The streak a drop leaves in a 30th of a second.
         at = p - v * (c.y / 30.0) + side * (c.x * 0.5 * width);
     }

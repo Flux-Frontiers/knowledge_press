@@ -16,7 +16,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Rain, snow and thunderstorms.** With Weather on, showers now come under
   heavy cloud and fall as snow in winter. The sky goes gray, the crowns keep
   the rain off the ground beneath them, and the heaviest rain brings
-  lightning and thunder: one flash at most every 5 seconds. With Dim
+  lightning and thunder: one flash at most every 5 seconds. The Metal
+  forest's storm sky is dark, drifting cloud that the lightning lights up,
+  and its heavy rain and snow are much denser than the web's. With Dim
   Flashing Lights on in the app, or Reduce Motion on in a browser, there is
   no flash or bolt and the sky only brightens gently; with the forest's
   motion off nothing lights up. The thunder rolls either way. Both forests have the same weather at the same moment. The web
