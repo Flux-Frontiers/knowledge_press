@@ -7,7 +7,6 @@ import { cloudView } from "./cloudView";
 import { COARSE_POINTER } from "./Environment";
 import { flash } from "./storm";
 import { useGame } from "./store";
-import { VARIANT } from "./trial";
 import { falling, weather } from "./weather";
 import { windHeading } from "./windRotors";
 
@@ -69,7 +68,7 @@ export function CloudSky() {
 
   useFrame(({ scene, camera }, delta) => {
     const r = rig.current;
-    if (!r || VARIANT === "norender") return;
+    if (!r) return;
     const s = useGame.getState();
     if (camera.position.y > CEILING || s.portrait !== null) {
       cloudView.mix = 0;
@@ -79,7 +78,6 @@ export function CloudSky() {
     const { state } = r, l = cloudLight(s.sky, weather, falling);
     const { horizon, ...levels } = l;
     Object.assign(state, levels);
-    if (VARIANT === "nomoonlight") state.moonlight = 0;
     state.front = l.rain;
     state.horizon.setRGB(...horizon);
     [state.sun.x, state.sun.y, state.sun.z] = s.sky.sunDir;
@@ -112,7 +110,6 @@ export function CloudSky() {
       cloudView.picture = null;
       return;
     }
-    if (VARIANT === "nodisplay") return;
     cloudView.picture = r.sky.reflection.skyTexture.value;
     cloudView.toSky.copy(r.sky.reflection.toSky.value);
     cloudView.mix = Math.min(1, cloudView.mix + dt);

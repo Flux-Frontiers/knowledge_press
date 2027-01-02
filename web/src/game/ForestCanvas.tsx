@@ -4,7 +4,6 @@ import { ACESFilmicToneMapping, PerspectiveCamera, Raycaster, Vector2 } from "th
 import { CloudSky } from "./CloudSky";
 import { CLOUDS } from "./cloudView";
 import { crashLogOn, startCrashLog } from "./crashLog";
-import { BISECT, bisectFrame, driveBisect, VARIANT } from "./trial";
 import { COARSE_POINTER, EXPOSURE, PHONE } from "./Environment";
 import { pickTree, type Forest, type TreeSite } from "./forest";
 import { forestGodLimits, godPose, panGodView, zoomGodView } from "./godEye";
@@ -77,8 +76,7 @@ export function ForestCanvas({ forest, onDrawn }: {
       {/* After the player, so it falls round where the camera now is. */}
       <Precipitation forest={forest} />
       <Lightning />
-      {CLOUDS && VARIANT !== "control" ? <CloudSky /> : null}
-      {BISECT ? <BisectDriver /> : null}
+      {CLOUDS ? <CloudSky /> : null}
       {CRASH_LOG ? <CrashLog /> : null}
       <FireworksSky forest={forest} />
       <YearSign forest={forest} />
@@ -149,16 +147,6 @@ function StatsSampler() {
     s.setStats({ tris: gl.info.render.triangles, calls: gl.info.render.calls, fps: acc.current.frames / acc.current.t });
     acc.current = { t: 0, frames: 0 };
   });
-  return null;
-}
-
-/** With `?bisect`, runs the crash hunt (trial.ts). */
-function BisectDriver() {
-  useEffect(() => driveBisect({
-    playing: () => useGame.getState().playing,
-    setTime: (mode) => useGame.getState().setTimeMode(mode, true),
-  }), []);
-  useFrame(bisectFrame);
   return null;
 }
 

@@ -1,7 +1,7 @@
 /**
  * For trials: reports to the console every few seconds, which the dev server
  * logs, since a phone's browser says nothing when it kills a page. The last line
- * is when it died. On with `?clouds`, `?crashlog` or `?bisect`.
+ * is when it died. On with `?clouds` or `?crashlog`.
  */
 export type Counts = { fps: number; geometries: number; textures: number; programs: number };
 
@@ -10,7 +10,7 @@ const EVERY = 10000;
 
 export function crashLogOn(search: string): boolean {
   const q = new URLSearchParams(search);
-  return q.has("clouds") || q.has("crashlog") || q.has("bisect");
+  return q.has("clouds") || q.has("crashlog");
 }
 
 /** One report: which page (a random tag for each load), its age, and counts that grow if something leaks. */

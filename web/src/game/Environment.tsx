@@ -16,7 +16,6 @@ import { FALLEN_CELL, fallenCells, fallenCount, fallenLeaves, floorLitter, leafC
 import { SEASONS, type SeasonName } from "./seasons";
 import { sim } from "./sim";
 import { selectLeafDensity, selectLeavesLying, useGame } from "./store";
-import { VARIANT } from "./trial";
 
 /**
  * A camera-centred sky: no distant sphere edge when exploring the outer groves.
@@ -353,8 +352,6 @@ export function Sunlight({ light: l, shadows }: { light: SkyState["light"]; shad
   // Never from below the ground: a sun on the horizon still lights from just above it.
   const dir = useMemo(() => new Vector3(l.dir[0], Math.max(l.dir[1], 0.05), l.dir[2]).normalize(), [l.dir]);
   const casting = shadows && l.shadow > 0.01;
-  // A trial (trial.ts): the light keeps its shadow when it casts none, so no shader is rebuilt at nightfall.
-  const keep = VARIANT === "keepshadows" && SHADOW_CACHE && shadows;
   const half = MAC_APP ? WORLD_HALF : CART_HALF;
   const size = MAC_APP ? WORLD_MAP : CART_MAP;
   const back = MAC_APP ? WORLD_HALF : 2 * half;
@@ -376,13 +373,7 @@ export function Sunlight({ light: l, shadows }: { light: SkyState["light"]; shad
     target.position.set(tx, ty, tz);
     light.current.position.set(tx + dir.x * back, ty + dir.y * back, tz + dir.z * back);
     target.updateMatrixWorld();
-    if (SHADOW_CACHE && keep && !casting) {
-      // Drawn once, so the map exists; its shadows have no strength.
-      if (!last.current) {
-        gl.shadowMap.needsUpdate = true;
-        last.current = { x: cx, z: cz, dir: d, frames: 0 };
-      }
-    } else if (SHADOW_CACHE && casting) {
+    if (SHADOW_CACHE && casting) {
       if (shadowStale(last.current, cx, cz, d, (g.preferences.motion && !g.paused) || g.timelinePlaying)) {
         gl.shadowMap.needsUpdate = true;
         last.current = { x: cx, z: cz, dir: d, frames: 0 };
@@ -399,7 +390,7 @@ export function Sunlight({ light: l, shadows }: { light: SkyState["light"]; shad
     <primitive object={target} />
     {/* With no shadow to cast (night, twilight, a low sun) the shadow pass is skipped entirely. */}
     <directionalLight ref={light} target={target} color={l.color}
-      intensity={l.intensity} castShadow={casting || keep} shadow-intensity={l.shadow}
+      intensity={l.intensity} castShadow={casting} shadow-intensity={l.shadow}
       shadow-mapSize={[size, size]} shadow-camera-left={-half} shadow-camera-right={half}
       shadow-camera-top={half} shadow-camera-bottom={-half} shadow-camera-near={1} shadow-camera-far={2 * back}
       // The bias is a fraction of the camera's depth range: about 3 cm of depth either way.
