@@ -1644,7 +1644,8 @@ vertex FallOut fallVertex(uint vid [[vertex_id]], uint iid [[instance_id]], cons
 fragment MeteorFrag fallFragment(FallOut in [[stage_in]], constant Frame &f [[buffer(0)]]) {
     // A flake is a soft disc; a streak tapers to its tail.
     float a = in.snow > 0.5 ? smoothstep(1.0, 0.25, length(in.uv)) : (1.0 - abs(in.uv.x)) * smoothstep(1.0, 0.0, in.uv.y) * 2.0;
-    float3 color = (in.snow > 0.5 ? float3(1.0) : float3(0.86, 0.9, 1.0)) * f.fall.w;
+    // A lightning flash lights them as it does the cloud behind, or at night they show as dark streaks.
+    float3 color = (in.snow > 0.5 ? float3(1.0) : float3(0.86, 0.9, 1.0)) * max(f.fall.w, 0.9 * f.flash.w);
     return { float4(color, min(1.0, in.alpha * a)), float2(0.0) };
 }
 
