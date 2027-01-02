@@ -1000,7 +1000,7 @@ public final class ForestRenderer {
             cardMin: SIMD4(cardBox.0, 0), cardMax: SIMD4(cardBox.1, 0),
             shadowVP: shadowMaps.map { ($0.viewProj[0], $0.viewProj[1], $0.viewProj[2], $0.viewProj[3]) } ?? (vp, vp, vp, vp),
             shadowTexel: shadowMaps?.texel ?? .zero, skyGrid: skyGrid?.grid ?? SIMD4(0, 0, 0, 1),
-            weather: SIMD4(Float(weather.cloud), Float(weather.skyGray), cloudTime, 0),
+            weather: SIMD4(Float(weather.cloud), Float(weather.skyGray), cloudTime, Float(weather.gray)),
             fogTint: SIMD4(fogTint, 0), flash: flash,
             // Unlit, so the daylight sets how bright they are (Precipitation.tsx).
             fall: SIMD4(Float(weather.rain), Float(weather.snow), fallClock, 0.07 + 0.63 * sky.daylight),
@@ -1097,8 +1097,8 @@ public final class ForestRenderer {
         enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
         enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
         enc.setVertexTexture(crownRoof?.map, index: 0)
-        // As many as the game's high quality, in its 21 m.
-        for (amount, most, snow) in [(weather.rain, 2700.0, Float(0)), (weather.snow, 2100.0, 1)] where amount > 0.004 {
+        // In the game's 21 m, but far more than it draws: up to 2.6 times its rain and 23 times its snow.
+        for (amount, most, snow) in [(weather.rain, 2700 + 4300 * weather.rain, Float(0)), (weather.snow, 13000 + 35000 * weather.snow, 1)] where amount > 0.004 {
             var what = SIMD4<Float>(snow, 21, ceilf(export.worldRadius), 0)
             enc.setVertexBytes(&what, length: 16, index: 1)
             enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: max(1, Int(most * min(1, amount))))
