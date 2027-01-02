@@ -2,11 +2,12 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { Color, type FogExp2, type PerspectiveCamera, Scene } from "three";
 import type { SkyWeather, WeatherSky } from "../vendor/allweather/sky.js";
-import { cloudLight, cloudQuality } from "./cloudState";
+import { cloudLight, cloudQuality, cloudScale, cloudSoft } from "./cloudState";
 import { cloudView } from "./cloudView";
 import { COARSE_POINTER } from "./Environment";
 import { flash } from "./storm";
 import { useGame } from "./store";
+import { VARIANT } from "./trial";
 import { falling, weather } from "./weather";
 import { windHeading } from "./windRotors";
 
@@ -44,10 +45,14 @@ export function CloudSky() {
       // Its own scene: our dome shows the picture, so its full-screen quad is never drawn.
       const sky = await createWeatherSky({ scene: new Scene(), renderer: gl, camera: camera as PerspectiveCamera, quality: quality() });
       if (gone) return sky.dispose();
+      const scale = cloudScale(window.location.search, quality());
+      const soft = cloudSoft(window.location.search);
+      sky.setMotionScale(scale);
+      sky.setMotionFilter(soft);
       await sky.compile();
       if (gone) return sky.dispose();
       rig.current = { sky, tint: directTint, state: freshState() };
-      note.textContent = `Clouds: ${quality()}, ready in ${((performance.now() - start) / 1000).toFixed(1)} s`;
+      note.textContent = `Clouds: ${quality()}, ${scale} moving, ${soft} soft, ready in ${((performance.now() - start) / 1000).toFixed(1)} s`;
     })().catch((e: unknown) => {
       console.error("CloudSky", e);
       if (!gone) note.textContent = `Clouds cannot run here: ${e instanceof Error ? e.message : String(e)}`;
@@ -64,7 +69,7 @@ export function CloudSky() {
 
   useFrame(({ scene, camera }, delta) => {
     const r = rig.current;
-    if (!r) return;
+    if (!r || VARIANT === "norender") return;
     const s = useGame.getState();
     if (camera.position.y > CEILING || s.portrait !== null) {
       cloudView.mix = 0;
@@ -74,6 +79,7 @@ export function CloudSky() {
     const { state } = r, l = cloudLight(s.sky, weather, falling);
     const { horizon, ...levels } = l;
     Object.assign(state, levels);
+    if (VARIANT === "nomoonlight") state.moonlight = 0;
     state.front = l.rain;
     state.horizon.setRGB(...horizon);
     [state.sun.x, state.sun.y, state.sun.z] = s.sky.sunDir;
@@ -106,6 +112,7 @@ export function CloudSky() {
       cloudView.picture = null;
       return;
     }
+    if (VARIANT === "nodisplay") return;
     cloudView.picture = r.sky.reflection.skyTexture.value;
     cloudView.toSky.copy(r.sky.reflection.toSky.value);
     cloudView.mix = Math.min(1, cloudView.mix + dt);

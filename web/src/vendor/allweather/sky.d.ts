@@ -20,6 +20,10 @@ export type WeatherSky = {
   compile(): Promise<void>;
   update(state: SkyWeather, quality?: SkyQuality): void;
   invalidateHistory(): void;
+  /** The share of its full size, each way, the picture is traced at while the view moves: 0.25 to 1; null for its own choice, about half. */
+  setMotionScale(value: number | null): void;
+  /** Extra smoothing while the view moves, 0 none to 1. */
+  setMotionFilter(value: number): void;
   stats(): { cloudTarget: [number, number]; primarySteps: number };
   dispose(): void;
 };

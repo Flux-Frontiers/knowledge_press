@@ -49,6 +49,22 @@ export function cloudLight(sky: Pick<SkyState, "sunDir" | "moonDir" | "moonFract
   };
 }
 
+/**
+ * How large the moving picture is traced, as a share of its full size each way:
+ * `?cloudscale=0.5` to `1`. The library's own half leaves a screen-door pattern
+ * at low quality, whose picture is small to begin with, so that is traced in full.
+ */
+export function cloudScale(search: string, quality: string): number {
+  const asked = Number(new URLSearchParams(search).get("cloudscale"));
+  return asked > 0 ? clamp(asked, 0.5, 1) : quality === "low" ? 1 : 0.5;
+}
+
+/** Extra smoothing of the moving picture, `?cloudsoft=0` to `1`: hides what is left of the pattern, and softens the clouds. */
+export function cloudSoft(search: string): number {
+  const asked = Number(new URLSearchParams(search).get("cloudsoft"));
+  return asked > 0 ? clamp(asked, 0, 1) : 0;
+}
+
 /** The quality `?clouds` asks for: `?clouds=low|medium|high`, or `usual` for a bare `?clouds`; null without it. */
 export function cloudQuality<Q extends string>(search: string, usual: Q): Q | "low" | "medium" | "high" | null {
   const asked = new URLSearchParams(search).get("clouds");

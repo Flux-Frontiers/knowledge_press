@@ -33,3 +33,16 @@ test("only ?clouds turns the trial on", () => {
   assert.equal(cloudQuality("?clouds=high", "low"), "high");
   assert.equal(cloudQuality("?clouds=best", "medium"), "medium");
 });
+
+test("?cloudscale sets the moving picture's size, within what the library takes", () => {
+  const { cloudScale, cloudSoft } = c();
+  assert.equal(cloudScale("?clouds", "low"), 1);
+  assert.equal(cloudScale("?clouds", "medium"), 0.5);
+  assert.equal(cloudScale("?clouds&cloudscale=0.75", "low"), 0.75);
+  assert.equal(cloudScale("?clouds&cloudscale=9", "low"), 1);
+  assert.equal(cloudScale("?clouds&cloudscale=0.1", "low"), 0.5);
+  assert.equal(cloudScale("?clouds&cloudscale=big", "low"), 1);
+  assert.equal(cloudSoft("?clouds"), 0);
+  assert.equal(cloudSoft("?clouds&cloudsoft=0.5"), 0.5);
+  assert.equal(cloudSoft("?clouds&cloudsoft=7"), 1);
+});
