@@ -5,7 +5,7 @@ import { host } from "./host";
 import { canSpeak, mootVoiceNames, onVoicesChanged, unlockSpeech } from "./speech";
 import { USER_GUIDE_URL } from "./links";
 import { useGame } from "./store";
-import { weather, weatherName } from "./weather";
+import { falling, weather, weatherName } from "./weather";
 
 export function PauseOverlay() {
   const paused = useGame((s) => s.paused);
@@ -101,7 +101,7 @@ export function PauseOverlay() {
           </select>
         </label>
         <label className="flex items-center justify-between gap-4">
-          <span>Random weather<span className="block text-xs text-muted">Morning fog that burns off, and cloud{prefs.weather ? ` · now ${weatherName(weather).toLowerCase()}` : ""}</span></span>
+          <span>Random weather<span className="block text-xs text-muted">Morning fog that burns off, cloud, rain or snow, and thunderstorms with lightning flashes{prefs.weather ? ` · now ${weatherName(weather, falling).toLowerCase()}` : ""}</span></span>
           <input type="checkbox" checked={prefs.weather} onChange={(e) => setPreferences({ weather: e.target.checked })} />
         </label>
         <label className="grid gap-2">

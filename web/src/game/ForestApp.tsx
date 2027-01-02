@@ -25,6 +25,7 @@ import { OWNED_SHOT } from "./cinema";
 import { hush, unlockSpeechOnGesture, voiceHeard } from "./speech";
 import { stopBook } from "./bookReading";
 import { solarHour, stepAmbience } from "./ambience";
+import { falling } from "./weather";
 import { readerTarget, useGame } from "./store";
 import { UpdateBanner } from "./UpdateBanner";
 
@@ -68,7 +69,7 @@ export function ForestApp() {
       // Squared, so the slider follows the ear: 25% is 24 dB down, not 12 (ForestDrive.swift).
       const level = setting * setting;
       stepAmbience(on ? level : 0, s.sky.daylight, s.sky.morning, s.season, voice, (now - last) / 1000, s.preferences.motion,
-        solarHour(s.sky.time, s.place?.lon ?? null), s.sky.evening);
+        solarHour(s.sky.time, s.place?.lon ?? null), s.sky.evening, falling.rain);
       last = now;
     }, 200);
     return () => window.clearInterval(id);

@@ -93,7 +93,49 @@ export const WEATHER_OVERRIDES: Record<string, Weather> = {
   mist: { fogDensity: FOG_PEAK.mist, cloud: 0.4, kind: "mist" },
   fog: { fogDensity: FOG_PEAK.fog, cloud: 0.6, kind: "fog" },
   soup: { fogDensity: FOG_PEAK.soup, cloud: 0.6, kind: "soup" },
+  rain: { fogDensity: 0, cloud: 1, kind: "clear" },
+  storm: { fogDensity: 0, cloud: 1, kind: "clear" },
+  snow: { fogDensity: 0, cloud: 1, kind: "clear" },
 };
+
+/** What is falling: rain and snow, each 0 none to 1 heavy. */
+export type Falling = { rain: number; snow: number };
+export const DRY: Falling = { rain: 0, snow: 0 };
+
+/** Length of one shower's slot, ms. */
+export const SHOWER_SLOT_MS = 10 * 60000;
+/** Chance a slot under full cloud holds a shower. */
+const SHOWER_CHANCE = 0.5;
+
+/**
+ * The rain or snow due at `nowMs`. Showers come only under heavy cloud, build
+ * and pass within their slot, and fall as snow in winter. Apart from weatherAt,
+ * whose numbers the native forest shares (ForestWeather.swift).
+ */
+export function fallingAt(nowMs: number, winter: boolean): Falling {
+  const k = Math.floor(nowMs / SHOWER_SLOT_MS), p = nowMs / SHOWER_SLOT_MS - k;
+  const roll = rolls(k, 0x4a19);
+  if (roll() >= SHOWER_CHANCE) return DRY;
+  const strength = 0.3 + 0.7 * roll();
+  const amount = strength * smooth(0, 0.2, p) * (1 - smooth(0.7, 1, p)) * smooth(0.6, 0.85, cloudAt(nowMs));
+  return winter ? { rain: 0, snow: amount } : { rain: amount, snow: 0 };
+}
+
+/** What falls in a pinned weather, whatever the season; null when the query pins none. */
+export function fallingOverride(search: string): Falling | null {
+  if (!weatherOverride(search)) return null;
+  const name = new URLSearchParams(search).get("weather");
+  return name === "rain" ? { rain: 0.75, snow: 0 } : name === "storm" ? { rain: 1, snow: 0 } : name === "snow" ? { rain: 0, snow: 0.85 } : DRY;
+}
+
+/** What the scene draws falling now, eased as `weather` is. */
+export const falling: Falling = { rain: 0, snow: 0 };
+
+export function stepFalling(target: Falling, dt: number): void {
+  const k = 1 - Math.exp(-dt / EASE);
+  falling.rain += (target.rain - falling.rain) * k;
+  falling.snow += (target.snow - falling.snow) * k;
+}
 
 /** The pinned weather named by a query string ("?weather=soup"), or null. */
 export function weatherOverride(search: string): Weather | null {
@@ -124,10 +166,23 @@ export function fogMix(w: Weather): number {
   return smooth(0.004, 0.05, w.fogDensity);
 }
 
+/** How much of a thunderstorm the rain is: only the heaviest, 0 none to 1. */
+export function stormy(rain: number): number {
+  return smooth(0.78, 0.95, rain);
+}
+
+/** How far the sky and fog go to gray with what is falling too: no rain from a blue sky. */
+export function skyGray(w: Weather, f: Falling): number {
+  return Math.max(fogMix(w), 0.85 * smooth(0, 0.25, f.rain + f.snow));
+}
+
 const NAMES: Record<WeatherKind, string> = { clear: "Clear", mist: "Mist", fog: "Fog", soup: "Dense fog" };
 
 /** A word for the weather, for the settings dialog. */
-export function weatherName(w: Weather): string {
+export function weatherName(w: Weather, f: Falling = DRY): string {
+  const most = Math.max(f.rain, f.snow);
+  if (stormy(f.rain) > 0.3) return "Thunderstorm";
+  if (most > 0.05) return `${most < 0.35 ? "Light " : ""}${f.snow > f.rain ? "snow" : "rain"}`.replace(/^./, (c) => c.toUpperCase());
   if (w.kind !== "clear") return NAMES[w.kind];
   return w.cloud > 0.7 ? "Overcast" : w.cloud > 0.35 ? "Cloudy" : w.cloud > 0.05 ? "Partly cloudy" : "Clear";
 }

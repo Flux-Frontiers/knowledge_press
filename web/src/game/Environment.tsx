@@ -5,7 +5,8 @@ import type { Forest } from "./forest";
 import type { SkyState } from "./sky";
 import { planetPositions } from "./planets";
 import { starBuffers } from "./stars";
-import { fogMix, overcast, weather } from "./weather";
+import { flash } from "./storm";
+import { falling, overcast, skyGray, weather } from "./weather";
 import { shadowCenter, shadowStale, snapToTexels, type ShadowState } from "./shadowCache";
 import { fadeShadowChunk } from "./shadowFade";
 import { host } from "./host";
@@ -55,6 +56,8 @@ export function Sky({ sky, season }: { sky: SkyState; season: SeasonName }) {
     fogTint: { value: new Color() },
     fogMix: { value: 0 },
     clearAir: { value: 1 },
+    flash: { value: 0 },
+    flashDir: { value: new Vector3(1, 0, 0) },
   }), [moonMap]);
   // Written through the material, not `uniforms`: the material holds its own
   // copy, sharing the Color and Vector3 objects but not plain numbers, so a
@@ -76,10 +79,12 @@ export function Sky({ sky, season }: { sky: SkyState; season: SeasonName }) {
   useFrame(() => {
     const u = material.current?.uniforms as typeof uniforms | undefined;
     if (!u) return;
-    const mix = fogMix(weather);
+    const mix = skyGray(weather, falling);
     u.fogTint.value.copy(FOG_NIGHT).lerp(FOG_DAY, sky.daylight);
     u.fogMix.value = mix;
     u.clearAir.value = 1 - overcast(weather);
+    u.flash.value = flash.level;
+    u.flashDir.value.set(...flash.dir).normalize();
     // Unlike the dome, stars and planets are drawn as points, so they dim on their own uniform.
     for (const m of [starMaterial, planetMaterial]) {
       const s = m.current?.uniforms as StarUniforms | undefined;
@@ -127,6 +132,7 @@ export function Sky({ sky, season }: { sky: SkyState; season: SeasonName }) {
             uniform vec3 sunDir; uniform vec3 moonDir; uniform float moonFraction;
             uniform sampler2D moonMap; uniform float moonReady;
             uniform vec3 fogTint; uniform float fogMix; uniform float clearAir;
+            uniform float flash; uniform vec3 flashDir;
             void main() {
               vec3 d = normalize(direction);
               vec3 col = mix(horizon, zenith, pow(max(d.y, 0.0), 0.4));
@@ -137,6 +143,8 @@ export function Sky({ sky, season }: { sky: SkyState; season: SeasonName }) {
               col = mix(col, vec3(.98, .55, .30), warmth * toward * pow(1.0 - max(d.y, 0.0), 3.0) * 0.75);
               // Fog and cloud: the whole sky goes to the fog's color, and the discs are lost in it.
               col = mix(col, fogTint, fogMix);
+              // Lightning in the cloud, brightest the way it struck.
+              col += vec3(.55, .63, .85) * flash * (.3 + .7 * pow(max(dot(d, flashDir), 0.0), 2.0));
               float sun = max(dot(d, sunDir), 0.0);
               float sunUp = smoothstep(-0.05, 0.02, sunDir.y) * clearAir;
               col += vec3(1., .55, .28) * pow(sun, 6.) * .3 * warmth * sunUp;

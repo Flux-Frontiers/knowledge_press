@@ -5,7 +5,9 @@ import { COARSE_POINTER, EXPOSURE, PHONE } from "./Environment";
 import { pickTree, type Forest, type TreeSite } from "./forest";
 import { forestGodLimits, godPose, panGodView, zoomGodView } from "./godEye";
 import { GroveLabels } from "./GroveLabels";
+import { Lightning } from "./Lightning";
 import { Player } from "./Player";
+import { Precipitation } from "./Precipitation";
 import { FireworksSky } from "./FireworksSky";
 import { ForestLights } from "./ForestLights";
 import { setScreenshotCapture } from "./screenshot";
@@ -68,6 +70,9 @@ export function ForestCanvas({ forest, onDrawn }: {
       <GodEyeControls forest={forest} />
       <GroveLabels forest={forest} />
       <Player forest={forest} playing={playing} />
+      {/* After the player, so it falls round where the camera now is. */}
+      <Precipitation forest={forest} />
+      <Lightning />
       <FireworksSky forest={forest} />
       <YearSign forest={forest} />
       <ForestLights forest={forest} />
