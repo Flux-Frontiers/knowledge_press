@@ -62,6 +62,9 @@ struct FrameUniforms {
     var skyGrid: SIMD4<Float>
     var weather: SIMD4<Float>
     var fogTint: SIMD4<Float>
+    var flash: SIMD4<Float>
+    var fall: SIMD4<Float>
+    var fallWind: SIMD4<Float>
 }
 
 struct GPUCard {
@@ -211,6 +214,22 @@ public final class ForestRenderer {
     /// The weather over that, and how long its clouds have drifted, seconds.
     public var weather = ForestWeather.clear
     public var cloudTime: Float = 0
+    /// The thunderstorm's lightning (ForestStorm.swift). `flashes` is false with the forest's motion
+    /// off: nothing lights up. `softFlashes` is the system's Dim Flashing Lights: the sky only
+    /// brightens gently, with no bolt. The game, which cannot read that setting, goes by Reduce
+    /// Motion. The thunder rolls either way.
+    public var storm = StormSky()
+    public var flashes = true, softFlashes = false
+    private var flash: SIMD4<Float> { flashes ? storm.flash(soft: softFlashes) : SIMD4(1, 0, 0, 0) }
+    /// The rain and snow's clock, which wraps at 480 s (Shaders.metal fallVertex), how far the wind
+    /// has carried them, and the wind now, m/s.
+    private var fallClock: Float = 0
+    private var fallDrift = SIMD2<Float>(0, 0), fallWind = SIMD2<Float>(0, 0)
+    /// The height of the crown over each square meter, which keeps the rain off (crownShelter.ts),
+    /// and whether it was made for bare trees.
+    private var crownRoof: (map: MTLTexture, bare: Bool)?
+    /// Rain and snow fall only round a camera near the ground; the views from high above have none.
+    public var fallCeiling: Float = 60
     /// The fog drawn. The game's thickens with the square of the distance and this one evenly:
     /// at 1.5 both leave a tenth of the light at the same one.
     private var air: Float { fogDensity + 1.5 * Float(weather.fog) }
@@ -624,7 +643,9 @@ public final class ForestRenderer {
     /// The game's fog gray for the daylight, dimmer and warmer with the sun low.
     private var fogTint: SIMD3<Float> {
         let night = ForestExport.hexColor("#2b323a"), day = ForestExport.hexColor("#d3d9db")
-        return (night + (day - night) * sky.daylight) * (1 - sky.warmth * SIMD3(0.25, 0.42, 0.48))
+        let gray = (night + (day - night) * sky.daylight) * (1 - sky.warmth * SIMD3(0.25, 0.42, 0.48))
+        // A flash lights the air too (World.tsx).
+        return gray + (ForestExport.hexColor("#cfdcff") - gray) * 0.45 * flash.w
     }
     /// The ambient sky light for the daylight and the weather.
     private var skyLight: SIMD3<Float> {
@@ -979,8 +1000,11 @@ public final class ForestRenderer {
             cardMin: SIMD4(cardBox.0, 0), cardMax: SIMD4(cardBox.1, 0),
             shadowVP: shadowMaps.map { ($0.viewProj[0], $0.viewProj[1], $0.viewProj[2], $0.viewProj[3]) } ?? (vp, vp, vp, vp),
             shadowTexel: shadowMaps?.texel ?? .zero, skyGrid: skyGrid?.grid ?? SIMD4(0, 0, 0, 1),
-            weather: SIMD4(Float(weather.cloud), Float(weather.gray), cloudTime, 0),
-            fogTint: SIMD4(fogTint, 0))
+            weather: SIMD4(Float(weather.cloud), Float(weather.skyGray), cloudTime, 0),
+            fogTint: SIMD4(fogTint, 0), flash: flash,
+            // Unlit, so the daylight sets how bright they are (Precipitation.tsx).
+            fall: SIMD4(Float(weather.rain), Float(weather.snow), fallClock, 0.07 + 0.63 * sky.daylight),
+            fallWind: SIMD4(fallDrift.x, fallDrift.y, fallWind.x, fallWind.y))
     }
 
     /// Sends up fireworks ahead of a camera, from the mortars round the forest.
@@ -1010,6 +1034,76 @@ public final class ForestRenderer {
     public var celebrating: Bool { !fireworks.isEmpty }
 
     public func stepFireworks(_ dt: Float) { fireworks = fireworks.compactMap { var f = $0; return f.step(dt) ? f : nil } }
+
+    /// Moves the rain and snow on: they fall on their own clock, and the wind that moves the leaves
+    /// slants them.
+    public func stepFalling(_ dt: Float) {
+        guard weather.rain > 0.004 || weather.snow > 0.004 else { return }
+        fallClock = fmodf(fallClock + dt, 480)
+        // Gusts up to 3.5 m/s from a heading that swings slowly.
+        let heading = 0.9 * sinf(0.013 * windTime) + 0.4 * sinf(0.031 * windTime + 1)
+        let gust = wind ? 3.5 * min(1, max(0, 0.4 + 0.35 * sinf(0.21 * windTime) + 0.25 * sinf(0.53 * windTime + 1))) * windStrength / 0.6 : 0
+        fallWind = SIMD2(cosf(heading), sinf(heading)) * gust
+        fallDrift += fallWind * dt
+    }
+
+    /// The crowns' heights as a map, a dome on each tree, highest where they meet.
+    ///
+    /// :param bare: Winter: only the evergreens shelter anything.
+    private func makeCrownRoof(bare: Bool) -> MTLTexture {
+        let half = Int(ceilf(export.worldRadius)), side = 2 * half
+        var top = [Float](repeating: 0, count: side * side)
+        // A tree whose leaves all stay is an evergreen.
+        let sprays = export.treeSprays.count == export.trees.count ? export.treeSprays : []
+        for (n, t) in export.trees.enumerated() {
+            if bare, sprays.isEmpty || !sprays[n].sprays.allSatisfy({ export.sprays[$0].color.w < 0 }) || sprays[n].sprays.isEmpty { continue }
+            // The light reaches a tenth past the crown; its outer twigs let the rain through.
+            let r = t.z / 1.1 * 0.8
+            guard r > 0 else { continue }
+            func cells(_ c: Float) -> ClosedRange<Int> {
+                let a = max(0, Int(floorf(c - r)) + half), b = min(side - 1, Int(floorf(c + r)) + half)
+                return a...max(a, b)
+            }
+            for j in cells(t.y) {
+                for i in cells(t.x) {
+                    let d = hypotf(Float(i - half) + 0.5 - t.x, Float(j - half) + 0.5 - t.y) / r
+                    if d < 1 { top[j * side + i] = max(top[j * side + i], t.w * (0.35 + 0.65 * sqrtf(1 - d * d))) }
+                }
+            }
+        }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r32Float, width: side, height: side, mipmapped: false)
+        d.usage = .shaderRead
+        let map = device.makeTexture(descriptor: d)!
+        top.withUnsafeBytes { map.replace(region: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: side * 4) }
+        return map
+    }
+
+    /// The bolt, in the sky behind the forest.
+    private func drawBolt(_ enc: MTLRenderCommandEncoder, _ f: inout FrameUniforms) {
+        guard !softFlashes, flash.w > 0.001, !storm.bolt.isEmpty else { return }
+        enc.setRenderPipelineState(pipes.boltPipeline)
+        enc.setVertexBytes(storm.bolt, length: storm.bolt.count * MemoryLayout<BoltPiece>.stride, index: 0)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: storm.bolt.count)
+    }
+
+    /// Rain and snow round the camera, as much as the weather says is falling.
+    private func drawFalling(_ enc: MTLRenderCommandEncoder, _ camera: FlyCamera, _ f: inout FrameUniforms) {
+        guard camera.position.y < fallCeiling, weather.rain > 0.004 || weather.snow > 0.004 else { return }
+        let bare = season == "winter"
+        if crownRoof?.bare != bare { crownRoof = (makeCrownRoof(bare: bare), bare) }
+        enc.setRenderPipelineState(pipes.fallPipeline)
+        enc.setDepthStencilState(depthTest)
+        enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
+        enc.setFragmentBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 0)
+        enc.setVertexTexture(crownRoof?.map, index: 0)
+        // As many as the game's high quality, in its 21 m.
+        for (amount, most, snow) in [(weather.rain, 2700.0, Float(0)), (weather.snow, 2100.0, 1)] where amount > 0.004 {
+            var what = SIMD4<Float>(snow, 21, ceilf(export.worldRadius), 0)
+            enc.setVertexBytes(&what, length: 16, index: 1)
+            enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: max(1, Int(most * min(1, amount))))
+        }
+    }
 
     /// Moves the meteors on and lights new ones.
     public func stepMeteors(_ dt: Float) {
@@ -2198,6 +2292,7 @@ public final class ForestRenderer {
             enc.setVertexBytes(&f, length: MemoryLayout<FrameUniforms>.stride, index: 2)
             enc.drawPrimitives(type: .point, vertexStart: 0, vertexCount: 64, instanceCount: falling.count)
         }
+        drawBolt(enc, &f)
 
         enc.setRenderPipelineState(pipes.meshPipeline)
         drawMesh(enc, ground, &f)
@@ -2266,6 +2361,7 @@ public final class ForestRenderer {
             drawTrail(enc, rider ?? SIMD2(camera.position.x, camera.position.z), &f)
             drawForestLights(enc, &f)
             drawFireworks(enc, &f)
+            drawFalling(enc, camera, &f)
             drawDrones(enc, slot: s, &f)
         }
         guard drawSprays else { return s }

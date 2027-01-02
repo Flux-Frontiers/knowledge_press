@@ -19,6 +19,7 @@ import AppKit
 #else
 import UIKit
 #endif
+import MediaAccessibility
 import MetalKit
 import simd
 
@@ -311,7 +312,7 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         sounds.show(ForestSounds.Scene(
             volume: view.isShown && !circling && (soundsForShow || !settings.now.silent) ? level : 0, voice: guide.speaking || bookVoice() == .speaking,
             daylight: Double(sky.daylight), morning: sky.morning, evening: sky.evening, season: renderer.season, wind: renderer.wind,
-            hour: ForestSounds.solarHour(settings.clock, lon: place.lon)))
+            hour: ForestSounds.solarHour(settings.clock, lon: place.lon), rain: renderer.weather.rain))
     }
 
     /// Puts the cart down somewhere, at rest, with the camera behind it. Ends a tour. From god's
@@ -929,9 +930,19 @@ public final class ForestDrive: NSObject, MTKViewDelegate {
         let now = CACurrentMediaTime()
         let dt = Float(min(now - last, 0.1))
         // Up to 5 s at once, so it catches up after the forest was out of sight.
-        renderer.weather.step(to: settings.now.weather ? .at(Date(), morning: renderer.sky.morning) : .clear, dt: min(now - last, 5))
+        let wall = Date()
+        renderer.weather.step(to: settings.now.weather ? .at(wall, morning: renderer.sky.morning, winter: renderer.season == "winter") : .clear, dt: min(now - last, 5))
         if settings.weatherName != renderer.weather.name { settings.weatherName = renderer.weather.name }
         renderer.cloudTime += dt
+        renderer.stepFalling(dt)
+        // With the system's Dim Flashing Lights on the sky only brightens gently; with the forest's
+        // motion off nothing lights up. The thunder rolls either way.
+        (renderer.flashes, renderer.softFlashes) = (canCelebrate && renderer.wind, MADimFlashingLightsEnabled())
+        if let t = renderer.storm.step(now: wall.timeIntervalSince1970, weather: renderer.weather, playing: self.view.isShown && !circling, eyeY: Double(camera.position.y)) {
+            // From the left or the right of the way the camera looks.
+            let right = SIMD2(cosf(camera.yaw), -sinf(camera.yaw))
+            sounds.thunder(t, pan: right.x * Float(cos(t.bearing)) + right.y * Float(sin(t.bearing)))
+        }
         last = now
         let before = camera.position, yaw = camera.yaw
         #if os(iOS)

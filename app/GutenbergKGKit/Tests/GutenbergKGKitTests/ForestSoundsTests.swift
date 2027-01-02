@@ -27,7 +27,7 @@
                 let what = Comment(rawValue: "\(c)")
                 #expect(abs(ForestSounds.solarHour(Date(timeIntervalSince1970: c.at), lon: c.lon) - c.hour) < 1e-5, what)
                 let s = ForestSounds.Scene(daylight: c.daylight, morning: c.morning, evening: c.evening, season: c.season, wind: c.wind, hour: c.hour)
-                for bed in ForestSounds.Bed.allCases { #expect(abs(s.mix[bed]! - c.mix[bed.rawValue]!) < 1e-5, what) }
+                for bed in ForestSounds.Bed.allCases where bed != .rain { #expect(abs(s.mix[bed]! - c.mix[bed.rawValue]!) < 1e-5, what) }
                 #expect(s.call?.rawValue == c.call, what)
             }
         }

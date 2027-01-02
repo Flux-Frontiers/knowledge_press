@@ -6,6 +6,8 @@ export type Preferences = {
   motion: boolean;
   /** The sun's shadows. Off by default: on an iPad mini they halved the frame rate. */
   shadows: boolean;
+  /** Volumetric clouds in place of the plain sky (CloudSky.tsx). Off by default: they cost frame rate, most on a phone. */
+  clouds: boolean;
   /** Grass and stones on the forest floor. */
   undergrowth: boolean;
   /** Leaf complexity; see LEAF_SCALE. */
@@ -129,6 +131,7 @@ export function readPreferences(value?: Partial<Preferences>): Preferences {
       : !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches),
     // The old `detail` setting is ignored on purpose: it was saved on for everyone, so reading it would keep shadows on.
     shadows: value?.shadows === true,
+    clouds: value?.clouds === true,
     undergrowth: value?.undergrowth !== false,
     // Touch devices start at High.
     leaves: value?.leaves && value.leaves in LEAF_SCALE ? value.leaves

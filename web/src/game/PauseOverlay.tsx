@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { cloudsCanRun } from "./cloudView";
 import { DOUBLE_LEAVES } from "./Environment";
 import { leafLabels } from "./preferences";
 import { host } from "./host";
 import { canSpeak, mootVoiceNames, onVoicesChanged, unlockSpeech } from "./speech";
 import { USER_GUIDE_URL } from "./links";
 import { useGame } from "./store";
-import { weather, weatherName } from "./weather";
+import { falling, weather, weatherName } from "./weather";
 
 export function PauseOverlay() {
   const paused = useGame((s) => s.paused);
@@ -88,6 +89,10 @@ export function PauseOverlay() {
           <span>Shadows<span className="block text-xs text-muted">Costly on tablets and phones</span></span>
           <input type="checkbox" checked={prefs.shadows} onChange={(e) => setPreferences({ shadows: e.target.checked })} />
         </label>
+        {cloudsCanRun() && <label className="flex items-center justify-between gap-4">
+          <span>Clouds<span className="block text-xs text-muted">Drifting, lit clouds. Costly on phones</span></span>
+          <input type="checkbox" checked={prefs.clouds} onChange={(e) => setPreferences({ clouds: e.target.checked })} />
+        </label>}
         <label className="flex items-center justify-between gap-4">Undergrowth
           <input type="checkbox" checked={prefs.undergrowth} onChange={(e) => setPreferences({ undergrowth: e.target.checked })} />
         </label>
@@ -101,7 +106,7 @@ export function PauseOverlay() {
           </select>
         </label>
         <label className="flex items-center justify-between gap-4">
-          <span>Random weather<span className="block text-xs text-muted">Morning fog that burns off, and cloud{prefs.weather ? ` · now ${weatherName(weather).toLowerCase()}` : ""}</span></span>
+          <span>Random weather<span className="block text-xs text-muted">Morning fog that burns off, cloud, rain or snow, and thunderstorms with lightning flashes{prefs.weather ? ` · now ${weatherName(weather, falling).toLowerCase()}` : ""}</span></span>
           <input type="checkbox" checked={prefs.weather} onChange={(e) => setPreferences({ weather: e.target.checked })} />
         </label>
         <label className="grid gap-2">

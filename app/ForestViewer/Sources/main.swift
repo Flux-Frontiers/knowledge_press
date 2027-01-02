@@ -31,6 +31,8 @@ struct Options {
     var year: Int?
     /// Snapshot: seconds into a volley of fireworks.
     var fireworks: Float?
+    /// Snapshot: seconds since a lightning bolt struck ahead of the camera.
+    var strike: Float?
     /// Snapshot: seconds into the drone show, from its own camera.
     var drones: Float?, still = false
     /// Seconds on the Cyberwing's clock (Flyover.swift): a snapshot holds it there; the window starts it there.
@@ -123,6 +125,7 @@ struct Options {
             case "--year": year = Int(next())
             case "--books": books = Int(next()) ?? 0
             case "--fireworks": fireworks = f()
+            case "--strike": strike = f()
             case "--drones": drones = f()
             case "--still": still = true
             case "--flyover": flyover = f()

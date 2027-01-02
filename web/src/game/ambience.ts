@@ -12,15 +12,16 @@
 import { audioContext } from "./audio";
 import type { SeasonName } from "./seasons";
 
-export type Bed = "crickets" | "frogs" | "dawn" | "birds" | "wind";
+export type Bed = "crickets" | "frogs" | "dawn" | "birds" | "wind" | "rain";
 
-/** Each bed's file and its level at full weight. */
-const BEDS: Record<Bed, { file: string; level: number }> = {
+/** Each bed's file and its level at full weight. The rain has no file: weatherSound.ts makes it. */
+const BEDS: Record<Bed, { file: string | null; level: number }> = {
   crickets: { file: "crickets.m4a", level: 0.25 },
   frogs: { file: "frogs.m4a", level: 0.125 },
   dawn: { file: "dawn.m4a", level: 0.25 },
   birds: { file: "birds.m4a", level: 0.125 },
   wind: { file: "wind.m4a", level: 0.1 },
+  rain: { file: null, level: 0.35 },
 };
 
 /** Calls now and then: mean seconds between them, and when (night or day). */
@@ -47,7 +48,7 @@ const smooth = (a: number, b: number, x: number) => {
  * :param hour: Local solar time, 0 to 24; birds go quiet around midday.
  * :param evening: How much this is an evening sky, 0 to 1.
  */
-export function ambienceMix(daylight: number, morning: number, season: SeasonName, wind = true, hour = 9, evening = 0): Record<Bed, number> {
+export function ambienceMix(daylight: number, morning: number, season: SeasonName, wind = true, hour = 9, evening = 0): Record<Exclude<Bed, "rain">, number> {
   // Dusk: the insects and frogs start while the sun is still up, and the birds settle.
   const night = Math.max(1 - smooth(0.15, 0.55, daylight), 0.6 * evening);
   const day = smooth(0.3, 0.8, daylight);
@@ -64,6 +65,17 @@ export function ambienceMix(daylight: number, morning: number, season: SeasonNam
     birds: day * birdy * (1 - 0.6 * chorus) * (1 - 0.6 * lull) * (1 - 0.7 * evening),
     wind: !wind ? 0 : winter ? 0.3 : 0.15,
   };
+}
+
+/**
+ * That mix with rain falling: the birds and insects go quiet, and the frogs sing on.
+ *
+ * :param mix: What ambienceMix gives, which the native forest shares (ForestSounds.swift).
+ * :param rain: How hard it rains, 0 to 1.
+ */
+export function inRain(mix: ReturnType<typeof ambienceMix>, rain: number): Record<Bed, number> {
+  const dry = 1 - 0.85 * smooth(0.05, 0.5, rain);
+  return { ...mix, crickets: dry * mix.crickets, dawn: dry * mix.dawn, birds: dry * mix.birds, rain: smooth(0, 1, rain) ** 0.5 };
 }
 
 /**
@@ -229,15 +241,16 @@ export function bang(delays: number[]) {
  * :param wind: Whether the wind blows; still trees are silent ones.
  * :param hour: Local solar time, 0 to 24.
  * :param evening: How much this is an evening sky.
+ * :param rain: How hard it rains, 0 to 1.
  */
-export function stepAmbience(volume: number, daylight: number, morning: number, season: SeasonName, voice: boolean, dt: number, wind = true, hour = 9, evening = 0) {
+export function stepAmbience(volume: number, daylight: number, morning: number, season: SeasonName, voice: boolean, dt: number, wind = true, hour = 9, evening = 0, rain = 0) {
   const l = volume > 0.001 ? start() : live;
   if (!l) return;
   const t = l.ctx.currentTime;
   // The loops are mastered at -23 LUFS; the slider's middle plays a level of 1 at about that, its top 6 dB up.
   l.master.gain.setTargetAtTime(voice ? 0 : 2 * volume, t, voice ? 0.1 : 0.6);
   if (volume <= 0.001) return;
-  const mix = ambienceMix(daylight, morning, season, wind, hour, evening);
+  const mix = inRain(ambienceMix(daylight, morning, season, wind, hour, evening), rain);
   for (const name of Object.keys(BEDS) as Bed[]) {
     const bed = l.beds[name];
     const want = mix[name] * BEDS[name].level;
@@ -246,7 +259,8 @@ export function stepAmbience(volume: number, daylight: number, morning: number, 
     if (want > 0.001) {
       if (!bed.buffer && !bed.loading) {
         bed.loading = true;
-        void load(l.ctx, BEDS[name].file).then((b) => { bed.buffer = b; });
+        const { file } = BEDS[name];
+        void (file ? load(l.ctx, file) : import("./weatherSound").then((m) => m.rainBuffer(l.ctx))).then((b) => { bed.buffer = b; });
       }
       keepPlaying(l, name);
     } else if (bed.next + CROSSFADE < t) {
@@ -258,6 +272,6 @@ export function stepAmbience(volume: number, daylight: number, morning: number, 
   }
   const can = callsNow(daylight, season);
   for (const kind of Object.keys(CALLS) as (keyof typeof CALLS)[]) {
-    if (can[kind] && Math.random() < dt / CALLS[kind].every) call(l, kind);
+    if (can[kind] && rain < 0.1 && Math.random() < dt / CALLS[kind].every) call(l, kind);
   }
 }

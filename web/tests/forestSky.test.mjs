@@ -63,6 +63,31 @@ test("the app's weather fixture is what the game gives", () => {
   else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
 });
 
+test("the app's storm fixture is what the game gives", () => {
+  const { fallingAt, skyGray, stormy, weatherAt, weatherName } = require(`${process.env.FOREST_TEST_BUILD}/weather.js`);
+  const { boltEnds, glow, softGlow, strikeIn } = require(`${process.env.FOREST_TEST_BUILD}/storm.js`);
+  const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_storm.json", import.meta.url);
+  // What falls every 100 s for two days, keeping the showers and a few dry moments.
+  const falls = Array.from({ length: 1728 }, (_, i) => {
+    const at = 1796652000 + i * 100, winter = i % 3 === 0, f = fallingAt(at * 1000, winter), w = weatherAt(at * 1000, 0);
+    return { at, winter, rain: round(f.rain), snow: round(f.snow), gray: round(skyGray(w, f)), stormy: round(stormy(f.rain)), name: weatherName(w, f) };
+  }).filter((c, i) => c.rain + c.snow > 0 || i % 97 === 0);
+  const strikes = Array.from({ length: 40 }, (_, i) => {
+    const slot = 128332285 + i * 7, s = strikeIn(slot), e = boltEnds(s, 1.6);
+    return {
+      slot, at: round(s.at / 1000), chance: round(s.chance), seed: s.seed, bearing: round(s.bearing), distance: round(s.distance),
+      strength: round(s.strength), sheet: s.sheet, lean: round(s.lean), glow: [0.01, 0.05, 0.3, 1.2].map((age) => round(glow(s, age))), soft: [0.01, 0.05, 0.3, 1.2].map((age) => round(softGlow(s, age))),
+      start: e.start.map(round), end: e.end.map(round),
+    };
+  });
+  const { ambienceMix, inRain } = require(`${process.env.FOREST_TEST_BUILD}/ambience.js`);
+  // What rain does to the sounds, on a summer morning.
+  const sounds = [0, 0.04, 0.1, 0.3, 0.6, 1].map((rain) => ({ rain, mix: Object.fromEntries(Object.entries(inRain(ambienceMix(0.6, 0.5, "summer", true, 8, 0), rain)).map(([bed, w]) => [bed, round(w)])) }));
+  const now = { falls, strikes, sounds };
+  if (process.env.UPDATE_FIXTURE) writeFileSync(path, JSON.stringify(now).replace(/\},\{/g, "},\n{") + "\n");
+  else assert.deepEqual(now, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
+});
+
 test("the app's sounds fixture is what the game gives", () => {
   const { ambienceMix, callsNow, solarHour } = require(`${process.env.FOREST_TEST_BUILD}/ambience.js`);
   const path = new URL("../../app/GutenbergKGKit/Tests/GutenbergKGKitTests/Fixtures/forest_sounds.json", import.meta.url);

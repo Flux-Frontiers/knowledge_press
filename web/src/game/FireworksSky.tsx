@@ -8,7 +8,7 @@ import { fireworksView } from "./exhibits";
 import type { Forest } from "./forest";
 import { sim } from "./sim";
 import { useGame, type GameStore } from "./store";
-import { weather, WEATHER_OVERRIDES } from "./weather";
+import { DRY, falling, weather, WEATHER_OVERRIDES } from "./weather";
 import { signHeights } from "./YearSign";
 import { dropGaze, LIGHTING, lighting, lightingDay, lightingGaze, signYear, yearShow } from "./newYearDrop";
 
@@ -27,6 +27,7 @@ export function canCelebrate(s: GameStore): boolean {
 function clearTheAir() {
   useGame.getState().setPreferences({ fog: "clear", weather: false });
   Object.assign(weather, WEATHER_OVERRIDES.clear);
+  Object.assign(falling, DRY);
 }
 
 /** A show has started: with the sounds off or silent mode on, the HUD offers them for it. */

@@ -1,11 +1,16 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, type RefObject } from "react";
 import { ACESFilmicToneMapping, PerspectiveCamera, Raycaster, Vector2 } from "three";
+import { CloudSky } from "./CloudSky";
+import { CLOUDS_ASKED, cloudsCanRun } from "./cloudView";
+import { crashLogOn, startCrashLog } from "./crashLog";
 import { COARSE_POINTER, EXPOSURE, PHONE } from "./Environment";
 import { pickTree, type Forest, type TreeSite } from "./forest";
 import { forestGodLimits, godPose, panGodView, zoomGodView } from "./godEye";
 import { GroveLabels } from "./GroveLabels";
+import { Lightning } from "./Lightning";
 import { Player } from "./Player";
+import { Precipitation } from "./Precipitation";
 import { FireworksSky } from "./FireworksSky";
 import { ForestLights } from "./ForestLights";
 import { setScreenshotCapture } from "./screenshot";
@@ -27,6 +32,7 @@ export function ForestCanvas({ forest, onDrawn }: {
   const query = useGame((s) => s.query);
   const playing = useGame((s) => s.playing);
   const shadows = useGame((s) => s.preferences.shadows);
+  const clouds = useGame((s) => s.preferences.clouds);
   const drones = useGame((s) => s.drones);
   const picker = useRef<((e: MouseEvent) => TreeSite | null) | null>(null);
 
@@ -68,6 +74,11 @@ export function ForestCanvas({ forest, onDrawn }: {
       <GodEyeControls forest={forest} />
       <GroveLabels forest={forest} />
       <Player forest={forest} playing={playing} />
+      {/* After the player, so it falls round where the camera now is. */}
+      <Precipitation forest={forest} />
+      <Lightning />
+      {CLOUDS_ASKED || (clouds && cloudsCanRun()) ? <CloudSky /> : null}
+      {CRASH_LOG ? <CrashLog /> : null}
       <FireworksSky forest={forest} />
       <YearSign forest={forest} />
       <ForestLights forest={forest} />
@@ -137,6 +148,20 @@ function StatsSampler() {
     s.setStats({ tris: gl.info.render.triangles, calls: gl.info.render.calls, fps: acc.current.frames / acc.current.t });
     acc.current = { t: 0, frames: 0 };
   });
+  return null;
+}
+
+const CRASH_LOG = typeof window !== "undefined" && crashLogOn(window.location.search);
+
+/** With `?clouds` or `?crashlog`, reports how the page is doing (crashLog.ts). */
+function CrashLog() {
+  const gl = useThree((s) => s.gl);
+  const log = useRef<ReturnType<typeof startCrashLog> | null>(null);
+  useEffect(() => {
+    log.current = startCrashLog(gl.domElement, () => ({ ...gl.info.memory, programs: gl.info.programs?.length ?? 0 }));
+    return () => { log.current?.stop(); log.current = null; };
+  }, [gl]);
+  useFrame(() => log.current?.frame());
   return null;
 }
 

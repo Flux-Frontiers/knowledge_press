@@ -1,8 +1,9 @@
 import { WayfarersWheel } from "./WayfarersWheel";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ComponentType } from "react";
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, type FogExp2, InstancedMesh, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TextureLoader } from "three";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, type FogExp2, InstancedMesh, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TextureLoader, type DirectionalLight, type HemisphereLight } from "three";
 import { ForestFloor, FOG_DAY, FOG_NIGHT, LitterTint, Sky, Sunlight, textureAnisotropy, useGroundTexture } from "./Environment";
+import { flash } from "./storm";
 import { MeteorSky } from "./MeteorSky";
 import { DAY_OVERRIDE } from "./daylight";
 import { FOG_SCALE } from "./preferences";
@@ -31,14 +32,18 @@ import { sim } from "./sim";
 import { useGame } from "./store";
 import { bookShown } from "./timeline";
 import { tourAhead, tourState } from "./tour";
-import { fogMix, stepWeather, weather, weatherAt, weatherOverride } from "./weather";
+import { DRY, falling, fallingAt, fallingOverride, skyGray, stepFalling, stepWeather, weather, weatherAt, weatherOverride } from "./weather";
 import { DarrieusSculpture, DnaSculpture, HelixSculpture, SavoniusSculpture, WeatherMast } from "./WindSculptures";
 
 const dummy = new Object3D();
 const gray = new Color();
+/** The fill light opposite the sun; a lightning flash borrows it (storm.ts). */
+const FILL = { at: [-30, 20, -40] as const, intensity: 0.2, color: "#8aa0b8" };
+const FLASH_COLOR = new Color("#cfdcff");
 const CLEAR = { fogDensity: 0, cloud: 0, kind: "clear" as const };
 /** `?weather=soup` pins the weather (weather.ts weatherOverride): read once, not every frame. */
 const PINNED_WEATHER = typeof window !== "undefined" ? weatherOverride(window.location.search) : null;
+const PINNED_FALLING = typeof window !== "undefined" ? fallingOverride(window.location.search) : null;
 
 const EXHIBIT_VIEWS: Record<string, ComponentType<{ exhibit: Exhibit; forest: Forest }>> = {
   mysterium: Mysterium,
@@ -82,15 +87,35 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
   base.current = { density: fogDensity, color: fogColor, daylight: t };
   useFrame((_, dt) => {
     stepWeather(PINNED_WEATHER ?? (weatherOn ? weatherAt(Date.now(), morning) : CLEAR), Math.min(dt, 5));
+    stepFalling(PINNED_FALLING ?? (weatherOn ? fallingAt(Date.now(), season === "winter") : DRY), Math.min(dt, 5));
     if (!fog.current) return;
     const b = base.current;
-    const mix = fogMix(weather);
-    // Thick fog is gray-white, lit by the day, not the blue of the season's haze.
+    const mix = skyGray(weather, falling);
+    // Thick fog, or the air in rain, is gray-white, lit by the day, not the blue of the season's haze.
     fog.current.density = b.density + weather.fogDensity;
     fog.current.color.copy(b.color).lerp(gray.copy(FOG_NIGHT).lerp(FOG_DAY, b.daylight), mix);
+    if (flash.level > 0) fog.current.color.lerp(FLASH_COLOR, 0.45 * flash.level);
   });
   const ambientColor = useMemo(() => new Color(pal.ambient).lerp(new Color(DAY_OVERRIDE.ambient), t), [t, pal.ambient]);
   const hemiIntensity = 0.78 * (1 + (DAY_OVERRIDE.hemiIntensity - 1) * t);
+  // A flash lifts lights that are always there: adding one would recompile every shader.
+  const hemi = useRef<HemisphereLight>(null);
+  const fill = useRef<DirectionalLight>(null);
+  const lit = useRef(false);
+  useFrame(() => {
+    const on = flash.level > 0;
+    if ((!on && !lit.current) || !hemi.current || !fill.current) return;
+    lit.current = on;
+    hemi.current.intensity = hemiIntensity + 0.9 * flash.level;
+    fill.current.intensity = FILL.intensity + 2.4 * flash.level;
+    if (on) {
+      fill.current.position.set(...flash.dir).multiplyScalar(50);
+      fill.current.color.copy(FLASH_COLOR);
+    } else {
+      fill.current.position.set(...FILL.at);
+      fill.current.color.set(FILL.color);
+    }
+  });
   const shadows = useGame((s) => s.preferences.shadows);
   const undergrowth = useGame((s) => s.preferences.undergrowth);
   const groundTexture = useGroundTexture(2 * (forest.worldRadius + 30));
@@ -146,12 +171,12 @@ export function World({ forest, season }: { forest: Forest; season: SeasonName }
     <>
       <color attach="background" args={[skyColor]} />
       <fogExp2 ref={fog} attach="fog" args={[fogColor, fogDensity]} />
-      <hemisphereLight color={ambientColor} groundColor={groundColor} intensity={hemiIntensity} />
+      <hemisphereLight ref={hemi} color={ambientColor} groundColor={groundColor} intensity={hemiIntensity} />
       <Sunlight light={sky.light} shadows={shadows} />
       <Sky sky={sky} season={season} />
       <MeteorSky sky={sky} />
       {portrait ? null : <Flyover forest={forest} />}
-      <directionalLight position={[-30, 20, -40]} intensity={0.2} color="#8aa0b8" />
+      <directionalLight ref={fill} position={FILL.at} intensity={FILL.intensity} color={FILL.color} />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <circleGeometry args={[forest.worldRadius + 30, 64]} />

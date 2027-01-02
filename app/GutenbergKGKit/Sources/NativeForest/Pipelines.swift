@@ -21,6 +21,8 @@ final class ForestPipelines {
     let skyPipeline: MTLRenderPipelineState
     let starPipeline: MTLRenderPipelineState
     let meteorPipeline: MTLRenderPipelineState
+    let boltPipeline: MTLRenderPipelineState
+    let fallPipeline: MTLRenderPipelineState
     let sparkPipeline: MTLRenderPipelineState
     let dronePipeline: MTLRenderPipelineState
     let forestLightPipeline: MTLRenderPipelineState
@@ -106,6 +108,9 @@ final class ForestPipelines {
             c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one
             c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
             starPipeline = try device.makeRenderPipelineState(descriptor: d)
+            d.vertexFunction = try function("boltVertex")
+            d.fragmentFunction = try function("boltFragment")
+            boltPipeline = try device.makeRenderPipelineState(descriptor: d)
             d.vertexFunction = try function("meteorVertex")
             d.fragmentFunction = try function("meteorFragment")
             d.colorAttachments[1].writeMask = .all
@@ -119,6 +124,21 @@ final class ForestPipelines {
             d.vertexFunction = try function("forestLightVertex")
             d.fragmentFunction = try function("forestLightFragment")
             forestLightPipeline = try device.makeRenderPipelineState(descriptor: d)
+        }
+        do {
+            // Rain and snow blend over the forest and leave its motion alone.
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = try function("fallVertex")
+            d.fragmentFunction = try function("fallFragment")
+            d.colorAttachments[0].pixelFormat = Upscaler.colorFormat
+            d.colorAttachments[1].pixelFormat = Upscaler.motionFormat
+            d.colorAttachments[1].writeMask = []
+            d.depthAttachmentPixelFormat = .depth32Float
+            let c = d.colorAttachments[0]!
+            c.isBlendingEnabled = true
+            c.sourceRGBBlendFactor = .sourceAlpha; c.destinationRGBBlendFactor = .oneMinusSourceAlpha
+            c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one
+            fallPipeline = try device.makeRenderPipelineState(descriptor: d)
         }
         cardPipeline = try pipeline("cardVertex", "cardFragment", blend: false)
         litterPipeline = try pipeline("litterVertex", "litterFragment", blend: false)

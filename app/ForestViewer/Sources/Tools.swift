@@ -105,7 +105,9 @@ func runSnapshot(_ device: MTLDevice, _ export: ForestExport, _ o: Options, _ ou
         renderer.stepFireworks(t)
         renderer.stepFireworks(0)
     }
+    if let age = o.strike { renderer.storm.pin(age: Double(age), toward: Double(atan2f(camera.forward.z, camera.forward.x)), eyeY: Double(camera.position.y)) }
     for _ in 0..<max(1, o.frames) {
+        renderer.stepFalling(1.0 / 60)
         camera.position += camera.forward * o.dolly
         camera.yaw += o.pan * .pi / 180
         // Rides at 60 frames a second, as the wind's clock below.
